@@ -1,10 +1,12 @@
 # Changelog
 
-## 0.1.0a1 (unreleased)
+## 0.1.0a1
 
-First alpha candidate for Python 3.10 through 3.15. The project format, Python
+First alpha for Python 3.10 through 3.15. The project format, Python
 API and commands may change during the alpha series. Keep original scores and
 back up projects before upgrading.
+
+### Highlights
 
 - Create and edit scores through the CLI, Python API or local MCP server.
 - Validate edits as atomic batches and inspect, tag and restore project versions.
