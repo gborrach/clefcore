@@ -15,7 +15,8 @@ def test_print_matches_readme_block_and_preserves_manual_details(tmp_path, monke
     script.parent.mkdir()
     script.write_bytes(SCRIPT.read_bytes())
     module = runpy.run_path(str(script))
-    data = {key: {"ms": {"median": 12.34}, "python_peak_MB": 1.23} for key, _ in module["ROWS"]}
+    data = {key: {"ms": {"median": 12.34}, "python_peak_MB": 1.23}
+            for _, rows in module["SECTIONS"] for key, _ in rows}
     data["machine"] = "private hostname"
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps({"piano-800": data}))
     path = tmp_path / "README.md"
@@ -27,7 +28,10 @@ def test_print_matches_readme_block_and_preserves_manual_details(tmp_path, monke
         monkeypatch.setattr(sys, "argv", [str(script), *args])
         module["main"]()
         printed = capsys.readouterr().out
-        assert "12.3 ms | 1.2 MB" in printed
+        assert printed.count("12.3 ms | 1.2 MB") == 16
+        assert printed.count("| Operation |") == 3
+        assert "14,400 events per input score" in printed
+        assert "Find all C4 notes" in printed
         assert "private hostname" not in printed
         assert path.read_text(encoding="utf-8") == (before + printed + after if args else original)
 

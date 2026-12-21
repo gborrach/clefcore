@@ -1,4 +1,4 @@
-"""Print the README performance table. Add --update to refresh just its marked block."""
+"""Print the README performance tables. Add --update to refresh just its marked block."""
 from __future__ import annotations
 
 import argparse
@@ -12,27 +12,40 @@ START = "<!-- clefcore:highlights:start -->"
 END = "<!-- clefcore:highlights:end -->"
 RUNS = 7
 BARS = 800
-ROWS = (
-    ("open", "Open an existing project"),
-    ("validate", "Validate the score"),
-    ("edit", "Edit and validate in memory"),
-    ("edit_save", "Open, edit and save a new version"),
-    ("export_xml", "Export MusicXML"),
-    ("import_xml", "Import MusicXML"),
-    ("export_midi", "Export MIDI"),
+SECTIONS = (
+    ("Project operations", (
+        ("open", "Open an existing project"),
+        ("write_batch", f"Write {BARS} bars to an empty project"),
+        ("validate", "Validate the loaded score"),
+        ("save", "Save the loaded project"),
+        ("edit_save", "Open, edit and save a new version"),
+    )),
+    ("Score editing in memory", (
+        ("edit", "Change one dynamic and validate"),
+        ("find", "Find all C4 notes"),
+        ("transpose", "Transpose the whole score up a major second"),
+        ("copy", "Copy the first 8 bars over the last 8"),
+        ("diff", "Compare two versions"),
+        ("merge", "Merge two independent edits against a common base"),
+        ("join", "Join two scores end to end"),
+        ("overlay", "Combine two scores as separate parts"),
+    )),
+    ("Import and export", (
+        ("import_xml", "Read a MusicXML file"),
+        ("export_xml", "Generate MusicXML in memory"),
+        ("export_midi", "Generate MIDI in memory"),
+    )),
 )
 
 
 def render(results: dict) -> str:
-    lines = [
-        f"**Piano · {BARS} bars · {BARS * 18:,} events**",
-        "",
-        "| Operation | Median time | Peak Python memory |",
-        "|:---|---:|---:|",
-    ]
-    for key, label in ROWS:
-        row = results[key]
-        lines.append(f"| {label} | {row['ms']['median']:.1f} ms | {row['python_peak_MB']:.1f} MB |")
+    lines = [f"**Piano · {BARS} bars · {BARS * 18:,} events per input score**"]
+    for title, rows in SECTIONS:
+        lines.extend(["", f"### {title}", "", "| Operation | Median time | Peak Python memory |",
+                      "|:---|---:|---:|"])
+        for key, label in rows:
+            row = results[key]
+            lines.append(f"| {label} | {row['ms']['median']:.1f} ms | {row['python_peak_MB']:.1f} MB |")
     lines.extend([
         "",
         f"Times are medians of {RUNS} runs. Each memory peak measures Python allocations",

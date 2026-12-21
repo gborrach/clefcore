@@ -34,17 +34,38 @@ score.edit(["copy b1 to b2", "transpose b2 up P4"])
 - **Version history.** Inspect changes by bar, tag versions and undo edits in one `.clef` file.
 
 <!-- clefcore:highlights:start -->
-**Piano · 800 bars · 14,400 events**
+**Piano · 800 bars · 14,400 events per input score**
+
+### Project operations
 
 | Operation | Median time | Peak Python memory |
 |:---|---:|---:|
-| Open an existing project | 48.9 ms | 18.4 MB |
-| Validate the score | 13.7 ms | 4.7 MB |
-| Edit and validate in memory | 19.9 ms | 4.7 MB |
-| Open, edit and save a new version | 125.4 ms | 21.3 MB |
-| Export MusicXML | 70.8 ms | 9.4 MB |
-| Import MusicXML | 340.7 ms | 25.7 MB |
-| Export MIDI | 50.4 ms | 10.8 MB |
+| Open an existing project | 50.6 ms | 18.4 MB |
+| Write 800 bars to an empty project | 427.2 ms | 25.4 MB |
+| Validate the loaded score | 13.9 ms | 4.7 MB |
+| Save the loaded project | 24.6 ms | 3.3 MB |
+| Open, edit and save a new version | 127.7 ms | 21.3 MB |
+
+### Score editing in memory
+
+| Operation | Median time | Peak Python memory |
+|:---|---:|---:|
+| Change one dynamic and validate | 19.4 ms | 4.7 MB |
+| Find all C4 notes | 8.3 ms | 0.6 MB |
+| Transpose the whole score up a major second | 129.5 ms | 19.8 MB |
+| Copy the first 8 bars over the last 8 | 24.8 ms | 5.3 MB |
+| Compare two versions | 1.9 ms | 2.3 MB |
+| Merge two independent edits against a common base | 22.5 ms | 10.2 MB |
+| Join two scores end to end | 86.1 ms | 19.5 MB |
+| Combine two scores as separate parts | 80.9 ms | 15.6 MB |
+
+### Import and export
+
+| Operation | Median time | Peak Python memory |
+|:---|---:|---:|
+| Read a MusicXML file | 338.0 ms | 25.7 MB |
+| Generate MusicXML in memory | 70.3 ms | 9.4 MB |
+| Generate MIDI in memory | 49.8 ms | 10.8 MB |
 
 Times are medians of 7 runs. Each memory peak measures Python allocations
 during that operation in a separate run with `tracemalloc`.
