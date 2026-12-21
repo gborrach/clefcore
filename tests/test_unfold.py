@@ -256,3 +256,17 @@ def test_nested_repeats_replay_inner_section_on_each_outer_pass():
 def test_repeat_after_alternate_endings_is_a_separate_section():
     score = _score(7, ["repeat b1-b3", "volta b3 1", "volta b4 2", "repeat b5-b6"])
     assert _played(score) == [1, 2, 3, 1, 2, 4, 5, 6, 5, 6, 7]
+
+
+def test_import_unnumbered_ending_stop_closes_the_only_open_ending(tmp_path):
+    from clefcore.formats.musicxml import to_musicxml
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    score = _score(7, ["repeat b1-b4", "volta b3-b4 1", "volta b5 2"])
+    xml = to_musicxml(score).replace('<ending number="1" type="stop"/>', '<ending number="" type="stop"/>')
+    assert '<ending number=""' in xml
+    path = tmp_path / "ending.musicxml"
+    path.write_text(xml)
+    restored, report = read_musicxml(path)
+    assert _played(restored) == _played(score)
+    assert any("unnumbered ending stop" in note for note in report.notes)

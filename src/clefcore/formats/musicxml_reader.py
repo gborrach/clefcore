@@ -869,9 +869,16 @@ class _Reader:
                         nums = tuple(int(x) for x in re.findall(r"\d+", end.get("number", "1"))) or (1,)
                         if end.get("type") == "start":
                             open_volta[end.get("number", "1")] = (index, nums)
-                        elif end.get("number", "1") in open_volta:
-                            first_bar, nums = open_volta.pop(end.get("number", "1"))
-                            voltas.append(Volta(first_bar, index, nums, end.get("type") == "discontinue"))
+                        elif end.get("type") in ("stop", "discontinue"):
+                            number = end.get("number", "1")
+                            # Some exporters omit the ending number on a stop.
+                            # Only a single open ending makes that repair unambiguous.
+                            if not number and len(open_volta) == 1:
+                                number = next(iter(open_volta))
+                                report.notes.append(f"bar {bar.number}: an unnumbered ending stop closes ending {number}")
+                            if number in open_volta:
+                                first_bar, nums = open_volta.pop(number)
+                                voltas.append(Volta(first_bar, index, nums, end.get("type") == "discontinue"))
                 elif tag == "sound" and e.find("instrument-change") is not None:
                     info = e.find("instrument-change/virtual-instrument")
                     if info is not None and _text(info, "virtual-library") == "clefcore":
