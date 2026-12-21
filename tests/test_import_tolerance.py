@@ -294,3 +294,37 @@ def test_absolute_onsets_across_pickup_and_irregular_measure(tmp_path):
     for result in (score, restored):
         assert [result.quarters(b.start) for b in result.bars] == [0, 1, 3]
         assert [result.quarters(e.onset) for e in result.parts[0].events if e.heads] == [0, 1, 3]
+
+
+def test_shorter_chord_member_keeps_its_own_sounding_duration(tmp_path):
+    a = note("C", 4, "whole")
+    b = note("E", 2, "half", extra="<chord/>")
+    score, report = read(tmp_path, f'<measure number="1">{attrs()}{a}{b}</measure>')
+    assert not errors(validate(score))
+    assert sorted((h.pitch.name, score.quarters(e.duration))
+                  for e in score.parts[0].events for h in e.heads) == [("C5", 4), ("E5", 2)]
+    assert report.lossless
+    path = tmp_path / "roundtrip.musicxml"
+    path.write_text(to_musicxml(score))
+    restored, _ = read_musicxml(path)
+    assert sounding_notes(restored, 0) == sounding_notes(score, 0)
+
+
+def test_longer_chord_member_still_has_an_explicit_diagnostic(tmp_path):
+    a = note("C", 2, "half")
+    b = note("E", 4, "whole", extra="<chord/>")
+    score, report = read(tmp_path, f'<measure number="1">{attrs()}{a}{b}</measure>')
+    assert any("different lengths" in item for item in report.altered)
+    assert not errors(validate(score))
+
+
+def test_inconsistent_short_tied_member_keeps_connected_notation(tmp_path):
+    a = note("C", 4, "whole")
+    b = note("E", 2, "half", extra="<chord/>").replace(
+        "<voice>", '<tie type="start"/><voice>')
+    target = note("E", 4, "whole").replace("<voice>", '<tie type="stop"/><voice>')
+    score, report = read(tmp_path, f'<measure number="1">{attrs()}{a}{b}</measure>'
+                         f'<measure number="2">{target}</measure>')
+    assert any("different lengths" in item for item in report.altered)
+    assert any(h.tie for e in score.parts[0].events for h in e.heads if h.pitch.name == "E5")
+    assert not errors(validate(score))

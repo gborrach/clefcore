@@ -1277,6 +1277,59 @@ class _Reader:
         if words and not used_words:
             directions.append(("text", staff, at, label))
 
+    def _shorter_chord_members(self, notes, voice_map, staves, name):
+        """Place shorter chord members in spare voices without changing their duration.
+
+        Only use a spare lane for a complete group of equal-length members.
+        Longer members are left to the existing malformed-chord diagnostic.
+        """
+        result = None
+        ends = {}
+        names = {}
+        lead = None
+        pending = []
+        for i, n in enumerate(notes):
+            if not n.chord:
+                if result is not None:
+                    result.extend(pending)
+                pending = []
+                lead = n
+            if (n.chord and lead is not None and not n.grace and not lead.grace
+                    and n.pitch is not None and lead.pitch is not None
+                    and 0 < n.duration < lead.duration and plain(n.duration)
+                    and n.tmod is None and not n.brackets and not (n.tie or n.tie_stop)
+                    and n.staff == lead.staff):
+                staff = min(max(lead.staff, 1), staves)
+                mapping = voice_map[staff]
+                existing = names.setdefault(staff, [])
+                label = next((v for v in existing if ends[staff, v] <= n.onset), None)
+                in_group = next((x.xml_voice for x in pending if x.onset == n.onset
+                                 and x.duration == n.duration), None)
+                if in_group is not None:
+                    pending.append(replace(n, xml_voice=in_group))
+                    continue
+                if label is None:
+                    free = next((v for v in range(1, 5) if v not in mapping.values()), None)
+                    if free is not None:
+                        label = f"clefcore-short-{free}"
+                        while label in mapping:
+                            label += "-"
+                        mapping[label] = free
+                        existing.append(label)
+                if label is not None:
+                    if result is None:
+                        result = notes[:i]
+                    ends[staff, label] = n.onset + n.duration
+                    pending.append(replace(n, xml_voice=label, chord=False))
+                    self.report.notes.append(f"part {name}: a shorter chord member is retained in a separate voice")
+                    continue
+            if result is not None:
+                result.append(n)
+        if result is None:
+            return notes
+        result.extend(pending)
+        return result
+
     # ---- events: voices per staff, slurs, gaps ----
     def _events(self, notes: list[_Note], bars: list[Bar], staves: int, next_id: list[int], name: str):
         report = self.report
@@ -1297,6 +1350,7 @@ class _Reader:
             first = 4 * (staff - 1) + 1         # the staff's own block, with its first voice
             if first in numbers.values() and all(first <= v < first + 4 for v in numbers.values()):
                 voice_map[staff] = {x: v - first + 1 for x, v in numbers.items()}
+        notes = self._shorter_chord_members(notes, voice_map, staves, name)
         events: list[Event] = []
         by_lane: dict[tuple[int, int], list[Event]] = defaultdict(list)
         open_slurs: dict[str, tuple[int, int, Q, bool]] = {}
