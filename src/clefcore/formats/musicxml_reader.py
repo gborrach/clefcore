@@ -1350,6 +1350,13 @@ class _Reader:
             first = 4 * (staff - 1) + 1         # the staff's own block, with its first voice
             if first in numbers.values() and all(first <= v < first + 4 for v in numbers.values()):
                 voice_map[staff] = {x: v - first + 1 for x, v in numbers.items()}
+            elif len(m) <= 4 and str(first) in m and m[str(first)] != 1 and len(set(m.values())) == len(m):
+                # Cross-staff voices may occur before the staff's own primary
+                # voice. Keep that primary lane at 1 instead of creating a
+                # fictitious full-bar rest on almost every affected measure.
+                primary = str(first)
+                other = next(x for x, v in m.items() if v == 1)
+                m[other], m[primary] = m[primary], 1
         notes = self._shorter_chord_members(notes, voice_map, staves, name)
         events: list[Event] = []
         by_lane: dict[tuple[int, int], list[Event]] = defaultdict(list)

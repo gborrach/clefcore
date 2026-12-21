@@ -363,3 +363,19 @@ def test_generated_binary_hidden_gap_uses_few_notated_rests(tmp_path):
     path.write_text(to_musicxml(score))
     again, _ = read_musicxml(path)
     assert to_musicxml(again, ids=False) == to_musicxml(score, ids=False)
+
+
+def test_cross_staff_voice_does_not_displace_staff_primary_lane(tmp_path):
+    a = attrs(1).replace('<clef>', '<staves>2</staves><clef>')
+    low = lambda v, d: note("D", d, voice=v).replace("</note>", "<staff>2</staff></note>")
+    reset = '<backup><duration>4</duration></backup>'
+    score, _ = read(tmp_path, a + note("C", 4) + reset + low(1, 4),
+                    note("C", 4) + reset + low(5, 4))
+    lower = score.parts[0].lane(2, 1)
+    assert lower[-1].onset == score.bars[1].start and lower[-1].heads
+    assert not errors(validate(score))
+    path = tmp_path / "roundtrip.musicxml"
+    from clefcore.formats.musicxml import to_musicxml
+    path.write_text(to_musicxml(score))
+    restored, _ = read_musicxml(path)
+    assert to_musicxml(restored, ids=False) == to_musicxml(score, ids=False)
