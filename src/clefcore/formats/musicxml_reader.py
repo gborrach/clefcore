@@ -1845,6 +1845,23 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
             elif x.grace:
                 x = replace(x, heads=tuple(replace(h, tie=False) for h in x.heads))
             result.append(x)
+    # A stop at the very beginning can represent an incoming excerpt tie.
+    # Internal orphan stops are still ignored. No earlier event can supply
+    # a tie at the opening, except a tied before-grace at the same onset.
+    opening_targets = {
+        (h.tie_lane(e), h.pitch.midi)
+        for e in result if e.grace and e.grace != "after" and e.end == bars[0].start
+        for h in e.heads if h.tie
+    }
+    for i, e in enumerate(result):
+        if not e.grace and e.onset == bars[0].start:
+            heads = tuple(
+                replace(h, tie_stop=True)
+                if h.id in incoming_ties and ((e.staff, e.voice), h.pitch.midi) not in opening_targets
+                else h for h in e.heads
+            )
+            if heads != e.heads:
+                result[i] = replace(e, heads=heads)
     return result
 
 

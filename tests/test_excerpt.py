@@ -159,3 +159,13 @@ def test_the_acceptance_excerpt_is_schema_valid(tmp_path):
     r = subprocess.run(["xmllint", "--nonet", "--noout", "--schema", str(d / "musicxml.xsd"), str(out)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-2000:]
+
+def test_musicxml_import_preserves_incoming_excerpt_tie(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    ex = excerpt(incoming_tie(), 2, 2, ties=True)
+    file = tmp_path / "excerpt.musicxml"
+    file.write_text(to_musicxml(ex))
+    restored, _ = read_musicxml(file)
+    assert heads(restored)[0].tie_stop
+    assert not errors(validate(restored))
