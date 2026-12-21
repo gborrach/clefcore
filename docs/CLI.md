@@ -1,0 +1,111 @@
+# CLI
+
+<!-- nav -->
+[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · **CLI** · [Python API](Python-API.md) · [MCP](MCP.md)
+<!-- /nav -->
+
+Install the package with `python -m pip install .` from the repository root. The
+`clefcore` command and `python -m clefcore` share the same interface.
+
+## Quick start
+
+Start in an empty directory with Clefcore installed.
+
+```sh
+clefcore new song.clef --bars 2 --parts piano
+clefcore write song.clef 'b1 | R1: 1 C5 1/4; 2 D5 1/4' --fill
+clefcore show song.clef b1 --marks
+clefcore check song.clef
+clefcore export song.clef song.musicxml
+```
+
+Use `clefcore COMMAND --help` for argument syntax and `clefcore guide` for
+[bar text](Bar-text.md) and [edit commands](Commands.md). Project commands
+usually take the .clef path first. `show --ids` includes identifiers, `--marks`
+includes separate directions and spans, and `--concert` displays sounding pitch.
+Write using written pitch.
+
+## Editing and output
+
+`write` replaces the specified voices in each bar. Supply lines as arguments,
+through standard input, or with `-`. `--fill` fills gaps with rests.
+`edit` accepts one command per line, including via `--file`. A batch is applied
+atomically. Use `--dry-run` to preview supported edits and `--message` to
+annotate a version. Set `--author` on editing commands or use
+`CLEFCORE_AUTHOR` (default `user`).
+
+Add `--json` to a project command for a JSON response with `schema` and `ok`.
+Successful responses contain operation-specific fields. Failures contain
+`error` and `exit_code`, with additional details when available. Argument
+parser errors are reported by argparse.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | Invalid score |
+| 2 | Bad input |
+| 3 | Build or internal failure |
+| 4 | Missing optional component |
+| 5 | Conflict |
+| 6 | File error |
+
+See [Files](Files.md) for storage and [Python API](Python-API.md) for programmatic use.
+
+## CLI operations
+
+Use `--json` with every operation except `mcp`, which uses JSON-RPC. Square brackets
+mark optional positional arguments. Use `clefcore --version` to check the installed version.
+
+<!-- reference:start -->
+
+| Command | Arguments and options | Purpose |
+|---|---|---|
+| `guide` | — | workflow and syntax for agents |
+| `new` | `file` `--meter` `--key` `--bars` `--parts` `--pickup` `--tempo` `--title` `--subtitle` `--composer` `--arranger` `--lyricist` `--author` | create a project file (.clef) with empty bars |
+| `import` | `source` `file` `--strict` `--quantize` `--author` | create a project from a MusicXML, MXL or MIDI file (a performance is quantised) |
+| `info` | `file` | parts, bars, meters, keys and tempos |
+| `show` | `file` `[bars]` `--part` `--ids` `--marks` `--at` `--concert` | print bars as cleftext (the format `write` reads) |
+| `describe` | `file` `[bars]` `--part` `--at` `--concert` | the score in full sentences, one paragraph a bar, for screen readers |
+| `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--author` | replace voices in bars with cleftext lines (one bar per line) |
+| `append` | `file` `lane` `text...` `--from` `--dry-run` `--message` `-m` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
+| `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--file` `--author` | apply edit commands as one atomic batch |
+| `unfold` | `file` `--dry-run` `--message` `-m` `--author` | write the repeats, voltas and jumps out in the order they are played |
+| `performance` | `file` `[performance]` `--clear` | store a performance (MIDI) in the project, show it, or remove it with --clear |
+| `align` | `file` `[performance]` `--parts` `--at` `--match` `--unfold` | align a performance (MIDI; default: the stored one) with the score: notes paired, missing and extra, bar by bar, with tempo (the [align] extra) |
+| `fit` | `file` `[performance]` `--parts` `--at` `--unfold` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
+| `reference` | `file` `[reference]` `--clear` | store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), show it, or remove it with --clear |
+| `compare` | `file` `[reference]` `--at` | differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
+| `apply-structure` | `file` `[reference]` `--dry-run` `--author` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
+| `check` | `file` | validate the score |
+| `repair` | `file` `[codes]` `--dry-run` `--message` `-m` `--author` | preview or apply targeted repairs for score diagnostics |
+| `render` | `file` `out` `--bars` `--parts` `--at` | draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids |
+| `proof` | `file` `out` `--parts` `--at` `--engine` | the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra) |
+| `export` | `file` `out` `--format` `--parts` `--each` `--unfold` `--as-written` `--bars` `--ties` | export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei (by extension or --format) |
+| `log` | `file` `--limit` | list versions, newest first |
+| `diff` | `file` `a` `[b]` | bars and marks that differ between versions a and b (default: current) |
+| `restore` | `file` `n` `--author` | make an earlier version current (as a new version) |
+| `undo` | `file` `--author` | go back one step (as a new version); repeat to go further back |
+| `redo` | `file` `--author` | go forward again after undo |
+| `merge` | `base` `a` `b` `--output` `--dry-run` `--strict` `--message` `-m` `--author` | merge two descendants of one score bar by bar, reporting conflicts |
+| `invert` | `file` `to` `--output` `--dry-run` `--message` `-m` `--author` | undo a batch from the scores: apply the inverse of the changes since a version |
+| `join` | `a` `b` `--output` `--dry-run` `--message` `-m` `--author` | join two independent scores end to end, the second following the first |
+| `overlay` | `a` `b` `--output` `--align` `--dry-run` `--message` `-m` `--author` | overlay two independent scores as separate parts on one shared timeline |
+| `find` | `file` `[pattern]` `--pitch` `--mark` `--lyrics` `--out-of-range` `--text` `--bpm` `--tempo` `--in` | find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
+| `summary` | `file` `[part]` | range, note counts, empty bars and dynamics per part |
+| `tag` | `file` `name` `[n]` | name a version (default: the current one) |
+| `blame` | `file` `[bars]` | the last version that changed each bar |
+| `compact` | `file` `--keep-last` | merge old versions; keeps version 0, tagged versions and the last N |
+| `upgrade` | `file` | rewrite the history of an older project in clefcore/2, keeping every version |
+| `flatten` | `file` `out` `--author` | write a new project with the current score as version 0, without the history |
+| `instruments` | — | list instrument names for --parts and `add instrument` |
+| `mcp` | — | Start the [MCP server](MCP.md) over stdio |
+
+<!-- reference:end -->
+
+<!-- pages -->
+
+---
+
+← [Commands](Commands.md) · [Documentation](Home.md) · [Python API](Python-API.md) →

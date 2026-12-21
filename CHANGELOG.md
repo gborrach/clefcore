@@ -1,0 +1,27 @@
+# Changelog
+
+## 0.1.0a1 (unreleased)
+
+First alpha candidate for Python 3.10 through 3.15. The project format, Python
+API and commands may change during the alpha series. Keep original scores and
+back up projects before upgrading.
+
+- Create and edit scores through the CLI, Python API or local MCP server.
+- Validate edits as atomic batches and inspect, tag and restore project versions.
+- Import MusicXML, compressed MusicXML and MIDI. Review import diagnostics
+  before editing scores that use unsupported notation.
+- Export MusicXML, MIDI, Humdrum `**kern` and lossless Clefcore text.
+- Install optional extras separately for rendering, additional import formats,
+  performance alignment and matching.
+- Preview and apply selected score repairs, including overlapping hairpins.
+- Merge edits to a common base, invert batches, join independent scores and
+  overlay parts on a shared timeline.
+- Preserve custom beams, instrument changes, additive meters and movement
+  boundaries in supported MusicXML packages.
+- Reuse validation results for repeated musical sections.
+
+### Alpha limitations
+
+Review imported scores for differences in absolute timing, repeat expansion,
+invisible rests and ties at excerpt boundaries. Structural changes to the part
+set or bar grid require manual reconciliation before a three-way merge.

@@ -1,0 +1,29 @@
+{
+ "piano-800": {
+  "write all bars (one batch)": 1000,
+  "open project": 80,
+  "validate": 100,
+  "show all": 100,
+  "edit: dyn": 120,
+  "edit: transpose one bar": 150,
+  "edit: copy and paste": 250,
+  "edit: write one bar": 120,
+  "edit with save (ops)": 280,
+  "export MusicXML": 200,
+  "import MusicXML": 500,
+  "memory MB": 30
+ },
+ "orchestra-13x100": {
+  "write all bars (one batch)": 400,
+  "validate": 50,
+  "show all": 50,
+  "edit: dyn": 50,
+  "edit with save (ops)": 200,
+  "export MusicXML": 100,
+  "import MusicXML": 200,
+  "memory MB": 10
+ },
+ "start": {
+  "start the command (import)": 150
+ }
+}

@@ -1,0 +1,176 @@
+"""The edit commands as the guide shows them: one table, grouped, with the verbs each row covers.
+
+The guide renders it (ops.guide), and a test checks that every verb of edit.COMMANDS appears in
+exactly one row, so the guide cannot miss or invent a command.
+"""
+from __future__ import annotations
+
+# (section, [(title, verbs, examples in Markdown)])
+ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
+    ('Notes and rhythm', (
+        ('write a bar', ('write',),
+         '`write b5 \\| R1: 1 E5 1/2; 3 D5 1/2` (`write --fill ...` fills gaps)'),
+        ('append to a voice', ('append',),
+         '`append R1: E5 1/4; D5 1/4` or `append R1 from b5.3: ...`'),
+        ('write ABC (needs music21)', (),
+         '`write soprano/b1-b4 abc: "E2 D2 C4 \\| G6 E2 \\| ..."` (meter and key from the score, L:1/8 unless given)'),
+        ('change a pitch', ('pitch',),
+         '`pitch b4.2:E4 Eb4`'),
+        ('add a note to a chord', ('add',),
+         '`add note b3.1 G4` (on a rest, it becomes a note)'),
+        ('change a length', ('set',),
+         '`set length b3.1 1/2` (later notes in the bar give way; within the bar)'),
+        ('delete a note', ('delete',),
+         '`delete b4.2:E4` (a whole chord, or the last note, becomes a rest); `delete b3-b4` empties whole bars'),
+        ('tie / untie', ('tie', 'untie'),
+         '`tie b4.4:C5`, `untie b4.4:C5`, `untie b4.4:C5 --chain` (the full connected tie chain), `tie R1/b2.4:C5 to R2` (target voice)'),
+        ('octave line', ('ottava',), '`ottava b5.1 b8.4 8va` (also 8vb, 15ma, 15mb; `octave line` works too): '
+         'from a note to the last note under the line; pitches stay as they sound by default. Add `--keep-written` to shift playback instead for all voices of the staff'),
+        ('glissando, trill line', ('glissando', 'gliss', 'trill'), '`glissando b3.1 b3.3` from a note to the next (alias `gliss`); '
+         '`trill b4.1 b5.1` a trill line over the notes (add `ornament b4.1 trill` for the tr sign)'),
+        ('tempo-change line', ('rit', 'accel', 'rall'), '`rit b15.1 b16.4`, `accel b3.1 b4.1`, `rall b30.1 b32.1`; '
+         'between two tempo marks, MIDI changes the tempo on every beat and reaches the next mark on its beat '
+         '(`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`); without a tempo mark after it, nothing changes'),
+        ('ornament', ('ornament',),
+         '`ornament b3.1 trill` (also mordent, upper-mordent, turn, inverted-turn); in a bar: `tr`, `mord`, `prall`, '
+         '`turn`, `invturn`'),
+        ('arpeggio', ('arpeggio',), '`arpeggio b3.1` on a chord, `arpeggio b3.1 up` or `down`; in a bar: `arp`, `arp-up`, `arp-down`'),
+        ('tremolo', ('tremolo',), '`tremolo b3.1 3` on one note (1 to 4 strokes); `tremolo b3.1 b4.1 3` a two-note '
+         'tremolo joining two notes of one voice (strokes default to 3); in a bar: `trem1` to `trem4`'),
+        ('beam', ('beam',), '`beam b3.1 b3.4` (beam those notes together, overriding the meter\'s grouping; it stays '
+         'within one bar and one voice, and replaces any beam it overlaps)'),
+        ('breath mark, caesura', ('breath', 'caesura'), '`breath b4.4`, `caesura b8.4` (after that note or rest); in a bar: `breath`, `caes`'),
+        ('let ring', ('lv',), '`lv b2.1` (a tie into nothing); in a bar: `lv`'),
+        ('fingering', ('fingering',), '`fingering b3.1:C5 2`, `fingering b3.1 off`; in a bar: `C5^2`'),
+        ('velocity of a note', ('velocity',),
+         '`velocity b3.1:E5 100` (1 to 127, as in MIDI; it overrides the dynamics), `velocity b3.1 off` '
+         '(every note there); in a bar: `E5=100`, `C4+E4=90+G4`'),
+        ('notehead', ('notehead',), '`notehead b3.1 diamond` (diamond, cross, x, slash, triangle, circle-x, paren), '
+         '`notehead b3.1 off`; in a bar: `C5/diamond`'),
+        ('regroup rhythms to the meter', ('regroup',),
+         '`regroup b5-b8` (ties cut along the beats, held notes joined; what sounds stays the same)'),
+        ('courtesy accidental', ('courtesy',),
+         '`courtesy b5.1:F#5` (in parentheses), `courtesy b5.1:F#5 editorial` (in brackets), `courtesy b5.1 off`; '
+         'in a bar: `F#5?` and `F#5??`'),
+        ('grace notes', ('grace',),
+         '`grace b1.2 A5` (an eighth-note acciaccatura), `grace b1.2 G5 1/16 appoggiatura`, `grace b1.2 E5 after`; '
+         '`remove grace b1.2` (all before), `remove grace b1.2:A5` (only A5), `remove grace b1.2 after` (all after)'),
+        ('explicit tuplet', ('tuplet',),
+         '`tuplet 2:3 b1.1 b1.2+1/16` (a duplet in 6/8: write the notes at their sounding length, then group first to last); '
+         '`tuplet 3:2 b1.1 b1.1+7/36 3:2 b1.1+1/12 b1.1+7/36` (a triplet inside a triplet: the outer one, then each inner one); '
+         '`remove tuplet b1.1`'),
+        ('spelling', ('enharmonic',),
+         '`enharmonic b3.1` (F# becomes Gb, the whole tie chain follows; naturals change only to a single accidental, E to Fb), `enharmonic b1-b8 flats` or `sharps`'),
+        ('replace pitches', ('replace',),
+         '`replace B4 Bb4 in b1-b8`, `replace F# F` (every octave, to the nearest sound)'),
+        ('transpose', ('transpose',),
+         '`transpose b1-b8 up M2`, `transpose violin/b1-b4 down P8` (P, M, m, A, d)'),
+        ('octave', ('octave',),
+         '`octave up R1/b1-b4`, `octave down b5`'),
+    )),
+    ('Voices and chords', (
+        ('move to a voice or staff', (),
+         '`set voice b3.1 2`, `set staff R1/b3.1 L` (the target must be free there)'),
+        ('chords and voices', ('split', 'swap', 'join'),
+         '`split chord b3.1` (the top note stays, the rest go to the next voice; `--voice N`), `swap voices R1 R2 in b1-b8`, `join voices R1 R2` (same rhythm only)'),
+    )),
+    ('Copy and paste', (
+        ('copy, cut, paste', ('copy', 'cut', 'paste'),
+         "`copy violin/b1-b4` (to the project's clipboard), `cut b3-b4` (leaves rests), `paste flute/b9`, `paste b9 --octave up`; pasting into a transposing instrument keeps the sound"),
+    )),
+    ('Marks and text', (
+        ('dynamic', ('dyn',),
+         '`dyn b1.1 p` (pppp-ffff, mp, mf, sf, sfz, sffz, fp, sfp, rfz, fz); for one instrument or staff: '
+         '`dyn violin/b1.1 pp`, `dyn piano.L/b3.1 sfz`. Add words with `dyn b1.1 --text "sotto voce"` and remove only those words with `remove dyn b1.1 --text`. Each staff plays its own dynamics (one with none follows '
+         'the others); sf, sfz, fz, rf, rfz and sffz accent their notes only; fp, sfp and sfpp are loud on their '
+         'notes, then soft'),
+        ('hairpin', ('cresc', 'dim'),
+         '`cresc b1.1 b2.3`, `dim b3.1 b4.end`; MIDI spreads the change of loudness over the notes, from the '
+         'dynamic where the hairpin starts to the first dynamic at or after its end (`dyn b1.1 p`, '
+         '`cresc b1.1 b1.3`, `dyn b2.1 f`); without a dynamic after it, nothing changes'),
+        ('articulation', ('mark', 'unmark'),
+         '`mark b3.1:E5 stacc acc`, `unmark b3.1 stacc`, `mark b4.3 ferm`, `mark b2.1 cue` (a small note that is not played)'),
+        ('slur', ('slur',),
+         '`slur R1/b1.1 b2.3` (first and last note of one voice); `slur R1/b4.1 L1/b4.3` ends in another staff or voice. Use `from-grace` or `to-grace` for a preceding grace group'),
+        ('chord symbol', ('chord',),
+         '`chord symbol b1.1 Dm7`, `chord symbol b2.3 Bb7/D`, `chord symbol b5.1 C7b9`, `chord symbol b5.2 N.C.` '
+         '(root, then m, 7, maj7, m7, dim, dim7, m7b5, aug, 6, m6, 9, sus2, sus4, ...), then added or altered '
+         'degrees (add9, b9, #11), then /BASS'),
+        ('figured bass', ('figured-bass',),
+         '`figured-bass b1.1 6 #4` (figures below the staff: each number is the interval above the bass '
+         'note, optionally prefixed with #, b or n)'),
+        ('pedal', ('pedal',),
+         '`pedal L/b1.1 b1.4`'),
+        ('text', ('text',),
+         '`text b1.1 "dolce"`, `text piano.L/b5.1 "marcato"` (above the staff named)'),
+        ('lyrics', ('lyrics',),
+         '`lyrics soprano/b1.1 "Sun- light on the wa- ter"`'),
+        ('remove a mark', ('remove',),
+         '`remove dyn b1.1`, `remove chord symbol b1.1`, `remove slur R1/b1.1`, `remove cresc b1.1`, `remove lyrics soprano/b5.1 --verse 2` (to the end of the voice), `remove lyric b5.1` (one syllable only), `remove rehearsal b9`, `remove group violin`, `remove repeat b1-b8`, `remove volta b7`, `remove jump b8 fine`'),
+    )),
+    ('Bars and structure', (
+        ('bars', ('insert',),
+         '`insert bars 2 after b8`, `insert bars 1 before b1`, `insert bars 4 at end`, `delete bars b5-b6`, `copy b1-b4 to b9`'),
+        ('pickup', (),
+         '`add pickup 1/4` (a quarter-note upbeat before bar 1)'),
+        ('meter', ('meter',),
+         '`meter b1 3/4` (rebar up to the next meter change), '
+         '`meter b1 3/4 --keep-bars` (retain bar lengths), `meter b1 3/4 --pad-bars` (fill short bars with rests, '
+         'preserve the pickup and break ties across the new silence). Both flags refuse longer bars. Use `C`, `C\\|` or additive groups like `3+2/8`'),
+        ('key', ('key',),
+         '`key b1 D`, `key b9 Bbm`, `key b1 -3`'),
+        ('clef', ('clef',),
+         '`clef L/b5 treble`, `clef b3.3 bass` (treble, bass, alto, tenor, treble8vb, ...)'),
+        ('tempo', ('tempo',),
+         '`tempo b1 96`, `tempo b1 60 1/4. "Andante"`'),
+        ('rehearsal mark', ('rehearsal',),
+         '`rehearsal b9 A`'),
+        ('bar line', ('barline',),
+         '`barline b8 double`, `barline b16 final`'),
+        ('short bar', ('bar',),
+         '`bar b8 length 3/4` (a short bar: a split bar, or before a repeat), `bar b8 length full`; '
+         '`bar b8 count off` leaves the bar out of the printed bar numbers (addresses still count it), '
+         '`bar b8 count on`; `bar b8 system-break on`, `bar b8 page-break on` (off removes each break)'),
+        ('repeat', ('repeat',),
+         '`repeat b1-b8` (start and end repeat; `repeat b1-b8 3` is played three times)'),
+        ('volta (ending)', ('volta',),
+         '`volta b7-b8 1`, `volta b9 2 --open` (`1,2` for several passes)'),
+        ('jump or marker', ('jump',),
+         '`jump b1 segno`, `jump b12 coda`, `jump b8 fine`, `jump b11 tocoda`, `jump b16 ds-al-coda` (also dc, ds, dc-al-fine, dc-al-coda, ds-al-fine)'),
+        ('movement', ('movement',),
+         '`movement b9 "Adagio"` (a movement begins at bar 9; each movement has its own heading and its bar '
+         'numbering restarts there); `remove movement b9`'),
+        ('unfold', ('unfold',),
+         '`unfold` (repeats, voltas, D.C. and D.S. written out in the order they are played; new bars '
+         'numbered from 1; each pass sings the verse matching it, falling back to the last verse at or '
+         'before the pass)'),
+        ('score text', ('meta',),
+         '`meta title "Waltz"`, `meta composer "Anon."` (title, subtitle, composer, arranger, lyricist)'),
+    )),
+    ('Instruments', (
+        ('instruments', ('change', 'move', 'duplicate', 'rename'),
+         '`add instrument clarinet-bb --name "Clarinet"`, `remove instrument clarinet`, `rename instrument violin "Violin I"`, `change instrument violin viola` (keeps the sound), `change instrument violin/b3 clarinet-bb` (an instrument change within the part: the written notes stay, the instrument in effect changes from that bar), `change instrument clarinet concert` (write sounding pitches and chord symbols, keep the instrument and playback), `move instrument flute before violin` (part groups keep their members), `duplicate instrument violin --name "Violin II"`'),
+        ('parts (older names)', ('part',),
+         '`part add violin`, `part add clarinet-bb --id cl`, `part remove cl`, `part rename violin "Violin I"`'),
+        ('part group', ('group',),
+         '`group violin cello bracket "Strings"` (bracket, brace, line, square; `--no-barline`)'),
+    )),
+    ('Composition aids', (
+        ('composition aids', ('augment', 'diminish', 'invert', 'retrograde'),
+         '`augment b1-b2 to b5` (double lengths), `diminish b1-b4` (halve): lyrics, slurs, hairpins and dynamics move with the notes, and whole bars the result reaches are overwritten; `invert b1-b4 around E4` (diatonic, in the key; one axis for every voice, the first note by default); `retrograde b1-b4` (notes and articulations; slurs in the range are dropped). Ties cut by the edge of a range are dropped'),
+    )),
+)
+
+
+def verbs() -> set[str]:
+    return {v for _, rows in ROWS for _, vs, _ in rows for v in vs}
+
+
+def table() -> str:
+    """The rows as Markdown, one table per section."""
+    parts = []
+    for section, rows in ROWS:
+        parts.append(f"**{section}**\n\n| Command | Example |\n|---|---|")
+        parts += [f"| {title} | {example} |" for title, _, example in rows]
+        parts.append("")
+    return "\n".join(parts).rstrip() + "\n"

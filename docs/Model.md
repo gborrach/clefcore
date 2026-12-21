@@ -1,0 +1,102 @@
+# Model
+
+<!-- nav -->
+[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+<!-- /nav -->
+
+The score model is in `src/clefcore/score/model.py`. Every value is a frozen dataclass: an edit
+returns a new `Score` and never changes the old one.
+
+## How a score fits together
+
+```mermaid
+flowchart TD
+    Score --> Bar
+    Score --> Part
+    Score --> Tempo
+    Score --> Group
+    Part --> Event
+    Part --> Span
+    Part --> Direction
+    Part --> Tuplet
+    Event --> Head
+    Event --> Lyric
+    Head --> Pitch
+```
+
+All parts share the same bar grid. A chord is one event with several heads. A rest has
+none. A slur spans two events, while a tie belongs to a specific pitch in a chord.
+A tie may join enharmonic spellings of the same sounding pitch. MusicXML import requires
+an explicit, unambiguous stop when the written spelling changes.
+A system or page break starts at the marked bar and leaves the timing unchanged.
+
+## Time, pitch and ids
+
+- **Time** is exact and stored as integer ticks: every position and length is an `int`, and
+  `Score.tpq` is the number of ticks to a quarter note. The resolution is the coarsest one that
+  holds every time of the score and a beat of every meter (a 4/4 score of quarters and eighths
+  has 2 ticks to the quarter; triplets make it a multiple of 3). `score.quarters(t)` gives a
+  time as an exact `Fraction` of a quarter, and `score.ticks(q)` the other way.
+- **Conversions are exact or refused.** Internal tick conversions preserve rational values.
+  For example, an eighth note is `1/8` of a whole note in bar text and `1/2` of a quarter
+  in the project JSON. External [imports](Import-export.md) may quantize a performance.
+  When an edit brings a length the grid cannot hold (a quintuplet in a score of eighths), the
+  score is rescaled exactly to a finer grid and the edit runs again. Equal tick values share one
+  `int` object, as equal pitches share one `Pitch`. Seconds appear only in the performance layer
+  (`performance/perform.py`).
+- **Pitch** is `(step, alter, octave)` with explicit spelling (`alter` from -2 to 2); the MIDI
+  number is derived (C4 = 60). Parts of transposing instruments hold written pitch; keys are
+  concert keys, shown transposed for those parts.
+- **Ids** are integers from a counter kept in the score, so replaying the same edits gives the
+  same ids. Files, `show --ids`, SVG and messages write them as a letter and at least six digits
+  (`n000123`); the letter comes from the kind of object: `e` an event, `r` a rest, `n` a note
+  head, `s` a span, `t` a tuplet, `d` a direction. An edit keeps the ids of the notes that
+  survive it.
+
+## The values
+
+| Value | Holds |
+|---|---|
+| `Score` | metadata (title, subtitle, composer, arranger, lyricist), parts, bars, meters and keys at bar indices, tempos, rehearsal marks, part groups, voltas, segno, coda and jumps, the id counter |
+| `Bar` | number (the address `bN`), start, actual length (a pickup is shorter), bar line (`regular`, `double`, `final`), repeat start, repeat end (times played), printed numbering, independent system and page breaks |
+| `Part` | id, name, abbreviation, instrument (a key of `score/instruments.py`), one or two staves, clef changes, events, spans, directions, explicit tuplets, measure-repeat signs (visual only; the music stays written out) |
+| `Event` | staff, voice (1–4), onset, duration (0 for a grace note), written grace length (`display`), heads (none for a rest), marks, grace type (`acciaccatura` or `appoggiatura` before the note at the same onset, `after` after it), whole-bar and hidden flags, lyrics |
+| `Head` | pitch, tie (also into another staff or voice), cautionary or editorial accidental, notehead (`diamond`, `cross`, `x`, `slash`, `triangle`, `circle-x`, `paren`), finger (0–5), velocity (1–127; 0 when the dynamics decide) |
+| `Span` | from a position to a position of a staff: slur (also across staves and voices, and from or to grace notes), crescendo and diminuendo hairpins, pedal, octave lines (`8va`, `8vb`, `15ma`, `15mb`), `rit`, `accel` and `rall` lines, glissando and trill line (note to note in one voice) |
+| `Direction` | at a position of a staff: a dynamic, text, or a chord symbol (root, kind and bass) |
+| `Tuplet` | an explicit ratio over a stretch of one voice, for groupings that lengths cannot express (2:3, 4:3); others are inferred from lengths. Tuplets nest to any depth |
+| `Lyric` | verse, syllable text, syllabic (`single`, `begin`, `middle`, `end`), melisma line |
+
+Event marks: `staccato`, `staccatissimo`, `tenuto`, `accent`, `marcato`, `fermata`, `cue` (small,
+not played), `trill`, `mordent`, `upper-mordent`, `turn`, `inverted-turn`, `breath`, `caesura`,
+`arpeggio` (also `-up`, `-down`), `tremolo1` to `tremolo4`, `lv`. A rest takes only `fermata`,
+`breath` and `caesura`. Marks are kept in one fixed order.
+
+## Indexes
+
+Lookups are built on first use and kept on the immutable value they describe, so they never go
+stale: a change makes a new value.
+
+- `Score`: the bar of a position (binary search), the events of a part by bar, and the result of
+  validation by part. A score made by an edit (`Score.derive`) keeps the checks of a part's notes
+  while its events, tuplets, staves, instrument and the bars are the same objects; only spans and
+  directions are checked again within that part. Bar groups survive changes to directions
+  when the bars and event tuple are unchanged. Ordered key and meter changes use lazy
+  binary-search indexes, reused while their respective maps remain identical.
+- `Part.lane(staff, voice)`: the events of one voice, by onset; `Part.window(staff, voice, start,
+  end)`: those with `start <= onset < end`, by binary search.
+
+## Voices
+
+Every staff has voice 1 in every bar: where it has nothing to play, it holds rests. Voices 2–4
+may be written alone, without anything in voice 1 but its rests; each fills every bar it
+appears in, with rests that may be hidden.
+
+The checks a score must pass are in [Invariants](Invariants.md); the text of bars is in [Bar text](Bar-text.md). How the
+model is stored: [Files](Files.md). How it sounds in MIDI: [Playback](Playback.md).
+
+<!-- pages -->
+
+---
+
+← [Import and export](Import-export.md) · [Documentation](Home.md) · [Invariants](Invariants.md) →

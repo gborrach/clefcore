@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clefcore"
+dynamic = ["version"]
+description = "Write, edit, version and verify music scores: a lightweight core for agents and programs"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE.md", "SECURITY.md"]
+requires-python = ">=3.10"
+dependencies = []  # the core uses the standard library only
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+    "Topic :: Artistic Software",
+]
+
+[project.urls]
+Homepage = "https://github.com/gborrach/clefcore"
+Documentation = "https://github.com/gborrach/clefcore/blob/main/docs/Home.md"
+Issues = "https://github.com/gborrach/clefcore/issues"
+Changelog = "https://github.com/gborrach/clefcore/blob/main/CHANGELOG.md"
+
+[tool.setuptools.dynamic]
+version = {attr = "clefcore.__version__"}
+
+[project.optional-dependencies]
+import = ["music21>=9"]
+render = ["verovio>=4", "resvg-py>=0.5", "pillow>=10"]
+align = ["numpy>=1.24"]
+match = ["partitura>=1.5"]
+test = ["pytest>=8"]
+
+[project.scripts]
+clefcore = "clefcore.interface.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"clefcore.interface" = ["guide.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

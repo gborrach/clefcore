@@ -1,0 +1,286 @@
+"""`clefcore` command. Every command accepts --json and shares ops.py with the MCP server.
+
+Exit codes: 0 ok, 1 invalid score, 2 bad input, 3 build failed, 4 missing component, 5 conflict, 6 file error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+from .. import __version__
+from . import ops
+from .operations import BY_NAME, OPERATIONS, call
+
+
+def _read_input(values: list[str]) -> str:
+    if values and values != ["-"]:
+        return "\n".join(values)
+    if values == ["-"] or not sys.stdin.isatty():
+        return sys.stdin.read()
+    return ""
+
+
+def _author(args) -> str:
+    return args.author or os.environ.get("CLEFCORE_AUTHOR", "user")
+
+
+class _CommandParser(argparse.ArgumentParser):
+    """Allow flags before or between variadic inputs on all supported Python versions."""
+
+    variadic = False
+
+    def parse_known_args(self, args=None, namespace=None):
+        if not self.variadic:
+            return super().parse_known_args(args, namespace)
+        # Intermixed parsing calls parse_known_args twice. Use a plain parser
+        # for those passes, and keep the root parser with subcommands separate.
+        parser = argparse.ArgumentParser(prog=self.prog, description=self.description,
+                                         add_help=False, parents=[self])
+        return parser.parse_known_intermixed_args(args, namespace)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The `clefcore` parser, built from the table of operations (operations.py)."""
+    parser = argparse.ArgumentParser(prog="clefcore", description="Write, edit, version and verify music scores. "
+                                     "Start with `clefcore guide`.")
+    parser.add_argument("--version", action="version", version=f"clefcore {__version__}")
+    sub = parser.add_subparsers(dest="command", parser_class=_CommandParser)
+    for op in OPERATIONS:
+        if not op.cli:
+            continue
+        p = sub.add_parser(op.name, help=op.summary, description=op.summary)
+        p.add_argument("--json", action="store_true", help="print the result as JSON (schema clefcore/1)")
+        if op.project:
+            p.add_argument("file")
+        for param in op.params:
+            _add_param(p, param)
+        if op.extra.get("command_file"):
+            p.add_argument("--file", dest="command_file", default="", help="read commands from a file")
+        if op.author:
+            p.add_argument("--author", default="")
+    sub.add_parser("mcp", help="run the MCP server on standard input and output")
+    return parser
+
+
+TYPES = {"int": int}
+
+
+def _add_param(p: argparse.ArgumentParser, param) -> None:
+    help_text = param.help or None
+    if param.positional:
+        name = param.cli or param.arg
+        if param.kind in ("text", "commands"):
+            p.variadic = True
+            p.add_argument(param.arg, nargs="*", help=help_text, metavar=name)
+        else:
+            p.add_argument(param.arg, nargs="?" if param.optional_positional else None, metavar=name,
+                           type=TYPES.get(param.kind, str), default=param.default, help=help_text)
+        return
+    flags = [param.cli or "--" + param.arg.replace("_", "-")] + ([param.short] if param.short else [])
+    if param.kind == "bool":
+        p.add_argument(*flags, dest=param.arg, action="store_true", help=help_text)
+    else:
+        p.add_argument(*flags, dest=param.arg, type=TYPES.get(param.kind, str), default=param.default, help=help_text)
+
+
+def run(args) -> dict:
+    op = BY_NAME.get(args.command)
+    if op is None:
+        raise ops.ClefcoreError(2, "no command; see clefcore --help")
+    values = {}
+    for param in op.params:
+        value = getattr(args, param.arg)
+        if param.kind == "text":
+            value = _read_input(value)
+        elif param.kind == "commands":
+            value = _read_commands(args, value)
+        values[param.arg] = value
+    return call(op, getattr(args, "file", None), values, _author(args) if op.author else "")
+
+
+def _read_commands(args, words: list[str]) -> list[str]:
+    if getattr(args, "command_file", ""):
+        try:
+            with open(args.command_file, encoding="utf-8") as f:
+                text = f.read()
+        except OSError as exc:
+            raise ops.ClefcoreError(6, str(exc)) from None
+    elif words and words != ["-"]:
+        text = "\n".join(words)
+    else:
+        text = _read_input(words)
+    return text.splitlines()
+
+
+def human(command: str, r: dict) -> str:
+    if command == "show":
+        return r["text"] + (("\n" + r["marks"]) if r.get("marks") else "")
+    if command in ("guide", "describe"):
+        return r["text"]
+    if command == "info":
+        lines = [f"version {r['version']}"] + [f"{k}: {v}" for k, v in r["meta"].items()]
+        lines += [f"part {p['id']}: {p['name']} ({p['instrument']}, {p['staves']} "
+                  f"{'staves' if p['staves'] > 1 else 'staff'}; {', '.join(p['clefs'])})" for p in r["parts"]]
+        b = r["bars"]
+        lines.append(f"bars b{b['first']}-b{b['last']} ({b['count']}{', with a pickup' if b['pickup'] else ''})"
+                     + (f"; not counted: {', '.join(b['not_counted'])}" if b["not_counted"] else ""))
+        lines += ["meters: " + ", ".join(r["meters"]), "keys: " + ", ".join(r["keys"])]
+        if r["tempos"]:
+            lines.append("tempos: " + ", ".join(r["tempos"]))
+        return "\n".join(lines)
+    if command == "import":
+        rep = r["report"]
+        lines = [f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bars']} bars"]
+        if rep["not_represented"]:
+            lines.append("not represented: " + "; ".join(f"{k} (bars {', '.join(map(str, v[:8]))}"
+                                                         f"{'…' if len(v) > 8 else ''})"
+                                                         for k, v in rep["not_represented"].items()))
+        lines += rep["notes"]
+        return "\n".join(lines)
+    if command == "new":
+        return f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bars']} bars\n{r['show']}"
+    if command in ("write", "append", "edit"):
+        if not r["changed"]:
+            return "nothing changed: " + r.get("note", "")
+        where = f"bars {_ranges(r['bars'])}" if r["bars"] else "marks"
+        head = f"would change {where}:\n{r['preview']}" if r.get("dry_run") else f"version {r['version']}: changed {where}"
+        return "\n".join([head] + r["warnings"])
+    if command == "compare":
+        lines = list(r["structure"])
+        for b in r["bars"]:
+            items = [f"{k}: {'; '.join(v)}" for k, v in b.items() if k not in ("bar", "part")]
+            lines.append(f"b{b['bar']} {b['part']}: " + " | ".join(items))
+        lines.append(f"{r['matched']} of {r['reference_notes']} reference notes matched; "
+                     f"{r['score_notes']} notes in the score; note F1 {r['note_f1']}")
+        return ("same as the reference\n" if r["same"] else "") + "\n".join(lines)
+    if command == "align":
+        lines = []
+        for b in r["bars"]:
+            items = []
+            if b["missing"]:
+                items.append("missing " + " ".join(f"{x['name']} ({x['part']})" for x in b["missing"]))
+            if b["extra"]:
+                items.append("extra " + " ".join(f"{x['name']} at {x['time']} s" for x in b["extra"]))
+            if items:
+                lines.append(f"b{b['bar']}: " + "; ".join(items))
+        tempi = [b["tempo"] for b in r["bars"] if "tempo" in b]
+        if tempi:
+            lines.append(f"tempo {min(tempi):g}-{max(tempi):g} quarters a minute")
+        if "agreement" in r:
+            a = r["agreement"]
+            lines.append(f"the match file's pairs found again: {a['found_again']} of {a['pairs_in_file']} ({a['share']})")
+        if r.get("match"):
+            lines.append(f"wrote {r['match']}")
+        lines.append(f"{r['paired']} of {r['written_notes']} written notes paired with {r['played_notes']} played; "
+                     f"{r['missing']} missing, {r['extra']} extra (recall {r['recall']}, precision {r['precision']})")
+        return "\n".join(lines)
+    if command == "fit":
+        rows = [b for b in r["bars"] if "fit" in b]
+        worst = sorted(rows, key=lambda b: b["fit"])[:10]
+        lines = [f"b{b['bar']}: fit {b['fit']} (mean {b['mean_dev']} beats, largest {b['max_dev']})" for b in worst
+                 if b["fit"] < 0.9]
+        lines.append(f"mean fit {r['mean_fit']} over {len(rows)} bars" if rows else "no bar has three paired positions")
+        return "\n".join(lines)
+    if command == "performance":
+        p = r["performance"]
+        return "no performance stored" if not p else f"performance {p['name']}: {p['notes']} notes, {p['seconds']} s"
+    if command == "reference":
+        ref = r["reference"]
+        if not ref:
+            return "no reference stored"
+        return f"reference {ref['name']}: {ref['bars']} bars, parts {', '.join(ref['parts'])} (sha256 {ref['sha256'][:12]})"
+    if command == "apply-structure":
+        what = ", ".join(r["changed"]) or "nothing"
+        return f"would copy {what}" if r.get("dry_run") else f"version {r['version']}: copied {what}"
+    if command == "check":
+        return "valid" + "".join("\n" + w for w in r["warnings"])
+    if command == "repair":
+        if not r["changed"]:
+            return r.get("note", "nothing to repair")
+        head = "would repair" if r.get("dry_run") else f"version {r['version']}: repaired"
+        return head + ":\n" + "\n".join(
+            f"  [{x['code']}] {x['where']}: {x['problem']} -> {x['fix']}" for x in r["repairs"])
+    if command in ("render", "proof"):
+        return "wrote " + ", ".join(r["files"])
+    if command == "export":
+        return "wrote " + (", ".join(r["files"]) if "files" in r else r["file"])
+    if command == "log":
+        return "\n".join(f"{v['n']:>4}  {v['time']}  {v['author']:<12} {v['message']}" for v in r["versions"])
+    if command == "diff":
+        out = []
+        for b in r["bars"]:
+            out += [f"- {b['before']}" if b["before"] else "", f"+ {b['after']}" if b["after"] else ""]
+        out += [f"+ {m}" for m in r["marks_added"]] + [f"- {m}" for m in r["marks_removed"]]
+        return "\n".join(x for x in out if x) or "no differences"
+    if command == "restore":
+        return f"version {r['version']}: restored version {r['restored']}"
+    if command in ("undo", "redo"):
+        return f"version {r['version']}: back to the state of version {r['state_of']}"
+    if command == "find":
+        rows = [f"{h['address']}  {h['event']}  ({', '.join(h['found'])})" for h in r["found"]]
+        return "\n".join(rows + [f"{r['count']} found"])
+    if command == "summary":
+        lines = []
+        for p in r["parts"]:
+            rng = f"{p['lowest']}-{p['highest']}" if p["lowest"] else "no notes"
+            if p["lowest_sounding"] and p["lowest_sounding"] != p["lowest"]:
+                rng += f" (sounding {p['lowest_sounding']}-{p['highest_sounding']})"
+            empty = ", ".join(map(str, p["empty_bars"][:20])) or "none"
+            lines.append(f"{p['part']}: {p['notes']} notes, {p['rests']} rests, range {rng}, "
+                         f"{p['out_of_range']} out of range; empty bars: {empty}; "
+                         f"dynamics: {' '.join(p['dynamics']) or 'none'}")
+        return "\n".join(lines)
+    if command == "tag":
+        return f"tagged version {r['tagged']} as {r['tag']}"
+    if command == "blame":
+        return "\n".join(f"b{b['bar']:<4} v{b['n']:<4} {b.get('author', ''):<12} {b['message']}" for b in r["bars"])
+    if command == "upgrade":
+        n = r["upgraded_chunks"]
+        return f"rewrote {n} history chunk{'s' if n != 1 else ''} in clefcore/2" if n else "already clefcore/2"
+    if command == "compact":
+        return f"merged {r['merged']} versions; {len(r['versions'])} kept"
+    if command == "flatten":
+        return f"wrote {r['file']} from version {r['from_version']}"
+    if command == "instruments":
+        return "\n".join(f"{i['key']:<16} {i['name']}" for i in r["instruments"])
+    return json.dumps(r, indent=2, ensure_ascii=False)
+
+
+def _ranges(numbers: list[int]) -> str:
+    from ..score.validate import _ranges as ranges
+    return ranges(numbers)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help()
+        return 0
+    if args.command == "mcp":
+        from .mcp import serve
+        return serve()
+    try:
+        result = run(args)
+    except ops.ClefcoreError as exc:
+        if args.json:
+            print(json.dumps(exc.to_dict(), ensure_ascii=False))
+        else:
+            print(f"error: {exc.message}", file=sys.stderr)
+            for k in ("command", "suggestion"):
+                if exc.details.get(k):
+                    print(f"  {k}: {exc.details[k]}", file=sys.stderr)
+            for e in exc.details.get("errors", []):
+                print(f"  {e}", file=sys.stderr)
+        return exc.code
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False))
+    else:
+        print(human(args.command, result))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

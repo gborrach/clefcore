@@ -1,0 +1,111 @@
+# MCP
+
+<!-- nav -->
+[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · **MCP**
+<!-- /nav -->
+
+Run `clefcore mcp` as a local stdio server. The server exchanges JSON-RPC
+messages, one JSON object per line. Install clefcore in the environment used
+by the client. Use this entry in the client configuration.
+
+```json
+{
+  "mcpServers": {
+    "clefcore": {
+      "command": "clefcore",
+      "args": ["mcp"],
+      "env": {"CLEFCORE_AUTHOR": "agent:mcp"}
+    }
+  }
+}
+```
+
+Use the absolute path to the executable if it is absent from the client's
+PATH. The default author is `agent:mcp`.
+
+## Workflow
+
+Initialize the connection, list tools, then call `guide` for syntax.
+`new`, `open` or `import` selects the project for the session. Paths refer
+to the server's filesystem. Subsequent project tools use that selection.
+Edits are saved to the project file. Use `write` for bar text and `edit`
+for an atomic list of commands. Inspect `show` and `check` afterward.
+
+## Minimal protocol example
+
+With clefcore installed, run the following in an empty directory. Each line
+is a separate message. The project is created in the server's working directory.
+
+```sh
+clefcore mcp <<'MESSAGES'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"example","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"new","arguments":{"path":"song.clef","bars":2,"parts":"piano"}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"write","arguments":{"text":"b1 | R1: 1 C5 1/4","fill":true}}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"show","arguments":{"bars":"b1"}}}
+MESSAGES
+```
+
+## Results and errors
+
+A tool call returns text content containing a JSON object with `schema` and
+`ok`. Check `isError` on the tool result and `exit_code` in the error
+object. Application codes are 1 for invalid scores, 2 for bad input, 3 for
+internal errors, 4 for missing components, 5 for conflicts and 6 for file
+errors. JSON-RPC errors cover malformed requests and unknown methods or
+tools. Tool schemas from `tools/list` specify required arguments and types.
+
+See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
+
+## Tool arguments
+
+<!-- reference:start -->
+
+| Tool | Required | Optional |
+|---|---|---|
+| `guide` | — | — |
+| `new` | `path` (string) | `meter` (string), `key` (string), `bars` (integer), `parts` (string), `pickup` (string), `tempo` (string), `title` (string), `subtitle` (string), `composer` (string), `arranger` (string), `lyricist` (string) |
+| `open` | `path` (string) | — |
+| `import` | `source` (string), `path` (string) | `strict` (boolean), `quantize` (string) |
+| `info` | — | — |
+| `show` | — | `bars` (string), `part` (string), `ids` (boolean), `marks` (boolean), `version` (integer), `concert` (boolean) |
+| `describe` | — | `bars` (string), `part` (string), `version` (integer), `concert` (boolean) |
+| `write` | `text` (string) | `fill` (boolean), `dry_run` (boolean), `message` (string) |
+| `append` | `lane` (string), `text` (string) | `start` (string), `dry_run` (boolean), `message` (string) |
+| `edit` | `commands` (string[]) | `dry_run` (boolean), `message` (string) |
+| `unfold` | — | `dry_run` (boolean), `message` (string) |
+| `performance` | — | `source` (string), `clear` (boolean) |
+| `align` | — | `performance` (string), `parts` (string), `version` (integer), `match` (string), `unfold` (boolean) |
+| `fit` | — | `performance` (string), `parts` (string), `version` (integer), `unfold` (boolean) |
+| `reference` | — | `source` (string), `clear` (boolean) |
+| `compare` | — | `reference` (string), `version` (integer) |
+| `apply_structure` | — | `reference` (string), `dry_run` (boolean) |
+| `check` | — | — |
+| `repair` | — | `codes` (string), `dry_run` (boolean), `message` (string) |
+| `render` | `output` (string) | `bars` (string), `parts` (string), `version` (integer) |
+| `proof` | `output` (string) | `parts` (string), `version` (integer), `engine` (string) |
+| `export` | `output` (string) | `format` (string), `parts` (string), `each` (boolean), `unfold` (boolean), `as_written` (boolean), `bars` (string), `ties` (boolean) |
+| `log` | — | `limit` (integer) |
+| `diff` | `a` (integer) | `b` (integer) |
+| `restore` | `version` (string) | — |
+| `undo` | — | — |
+| `redo` | — | — |
+| `merge` | `base` (string), `a` (string), `b` (string) | `output` (string), `dry_run` (boolean), `strict` (boolean), `message` (string) |
+| `invert` | `version` (integer) | `output` (string), `dry_run` (boolean), `message` (string) |
+| `join` | `a` (string), `b` (string) | `output` (string), `dry_run` (boolean), `message` (string) |
+| `overlay` | `a` (string), `b` (string) | `output` (string), `align` (string), `dry_run` (boolean), `message` (string) |
+| `find` | — | `pattern` (string), `pitch` (string), `mark` (string), `lyrics` (string), `out_of_range` (boolean), `text` (string), `bpm` (string), `tempo` (string), `range` (string) |
+| `summary` | — | `part` (string) |
+| `tag` | `name` (string) | `version` (integer) |
+| `blame` | — | `bars` (string) |
+| `compact` | — | `keep_last` (integer) |
+| `instruments` | — | — |
+
+<!-- reference:end -->
+
+<!-- pages -->
+
+---
+
+← [Python API](Python-API.md) · [Documentation](Home.md) · [Import and export](Import-export.md) →

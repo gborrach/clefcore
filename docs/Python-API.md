@@ -1,0 +1,98 @@
+# Python API
+
+<!-- nav -->
+[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · **Python API** · [MCP](MCP.md)
+<!-- /nav -->
+
+Install with `python -m pip install .` from the repository root. Import
+`Project` from `clefcore` to work with a project file. Each operation reads
+the project as needed. The constructors return a Project. Instance methods return JSON-ready dictionaries.
+
+## Quick start
+
+Run this script in an empty directory with clefcore installed.
+
+```python
+from clefcore import Project
+from clefcore.interface.ops import ClefcoreError
+
+try:
+    song = Project.new("song.clef", bars=2, parts="piano", author="user")
+    result = song.write("b1 | R1: 1 C5 1/4; 2 D5 1/4", fill=True)
+    song.edit(["dyn R1/b1.1 p"], message="Add dynamic")
+    print(song.show("b1", marks=True)["text"])
+    song.check()
+    song.export("song.musicxml")
+except ClefcoreError as exc:
+    print(exc.to_dict())
+    raise SystemExit(exc.code)
+```
+
+## Workflow
+
+Use `Project.open(path)` for an existing project or
+`Project.import_file(source, path)` to import notation or MIDI.
+`Project.new` accepts meter, key, bars, parts, pickup, tempo and metadata
+options. An author can be supplied when opening or creating a project.
+
+`write` accepts `fill`, `dry_run` and `message`. `edit` accepts a list of
+commands with `dry_run` and `message`. `append` takes a lane and text, with
+an optional starting address. See [Bar text](Bar-text.md) and
+[Commands](Commands.md) for syntax.
+
+Read `info()`, `show()`, `describe()`, `log()` and `diff()` for score and
+history information. `restore()` creates a version from an earlier state.
+Export format is inferred from the output extension unless `fmt` is given.
+Rendering and performance analysis may require optional dependencies.
+
+## Errors
+
+Operations raise `ClefcoreError` on reported failures. Its `code` is the
+corresponding CLI exit code, `message` describes the failure, and
+`to_dict()` returns the JSON error response. Codes are 1 for invalid scores,
+2 for bad input, 3 for internal failure, 4 for missing components, 5 for
+conflicts and 6 for file errors.
+
+See [CLI](CLI.md) and [Files](Files.md).
+
+## Project methods
+
+<!-- reference:start -->
+
+| Method | Purpose |
+|---|---|
+| `new(path, author='user', **options)` | create a project file (.clef) with empty bars |
+| `open(path, author='user')` | open an existing project |
+| `import_file(source, path, author='user', strict=False)` | create a project by importing a score |
+| `info()` | inspect parts, bars, meters, keys and tempos |
+| `show(bars='', **options)` | read bars as text |
+| `find(pattern='', **options)` | find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
+| `describe(bars='', **options)` | the score in full sentences, one paragraph a bar, for screen readers |
+| `write(text, fill=False, dry_run=False, message='')` | replace voices in bars with cleftext lines (one bar per line) |
+| `append(lane, text, start='', dry_run=False, message='')` | continue a voice; notes are split and tied across bar lines, bars are added |
+| `edit(commands, dry_run=False, message='')` | apply edit commands as one atomic batch |
+| `unfold(dry_run=False, message='')` | write the repeats, voltas and jumps out in the order they are played |
+| `check()` | validate the score |
+| `repair(codes='', dry_run=False, message='')` | preview or apply targeted repairs for score diagnostics |
+| `align(performance='', parts='', version=None, match='')` | align a performance (MIDI; default: the stored one) with the score: notes paired, missing and extra, bar by bar, with tempo (the [align] extra) |
+| `fit(performance='', parts='', version=None)` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
+| `performance(source='', clear=False)` | store or inspect a performance, or remove it with clear=True |
+| `reference(source='', clear=False)` | store or inspect a reference score, or remove it with clear=True |
+| `compare(reference='', version=None)` | differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
+| `apply_structure(reference='', dry_run=False)` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
+| `export(out, fmt='')` | write the score to a file, inferring the format unless fmt is set |
+| `render(out, bars='', parts='', version=None)` | draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids |
+| `proof(out, parts='', version=None, engine='verovio')` | the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra) |
+| `log(limit=20)` | list versions, newest first |
+| `diff(a, b=None)` | bars and marks that differ between versions a and b (default: current) |
+| `restore(version)` | make an earlier version current (as a new version) |
+| `tag(name, version=None)` | name a version (default: the current one) |
+| `blame(bars='')` | the last version that changed each bar |
+
+<!-- reference:end -->
+
+<!-- pages -->
+
+---
+
+← [CLI](CLI.md) · [Documentation](Home.md) · [MCP](MCP.md) →

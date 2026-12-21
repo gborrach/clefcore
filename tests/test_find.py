@@ -1,0 +1,59 @@
+"""Queries on score-wide and staff-specific notation."""
+import pytest
+
+from clefcore import Project
+from clefcore.interface import cli, ops
+from clefcore.interface.mcp import TOOLS
+
+
+@pytest.fixture
+def piece(tmp_path):
+    p = Project.new(tmp_path / "piece.clef", parts="piano,violin", bars=3)
+    p.edit(['tempo b1 120 1/4 "Allegro con brio"', 'tempo b2.2 72.5 1/4. "Più mosso"',
+            'tempo b3 72', 'text piano.L/b1.2 "Allegro"', 'dyn violin/b2.1 --text "sotto voce"',
+            'rehearsal b2 "Trio"', 'text piano.R/b3.4 "fine"'])
+    return p
+
+
+def test_find_tempo_and_text(piece):
+    assert [r["kind"] for r in piece.find(text="ALLEGRO")["found"]] == ["text", "tempo"]
+    assert piece.find(text="SOTTO")["found"][0]["kind"] == "other-dynamics"
+    assert piece.find(text="Trio")["found"][0]["address"] == "b2.1"
+    assert piece.find(tempo="Allegro con brio")["count"] == 1
+    assert piece.find(tempo="sotto")["count"] == 0
+    hit, = piece.find(bpm="145/2", tempo="PIÙ", text="mosso")["found"]
+    assert hit["found"] == ["text", "bpm", "tempo"]
+    assert hit["address"] == "b2.2" and "1/4." in hit["event"]
+    assert piece.find(bpm=72)["found"][0]["address"] == "b3.1"
+    assert piece.find(bpm=108)["count"] == 0
+    assert piece.find(tempo="allegro", bpm=72)["count"] == 2
+
+
+def test_find_limits(piece):
+    assert piece.find(text="allegro", where="piano.R/b1")["count"] == 1
+    assert piece.find(text="allegro", where="piano.L/b1")["count"] == 2
+    assert piece.find(tempo="allegro", where="b2-b3")["count"] == 0
+    assert piece.find(bpm=120, where="missing/b1")["count"] == 0
+    assert piece.find(text="sotto", where="piano/b2")["count"] == 0
+    assert piece.find(text="sotto", where="violin/b2")["count"] == 1
+    for value in (0, -1, "1/0", "nan", "fast"):
+        with pytest.raises(ops.ClefcoreError, match="positive BPM"):
+            piece.find(bpm=value)
+    with pytest.raises(ops.ClefcoreError):
+        piece.find(text="   ")
+
+
+def test_cli_and_mcp(piece, capsys):
+    assert cli.main(["find", piece.path, "--tempo", "con brio", "--bpm", "120", "--text", "sotto"]) == 0
+    out = capsys.readouterr().out
+    assert "Allegro con brio" in out and "sotto voce" in out and "2 found" in out
+    tool = next(t for t in TOOLS if t["name"] == "find")
+    assert {"text", "bpm", "tempo"} <= tool["inputSchema"]["properties"].keys()
+
+
+def test_find_musicxml_roundtrip(piece, tmp_path):
+    xml = tmp_path / "piece.musicxml"
+    piece.export(str(xml))
+    imported = Project.import_file(xml, tmp_path / "again.clef")
+    for args in (dict(tempo="con brio"), dict(bpm=72.5), dict(text="sotto voce"), dict(text="trio")):
+        assert imported.find(**args)["found"] == piece.find(**args)["found"]

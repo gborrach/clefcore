@@ -1,0 +1,52 @@
+# Reproducing performance measurements
+
+Run `python benchmarks/run.py --check` for the established limits in
+`targets.json`. Separately run `python benchmarks/run.py --analysis --runs 7
+--json analysis.json` on an idle machine with the same interpreter, inputs,
+filesystem and power settings. Compare median and median absolute deviation
+(MAD) in milliseconds. Repeat a slowdown over 5% before drawing conclusions.
+For complex optimizations aim for at least 10% lower median time or 20% lower
+peak allocations on the target workload.
+
+Each phase restores its input outside the timed interval. Compare a warmed
+file with the first read after rewriting identical bytes. Neither test evicts
+the OS page cache. Save serializes a loaded project. Allocation tracing and
+fresh-process peak RSS run separately. RSS includes interpreter and setup
+and may be unavailable on some systems.
+
+Piano sizes of at least two bars also set the length of a synthetic violin
+chain. Remove ties starting in the middle, look up each attack in reverse
+order with a prepared index, and export alternating 4/4 and 2/2 bars in C
+and G. Each sample starts from the same immutable score. These measurements
+are separate from the historical piano timings.
+
+For a partwise XML or MXL file, run this in an isolated interpreter at the
+repository root with the package installed. Phase peaks in decimal MB
+include objects still live from earlier phases. Never add them together.
+
+```sh
+python -c 'from benchmarks.analysis import import_allocations; print(import_allocations("score.mxl"))'
+```
+
+Run `python -m benchmarks.cache_retention first.clef second.clef` in a
+fresh interpreter with Clefcore installed. Include distinct projects with
+nested tuplets. Both passes open and serialize the same files in order.
+Compare canonical digests for correctness, per-pass hits and misses for
+reuse, and traced live bytes after collection for process-wide retention.
+Retained allocations include other application state and reporting data.
+
+Run `python -m benchmarks.notation_storage` for the optional-field and mark
+mask experiment. Compare 14,400 single-head events with defaults and with
+courtesy, fingering, velocity and two marks. Bytes per note cover the live
+event and head representation, excluding shared input values. Timings
+measure an immutable tenuto edit and conversion to project dictionaries.
+The prototype includes unpacking for the existing serializer. This isolates
+the compatibility cost. It does not change the public model or file format.
+
+
+Compare scaling with `python benchmarks/run.py --analysis --sizes 100,200,400,800 --orchestra 0`.
+The merge, diff, join and overlay phases use loaded piano scores with prepared bar
+indexes. Two descendants carry independent dynamics in the first and last bars.
+Merge combines both edits, diff compares the base to the first descendant,
+join doubles the length and overlay doubles the parts. File I/O and input
+preparation are outside the timed interval. Peak process RSS includes setup.

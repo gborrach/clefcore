@@ -1,0 +1,125 @@
+# clefcore guide for agents
+
+clefcore keeps a score in a project file (`.clef`) with a history. You write music as text,
+every change is validated, and you export MusicXML for MuseScore or any notation program.
+
+## Workflow
+
+1. `clefcore new song.clef --parts piano --meter 3/4 --key G --bars 8 --title "Waltz" --tempo "120 1/4"`
+2. Write bars with `clefcore write` (replace a voice in a bar) or `clefcore append` (continue a voice).
+3. Add dynamics, slurs and other marks with `clefcore edit`.
+4. `clefcore show song.clef` (add `--marks` for marks) to read back what you wrote; `clefcore check` to validate.
+   When check finds a problem it can fix, `clefcore repair song.clef --dry-run` previews the named repairs and
+   `clefcore repair song.clef open-tie,empty-voice,overlap,overlapping-mark` applies the ones you choose.
+   When you have a reference (a MusicXML file, a MIDI file or another project), `clefcore compare song.clef
+   reference.mid` lists, bar by bar, the missing, extra and wrong-length notes, at sounding pitch,
+   in the bars whose written notes differ.
+   `clefcore apply-structure song.clef reference.musicxml` copies keys, meters, tempo and rehearsal marks,
+   repeats, voltas, jumps and part groups from a reference with the same bars. `clefcore reference song.clef
+   reference.mid` stores the reference in the project; then both commands work without the file. `clefcore show --concert`
+   shows transposing parts at sounding pitch (for reading only).
+5. `clefcore export song.clef song.musicxml` (or `song.mid` for MIDI, `song.krn` for Humdrum **kern).
+   `--parts violin,cello` exports those parts only; `--each` writes one file a part (`song-violin.musicxml`, ...).
+
+To write the repeats, voltas and jumps out in the score itself, in the order they are played,
+`clefcore unfold song.clef` records the result as a new version (bars numbered from 1 as played).
+
+To start from an existing score, `clefcore import score.musicxml song.clef` (MusicXML, MXL, or MIDI:
+notated MIDI is read as it is, a performance is quantised, `--quantize 1/16` forces it and
+`--quantize off` turns it off; ABC, `**kern` and MEI when music21 is installed). The result
+lists what the score cannot hold (chord inversions, …); `--strict` refuses
+such files instead.
+
+With a recording of the music as MIDI, `clefcore align song.clef take.mid` lists, bar by bar, the
+notes not played and the notes played but not written, with the tempo (the `[align]` extra).
+`clefcore performance song.clef take.mid` stores the recording; `clefcore fit song.clef` then shows the
+bars whose written rhythm does not match how they were played.
+
+`clefcore export song.clef song.cleft` writes the score as text, one line per bar and lane, with every
+id; `clefcore import song.cleft new.clef` reads it back identically.
+
+To look at what you wrote, `clefcore render song.clef bars.png --bars b1-b8` draws the bars (PNG, or
+SVG with `.svg`, where each note head carries its id `n000123` as in `show --ids`); `clefcore proof
+song.clef proof.pdf` draws the whole score as A4 pages (`.png` for one image a page). Both need the `[render]` extra.
+`--engine musescore` makes the proof with an installed MuseScore 4 instead (no extra needed).
+With Audiveris installed, `clefcore import scan.pdf song.clef` starts from a PDF or image of printed
+music; check the result against the scan with `clefcore compare song.clef scan.pdf`.
+
+Every command accepts `--json`. A batch of edits applies completely or not at all; the error
+names the command, the reason and a suggestion. `clefcore log`, `clefcore diff A [B]`, `clefcore blame` and
+`clefcore restore N` give the history; `clefcore tag NAME` names a version (restore it by name). Undo a bad
+step with `clefcore restore`. `clefcore flatten song.clef clean.clef` writes a copy without the history;
+`clefcore compact song.clef --keep-last 20` merges old versions (tagged ones stay).
+
+## Bar text (cleftext)
+
+`clefcore show` prints one line per bar; `clefcore write` reads the same lines. `clefcore describe`
+reads the score in full sentences, one paragraph a bar, for screen readers.
+
+    b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/4; 4 r 1/4 | L1: 1 G2 1/2.; 4 r 1/4
+
+- A block is `VOICE: items`. VOICE is staff and voice: `R1`/`L1` for the right/left hand of a
+  keyboard part (`R2` = second voice of the upper staff), `11` for staff 1 voice 1 of other
+  instruments. With several parts, prefix the part id: `violin.11`, `piano.L1`.
+- An item is `BEAT NOTES LENGTH [MARKS]`.
+  - BEAT: beats as printed (in 6/8 the beat is the eighth), plus an offset in whole notes:
+    `1`, `2+1/8`, `3+1/16`. In a pickup bar, beats start where the printed bar would.
+  - NOTES: a pitch `C4` (middle C), `F#5`, `Bb3`, `Cn4` (explicit natural), `E##4`; a chord
+    `C4+E4+G4`; `r` a rest; `R` a whole-bar rest. A `~` after a pitch ties it to the same pitch
+    in the next chord of the voice: `C5~`; `C5~R2` (or `~12`) ties it into the chord that starts
+    there in another voice or staff. `F#5?` shows an accidental the key or the bar already
+    gives (a courtesy accidental, in parentheses); `F#5??` an editorial one (in brackets).
+    `E5=100` plays that note at velocity 100 (1 to 127), whatever the dynamics; `velocity
+    b3.1:E5 100` sets it on a written note.
+    Grace notes: `g` (acciaccatura) or `G`
+    (appoggiatura) before the pitch, with length `0` or their written value: `gD5 1/16`; they come
+    before the note at the same beat. `a` marks a grace note written after the principal note
+    at that beat, as in `1 C5 1/2; 1 aD5 1/16`. MIDI export skips grace and cue notes.
+  - LENGTH in whole notes: `1` whole, `1/2` half, `1/4` quarter, `1/8`, `1/16`, `1/32`; dots
+    `1/4.` and `1/4..`. Triplets: `1/12` is a triplet eighth, `1/6` a triplet quarter,
+    `1/24` a triplet sixteenth; quintuplet sixteenths are `1/20`. A tuplet group must be complete. Other
+    groupings and tuplets inside tuplets need the `tuplet` edit command.
+  - MARKS: `stacc`, `staccatiss`, `ten`, `acc`, `marc`, `ferm`.
+- Pitches are written pitch (what the player reads); spelling is kept as you write it. Key
+  signatures do not change what you write: write `F#4` in G major.
+- Each voice you write must fill the bar. `--fill` (or `write --fill` in a batch) fills gaps with rests.
+- Writing a bar after the last one adds the bars in between, with rests.
+
+## Writing faster
+
+- `clefcore write` takes many lines at once (one bar per line), from arguments or standard input:
+
+      clefcore write song.clef - <<'EOF'
+      b1 | R1: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4 | L1: 1 G2 1/2.
+      b2 | R1: 1 C5 1/2.  | L1: 1 C3 1/2.
+      EOF
+
+- `clefcore append song.clef R1 'E5 1/4; D5 1/8; C5 1/8; B4 1/2'` continues the voice from its last
+  note; notes that cross a bar line are split and tied, and bars are added at the end when
+  needed. `--from b5.3` starts at a position over rests.
+- One `clefcore edit` call can carry many commands, one per line (standard input or `--file`).
+
+## Edit commands (`clefcore edit FILE 'command' ...`)
+
+Addresses: `b12` (bar), `b12.3` (beat 3), `b12.3+1/16` (an offset in whole notes),
+`b12.3:E4` (a note), `b12.end` (the end of a bar). Prefixes choose part, staff and voice:
+`R/b3.1` (upper staff), `L2/b3.1` (lower staff, voice 2), `violin/b4.1`, `piano.L/b4.1`.
+Ranges: `b5-b8`, `violin/b1-b4`.
+
+<!-- edit-commands -->
+
+**Lyrics.** `lyrics ADDRESS "TEXT" [--verse N]` puts one syllable on each note of the voice from the
+address on, skipping rests, grace notes and the second note of a tie. A trailing `-` joins a
+syllable to the next (`wa- ter`); `_` extends the previous syllable over one more note (a
+melisma); `*` skips a note without a syllable; `‿` joins two syllables on one note (an elision).
+`clefcore show --marks` lists lyrics, groups, repeats, voltas and jumps as the commands that make them.
+
+Outside `clefcore edit`: `clefcore find FILE "C5 1/4; D5 1/4"` lists where a pattern occurs (a pitch without
+octave matches every octave; also `--pitch F#`, `--mark stacc`, `--lyrics sun`, `--out-of-range`,
+`--in violin/b1-b8`); `clefcore summary FILE` gives each part's range, note count, empty bars and
+dynamics; `clefcore undo FILE` steps back (again to go further) and `clefcore redo FILE` forward again.
+
+`clefcore instruments` lists instrument names. Transposing instruments (clarinet-bb, horn, alto-sax,
+trumpet-bb, ...) are written at written pitch; the export adds the transposition. To switch instrument
+within a part, `change instrument violin/b3 clarinet-bb`: the written notes stay and the instrument in
+effect (its transposition, sounding pitch and MIDI sound) changes from that bar.

@@ -1,0 +1,176 @@
+"""Read-only queries: `find` and `summary` (docs/Commands.md)."""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from fractions import Fraction
+
+from ..score.instruments import TABLE as INSTRUMENTS
+from ..score.model import Event, Score
+from ..score.pitch import MusicError, Pitch, parse_pitch
+from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, parse_range, parse_whole
+
+Q = Fraction
+_CLASS = re.compile(r"^[A-G](##|#|bb|b|n)?$")
+
+
+def _pitch_test(text: str):
+    """A test for one pitch: with an octave it is exact, without it any octave matches."""
+    if _CLASS.match(text):
+        probe = parse_pitch(text + "4")
+        return lambda p: (p.step, p.alter) == (probe.step, probe.alter)
+    probe = parse_pitch(text)
+    return lambda p: p == probe
+
+
+def _item_test(token: str, tpq: int):
+    parts = token.split()
+    if not parts or len(parts) > 2:
+        raise MusicError(f"bad pattern item {token!r}: use e.g. C5 1/4, C5, F#, r 1/8 or C4+E4")
+    what, length = parts[0], parse_whole(parts[1]) if len(parts) == 2 else None
+    if what == "r":
+        pitch_ok = lambda e: e.is_rest  # noqa: E731
+    else:
+        tests = [_pitch_test(x) for x in what.split("+")]
+        pitch_ok = lambda e: bool(e.heads) and len(tests) == len(e.heads) and all(  # noqa: E731
+            any(t(h.pitch) for h in e.heads) for t in tests) if len(tests) > 1 else \
+            bool(e.heads) and any(tests[0](h.pitch) for h in e.heads)
+    length = None if length is None else length * tpq          # ticks (a Fraction never matches)
+    return lambda e: pitch_ok(e) and (length is None or e.duration == length)
+
+
+def _notation(score: Score, pid: str | None, staff: int | None, start: int, end: int,
+              text: str, rate: Q | None, tempo: str) -> list[dict]:
+    """Visit staff directions and global markings without building note lanes."""
+    hits = []
+
+    def inside(at):
+        return start <= at < end or at == end == score.end
+
+    def add(at, kind, value, why, part="", st=1):
+        address = address_text(score, part or score.parts[0].id, st, at)
+        hits.append({"address": address if part else _bare(address), "bar": score.bars[score.bar_of(at)].number,
+                     "part": part, "event": value, "kind": kind, "found": why})
+
+    if text:
+        for part in score.parts:
+            if pid and part.id != pid:
+                continue
+            for d in part.directions:
+                if d.kind in ("text", "expression", "other-dynamics") and inside(d.at) and (
+                        not staff or staff == d.staff) and text in d.value.casefold():
+                    add(d.at, d.kind, d.value, ["text"], part.id, d.staff)
+    # Global marks apply to every selected part, once per score.
+    if not pid or any(p.id == pid for p in score.parts):
+        if text:
+            for index, label in score.rehearsal:
+                at = score.bars[index].start
+                if start <= at < end and text in label.casefold():
+                    add(at, "rehearsal", label, ["text"])
+        for t in score.tempos:
+            if not inside(t.at):
+                continue
+            label = t.text.casefold()
+            why = []
+            if text and text in label:
+                why.append("text")
+            if rate == t.bpm:
+                why.append("bpm")
+            if tempo and tempo in label:
+                why.append("tempo")
+            if why:
+                add(t.at, "tempo", f"{t.bpm} per {format_whole(t.unit)} {t.text}".rstrip(), why)
+    return hits
+
+
+def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyrics: str = "",
+         out_of_range: bool = False, where: str = "", text: str = "", bpm: str | int | float = "",
+         tempo: str = "") -> list[dict]:
+    notes = any((pattern, pitch, mark, lyrics, out_of_range))
+    text, tempo = text.strip().casefold(), tempo.strip().casefold()
+    rate = None
+    if bpm != "":
+        try:
+            rate = Q(str(bpm))
+            if rate <= 0:
+                raise ValueError
+        except (ValueError, ZeroDivisionError):
+            raise MusicError("give a positive BPM, e.g. 96 or 72.5") from None
+    if not (notes or text or tempo or rate):
+        raise MusicError("give a pattern, --pitch, --mark, --lyrics, --out-of-range, --text, --bpm or --tempo")
+    pid = staff = voice = None
+    start, end = score.bars[0].start, score.end
+    if where:
+        pid, staff, voice, a, b = parse_range(where)
+        start, end = score.bars[score.bar_index(a)].start, score.bars[score.bar_index(b)].end
+    tests = []
+    if pattern:
+        tests = [_item_test(t.strip(), score.tpq) for t in pattern.split(";") if t.strip()]
+    pitch_test = _pitch_test(pitch) if pitch else None
+    want_mark = MARK_ALIASES.get(mark, mark) if mark else ""
+    hits = _notation(score, pid, staff, start, end, text, rate, tempo) if text or tempo or rate else []
+    if not notes:
+        return hits
+    for part in score.parts:
+        if pid and part.id != pid:
+            continue
+        inst = INSTRUMENTS[part.instrument]
+        semis = inst.transposition[1]
+        lanes: dict[tuple[int, int], list[Event]] = {}
+        for e in part.events:
+            if not e.grace and start <= e.onset < end and (not staff or e.staff == staff) and \
+                    (not voice or e.voice == voice):
+                lanes.setdefault((e.staff, e.voice), []).append(e)
+        for (s, v), evs in sorted(lanes.items()):
+            evs.sort(key=lambda e: e.onset)
+            for k, e in enumerate(evs):
+                why = []
+                if tests and k + len(tests) <= len(evs) and all(t(x) for t, x in zip(tests, evs[k:k + len(tests)])) \
+                        and all(evs[n].end == evs[n + 1].onset for n in range(k, k + len(tests) - 1)):
+                    why.append("pattern")
+                if pitch_test and any(pitch_test(h.pitch) for h in e.heads):
+                    why.append("pitch")
+                if want_mark and want_mark in e.marks:
+                    why.append("mark")
+                if lyrics and any(lyrics.lower() in x.text.lower() for x in e.lyrics):
+                    why.append("lyrics")
+                if out_of_range and any(not inst.low <= h.pitch.midi + semis <= inst.high for h in e.heads):
+                    why.append("out of range")
+                if why:
+                    bar = score.bars[score.bar_of(e.onset)].number
+                    names = "+".join(h.pitch.name for h in e.heads) or "r"
+                    hits.append({"address": address_text(score, part.id, s, e.onset, v), "bar": bar,
+                                 "part": part.id, "event": f"{names} {format_whole(score.quarters(e.duration))}", "found": why})
+    return hits
+
+
+def summary(score: Score, pid: str = "") -> list[dict]:
+    out = []
+    for part in score.parts:
+        if pid and part.id != pid:
+            continue
+        inst = INSTRUMENTS[part.instrument]
+        semis = inst.transposition[1]
+        heads = [(e, h) for e in part.events for h in e.heads if not e.grace]
+        per_bar = Counter(score.bars[score.bar_of(e.onset)].number for e in part.events if e.heads and not e.grace)
+        low = min(heads, key=lambda x: x[1].pitch.midi, default=None)
+        high = max(heads, key=lambda x: x[1].pitch.midi, default=None)
+
+        def sound(p: Pitch) -> str:
+            return p.transpose(*inst.transposition).name if semis else p.name
+        out.append({
+            "part": part.id, "instrument": part.instrument,
+            "notes": sum(1 for e in part.events if e.heads and not e.grace),
+            "grace_notes": sum(1 for e in part.events if e.grace),
+            "rests": sum(1 for e in part.events if e.is_rest),
+            "lowest": low[1].pitch.name if low else None, "highest": high[1].pitch.name if high else None,
+            "lowest_sounding": sound(low[1].pitch) if low else None,
+            "highest_sounding": sound(high[1].pitch) if high else None,
+            "out_of_range": sum(1 for _, h in heads if not inst.low <= h.pitch.midi + semis <= inst.high),
+            "empty_bars": [b.number for b in score.bars if b.number not in per_bar],
+            "notes_per_bar": {str(b.number): per_bar.get(b.number, 0) for b in score.bars},
+            "dynamics": sorted({d.value for d in part.directions if d.kind == "dynamic"}),
+        })
+    if pid and not out:
+        raise MusicError(f"no part {pid}")
+    return out

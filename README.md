@@ -1,0 +1,240 @@
+<h1 align="center"><img src="docs/assets/clefcore-logo.png" alt="clefcore" width="480"></h1>
+
+<p align="center"><strong>Write, edit and verify music scores from code.</strong><br>
+A lightweight music notation engine with version history for agents and programs.</p>
+
+<p align="center"><kbd>Python 3.10+</kbd> <kbd>MIT</kbd> <kbd>Zero core dependencies</kbd> <kbd>MusicXML 4.0</kbd> <kbd>MCP</kbd></p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#highlights">Highlights</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#python-api">Python API</a> ·
+  <a href="#mcp-server">MCP</a> ·
+  <a href="#documentation">Docs</a>
+</p>
+
+Write a bar of violin music, copy it and transpose the second bar up a perfect fourth.
+
+```python
+from clefcore import Project
+
+score = Project.new("song.clef", parts="violin", bars=2)
+score.write("b1 | 11: 1 G4 1/4; 2 A4 1/4; 3 B4 1/2")
+score.edit(["copy b1 to b2", "transpose b2 up P4"])
+```
+
+<p align="center"><img src="docs/assets/violin-example.png" alt="Two violin bars in 4/4. G4, A4, B4 followed by C5, D5, E5. Each bar has two quarter notes and a half note." width="540"></p>
+
+## Highlights
+
+- **Zero core dependencies.** Write, edit and export scores using the Python standard library.
+- **Atomic edits.** Clefcore validates each batch. If a command fails, the score stays unchanged.
+- **Version history.** Inspect changes by bar, tag versions and undo edits in one `.clef` file.
+
+<!-- clefcore:highlights:start -->
+**Piano · 800 bars · 14,400 events**
+
+| Operation | Median time | Peak Python memory |
+|:---|---:|---:|
+| Open an existing project | 48.9 ms | 18.4 MB |
+| Validate the score | 13.7 ms | 4.7 MB |
+| Edit and validate in memory | 19.9 ms | 4.7 MB |
+| Open, edit and save a new version | 125.4 ms | 21.3 MB |
+| Export MusicXML | 70.8 ms | 9.4 MB |
+| Import MusicXML | 340.7 ms | 25.7 MB |
+| Export MIDI | 50.4 ms | 10.8 MB |
+
+Times are medians of 7 runs. Each memory peak measures Python allocations
+during that operation in a separate run with `tracemalloc`.
+<!-- clefcore:highlights:end -->
+
+Measured on an Apple M5 with 16 GB of RAM, macOS 27.3 and Python 3.15.3.
+
+Reproduce these measurements with [`python benchmarks/highlights.py`](benchmarks/highlights.py).
+
+## Install
+
+Use Python 3.10 or later. The first alpha candidate is `0.1.0a1`. Project files,
+commands and APIs may evolve during the alpha series. Keep a copy of original
+scores and check import diagnostics before editing.
+
+Install from a local checkout with `python -m pip install .`. Once the alpha
+is available on PyPI, install the prerelease with
+
+```bash
+python -m pip install --pre clefcore
+```
+
+To reproduce the violin image, install the [render extra](#optional-extras) and run
+`score.render("violin-example.png")` after the opening example.
+
+```bash
+python -m pip install --pre "clefcore[render]"
+```
+
+## Quick start
+
+### Create a four-bar waltz
+
+```bash
+clefcore new waltz.clef --parts piano --meter 3/4 --key D --bars 4 --title "Waltz" --tempo "120"
+```
+
+### Write the first bar and continue the melody
+
+`R1` and `L1` are the first voices of the right and left hands. Each item gives a beat,
+a pitch or chord and a duration in whole notes. For example, `1 F#5 1/4` places a quarter
+note on beat one.
+
+```bash
+clefcore write waltz.clef 'b1 | R1: 1 F#5 1/4; 2 A5 1/4; 3 D6 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2'
+clefcore append waltz.clef R1 'E5 1/2.; D5 1/4; C#5 1/8; B4 1/8; A4 1/2'
+```
+
+### Add marks and inspect the score
+
+```bash
+clefcore edit waltz.clef 'dyn b1.1 p' 'slur R1/b1.1 b2.1' 'barline b4 final'
+clefcore show waltz.clef --marks
+```
+
+```
+b1 | R1: 1 F#5 1/4; 2 A5 1/4; 3 D6 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2
+b2 | R1: 1 E5 1/2. | L1: 1 R 1/2.
+b3 | R1: 1 D5 1/4; 2 C#5 1/8; 2+1/8 B4 1/8; 3 A4~ 1/4 | L1: 1 R 1/2.
+b4 | R1: 1 A4 1/4; 2 r 1/4; 3 r 1/4 | L1: 1 R 1/2.
+dyn R/b1.1 p
+slur R1/b1.1 b2.1
+```
+
+`append` splits the final A4 across bars 3 and 4. The `~` shows the tie.
+
+### Review a change and export
+
+```bash
+clefcore edit waltz.clef 'transpose b1-b4 up M2'
+clefcore log waltz.clef
+clefcore diff waltz.clef 3 4
+clefcore undo waltz.clef
+clefcore export waltz.clef waltz.musicxml
+```
+
+The transposition creates version 4. Undo restores the music from version 3 as a new
+version. Open the exported MusicXML in a notation program to finish the engraving.
+
+## Features
+
+| Area | Capabilities |
+|---|---|
+| Notation | Multiple parts, up to four voices per staff, chords, tuplets, grace notes, ties and slurs |
+| Expression | Dynamics, hairpins, ornaments, articulations, pedal, fingering and lyrics |
+| Structure | Pickups, meter and key changes, repeats, voltas, jumps, system and page breaks |
+| Editing | Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
+| History | Diff, blame, tags, restore, undo and redo |
+| Verification | Validate edits and compare notes and durations against a reference, bar by bar |
+| Formats | MusicXML, MXL import, MIDI, Humdrum `**kern` export and lossless `.cleft` text |
+
+## Command line
+
+Use `--json` on project commands for structured output and `clefcore guide` for the full command syntax.
+To check the waltz export, compare it with the original project. You can also import the file into a fresh project.
+
+```bash
+clefcore compare waltz.clef waltz.musicxml --json
+clefcore import waltz.musicxml check.clef
+```
+
+## Python API
+
+Open the project from the [quick start](#quick-start), inspect the first bar and export MIDI.
+Instance methods return JSON-ready dictionaries.
+
+```python
+from clefcore import Project
+
+waltz = Project.open("waltz.clef")
+print(waltz.show("b1")["text"])
+waltz.export("waltz.mid")
+```
+
+## MCP server
+
+`clefcore mcp` runs locally over standard input and output. Add this entry to your MCP client.
+
+```json
+{
+  "mcpServers": {
+    "clefcore": { "command": "clefcore", "args": ["mcp"] }
+  }
+}
+```
+
+Start with `guide`, then use `new` or `open` to select a project. Tools return JSON using
+the `clefcore/1` schema. Edit errors identify the failing command and suggest a correction.
+
+## Optional extras
+
+Replace `[render]` in the [installation command](#install) with the extra you need.
+
+| Extra | Adds |
+|---|---|
+| `[import]` | Import ABC, `**kern`, MEI and other formats through music21 |
+| `[render]` | Render bars as SVG or PNG, create PDF proofs and export MEI with Verovio, resvg and Pillow |
+| `[align]` | Align a MIDI performance to a score and inspect timing and note differences with NumPy |
+| `[match]` | Read and write performance alignment files with partitura |
+
+Two integrations use locally installed applications. MuseScore 4 can engrave a PDF with
+`clefcore proof waltz.clef proof.pdf --engine musescore`. Audiveris 5 can read scanned
+music with `clefcore import scan.pdf scan.clef`.
+
+## Documentation
+
+Browse the [documentation](docs/Home.md) on GitHub or open `docs/` as an Obsidian vault.
+
+| Goal | Guide |
+|---|---|
+| Create a first score | [Getting started](docs/Getting-started.md) |
+| See notation with its source code | [Illustrated examples](docs/Examples.md) |
+| Choose an interface | [CLI](docs/CLI.md) · [Python API](docs/Python-API.md) · [MCP](docs/MCP.md) |
+| Exchange scores | [Import and export](docs/Import-export.md) |
+| Understand the score model | [Model](docs/Model.md) |
+| Write notes and address a beat | [Bar text](docs/Bar-text.md) |
+| Find an edit command | [Commands](docs/Commands.md) |
+| Understand validation | [Invariants](docs/Invariants.md) |
+| Check MIDI playback | [Playback](docs/Playback.md) |
+| Inspect project and text formats | [Files](docs/Files.md) |
+| Measure time and memory | [Performance](docs/Performance.md) |
+| Explore the code or contribute | [Contributing](CONTRIBUTING.md) |
+
+## Development
+
+From a local checkout, install the test dependencies and run the tests.
+
+```bash
+python -m pip install -e ".[test]"
+python -m pytest -q
+```
+
+Optional checks use music21 for note comparisons and xmllint for MusicXML 4.0 validation.
+Run `tools/fetch_musicxml_xsd.sh` once to download and verify the schema.
+
+### Benchmarks
+
+```bash
+python benchmarks/run.py --check
+python benchmarks/run.py --analysis
+python benchmarks/highlights.py --update
+```
+
+`--check` compares synthetic piano and orchestra scores against the [performance targets](benchmarks/targets.json).
+`--analysis` reports per-operation timings and memory in JSON. The Highlights script prints
+Markdown. With `--update`, it also refreshes the marked block above. Keep machine details
+outside the markers.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
+
+See [distribution notices](NOTICE.md) and [security and private reporting](SECURITY.md).

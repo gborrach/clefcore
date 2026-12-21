@@ -1,0 +1,71 @@
+# Playback
+
+<!-- nav -->
+[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+<!-- /nav -->
+
+What MIDI export plays, beyond the written notes. The commands are in [Commands](Commands.md).
+
+## Repeats and jumps
+
+MIDI export expands repeats, voltas and jumps by default. Use `export --as-written` to play
+the written bars once. For other export formats, `--unfold` expands the music without changing
+the project. The `unfold` edit changes the score itself.
+
+- a repeat plays its section as many times as its end bar line says (2 unless given); an end
+  repeat with no start repeat goes back to the bar after the previous end repeat, or to the
+  first bar;
+- on pass n, the volta that holds n is played; a bar line that closes a volta repeats while a
+  later volta of the same run is still to come;
+- D.C. goes back to the first bar and D.S. to the segno, once; after the jump, repeats are not
+  taken again and only the last volta of each run is played;
+- "al Fine" stops at the bar marked Fine (plain D.C. and D.S. too, when there is a Fine), and
+  "al Coda" goes from To Coda to the coda;
+- ties and slurs that the new order cuts are left out.
+
+`align --unfold` and `fit --unfold` compare a performance that plays the repeats with the score as
+it is played; each bar of the report names the `written_bar` it plays.
+
+## Tempo lines
+
+A `rit`, `rall` or `accel` line works between two tempo marks: MIDI export changes the tempo
+by even steps on every beat (the dotted beat in 6/8, 9/8 and 12/8), from the tempo where the line
+starts to the first tempo mark after its start, which it reaches on that mark's beat
+(`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`). A line with no tempo mark after it changes
+nothing. Tempo marks may also stand inside a bar (`tempo b2.3 100`).
+
+## Hairpins
+
+Hairpins also work between two dynamics: MIDI export spreads the change of loudness (velocity)
+evenly over the notes, by their position, from the dynamic where the hairpin starts to the first
+dynamic at or after the hairpin's end, which the note there reaches. The hairpin may end wherever
+the score shows it (`dyn b1.1 p`, `cresc b1.1 b1.3`, `dyn b2.1 f`). A dynamic inside the hairpin
+takes over from where it stands. A hairpin with no dynamic after it changes nothing.
+
+## Dynamics by staff
+
+Dynamics, hairpins and text belong to a staff: `dyn violin/b1.1 pp`, `dyn piano.L/b3.1 sfz`,
+`text piano.R/b1.1 "dolce"`. In MIDI each staff plays its own dynamics and hairpins; a staff with
+none follows the part's other staves (a dynamic written for the right hand then sets both hands).
+`sf`, `sfz`, `sffz`, `fz`, `rf` and `rfz` accent the notes where they stand, and the dynamic goes
+on after them; `fp`, `sfp` and `sfpp` play their notes loud and set the soft dynamic that follows.
+
+## MIDI events
+
+MIDI export skips cue and grace notes. Pedal spans emit sustain controller CC64, with 127 at the start and 0 at the end. Use `unfold` to materialize the playback order in the score.
+
+## Velocity and articulations
+
+A note's own velocity (`velocity b3.1:E5 100`, `E5=100` in a bar, 1 to 127) overrides all of
+these. Without one, an `accent` adds 16 to the velocity of the dynamic and a `marcato` 24; a
+`staccato` note sounds for half its written length and a `staccatissimo` for a quarter. In a tie
+chain the first note sets the velocity and the last the length. MusicXML keeps a note's velocity
+in the note's `dynamics` attribute (a percentage of forte, velocity 90).
+
+Related: [Model](Model.md) (`Head.velocity`), [Files](Files.md).
+
+<!-- pages -->
+
+---
+
+← [Invariants](Invariants.md) · [Documentation](Home.md) · [Files](Files.md) →

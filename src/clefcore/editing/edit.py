@@ -1,0 +1,2000 @@
+"""The edit language.
+
+Each command is one line, e.g. `dyn b1.1 p` or `write b5 | R1: 1 E5 1/4; ...`. A batch is
+applied in order and validated as a whole: it is accepted completely or not at all.
+"""
+from __future__ import annotations
+
+import re
+import shlex
+from bisect import bisect_right
+from dataclasses import dataclass, replace
+from fractions import Fraction
+
+from ..score.harmony import parse_figures, parse_symbol
+from ..score.instruments import TABLE as INSTRUMENTS
+from ..score.model import Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events
+from ..score.notation import chain, depth, explicit, nesting, plain, split, unit
+from .primitives import change_events, splice_lane, prune_tuplets as _prune_tuplets, set_events as _set_events
+from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
+from .cleftext import (Address, Item, Lane, MARK_ALIASES, beat_offset, parse_address, parse_item, parse_lane,
+                     parse_line, parse_range, parse_whole, split_items)
+from ..score.validate import Issue, errors, validate
+
+Q = Fraction
+MAX_BARS = 10000
+
+
+class EditError(MusicError):
+    def __init__(self, message: str, index: int | None = None, command: str = "", suggestion: str = ""):
+        super().__init__(message)
+        self.index, self.command, self.suggestion = index, command, suggestion
+
+
+@dataclass
+class BatchResult:
+    score: Score
+    changed: bool
+    bars: list[int]
+    warnings: list[Issue]
+    records: list[dict]
+    clipboard: dict | None = None
+
+
+# ---- helpers ---------------------------------------------------------------------------------
+
+def _lane(score: Score, lane: Lane | None) -> tuple[Part, int, int]:
+    part = score.part(lane.part if lane else None)
+    staff = lane.staff if lane and lane.staff else 1
+    voice = lane.voice if lane and lane.voice else 1
+    if staff > part.staves:
+        raise MusicError(f"part {part.id} has {part.staves} staff" + ("s" if part.staves > 1 else ""))
+    return part, staff, voice
+
+
+def cmd_tuplet(score: Score, args: list[str]) -> Score:
+    """`tuplet A:N FIRST LAST [A:N FIRST LAST]...`: the events from FIRST to LAST (one voice) form an
+    A:N tuplet; each further group is a tuplet nested inside the last, as deep as you like."""
+    usage = ("tuplet A:N FIRST LAST, e.g. tuplet 2:3 R1/b1.1 b1.2+1/4 (a duplet in 6/8); nested: "
+             "tuplet 3:2 R1/b1.1 b1.4 3:2 b1.2 b1.4 (the outer tuplet, then the inner ones)")
+    groups, rest = [], list(args)
+    while rest:
+        if len(rest) >= 2 and "-b" in rest[1] and (len(rest) == 2 or re.fullmatch(r"\d+:\d+", rest[2])):
+            first, _, last = rest[1].rpartition("-b")
+            rest = [rest[0], first, "b" + last] + rest[2:]
+        if len(rest) < 3:
+            raise MusicError(f"each tuplet needs a ratio, a first and a last event: {usage}")
+        m = re.fullmatch(r"(\d+):(\d+)", rest[0])
+        if not m:
+            raise MusicError(f"bad ratio {rest[0]!r}: {usage}")
+        groups.append((int(m.group(1)), int(m.group(2)), rest[1], rest[2]))
+        rest = rest[3:]
+    lane, made = None, []
+    for k, (actual, normal, first_text, last_text) in enumerate(groups):
+        a, b = parse_address(first_text), parse_address(last_text)
+        if lane is not None and a.lane is None and a.part is None:
+            a = replace(a, lane=lane[0], part=lane[1])
+        if b.lane is None and b.part is None:
+            b = replace(b, lane=a.lane, part=a.part)
+        (owner, first), = _events_at(score, a, need_notes=False)
+        (_, last), = _events_at(score, b, need_notes=False)
+        if (first.staff, first.voice) != (last.staff, last.voice) or last.onset <= first.onset:
+            raise MusicError("a tuplet joins two or more events of one voice, first to last")
+        if score.bar_of(first.onset) != score.bar_of(last.onset):
+            raise MusicError("a tuplet stays in one bar")
+        if made and ((owner.id, first.staff, first.voice) != (made[0][0], made[0][1].staff, made[0][1].voice)
+                     or not made[0][1].start <= first.onset < last.end <= made[0][1].end):
+            raise MusicError("a nested tuplet lies inside the first tuplet of the command, in its voice")
+        lane = (a.lane, a.part)
+        score, (tid,) = score.new_ids("t")
+        made.append((owner.id, Tuplet(tid, first.staff, first.voice, first.onset, last.end, actual, normal)))
+    pid, outer = made[0]
+    part = score.part(pid)
+    mine = [t for _, t in made]
+    lo, hi = outer.start, outer.end
+    # the new tuplets replace those they cut across; a tuplet that holds them all stays as their outer one
+    others = tuple(t for t in part.tuplets if not ((t.staff, t.voice) == (outer.staff, outer.voice)
+                                                   and t.start < hi and lo < t.end
+                                                   and not (len(mine) == 1 and t.start <= lo and hi <= t.end
+                                                            and (t.start, t.end) != (lo, hi))))
+    lane_tuplets = [t for t in others if (t.staff, t.voice) == (outer.staff, outer.voice)] + mine
+    parent, problem = nesting(lane_tuplets)
+    if problem:
+        raise MusicError(problem)
+    for t in mine:
+        if plain(unit(t, parent, score.tpq)) is None:
+            raise MusicError(f"a {t.actual}:{t.normal} tuplet cannot span {score.quarters(t.end - t.start)} quarters"
+                             + (" inside its outer tuplet" if parent.get(t.id) is not None else ""))
+    for e in part.events:
+        if (e.staff, e.voice) == (outer.staff, outer.voice) and not e.grace and lo <= e.onset < hi:
+            deepest = max((t for t in lane_tuplets if t.start <= e.onset < t.end),
+                          key=lambda t: depth(t, parent))
+            ratio = chain(deepest, parent)
+            if explicit(score.quarters(e.duration), *ratio) is None:
+                raise MusicError(f"a length of {score.quarters(e.duration)} quarters does not fit a {ratio[0]}:{ratio[1]} tuplet "
+                                 f"(written value × {ratio[0]}/{ratio[1]} must be a plain note value)")
+    return score.with_part(replace(part, tuplets=tuple(sorted(others + tuple(mine),
+                                                              key=lambda x: (x.start, x.staff, x.voice)))))
+
+
+def remove_tuplet(score: Score, args: list[str]) -> Score:
+    _need(args, 1, "remove tuplet FIRST, e.g. remove tuplet R1/b1.1")
+    a = parse_address(args[0])
+    at = position(score, a)
+    changed = False
+    for p in score.parts:
+        if a.part and p.id != a.part:
+            continue
+        keep = tuple(t for t in p.tuplets if not (t.start == at and (not a.lane or (
+            t.staff == a.lane.staff and (not a.lane.voice or t.voice == a.lane.voice)))))
+        changed |= len(keep) != len(p.tuplets)
+        score = score.with_part(replace(p, tuplets=keep))
+    if not changed:
+        raise MusicError(f"no tuplet starts at {args[0]}")
+    return score
+
+
+def position(score: Score, a: Address) -> int:
+    index = score.bar_index(a.bar)
+    bar = score.bars[index]
+    if a.end:
+        return bar.end
+    if a.beat is None:
+        return bar.start
+    return bar.start + beat_offset(score, index, a.beat, a.frac)
+
+
+def extend_bars(score: Score, count: int) -> Score:
+    """Add bars at the end with the last meter; voice 1 of every staff gets whole-bar rests."""
+    if count <= 0:
+        return score
+    if len(score.bars) + count > MAX_BARS:
+        raise MusicError(f"a score has at most {MAX_BARS} bars")
+    last = score.bars[-1]
+    full = score.ticks(score.meter_at(len(score.bars) - 1).length)
+    bars = list(score.bars)
+    if last.length < full and len(bars) > 1:
+        raise MusicError("the last bar is short (it balances the pickup); lengthen it before adding bars")
+    first_new = len(bars)
+    start = last.end
+    for k in range(count):
+        bars.append(Bar(last.number + 1 + k, start, full))
+        start += full
+    score = replace(score, bars=tuple(bars))
+    for p in score.parts:
+        for staff in range(1, p.staves + 1):
+            score = fill_rests(score, p.id, staff, 1, first_new, len(bars) - 1)
+    return score
+
+
+def fill_rests(score: Score, pid: str, staff: int, voice: int, first: int, last: int, hidden: bool = False) -> Score:
+    """Fill the gaps of a voice with rests in bars first..last (indices). An empty bar of voice 1
+    gets a whole-bar rest; other voices are filled only in bars where they have events."""
+    part = score.part(pid)
+    events = list(part.events)
+    new = []
+    for index in range(first, last + 1):
+        bar = score.bars[index]
+        lane = [e for e in part.window(staff, voice, bar.start, bar.end) if not e.grace]
+        if not lane:
+            if voice == 1:
+                new.append(("r", bar.start, bar.length, True))
+            continue
+        t = bar.start
+        for e in lane + [None]:
+            stop = e.onset if e else bar.end
+            if stop > t:
+                for d in _rest_pieces(score, index, t, stop, lane):
+                    new.append(("r", t, d, False))
+                    t += d
+            if e:
+                t = max(t, e.end)
+    if not new:
+        return score
+    score, ids = score.new_ids("r", len(new))
+    events += [Event(i, staff, voice, at, d, whole_bar=whole, hidden=hidden) for i, (_, at, d, whole) in zip(ids, new)]
+    return _set_events(score, score.part(pid), events)
+
+
+def _rest_pieces(score: Score, index: int, start: int, stop: int, lane=()) -> list[int]:
+    """Rests aligned to the meter: each rest is the longest value that fits and starts on a
+    multiple of itself (dotted beat rests in compound meters). Times in the score's units (ticks;
+    quarters for the importer's view of a score not yet built)."""
+    from .cleftext import bar_shift
+
+    meter = score.meter_at(index)
+    shift = bar_shift(score, index) - score.bars[index].start
+    # In a cross-staff tuplet the missing member can be a single rest.
+    # Do not consume a binary prefix and round away the residual fraction.
+    gap = stop - start
+    if (gap > 0 and _odd(score, gap) and (start + shift) % gap == 0 and _ok(score.quarters(gap))
+            and any(e.duration == gap and (e.onset == stop or e.end == start) for e in lane)):
+        return [gap]
+    values = [Q(4, 2 ** k) for k in range(8)]
+    if meter.denominator >= 8 and meter.numerator % 3 == 0 and meter.numerator > 3:
+        values.append(meter.beat * 3)
+    candidates = sorted((x for x in (_units(score, c) for c in values if c <= meter.length) if x is not None),
+                        reverse=True)        # a value finer than the grid cannot fill a gap of whole ticks
+    out, t = [], start
+    if _odd(score, start + shift):
+        # the gap starts inside a tuplet: complete the group to a plain total first
+        bounds = [e.onset for e in lane] + [e.end for e in lane]
+        group = max((b for b in bounds if b <= start and not _odd(score, b + shift)), default=score.bars[index].start)
+        so_far = start - group
+        for k in range(-5, 4):
+            total = _units(score, Q(2) ** k)
+            if total is None:
+                continue
+            rest = total - so_far
+            if total >= so_far and 0 < rest <= stop - start and _ok(score.quarters(rest)):
+                out.append(rest)
+                t = start + rest
+                break
+    while t < stop:
+        printed = t + shift
+        piece = next((c for c in candidates if c <= stop - t and printed % c == 0), None)
+        if piece is None:
+            out += [score.ticks(v) for v in split(score.quarters(stop - t))]
+            break
+        out.append(piece)
+        t += piece
+    return out
+
+
+def _units(score, quarters):
+    """A length in quarters in the score's units, or None if the grid is too coarse for it."""
+    try:
+        return score.ticks(quarters)
+    except Resolution:
+        return None
+
+
+def _odd(score, x) -> bool:
+    """A time that falls inside a tuplet: its quarters have an odd factor below."""
+    from ..score.notation import odd_part
+    return odd_part(score.quarters(x).denominator) != 1
+
+
+def _events_at(score: Score, a: Address, need_notes: bool = True) -> list[tuple[Part, Event]]:
+    pos = position(score, a)
+    parts = [score.part(a.part)] if a.part or len(score.parts) == 1 else list(score.parts)
+    found = []
+    for p in parts:
+        groups = score.ready_bar_events(p.id)
+        bar = score.bar_index_.of(pos) if groups is not None else None
+        candidates = groups[bar] if bar is not None else p.events
+        for e in candidates:
+            if e.onset != pos or e.grace:
+                continue
+            if a.lane and a.lane.staff and e.staff != a.lane.staff:
+                continue
+            if a.lane and a.lane.voice and e.voice != a.lane.voice:
+                continue
+            if need_notes and e.is_rest:
+                continue
+            if a.pitch and a.pitch not in [h.pitch for h in e.heads]:
+                continue
+            found.append((p, e))
+    if not found:
+        what = f" with {a.pitch.name}" if a.pitch else ""
+        raise MusicError(f"no {'note' if need_notes else 'event'}{what} at that position; `clefcore show` lists bar {a.bar}")
+    if len(found) > 1:
+        lanes = ", ".join(f"{p.id} staff {e.staff} voice {e.voice}" for p, e in found)
+        raise MusicError(f"the address matches several events ({lanes}); add a part, staff or voice prefix, "
+                         f"e.g. piano.R1/b{a.bar}.1, or a pitch")
+    return found
+
+
+def _replace_event(score: Score, part: Part, old: Event, new: Event | None) -> Score:
+    return change_events(score, part.id, {old.id: new})
+
+
+# ---- write and append -----------------------------------------------------------------------
+
+def _make_events(score: Score, staff: int, voice: int, specs: list[tuple[int, Item, int, bool]]) -> tuple[Score, list[Event]]:
+    """specs: (onset, item, duration of this piece, tie to the next piece), times in ticks."""
+    out = []
+    for onset, item, d, tie_on in specs:
+        if item.rest:
+            score, (eid,) = score.new_ids("r")
+            out.append(Event(eid, staff, voice, onset, d, marks=tuple(m for m in item.marks if m in REST_MARKS),
+                             whole_bar=item.whole_bar))
+            continue
+        score, (eid,) = score.new_ids("e")
+        score, hids = score.new_ids("n", len(item.pitches))
+        decor = item.decor or (("", "", "", 0),) * len(item.pitches)
+        heads = tuple(Head(h, p, bool(tie) or tie_on, *((0, 0) if tie_on or not isinstance(tie, tuple) else
+                                                        (tie[0] if tie[0] != staff else 0, tie[1] if tie[1] != voice else 0)),
+                           *c)
+                      for h, (p, tie), c in zip(hids, item.pitches, decor))
+        out.append(Event(eid, staff, voice, onset, d if not item.grace else 0, heads, item.marks, item.grace,
+                         None if item.display is None else score.ticks(item.display)))
+    return score, out
+
+
+def write_bar(score: Score, number: int, lane: Lane, items: list[tuple[tuple[int, Q] | None, Item]],
+              fill: bool) -> Score:
+    if not score.bars:
+        raise MusicError("the score has no bars")
+    if number > score.bars[-1].number:
+        score = extend_bars(score, number - score.bars[-1].number)
+    index = score.bar_index(number)
+    bar = score.bars[index]
+    part, staff, voice = _lane(score, lane)
+    specs = []
+    for beat, item in items:
+        if item.whole_bar:
+            specs.append((bar.start, item, bar.length, False))
+            continue
+        onset = bar.start + beat_offset(score, index, beat[0], beat[1])
+        duration = score.ticks(item.duration)
+        if not item.grace and onset + duration > bar.end:
+            raise MusicError(f"in bar {number} an item at beat {beat[0]} runs past the bar line; "
+                             f"use `append`, which splits and ties notes across bars")
+        specs.append((onset, item, duration, False))
+    score, new = _make_events(score, staff, voice, specs)
+    part = score.part(part.id)
+    part = replace(part, tuplets=tuple(t for t in part.tuplets if not ((t.staff, t.voice) == (staff, voice)
+                                                                      and bar.start <= t.start < bar.end)))
+    score = splice_lane(score, part, staff, voice, bar.start, bar.end, new)
+    if fill:
+        score = fill_rests(score, part.id, staff, voice, index, index)
+    return score
+
+
+def append(score: Score, lane: Lane, items: list[Item], start: Address | None = None) -> Score:
+    part, staff, voice = _lane(score, lane)
+    lane_events = list(part.lane(staff, voice))
+    if start is not None:
+        t = position(score, start)
+    else:
+        notes = [e for e in lane_events if not e.is_rest]
+        t = max((e.end for e in notes), default=score.bars[0].start if score.bars else 0)
+    for i in items:                                   # every length must be whole ticks before cutting
+        score.ticks(i.duration)
+        if i.display is not None:
+            score.ticks(i.display)
+    total = score.ticks(sum((i.duration for i in items), Q(0)))
+    end = t + total
+    if end > score.end:
+        need, extra = end - score.end, 0
+        meter = score.ticks(score.meter_at(len(score.bars) - 1).length)
+        while need > 0:
+            extra += 1
+            need -= meter
+        score = extend_bars(score, extra)
+        part = score.part(part.id)
+        lane_events = list(part.lane(staff, voice))
+    blocking = [e for e in lane_events if not e.is_rest and not e.grace and e.onset < end and e.end > t]
+    if blocking:
+        raise MusicError(f"append would overwrite notes from {score.quarters(blocking[0].onset)} quarters; it writes over rests only. "
+                         f"Use `write` to replace a bar")
+    first, last = score.bar_of(t), score.bar_of(max(t, end - 1))
+    # Refill only gaps created by the write. Rebuilding the whole bar would
+    # silently regroup a dotted rest or discard marks on untouched rests.
+    removed = {e.id for e in lane_events if e.is_rest and t < end and e.onset < end and t < e.end}
+    keep = [e for e in part.events if e.id not in removed]
+    specs = []
+    before = [e for e in lane_events if e.heads and not e.grace and e.end == t]
+    last_note = before[0].onset if before else None      # where grace notes after a note go
+    for item in items:
+        if item.whole_bar:
+            raise MusicError("append takes notes and `r` rests; use `write` for a whole-bar rest R")
+        if item.grace == "after":
+            if last_note is None:
+                raise MusicError("a grace note after a note (aD5) follows a note")
+            specs.append((last_note, item, 0, False))
+            continue
+        if item.grace:
+            specs.append((t, item, 0, False))
+            continue
+        last_note = None
+        left = score.ticks(item.duration)
+        first_piece = True
+        while left > 0:
+            bi = score.bar_of(t)
+            room = score.bars[bi].end - t
+            piece = min(left, room)
+            pieces = _split_in_bar(score, bi, t, piece) if piece != left or not _ok(score.quarters(piece)) else [piece]
+            for k, d in enumerate(pieces):
+                last_piece = left - d == 0
+                # a continuation keeps the notehead, not the courtesy accidental or the finger
+                it = item if first_piece else replace(item, marks=(), decor=tuple(("", d[1], "", 0) for d in item.decor))
+                tie = not item.rest and not last_piece
+                specs.append((t, replace(it, pitches=tuple((p, tie_flag if last_piece else False)
+                                                            for p, tie_flag in item.pitches)), d, tie))
+                if not item.rest:
+                    last_note = t
+                first_piece = False
+                t += d
+                left -= d
+    score, new = _make_events(score, staff, voice, specs)
+    score = _set_events(score, score.part(part.id), keep + new)
+    return fill_rests(score, part.id, staff, voice, first, max(last, score.bar_of(max(t - 1, 0))))
+
+
+def _ok(d: Q) -> bool:
+    from ..score.notation import notate
+    return notate(d) is not None
+
+
+def _split_in_bar(score: Score, index: int, start: int, length: int) -> list[int]:
+    """A length in ticks as notatable pieces, in ticks."""
+    try:
+        return [score.ticks(v) for v in split(score.quarters(length))]
+    except ValueError as exc:
+        raise MusicError(str(exc)) from None
+
+
+# ---- the command language --------------------------------------------------------------------
+
+def _fill_flag(args: list[str]) -> tuple[list[str], bool]:
+    return [a for a in args if a != "--fill"], "--fill" in args
+
+
+def apply_command(score: Score, line: str) -> Score:
+    """Apply one command. A command that needs times finer than the score's ticks raises
+    Resolution; the score is then rescaled (exactly) and the command runs again on it."""
+    for _ in range(8):
+        try:
+            return _apply_command(score, line)
+        except Resolution as need:
+            score = rescale(score, need.factor)
+    raise MusicError("these lengths need a finer time grid than clefcore allows")
+
+
+def _apply_command(score: Score, line: str) -> Score:
+    line = line.strip()
+    verb, _, rest = line.partition(" ")
+    rest = rest.strip()
+    if verb in ("write", "w") and re.match(r"^\S+?\s+abc:", rest):
+        from ..adapters.extras import abc_events
+        target, _, body = rest.partition("abc:")
+        pid, staff, voice, a_bar, b_bar = parse_range(target.strip())
+        part, staff, voice = _lane(score, Lane(pid, staff, voice))
+        body = body.strip()
+        if len(body) >= 2 and body[0] == body[-1] and body[0] in "\"'":
+            body = body[1:-1]
+        if b_bar > score.bars[-1].number:
+            score = extend_bars(score, b_bar - score.bars[-1].number)
+        return abc_events(score, part.id, staff, voice, score.bar_index(a_bar), score.bar_index(b_bar), body)
+    if verb in ("write", "w"):
+        fill = False
+        if rest.startswith("--fill"):
+            fill, rest = True, rest[6:].strip()
+        number, blocks = parse_line(rest)
+        for lane, items in blocks:
+            score = write_bar(score, number, lane, items, fill)
+        return score
+    if verb == "append":
+        m = re.match(r"^(\S+?)(?:\s+from\s+(\S+))?\s*:\s*(.*)$", rest)
+        if not m:
+            raise MusicError("use `append R1: C4 1/4; D4 1/4` or `append R1 from b5.3: ...`")
+        lane = parse_lane(m.group(1))
+        start = parse_address(m.group(2)) if m.group(2) else None
+        items = [parse_item(t, False)[1] for t in split_items(m.group(3))]
+        return append(score, lane, items, start)
+    args = shlex.split(rest)
+    handler = COMMANDS.get(verb)
+    if handler is None:
+        raise MusicError(f"unknown command {verb!r}; commands: {', '.join(sorted(COMMANDS) + ['write', 'append'])}")
+    return handler(score, args)
+
+
+def _need(args: list[str], n: int, usage: str) -> None:
+    if len(args) < n:
+        raise MusicError(f"usage: {usage}")
+
+
+def cmd_dyn(score: Score, args: list[str]) -> Score:
+    _need(args, 2, "dyn ADDRESS VALUE, e.g. dyn b1.1 p")
+    a = parse_address(args[0])
+    if args[1] == "--text":
+        value = " ".join(args[2:])
+        if not value.strip():
+            raise MusicError("a textual dynamic needs words")
+        return _direction(score, a, "other-dynamics", value)
+    if args[1] not in DYNAMICS:
+        raise MusicError(f"unknown dynamic {args[1]!r}: {', '.join(DYNAMICS)}")
+    return _direction(score, a, "dynamic", args[1])
+
+
+def cmd_text(score: Score, args: list[str]) -> Score:
+    _need(args, 2, 'text ADDRESS "words", e.g. text b1.1 "dolce"')
+    return _direction(score, parse_address(args[0]), "text", " ".join(args[1:]))
+
+
+def _prune_slurs(part):
+    """Drop slurs between two lanes whose end notes an edit removed (a slur within one voice is
+    removed by the edit that clears its notes)."""
+    cross = [x for x in part.spans if x.end_staff or x.end_voice]
+    if not cross:
+        return part
+    onsets = {(e.staff, e.voice, e.onset) for e in part.events if e.heads and not e.grace}
+    keep = tuple(x for x in part.spans if not (x.end_staff or x.end_voice)
+                 or {(x.staff, x.voice, x.start), (*x.end_lane, x.end)} <= onsets)
+    return replace(part, spans=keep) if len(keep) != len(part.spans) else part
+
+
+def cmd_chord(score: Score, args: list[str]) -> Score:
+    usage = "chord symbol ADDRESS SYMBOL, e.g. chord symbol b1.1 Dm7 (above the staff; N.C. for none)"
+    _need(args, 3, usage)
+    if args[0] != "symbol":
+        raise MusicError(usage)
+    parse_symbol(args[2])
+    return _direction(score, parse_address(args[1]), "chord", args[2])
+
+
+def cmd_figured_bass(score: Score, args: list[str]) -> Score:
+    usage = "figured-bass ADDRESS FIGURES, e.g. figured-bass b1.1 6 #4 (below the staff; # b n prefixes)"
+    _need(args, 2, usage)
+    text = " ".join(args[1:])
+    parse_figures(text)
+    return _direction(score, parse_address(args[0]), "figured-bass", text)
+
+
+def _direction(score: Score, a: Address, kind: str, value: str) -> Score:
+    part, staff, _ = _lane(score, a.lane or Lane(a.part, 1, None))
+    at = position(score, a)
+    score, (did,) = score.new_ids("d")
+    part = score.part(part.id)
+    directions = [d for d in part.directions if not (kind in ("dynamic", "chord", "figured-bass") and d.kind == kind
+                                                     and d.at == at and d.staff == staff)]
+    directions.append(Direction(did, kind, staff, at, value))
+    directions.sort(key=lambda d: (d.at, d.staff, d.id))
+    return score.with_part(replace(part, directions=tuple(directions)))
+
+
+def _span(kind: str):
+    def handler(score: Score, args: list[str]) -> Score:
+        _need(args, 2, f"{kind} START END, e.g. {kind} b1.1 b2.3" + (
+            " (or R1/b1.1 b2.3; add from-grace or to-grace for a slur that starts or ends on the grace "
+            "notes before that note)" if kind == "slur" else ""))
+        flags = set(args[2:])
+        if flags - {"from-grace", "to-grace"} or (flags and kind != "slur") or len(flags) != len(args) - 2:
+            raise MusicError(f"{kind} START END" + (" [from-grace] [to-grace]" if kind == "slur" else ""))
+        from_grace, to_grace = "from-grace" in flags, "to-grace" in flags
+        a, b = parse_address(args[0]), parse_address(args[1])
+        if b.lane is None and b.part is None:
+            b = replace(b, lane=a.lane, part=a.part)
+        part, staff, voice = _lane(score, a.lane or Lane(a.part, 1, None))
+        start, end = position(score, a), position(score, b)
+        end_lane = (0, 0)
+        if kind in NOTE_SPANS:
+            (_, first), = _events_at(score, a)
+            (last_part, last), = _events_at(score, b)
+            if last_part.id != part.id:
+                raise MusicError(f"a {kind} joins notes of one part")
+            staff, voice, start, end = first.staff, first.voice, first.onset, last.onset
+            if (last.staff, last.voice) != (staff, voice):     # it ends in another staff or voice
+                if kind != "slur":
+                    raise MusicError(f"a {kind} joins notes of one voice")
+                end_lane = (last.staff if last.staff != staff else 0, last.voice if last.voice != voice else 0)
+        if from_grace and not any(e.grace in ("acciaccatura", "appoggiatura") and (e.staff, e.voice) == (staff, voice)
+                                  and e.onset == start for e in part.events):
+            raise MusicError("no grace notes before the slur's first note")
+        last_lane = (end_lane[0] or staff, end_lane[1] or voice)
+        if to_grace and not any(e.grace in ("acciaccatura", "appoggiatura") and (e.staff, e.voice) == last_lane
+                                and e.onset == end for e in part.events):
+            raise MusicError("no grace notes before the slur's last note")
+        if end < start or (end == start and not from_grace):
+            raise MusicError(f"the {kind} must end after it starts")
+        score, (sid,) = score.new_ids("s")
+        part = score.part(part.id)
+        spans = sorted(part.spans + (Span(sid, kind, staff, voice if kind in NOTE_SPANS else 0, start, end, *end_lane,
+                                          from_grace, to_grace),),
+                       key=span_order)
+        return score.with_part(replace(part, spans=tuple(spans)))
+    return handler
+
+
+def cmd_ottava(score: Score, args: list[str]) -> Score:
+    """ottava START END 8va|8vb|15ma|15mb: the notes from START to the note at END are played an
+    octave (or two) higher or lower than written. Pitches stay as they sound; the line is how they
+    are written."""
+    usage = "ottava START END 8va|8vb|15ma|15mb [--keep-written], e.g. ottava b5.1 b8.4 8va"
+    keep_written = args[3:] == ["--keep-written"]
+    if (len(args) != 3 and not keep_written) or args[2] not in OCTAVE_LINES:
+        raise MusicError(usage)
+    a, b = parse_address(args[0]), parse_address(args[1])
+    if b.lane is None and b.part is None:
+        b = replace(b, lane=a.lane, part=a.part)
+    part, staff, _ = _lane(score, a.lane or Lane(a.part, 1, None))
+    target, st, _ = _lane(score, b.lane or Lane(b.part, 1, None))
+    if (target.id, st) != (part.id, staff):
+        raise MusicError("an octave line must stay on one staff")
+    start, last = position(score, a), position(score, b)
+    under = [e for e in part.events if e.staff == staff and e.onset == last and e.heads and not e.grace]
+    if not under or last < start:
+        raise MusicError(f"{args[1]} is not a note after {args[0]} on that staff: an octave line ends on a note")
+    end = max(e.end for e in under)            # the line covers its last note
+    score, (sid,) = score.new_ids("s")
+    part = score.part(part.id)
+    if keep_written:
+        octaves = {"8va": 1, "8vb": -1, "15ma": 2, "15mb": -2}[args[2]]
+        if any(s.kind in OCTAVE_LINES and s.staff == staff and s.start < end and start < s.end
+               for s in part.spans):
+            raise MusicError("cannot keep written pitches under overlapping octave lines")
+        events = tuple(replace(e, heads=tuple(replace(h, pitch=h.pitch.transpose(7 * octaves, 12 * octaves))
+                                              for h in e.heads))
+                       if e.staff == staff and start <= e.onset < end else e for e in part.events)
+        part = replace(part, events=events)
+    spans = sorted(part.spans + (Span(sid, args[2], staff, 0, start, end),), key=span_order)
+    return score.with_part(replace(part, spans=tuple(spans)))
+
+
+def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
+    _need(args, 2, "mark ADDRESS MARK..., e.g. mark b3.1:E5 stacc")
+    a = parse_address(args[0])
+    try:
+        marks = [MARK_ALIASES[m] for m in args[1:]]
+    except KeyError as exc:
+        raise MusicError(f"unknown mark {exc.args[0]!r}") from None
+    (part, e), = _events_at(score, a, need_notes=False)
+    if e.is_rest and any(m not in REST_MARKS for m in marks):
+        raise MusicError("a rest takes only a fermata, a breath mark or a caesura")
+    if not remove and len(e.heads) < 2 and any(m.startswith("arpeggio") for m in marks):
+        raise MusicError("an arpeggio needs a chord")
+    if remove:
+        new = tuple(m for m in e.marks if m not in marks)
+    else:
+        # one tremolo and one arpeggio sign at a time: a new one replaces the old
+        families = {m.rstrip("1234").split("-")[0] for m in marks if m.startswith(("tremolo", "arpeggio"))}
+        kept = tuple(m for m in e.marks if m.rstrip("1234").split("-")[0] not in families or m in marks)
+        new = ordered_marks(kept + tuple(m for m in marks if m not in kept))
+    return _replace_event(score, part, e, replace(e, marks=new))
+
+
+def cmd_head_detail(score: Score, args: list[str], field: str) -> Score:
+    """fingering ADDRESS[:PITCH] N|off; notehead ADDRESS[:PITCH] NAME|off."""
+    usage = {"fingering": "fingering ADDRESS[:PITCH] FINGER|off, e.g. fingering b3.1:C5 2 (fingers 0 to 5)",
+             "notehead": f"notehead ADDRESS[:PITCH] NAME|off, e.g. notehead b3.1 diamond ({', '.join(NOTEHEADS)})"}[field]
+    _need(args, 2, usage)
+    value = "" if args[1] == "off" else args[1]
+    if len(args) > 2 or (field == "fingering" and value not in ("", "0", "1", "2", "3", "4", "5")) or \
+            (field == "notehead" and value and value not in NOTEHEADS):
+        raise MusicError(usage)
+    a = parse_address(args[0])
+    (part, e), = _events_at(score, a)
+    heads = tuple(replace(h, **{field: value}) if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
+    return _replace_event(score, part, e, replace(e, heads=heads))
+
+
+def cmd_velocity(score: Score, args: list[str]) -> Score:
+    """velocity ADDRESS[:PITCH] N|off: how loud a note (or one note of a chord) is played."""
+    usage = "velocity ADDRESS[:PITCH] N|off, e.g. velocity b3.1:E5 100 (1 to 127; off: from the dynamics)"
+    _need(args, 2, usage)
+    if len(args) > 2 or not (args[1] == "off" or (args[1].isdigit() and 1 <= int(args[1]) <= 127)):
+        raise MusicError(usage)
+    value = 0 if args[1] == "off" else int(args[1])
+    a = parse_address(args[0])
+    (part, e), = _events_at(score, a)
+    if e.is_rest:
+        raise MusicError("a rest has no velocity")
+    heads = tuple(replace(h, velocity=value) if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
+    return _replace_event(score, part, e, replace(e, heads=heads))
+
+
+def _mark_alias(mark: str, choices: dict | None = None, usage: str = ""):
+    """A command that is a `mark`: ornament b3.1 trill, arpeggio b3.1 up, tremolo b3.1 3, breath b3.1..."""
+    def run(score: Score, args: list[str]) -> Score:
+        if choices is None:
+            _need(args, 1, usage)
+            if len(args) > 1:
+                raise MusicError(usage)
+            return cmd_mark(score, [args[0], mark])
+        _need(args, 1, usage)
+        key = args[1] if len(args) > 1 else ""
+        if len(args) > 2 or key not in choices:
+            raise MusicError(usage)
+        return cmd_mark(score, [args[0], choices[key]])
+    return run
+
+
+def cmd_tremolo(score: Score, args: list[str]) -> Score:
+    """tremolo ADDRESS STROKES: a single-note tremolo of STROKES (1 to 4) strokes on that note.
+    tremolo START END [STROKES]: a two-note tremolo joining the notes at START and END, played as
+    STROKES strokes (3 unless told otherwise)."""
+    usage = ("tremolo ADDRESS STROKES, e.g. tremolo b3.1 3 (1 to 4 strokes); "
+             "tremolo START END [STROKES], e.g. tremolo b3.1 b4.1 3 (two-note tremolo)")
+    if len(args) == 2 and args[1] in ("1", "2", "3", "4"):
+        return cmd_mark(score, [args[0], f"tremolo{args[1]}"])          # a single note
+    if len(args) in (2, 3):
+        strokes = args[2] if len(args) == 3 else "3"
+        if strokes not in ("1", "2", "3", "4"):
+            raise MusicError(usage)
+        a, b = parse_address(args[0]), parse_address(args[1])
+        if b.lane is None and b.part is None:
+            b = replace(b, lane=a.lane, part=a.part)
+        (first_part, first), = _events_at(score, a)
+        (last_part, last), = _events_at(score, b)
+        if last_part.id != first_part.id:
+            raise MusicError("a two-note tremolo joins notes of one part")
+        if (last.staff, last.voice) != (first.staff, first.voice):
+            raise MusicError("a two-note tremolo joins notes of one voice")
+        start, end = first.onset, last.onset
+        if end <= start:
+            raise MusicError("the tremolo must end after it starts")
+        score, (sid,) = score.new_ids("s")
+        part = score.part(first_part.id)
+        spans = sorted(part.spans + (Span(sid, "tremolo", first.staff, first.voice, start, end, text=strokes),),
+                       key=span_order)
+        return score.with_part(replace(part, spans=tuple(spans)))
+    raise MusicError(usage)
+
+
+def cmd_beam(score: Score, args: list[str]) -> Score:
+    """beam START END: beam the notes from START to END together, overriding the meter's grouping.
+    A beam stays within one bar and joins notes of one voice; it replaces any beam it overlaps."""
+    usage = "beam START END, e.g. beam b3.1 b3.4 (beam those notes together)"
+    if len(args) != 2:
+        raise MusicError(usage)
+    a, b = parse_address(args[0]), parse_address(args[1])
+    if b.lane is None and b.part is None:
+        b = replace(b, lane=a.lane, part=a.part)
+    (first_part, first), = _events_at(score, a)
+    (last_part, last), = _events_at(score, b)
+    if last_part.id != first_part.id:
+        raise MusicError("a beam joins notes of one part")
+    if (last.staff, last.voice) != (first.staff, first.voice):
+        raise MusicError("a beam joins notes of one voice")
+    start, end = first.onset, last.onset
+    if end <= start:
+        raise MusicError("the beam must end after it starts")
+    if score.bar_of(start) != score.bar_of(end):
+        raise MusicError("a beam stays within one bar")
+    score, (sid,) = score.new_ids("s")
+    part = score.part(first_part.id)
+    lane = (first.staff, first.voice)
+    # a new beam replaces the beams it overlaps, so two beams never share a note
+    spans = tuple(s for s in part.spans if not (s.kind == "beam" and (s.staff, s.voice) == lane
+                                                and s.start < end and start < s.end))
+    spans = sorted(spans + (Span(sid, "beam", first.staff, first.voice, start, end),), key=span_order)
+    return score.with_part(replace(part, spans=spans))
+
+
+def cmd_pitch(score: Score, args: list[str]) -> Score:
+    _need(args, 2, "pitch ADDRESS:OLD NEW, e.g. pitch b4.2:E4 Eb4")
+    a = parse_address(args[0])
+    if not a.pitch:
+        raise MusicError("name the note to change, e.g. b4.2:E4")
+    new = parse_pitch(args[1])
+    (part, e), = _events_at(score, a)
+    if new in [h.pitch for h in e.heads] and new != a.pitch:
+        raise MusicError(f"the chord already holds {new.name}")
+    heads = tuple(sorted((replace(h, pitch=new, tie=False, tie_staff=0, tie_voice=0) if h.pitch == a.pitch and new != h.pitch else h for h in e.heads),
+                         key=lambda h: h.pitch.midi))
+    if new == a.pitch:
+        return score
+    return _untie_into(_replace_event(score, part, e, replace(e, heads=heads)), part.id, e, a.pitch)
+
+
+def _untie_into(score: Score, pid: str, e: Event, pitch) -> Score:
+    """Clear a tie on the previous chord that pointed at a pitch that no longer exists."""
+    from .primitives import untie_into
+    return untie_into(score, pid, e, pitch)
+
+
+def cmd_delete(score: Score, args: list[str]) -> Score:
+    _need(args, 1, "delete ADDRESS[:PITCH] (a note of a chord, or the whole chord, becomes a rest)")
+    a = parse_address(args[0])
+    (part, e), = _events_at(score, a)
+    if a.pitch and len(e.heads) > 1:
+        new = replace(e, heads=tuple(h for h in e.heads if h.pitch != a.pitch))
+    else:
+        new = Event(e.id, e.staff, e.voice, e.onset, e.duration)
+        if not _ok(score.quarters(e.duration)):
+            raise MusicError("cannot turn this note into a rest")
+    score = _replace_event(score, part, e, new)
+    if new.is_rest:
+        part = score.part(part.id)
+        lane = (e.staff, e.voice)
+        spans = tuple(s for s in part.spans if not (s.kind in NOTE_SPANS and (
+            ((s.staff, s.voice) == lane and s.start == e.onset) or
+            (s.end_lane == lane and s.end == e.onset))))
+        events = tuple(x for x in part.events if not (x.grace and (x.staff, x.voice) == lane and x.onset == e.onset))
+        score = score.with_part(replace(part, spans=spans, events=events))
+    for h in e.heads:
+        if not a.pitch or h.pitch == a.pitch:
+            score = _untie_into(score, part.id, e, h.pitch)
+    return score
+
+
+def cmd_tie(score: Score, args: list[str], on: bool = True) -> Score:
+    _need(args, 1, "tie ADDRESS[:PITCH] [to VOICE] (ties to the same pitch in the next chord, of its own "
+                   "voice or of VOICE, e.g. tie b1.4:C5 to 12)")
+    a = parse_address(args[0])
+    (part, e), = _events_at(score, a)
+    if not on and args[1:] == ["--chain"]:
+        from .primitives import untie
+        from ..score.model import main_at, tie_target
+        index = main_at(part)
+        edges = []
+        for source in part.events:
+            if source.grace:
+                continue
+            for head in source.heads:
+                if head.tie:
+                    dest = tie_target(index, source, head)
+                    if dest is not None:
+                        pitch = next(h.pitch for h in dest.heads if h.pitch.midi == head.pitch.midi)
+                        edges.append(((source.id, head.pitch), (dest.id, pitch)))
+        adjacent = {}
+        for x, y in edges:
+            adjacent.setdefault(x, []).append(y)
+            adjacent.setdefault(y, []).append(x)
+        connected = {(e.id, h.pitch) for h in e.heads if not a.pitch or h.pitch == a.pitch}
+        pending = list(connected)
+        while pending:
+            for node in adjacent.get(pending.pop(), ()):
+                if node not in connected:
+                    connected.add(node)
+                    pending.append(node)
+        return untie(score, part.id, (x for x, y in edges if x in connected))
+    target = (0, 0)
+    if len(args) > 1:
+        if not on or len(args) != 3 or args[1] != "to":
+            raise MusicError("tie ADDRESS[:PITCH] to VOICE, e.g. tie b1.4:C5 to 12 or tie R/b2.3 to L1")
+        lane = parse_lane(args[2])
+        target = (lane.staff if lane.staff != e.staff else 0, lane.voice if lane.voice != e.voice else 0)
+    heads = tuple(replace(h, tie=on, tie_staff=target[0] if on else 0, tie_voice=target[1] if on else 0)
+                  if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
+    return _replace_event(score, part, e, replace(e, heads=heads))
+
+
+def cmd_courtesy(score: Score, args: list[str]) -> Score:
+    """courtesy ADDRESS[:PITCH] [cautionary|editorial|off]: show the accidental although the key or the
+    bar already says it (cautionary: in parentheses; editorial: in brackets)."""
+    _need(args, 1, "courtesy ADDRESS[:PITCH] [cautionary|editorial|off], e.g. courtesy b5.1:F#5")
+    kind = args[1] if len(args) > 1 else "cautionary"
+    if len(args) > 2 or kind not in ("cautionary", "editorial", "off"):
+        raise MusicError("courtesy ADDRESS[:PITCH] [cautionary|editorial|off], e.g. courtesy b5.1:F#5 editorial")
+    a = parse_address(args[0])
+    (part, e), = _events_at(score, a)
+    if not e.heads:
+        raise MusicError(f"courtesy needs a note; {args[0]} is a rest")
+    value = "" if kind == "off" else kind
+    heads = tuple(replace(h, courtesy=value) if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
+    return _replace_event(score, part, e, replace(e, heads=heads))
+
+
+def cmd_meter(score: Score, args: list[str]) -> Score:
+    _need(args, 2, "meter bN METER, e.g. meter b1 3/4 (written bars are laid out again up to the next meter change)")
+    a = parse_address(args[0])
+    if args[2:] not in ([], ["--keep-bars"], ["--pad-bars"]):
+        raise MusicError("meter bN METER [--keep-bars | --pad-bars]")
+    meter = parse_meter(args[1])
+    _bar_of(score, args[0], "a meter changes")
+    full = score.ticks(meter.length)
+    score.ticks(meter.beat)                         # a beat of every meter is whole ticks
+    index = score.bar_index(a.bar)
+    if index == 0 and score.bars[0].length < score.ticks(score.meter_at(0).length) and len(score.bars) > 1:
+        index = 1 if a.bar != score.bars[0].number else 0
+    if args[2:]:
+        stop = next((i for i, _ in score.meters if i > index), len(score.bars))
+        for bar in score.bars[index:stop]:
+            if bar.length > full:
+                raise MusicError(f"b{bar.number} is longer than {meter.text}; omit {args[2]} to rebar")
+        meters = dict(score.meters)
+        meters[index] = meter
+        # Only the two boundaries of this edit can become redundant.
+        # MusicXML import coalesces equal consecutive meters too.
+        if index and score.meter_at(index - 1) == meter:
+            del meters[index]
+        if meters.get(stop) == meter:
+            del meters[stop]
+        changed = replace(score, meters=tuple(sorted(meters.items())))
+        if args[2] == "--pad-bars":
+            return _pad_bars(changed, max(index, int(score.has_pickup)), stop, full)
+        return changed
+    start = score.bars[index].start
+    if any(not e.is_rest and e.onset >= start for p in score.parts for e in p.events):
+        return _rebar(score, index, meter)
+    bars = list(score.bars[:index])
+    t = start
+    for k, b in enumerate(score.bars[index:], index):
+        length = full if not (k == 0 and score.has_pickup) else min(b.length, full)
+        bars.append(replace(b, start=t, length=length))
+        t += length
+    meters = tuple((i, m) for i, m in score.meters if i < index) + ((index, meter),)
+    meters += tuple((i, m) for i, m in score.meters if i > index)
+    parts = tuple(replace(p, events=tuple(e for e in p.events if e.onset < start),
+                          spans=tuple(s for s in p.spans if s.end <= start),
+                          directions=tuple(d for d in p.directions if d.at < start)) for p in score.parts)
+    score = replace(score, bars=tuple(bars), meters=meters, parts=parts,
+                    tempos=tuple(x for x in score.tempos if x.at < start))
+    # a later meter change keeps its bar; recompute lengths after it
+    for p in score.parts:
+        for staff in range(1, p.staves + 1):
+            score = fill_rests(score, p.id, staff, 1, index, len(score.bars) - 1)
+    return score
+
+
+def _pad_bars(score: Score, first: int, stop: int, full: int) -> Score:
+    """Insert silence at short bar ends in one pass, keeping all bar indices."""
+    bars, padding = [], {}
+    shift = 0
+    for i, bar in enumerate(score.bars):
+        extra = full - bar.length if first <= i < stop else 0
+        bars.append(replace(bar, start=bar.start + shift, length=bar.length + extra) if shift or extra else bar)
+        if extra:
+            padding[bar.end] = i
+            shift += extra
+    if not padding:
+        return score
+    layout = replace(score, bars=tuple(bars))
+
+    def moved(at):
+        if at == score.end:
+            return layout.end
+        i = score.bar_of(at)
+        return bars[i].start + (at - score.bars[i].start)
+
+    def exclusive(at):
+        # A stop at a bar line precedes the new silence. A note at the
+        # same tick belongs to the following bar and moves with it.
+        if at in padding:
+            i = padding[at]
+            return bars[i].start + score.bars[i].length
+        return moved(at)
+
+    next_id = score.next_id
+    parts = []
+    pieces = {}
+    for part in score.parts:
+        events = []
+        for e in part.events:
+            onset = moved(e.onset)
+            if e.grace or e.end not in padding:
+                events.append(e if onset == e.onset else replace(e, onset=onset))
+                continue
+            i = padding[e.end]
+            if e.whole_bar:
+                events.append(replace(e, onset=onset, duration=full))
+                continue
+            heads = tuple(replace(h, tie=False, tie_staff=0, tie_voice=0) if h.tie else h for h in e.heads)
+            events.append(replace(e, onset=onset, heads=heads))
+            at = onset + e.duration
+            if i not in pieces:
+                pieces[i] = _rest_pieces(layout, i, at, bars[i].end)
+            hidden = _lane_rests_hidden(part, e.staff, e.voice, score.bars[i].start, e.end)
+            for duration in pieces[i]:
+                events.append(Event(next_id, e.staff, e.voice, at, duration, hidden=hidden))
+                next_id += 1
+                at += duration
+        spans = tuple(replace(s, start=moved(s.start),
+                              end=moved(s.end) if s.kind in NOTE_SPANS else exclusive(s.end))
+                      for s in part.spans)
+        parts.append(replace(part, events=sorted_events(events), spans=spans,
+                             directions=tuple(replace(d, at=moved(d.at)) for d in part.directions),
+                             clefs=tuple((moved(at), st, clef) for at, st, clef in part.clefs),
+                             tuplets=tuple(replace(t, start=moved(t.start), end=exclusive(t.end)) for t in part.tuplets)))
+    return replace(layout, parts=tuple(parts), next_id=next_id,
+                   tempos=tuple(replace(t, at=moved(t.at)) for t in score.tempos))
+
+
+def _lane_rests_hidden(part: Part, staff: int, voice: int, start: int, end: int) -> bool:
+    rests = [e for e in part.window(staff, voice, start, end) if e.is_rest]
+    return bool(rests) and all(e.hidden for e in rests) if voice > 1 else False
+
+
+def _rebar(score: Score, index: int, meter) -> Score:
+    """A meter change over bars that hold notes: the bars from `index` to the next meter change
+    are laid out again in the new meter. Notes keep their times; a note that crosses a new bar
+    line is split and tied; the last bar is filled to a full bar and what follows moves."""
+    first = index
+    full = score.ticks(meter.length)
+    if index == 0 and score.has_pickup:
+        if score.bars[0].length > full:
+            raise MusicError(f"the pickup is longer than a bar of {meter.text}")
+        first = 1
+    j = min([i for i, _ in score.meters if i > index] + [len(score.bars)])
+    if first >= j:
+        return replace(score, meters=tuple(sorted({**dict(score.meters), index: meter}.items())))
+    old = score.bars
+    r_start, r_end = old[first].start, old[j - 1].end
+    count = -(-(r_end - r_start) // full)
+    pad = count * full - (r_end - r_start)
+    lines = [r_start + full * k for k in range(count + 1)]         # the new bar lines
+    inner = set(lines[1:-1])
+
+    def new_index(t: int, what: str, bar: Bar) -> int:
+        if t not in lines:
+            raise MusicError(f"the {what} of b{bar.number} would fall inside a bar of {meter.text}; "
+                             f"remove it, or change the meter where it falls on a bar line")
+        return first + lines.index(t)
+    for p in score.parts:
+        groups = [(t.start, t.end) for t in p.tuplets]
+        for lane in {(e.staff, e.voice) for e in p.events}:        # runs of triplets and other tuplet values
+            run = None
+            for e in sorted((e for e in p.lane(*lane) if not e.grace), key=lambda e: e.onset):
+                if plain(score.quarters(e.duration)) is None and not e.whole_bar:
+                    run = (run[0], e.end) if run and run[1] == e.onset else (e.onset, e.end)
+                    groups.append(run)
+                else:
+                    run = None
+        for g0, g1 in groups:
+            if r_start <= g0 < r_end and any(g0 < x < g1 for x in inner):
+                bar = old[score.bar_of(g0)]
+                raise MusicError(f"a tuplet in b{bar.number} would cross a bar line of {meter.text}; "
+                                 f"rewrite it, or change the meter where it fits")
+    # bars, and what is attached to bars
+    new_bars = [Bar(old[first].number + k, lines[k], full) for k in range(count)]
+    for k in range(first, j):
+        b = old[k]
+        if b.system_break or b.page_break:
+            i = new_index(b.start, "layout break", b) - first
+            new_bars[i] = replace(new_bars[i], system_break=b.system_break, page_break=b.page_break)
+        if b.repeat_start:
+            i = new_index(b.start, "start repeat", b) - first
+            new_bars[i] = replace(new_bars[i], repeat_start=True)
+        if b.repeat_end or b.barline != "regular":
+            t = b.end if k < j - 1 else lines[-1]
+            i = new_index(t, "end repeat" if b.repeat_end else f"{b.barline} bar line", b) - first - 1
+            new_bars[i] = replace(new_bars[i], repeat_end=b.repeat_end, barline=b.barline)
+    dn = count - (j - first)
+
+    def move(i: int, what: str) -> int:
+        if i < first:
+            return i
+        if i >= j:
+            return i + dn
+        return new_index(old[i].start, what, old[i])
+    keys = tuple((move(i, "key change"), k) for i, k in score.keys)
+    rehearsal = tuple((move(i, "rehearsal mark"), v) for i, v in score.rehearsal)
+    jumps = tuple(replace(x, bar=move(x.bar, "jump")) for x in score.jumps)
+    voltas = tuple(replace(v, first=move(v.first, "volta"),
+                           last=v.last + dn if v.last >= j else
+                           (v.last if v.last < first else
+                            new_index(old[v.last].end if v.last < j - 1 else lines[-1], "volta", old[v.last]) - 1))
+                   for v in score.voltas)
+    meters = tuple((i + dn if i >= j else i, m) for i, m in score.meters if not index <= i < j) + ((index, meter),)
+    later = tuple(replace(b, number=b.number + dn, start=b.start + pad) for b in old[j:])
+    hidden = {(p.id, st, v): _lane_rests_hidden(p, st, v, r_start, r_end)
+              for p in score.parts for st, v in {(e.staff, e.voice) for e in p.events}}
+    if pad:
+        tied = [e for p in score.parts for e in p.events if e.end == r_end and any(h.tie for h in e.heads)]
+        if tied and j < len(old):
+            raise MusicError(f"{meter.text} leaves the last bar before b{old[j].number} short of "
+                             f"{score.quarters(pad)} quarters, and a tie crosses into b{old[j].number}; change the meter there "
+                             f"too, or untie the note")
+        score = _shift_all(score, r_end, pad)
+    score = replace(score, bars=old[:first] + tuple(new_bars) + later, meters=tuple(sorted(meters)), keys=keys,
+                    rehearsal=rehearsal, jumps=jumps, voltas=voltas)
+    # notes across the new bar lines are split and tied; rests are laid out again
+    for p in score.parts:
+        part = score.part(p.id)
+        events = []
+        for e in part.events:
+            if not r_start <= e.onset < r_end + pad or e.grace:
+                events.append(e)
+                continue
+            if e.is_rest:
+                continue
+            cuts = sorted({e.onset, e.end} | {x for x in inner if e.onset < x < e.end})
+            pieces = []
+            for a, b in zip(cuts, cuts[1:]):
+                try:
+                    pieces += [score.ticks(v) for v in split(score.quarters(b - a))] if not any(t.start <= a < t.end for t in part.tuplets
+                                                      if (t.staff, t.voice) == (e.staff, e.voice)) else [b - a]
+                except ValueError as exc:
+                    raise MusicError(str(exc)) from None
+            if len(pieces) == 1:
+                events.append(replace(e, whole_bar=False) if e.whole_bar else e)
+                continue
+            t = e.onset
+            for k, d in enumerate(pieces):
+                last = k == len(pieces) - 1
+                if k:
+                    score, (eid,) = score.new_ids("e")
+                    score, hids = score.new_ids("n", len(e.heads))
+                else:
+                    eid, hids = e.id, [h.id for h in e.heads]
+                # every piece but the last ties to the next; the last keeps the note's own tie
+                heads = tuple(replace(h, id=hid, courtesy=h.courtesy if not k else "", fingering=h.fingering if not k else "",
+                                      velocity=h.velocity if not k else 0)
+                              if last else
+                              replace(h, id=hid, tie=True, tie_staff=0, tie_voice=0, courtesy=h.courtesy if not k else "",
+                                      fingering=h.fingering if not k else "", velocity=h.velocity if not k else 0)
+                              for h, hid in zip(e.heads, hids))
+                events.append(replace(e, id=eid, onset=t, duration=d, heads=heads, whole_bar=False,
+                                      marks=e.marks if not k else (), lyrics=e.lyrics if not k else ()))
+                t += d
+        score = _set_events(score, part, events)
+        part = score.part(p.id)
+        lanes = {(e.staff, e.voice) for e in part.events if r_start <= e.onset < r_end + pad} | \
+                {(st, 1) for st in range(1, part.staves + 1)}
+        for st, v in sorted(lanes):
+            score = fill_rests(score, p.id, st, v, first, first + count - 1, hidden=hidden.get((p.id, st, v), False))
+    return score
+
+
+def _bar_of(score: Score, text: str, what: str) -> int:
+    """The bar index of an address that names a whole bar: `what` changes at a bar line."""
+    a = parse_address(text)
+    if a.beat is not None or a.frac or a.pitch is not None or a.lane is not None:
+        raise MusicError(f"{what} at a bar line: name the bar only, e.g. b{a.bar}")
+    return score.bar_index(a.bar)
+
+
+def cmd_key(score: Score, args: list[str]) -> Score:
+    _need(args, 2, "key bN KEY, e.g. key b1 D or key b9 Bbm")
+    index = _bar_of(score, args[0], "a key changes")
+    key = parse_key(args[1])
+    keys = tuple((i, k) for i, k in score.keys if i != index) + ((index, key),)
+    return replace(score, keys=tuple(sorted(keys, key=lambda x: x[0])))
+
+
+def cmd_clef(score: Score, args: list[str]) -> Score:
+    _need(args, 2, f"clef [PART.STAFF/]bN[.BEAT] CLEF, clefs: {', '.join(CLEFS)}")
+    a = parse_address(args[0])
+    clef = parse_clef(args[1])
+    part, staff, _ = _lane(score, a.lane or Lane(a.part, 1, None))
+    at = position(score, a)
+    clefs = tuple(c for c in part.clefs if not (c[0] == at and c[1] == staff)) + ((at, staff, clef),)
+    return score.with_part(replace(part, clefs=tuple(sorted(clefs))))
+
+
+def cmd_tempo(score: Score, args: list[str]) -> Score:
+    _need(args, 2, 'tempo bN[.BEAT] BPM [UNIT] ["TEXT"], e.g. tempo b1 96 1/4. "Andante"')
+    a = parse_address(args[0])
+    try:
+        bpm = Q(args[1])
+    except ValueError:
+        raise MusicError(f"bad tempo {args[1]!r}") from None
+    unit, text = Q(1), ""
+    rest = args[2:]
+    if rest and re.fullmatch(r"\d+(/\d+)?\.{0,2}", rest[0]):
+        unit = parse_whole(rest.pop(0))
+    text = " ".join(rest)
+    at = position(score, a)
+    # A label-only edit must not turn a playback cue into a printed metronome.
+    old = next((t for t in score.tempos if t.at == at), None)
+    mark = replace(old, text=text) if old and (old.bpm, old.unit) == (bpm, unit) else Tempo(at, bpm, unit, text)
+    tempos = tuple(t for t in score.tempos if t.at != at) + (mark,)
+    return replace(score, tempos=tuple(sorted(tempos, key=lambda t: t.at)))
+
+
+def cmd_rehearsal(score: Score, args: list[str]) -> Score:
+    _need(args, 2, "rehearsal bN TEXT, e.g. rehearsal b9 A")
+    index = _bar_of(score, args[0], "a rehearsal mark stands")
+    marks = tuple(r for r in score.rehearsal if r[0] != index) + ((index, " ".join(args[1:])),)
+    return replace(score, rehearsal=tuple(sorted(marks)))
+
+
+def cmd_movement(score: Score, args: list[str]) -> Score:
+    _need(args, 2, 'movement bN "Title", e.g. movement b9 "Adagio" (a movement begins at bar N)')
+    index = _bar_of(score, args[0], "a movement begins")
+    title = " ".join(args[1:]).strip()
+    if not title:
+        raise MusicError("give the movement a title")
+    movements = tuple(m for m in score.movements if m.first != index) + (Movement(title, index),)
+    return replace(score, movements=tuple(sorted(movements, key=lambda m: m.first)))
+
+
+def remove_movement(score: Score, args: list[str]) -> Score:
+    _need(args, 1, "remove movement bN")
+    i = _bar_of(score, args[0], "a movement begins")
+    movements = tuple(m for m in score.movements if m.first != i)
+    if len(movements) == len(score.movements):
+        raise MusicError(f"no movement starts at {args[0]}")
+    return replace(score, movements=movements)
+
+
+def cmd_barline(score: Score, args: list[str]) -> Score:
+    _need(args, 2, "barline bN regular|double|final (the line at the end of bar N)")
+    index = _bar_of(score, args[0], "a bar line stands")
+    if args[1] not in ("regular", "double", "final"):
+        raise MusicError("barline styles: regular, double, final")
+    bars = list(score.bars)
+    bars[index] = replace(bars[index], barline=args[1])
+    return replace(score, bars=tuple(bars))
+
+
+def cmd_bar(score: Score, args: list[str]) -> Score:
+    """bar bN length L: a short bar (a split bar, the bar before a repeat that balances a pickup),
+    or back to a full one. What it cuts must be rests; what it adds is filled with rests.
+    bar bN count off|on: leave the bar out of the printed bar numbers, or count it again."""
+    _need(args, 3, "bar bN length LENGTH, e.g. bar b8 length 3/4 (a short bar of three quarters in 4/4), "
+                   "or bar b8 length full; bar bN count off|on")
+    if args[1] in ("system-break", "page-break"):
+        if len(args) != 3 or args[2] not in ("off", "on"):
+            raise MusicError("bar bN system-break|page-break on|off")
+        index = _bar_of(score, args[0], "a layout break stands")
+        bars = list(score.bars)
+        bars[index] = replace(bars[index], **{args[1].replace("-", "_"): args[2] == "on"})
+        return replace(score, bars=tuple(bars))
+    if args[1] == "count":
+        if len(args) != 3 or args[2] not in ("off", "on"):
+            raise MusicError("bar bN count off|on")
+        index = _bar_of(score, args[0], "a bar is counted")
+        bars = list(score.bars)
+        bars[index] = replace(bars[index], counted=args[2] == "on")
+        return replace(score, bars=tuple(bars))
+    if args[1] != "length":
+        raise MusicError("bar bN length LENGTH, count off|on, or system-break|page-break on|off")
+    index = _bar_of(score, args[0], "a bar's length is set")
+    bar = score.bars[index]
+    nominal = score.ticks(score.meter_at(index).length)
+    length = nominal if args[2] == "full" else score.ticks(parse_whole(args[2]))
+    if not 0 < length <= nominal:
+        raise MusicError(f"a bar is at most a full bar of {score.meter_at(index).text}")
+    delta = length - bar.length
+    if not delta:
+        return score
+    cut = bar.start + length
+    for p in score.parts:
+        if any(e.heads and bar.start <= e.onset < bar.end and (e.end > cut or e.onset >= cut) for e in p.events):
+            raise MusicError(f"b{bar.number} holds notes after the new bar line; delete them first")
+        if any(cut <= x.start < bar.end or cut < x.end < bar.end for x in p.spans) or \
+                any(cut <= d.at < bar.end for d in p.directions):
+            raise MusicError(f"b{bar.number} holds marks after the new bar line; remove them first")
+    # the bar's rests go; the rest of the score moves; the bar is filled again
+    parts = tuple(replace(p, events=tuple(e for e in p.events if not (e.is_rest and bar.start <= e.onset < bar.end)))
+                  for p in score.parts)
+    score = _shift_all(replace(score, parts=parts), bar.end, delta)
+    bars = score.bars[:index] + (replace(bar, length=length),) + tuple(
+        replace(b, start=b.start + delta) for b in score.bars[index + 1:])
+    score = replace(score, bars=bars)
+    for p in score.parts:
+        voices = {(e.staff, e.voice) for e in p.events if bar.start <= e.onset < bar.start + length}
+        for s in range(1, p.staves + 1):
+            for v in sorted({v for st, v in voices if st == s} | {1}):
+                score = fill_rests(score, p.id, s, v, index, index, hidden=v > 1)
+    return score
+
+
+def cmd_meta(score: Score, args: list[str]) -> Score:
+    _need(args, 1, "meta FIELD [VALUE]; fields: " + ", ".join(META_FIELDS))
+    if args[0] not in META_FIELDS:
+        raise MusicError(f"unknown field {args[0]!r}; fields: " + ", ".join(META_FIELDS))
+    meta = dict(score.meta)
+    value = " ".join(args[1:])
+    if value:
+        meta[args[0]] = value
+    else:
+        meta.pop(args[0], None)
+    return replace(score, meta=tuple(sorted(meta.items())))
+
+
+def cmd_part(score: Score, args: list[str]) -> Score:
+    _need(args, 2, 'part add INSTRUMENT [--id ID] [--name "NAME"] | part remove ID | part rename ID "NAME"')
+    if args[0] == "add":
+        opts = _options(args[2:], ("--id", "--name"))
+        part = make_part(score.parts, args[1], opts.get("--name", ""), opts.get("--id", ""))
+        score = replace(score, parts=score.parts + (part,))
+        for staff in range(1, part.staves + 1):
+            score = fill_rests(score, part.id, staff, 1, 0, len(score.bars) - 1)
+        return score
+    if args[0] == "remove":
+        part = score.part(args[1])
+        if len(score.parts) == 1:
+            raise MusicError("a score needs at least one part")
+        return replace(score, parts=tuple(p for p in score.parts if p.id != part.id))
+    if args[0] == "rename":
+        _need(args, 3, 'part rename ID "NAME"')
+        part = score.part(args[1])
+        name = " ".join(args[2:]).strip()
+        if not name:
+            raise MusicError("give a name")
+        return score.with_part(replace(part, name=name))
+    raise MusicError("part add, part remove or part rename")
+
+
+def _options(args: list[str], names: tuple[str, ...]) -> dict[str, str]:
+    out, i = {}, 0
+    while i < len(args):
+        if args[i] in names and i + 1 < len(args):
+            out[args[i]] = args[i + 1]
+            i += 2
+        else:
+            raise MusicError(f"unexpected argument {args[i]!r}")
+    return out
+
+
+def cmd_transpose(score: Score, args: list[str]) -> Score:
+    from .primitives import map_pitches, select
+    _need(args, 3, "transpose RANGE up|down INTERVAL, e.g. transpose b1-b8 up M2 or transpose violin/b1-b4 down P8")
+    if args[1] not in ("up", "down"):
+        raise MusicError("the direction is up or down")
+    steps, semis = parse_interval(args[2])
+    if args[1] == "down":
+        steps, semis = -steps, -semis
+    sel = select(score, args[0])
+    score, _ = map_pitches(score, sel, lambda p, key: p.transpose(steps, semis), "transposing")
+    if sel.voice is None:                # chord symbols belong to a staff: they move with the whole staff
+        from ..score.harmony import transpose_symbol
+        staves = {(pid, s) for pid, s, _ in sel.lanes}
+        for part in score.parts:
+            directions = tuple(replace(d, value=transpose_symbol(d.value, steps, semis))
+                               if d.kind == "chord" and (part.id, d.staff) in staves and sel.start <= d.at < sel.end
+                               else d for d in part.directions)
+            if directions != part.directions:
+                score = score.with_part(replace(part, directions=directions))
+    return score
+
+
+def _shift_all(score: Score, at: int, delta: int, drop: tuple[int, int] | None = None, *,
+               inserting: bool = False) -> Score:
+    """Move everything at or after `at` by delta ticks; drop what lies in [drop)."""
+    def moved(x: int) -> int:
+        return x + delta if x >= at else x
+
+    def kept(x: int) -> bool:
+        return not (drop and drop[0] <= x < drop[1])
+    # Note spans end on the destination onset. Directions and tuplets
+    # occupy [start, end), so insertion at their end is outside the span.
+    def exclusive_end(t: int) -> int:
+        return t if inserting and t == at else moved(t)
+
+    def keep_end(s: Span) -> bool:
+        return kept(s.end) or (drop is not None and s.end == drop[0] and s.kind not in NOTE_SPANS)
+
+    parts = []
+    for p in score.parts:
+        events = tuple(replace(e, onset=moved(e.onset)) for e in p.events if kept(e.onset))
+        spans = tuple(replace(s, start=moved(s.start),
+                              end=moved(s.end) if s.kind in NOTE_SPANS else exclusive_end(s.end))
+                      for s in p.spans if kept(s.start) and keep_end(s))
+        directions = tuple(replace(d, at=moved(d.at)) for d in p.directions if kept(d.at))
+        clefs = tuple((moved(c[0]), c[1], c[2]) for c in p.clefs if c[0] == 0 or kept(c[0]))
+        tuplets = tuple(replace(t, start=moved(t.start), end=exclusive_end(t.end)) for t in p.tuplets if kept(t.start))
+        parts.append(replace(p, events=events, spans=spans, directions=directions, clefs=clefs, tuplets=tuplets))
+    tempos = tuple(replace(t, at=moved(t.at)) for t in score.tempos if kept(t.at))
+    return replace(score, parts=tuple(parts), tempos=tempos)
+
+
+def cmd_insert(score: Score, args: list[str]) -> Score:
+    if args[2:] == ["at", "end"] and len(args) == 4 and args[0] == "bars":
+        args = [args[0], args[1], "after", f"b{score.bars[-1].number}"]
+    _need(args, 4, "insert bars COUNT after bN, before bN or at end")
+    if args[0] != "bars" or args[2] not in ("after", "before"):
+        raise MusicError("usage: insert bars COUNT after bN, before bN or at end")
+    count = int(args[1])
+    if count < 1:
+        raise MusicError("insert at least one bar")
+    index = score.bar_index(parse_address(args[3]).bar) + (1 if args[2] == "after" else 0)
+    if index == 0 and score.has_pickup:
+        raise MusicError("bars cannot go before a pickup")
+    meter = score.meter_at(max(0, index - 1))
+    at = score.bars[index].start if index < len(score.bars) else score.end
+    full = score.ticks(meter.length)
+    delta = full * count
+    score = _shift_all(score, at, delta, inserting=True)
+    number0 = score.bars[index - 1].number + 1 if index else 1
+    new = [Bar(number0 + k, at + full * k, full) for k in range(count)]
+    later = [replace(b, number=b.number + count, start=b.start + delta) for b in score.bars[index:]]
+    shift_index = lambda items: tuple((i + count if i >= index and i > 0 else i, v) for i, v in items)  # noqa: E731
+    up = lambda i: i + count if i >= index else i  # noqa: E731
+    score = replace(score, bars=score.bars[:index] + tuple(new) + tuple(later),
+                    meters=shift_index(score.meters), keys=shift_index(score.keys),
+                    rehearsal=shift_index(score.rehearsal),
+                    voltas=tuple(replace(v, first=up(v.first), last=up(v.last) if v.first >= index or v.last < index
+                                         else v.last + count) for v in score.voltas),
+                    jumps=tuple(replace(x, bar=up(x.bar)) for x in score.jumps),
+                    movements=tuple(replace(m, first=up(m.first)) for m in score.movements))
+    for p in score.parts:
+        for staff in range(1, p.staves + 1):
+            score = fill_rests(score, p.id, staff, 1, index, index + count - 1)
+        # a tie across the insertion point no longer reaches its note
+        part = score.part(p.id)
+        for e in part.events:
+            if e.end == at and any(h.tie for h in e.heads):
+                score = _replace_event(score, part, e, replace(e, heads=tuple(replace(h, tie=False) for h in e.heads)))
+                part = score.part(p.id)
+    return score
+
+
+def cmd_delete_bars(score: Score, args: list[str]) -> Score:
+    pid, staff, voice, a, b = parse_range(args[0])
+    if pid or staff:
+        raise MusicError("deleting bars removes them from every part; give a plain range, e.g. b5-b6")
+    i, j = score.bar_index(a), score.bar_index(b)
+    if j - i + 1 >= len(score.bars):
+        raise MusicError("a score keeps at least one bar")
+    start, end = score.bars[i].start, score.bars[j].end
+    delta = end - start
+    score = _shift_all(score, end, -delta, drop=(start, end))
+    count = j - i + 1
+    # deleting from the first bar: what remains starts at 1 (a pickup, whatever its number, is gone)
+    renumber = score.bars[j + 1].number - 1 if i == 0 else count
+    later = [replace(x, number=x.number - renumber, start=x.start - delta) for x in score.bars[j + 1:]]
+
+    original = score
+
+    def reindex(items):
+        out = {k: v for k, v in items if k < i}
+        out.update({k - count: v for k, v in items if k > j})
+        if j + 1 < len(original.bars) and i not in out:
+            lookup = original.meter_at if items is original.meters else original.key_at
+            after = lookup(j + 1)
+            if i == 0 or lookup(i - 1) != after:
+                out[i] = after
+        return tuple(sorted(out.items()))
+    meters = reindex(score.meters) or ((0, score.meters[0][1]),)
+    keys = reindex(score.keys) or ((0, score.keys[0][1]),)
+    score = replace(score, bars=score.bars[:i] + tuple(later), meters=meters, keys=keys,
+                    rehearsal=tuple((k if k < i else k - count, v) for k, v in score.rehearsal if not i <= k <= j),
+                    jumps=tuple(replace(x, bar=x.bar if x.bar < i else x.bar - count) for x in score.jumps
+                                if not i <= x.bar <= j),
+                    voltas=tuple(_clip_volta(v, i, j, count) for v in score.voltas
+                                 if not (i <= v.first and v.last <= j)),
+                    movements=tuple(replace(m, first=m.first if m.first < i else m.first - count)
+                                    for m in score.movements if not i <= m.first <= j))
+    for p in score.parts:
+        part = score.part(p.id)
+        for e in part.events:
+            if e.end == start and any(h.tie for h in e.heads):
+                score = _replace_event(score, part, e, replace(e, heads=tuple(replace(h, tie=False) for h in e.heads)))
+                part = score.part(p.id)
+    return score
+
+
+def cmd_copy(score: Score, args: list[str]) -> Score:
+    from .primitives import fresh
+    _need(args, 3, "copy RANGE to bN, e.g. copy b1-b4 to b9 or copy violin/b1-b2 to b5")
+    if args[1] != "to":
+        raise MusicError("usage: copy RANGE to bN")
+    pid, staff, voice, a, b = parse_range(args[0])
+    target = parse_address(args[2]).bar
+    i, j = score.bar_index(a), score.bar_index(b)
+    count = j - i + 1
+    last_needed = target + count - 1
+    if last_needed > score.bars[-1].number:
+        score = extend_bars(score, last_needed - score.bars[-1].number)
+    t = score.bar_index(target)
+    if t <= j and t + count - 1 >= i:
+        raise MusicError("the target overlaps the source")
+    for k in range(count):
+        if score.bars[i + k].length != score.bars[t + k].length:
+            raise MusicError(f"bar {score.bars[i + k].number} and bar {score.bars[t + k].number} differ in length")
+    src_start, src_end = score.bars[i].start, score.bars[j].end
+    dst_start, dst_end = score.bars[t].start, score.bars[t + count - 1].end
+    delta = dst_start - src_start
+    for p in score.parts:
+        if pid and p.id != pid:
+            continue
+        sel = lambda e: (not staff or e.staff == staff) and (not voice or e.voice == voice)  # noqa: E731
+        keep = [e for e in p.events if not (dst_start <= e.onset < dst_end and sel(e))]
+        src = [e for e in p.events if src_start <= e.onset < src_end and sel(e)]
+        new = []
+        for e in src:
+            heads = tuple(replace(h, tie=False) for h in e.heads) if e.end == src_end else e.heads
+            score, copy = fresh(score, e, onset=e.onset + delta, heads=heads)
+            new.append(copy)
+        part = score.part(p.id)
+        spans = [s for s in part.spans if not (dst_start <= s.start < dst_end)]
+        directions = [d for d in part.directions if not (dst_start <= d.at < dst_end)]
+        for s in part.spans:
+            if src_start <= s.start and (s.end < src_end if s.kind == "slur" else s.end <= src_end):
+                score, (sid,) = score.new_ids("s")
+                spans.append(replace(s, id=sid, start=s.start + delta, end=s.end + delta))
+        for d in part.directions:
+            if src_start <= d.at < src_end:
+                score, (did,) = score.new_ids("d")
+                directions.append(replace(d, id=did, at=d.at + delta))
+        tuplets = [t for t in part.tuplets if not (dst_start <= t.start < dst_end and sel(t))]
+        for t in part.tuplets:
+            if src_start <= t.start < src_end and sel(t):
+                score, (tid,) = score.new_ids("t")
+                tuplets.append(replace(t, id=tid, start=t.start + delta, end=t.end + delta))
+        part = score.part(p.id)
+        score = score.with_part(replace(part, events=sorted_events(keep + new),
+                                        tuplets=tuple(sorted(tuplets, key=lambda x: (x.start, x.staff, x.voice))),
+                                        spans=tuple(sorted(spans, key=span_order)),
+                                        directions=tuple(sorted(directions, key=lambda d: (d.at, d.staff, d.id)))))
+        for st in range(1, p.staves + 1):
+            score = fill_rests(score, p.id, st, 1, t, t + count - 1)
+    return score
+
+
+def cmd_delete_dispatch(score: Score, args: list[str]) -> Score:
+    if args and args[0] == "bars":
+        _need(args, 2, "delete bars bA-bB")
+        return cmd_delete_bars(score, args[1:])
+    return cmd_delete(score, args)
+
+
+def cmd_remove(score: Score, args: list[str]) -> Score:
+    """Remove dynamics, text or spans at an address: `remove dyn b1.1`, `remove slur b1.1`."""
+    _need(args, 2, "remove dyn|text|chord symbol|figured-bass|slur|cresc|dim|pedal|grace|lyrics|lyric|rehearsal|group|repeat|volta|jump|movement ...")
+    if args[0] in STRUCTURE_REMOVERS:
+        return STRUCTURE_REMOVERS[args[0]](score, args[1:])
+    if args[:2] == ["chord", "symbol"]:                    # remove chord symbol b1.1
+        args = ["chord"] + args[2:]
+        _need(args, 2, "remove chord symbol ADDRESS")
+    kind, a = args[0], parse_address(args[1])
+    want = (kind,)
+    if kind == "dyn":
+        if args[2:] not in ([], ["--text"]):
+            raise MusicError("usage: remove dyn ADDRESS [--text]")
+        want = ("other-dynamics",) if args[2:] else ("dynamic", "other-dynamics")
+    at = position(score, a)
+    changed = False
+    for p in score.parts:
+        if a.part and p.id != a.part:
+            continue
+        if kind in ("dyn", "text", "chord", "figured-bass"):
+            keep = tuple(d for d in p.directions if not (d.kind in want and d.at == at
+                                                         and (not a.lane or d.staff == a.lane.staff)))
+            changed |= len(keep) != len(p.directions)
+            score = score.with_part(replace(p, directions=keep))
+        else:
+            keep = tuple(s for s in p.spans if not (s.kind == kind and s.start == at
+                                                    and (not a.lane or ((not a.lane.staff or s.staff == a.lane.staff)
+                                                                       and (not a.lane.voice or not s.voice or s.voice == a.lane.voice)))))
+            changed |= len(keep) != len(p.spans)
+            score = score.with_part(replace(p, spans=keep))
+    if not changed:
+        raise MusicError(f"no {kind} starts at {args[1]}")
+    return score
+
+
+COMMANDS = {
+    "dyn": cmd_dyn, "text": cmd_text, "chord": cmd_chord, "figured-bass": cmd_figured_bass,
+    "slur": _span("slur"), "cresc": _span("cresc"), "dim": _span("dim"), "pedal": _span("pedal"),
+    "ottava": cmd_ottava, "glissando": _span("gliss"), "gliss": _span("gliss"), "trill": _span("trill"),
+    "rit": _span("rit"), "accel": _span("accel"), "rall": _span("rall"),
+    "mark": cmd_mark, "unmark": lambda s, a: cmd_mark(s, a, remove=True),
+    "pitch": cmd_pitch, "delete": cmd_delete_dispatch, "tie": cmd_tie, "untie": lambda s, a: cmd_tie(s, a, on=False),
+    "courtesy": cmd_courtesy,
+    "fingering": lambda s, a: cmd_head_detail(s, a, "fingering"),
+    "velocity": cmd_velocity,
+    "notehead": lambda s, a: cmd_head_detail(s, a, "notehead"),
+    "ornament": _mark_alias("", {"trill": "trill", "mordent": "mordent", "upper-mordent": "upper-mordent",
+                                 "prall": "upper-mordent", "turn": "turn", "inverted-turn": "inverted-turn"},
+                            "ornament ADDRESS trill|mordent|upper-mordent|turn|inverted-turn, e.g. ornament b3.1 trill"),
+    "arpeggio": _mark_alias("", {"": "arpeggio", "up": "arpeggio-up", "down": "arpeggio-down"},
+                            "arpeggio ADDRESS [up|down], e.g. arpeggio b3.1"),
+    "tremolo": cmd_tremolo,
+    "beam": cmd_beam,
+    "breath": _mark_alias("breath", usage="breath ADDRESS, e.g. breath b4.4 (after that note or rest)"),
+    "caesura": _mark_alias("caesura", usage="caesura ADDRESS, e.g. caesura b8.4 (after that note or rest)"),
+    "lv": _mark_alias("lv", usage="lv ADDRESS, e.g. lv b2.1 (let ring: a tie into nothing)"),
+    "meter": cmd_meter, "key": cmd_key, "clef": cmd_clef, "tempo": cmd_tempo, "rehearsal": cmd_rehearsal,
+    "movement": cmd_movement,
+    "barline": cmd_barline, "bar": cmd_bar, "meta": cmd_meta, "part": cmd_part, "transpose": cmd_transpose,
+    "insert": cmd_insert, "copy": cmd_copy, "remove": cmd_remove,
+    "lyrics": lambda s, a: cmd_lyrics(s, a), "group": lambda s, a: cmd_group(s, a),
+    "repeat": lambda s, a: cmd_repeat(s, a), "volta": lambda s, a: cmd_volta(s, a),
+    "jump": lambda s, a: cmd_jump(s, a), "tuplet": lambda s, a: cmd_tuplet(s, a),
+    "grace": lambda s, a: cmd_grace(s, a),
+}
+
+# ---- lyrics, part groups, repeats, voltas and jumps -----------------------------------------
+
+def lyric_notes(part: Part, staff: int, voice: int, start: int = 0) -> list[Event]:
+    """Notes that take a syllable: no rests, grace notes or tied-into notes."""
+    events = sorted((e for e in part.lane(staff, voice) if not e.grace),
+                    key=lambda e: e.onset)
+    tied = {(e.end, h.pitch.midi) for e in part.events if not e.grace for h in e.heads
+            if h.tie and h.tie_lane(e) == (staff, voice)}
+    return [e for e in events if e.onset >= start and
+            any((e.onset, h.pitch.midi) not in tied for h in e.heads)]
+
+
+def _verse(args: list[str]) -> tuple[list[str], int]:
+    if "--verse" in args:
+        k = args.index("--verse")
+        try:
+            verse = int(args[k + 1])
+        except (IndexError, ValueError):
+            raise MusicError("--verse takes a number") from None
+        if not 1 <= verse <= 10:
+            raise MusicError("verses are 1-10")
+        return args[:k] + args[k + 2:], verse
+    return args, 1
+
+
+def cmd_lyrics(score: Score, args: list[str]) -> Score:
+    _need(args, 2, 'lyrics ADDRESS "Sun- light on the wa- ter" [--verse N] (- joins syllables, _ extends, '
+                   '* skips a note)')
+    args, verse = _verse(args)
+    a = parse_address(args[0])
+    part, staff, voice = _lane(score, a.lane or Lane(a.part, None, None))
+    notes = lyric_notes(part, staff, voice, position(score, a))
+    tokens = " ".join(args[1:]).split()
+    updates: dict[str, Event] = {}
+    k, in_word, prev = 0, False, None
+    for tok in tokens:
+        if k >= len(notes):
+            raise MusicError(f"{len(tokens)} syllables but only {len(notes)} notes from {args[0]}")
+        note = notes[k]
+        k += 1
+        if tok in ("_", "*"):
+            if tok == "_" and prev is not None:
+                prev_event, idx = prev
+                lyr = list(prev_event.lyrics)
+                lyr[idx] = replace(lyr[idx], extend=True)
+                updates[prev_event.id] = replace(prev_event, lyrics=tuple(lyr))
+                prev = (updates[prev_event.id], idx)
+            continue
+        continues = tok.endswith("-") and len(tok) > 1
+        text = tok[:-1] if continues else tok
+        syllabic = ("middle" if continues else "end") if in_word else ("begin" if continues else "single")
+        in_word = continues
+        current = updates.get(note.id, note)
+        lyr = [x for x in current.lyrics if x.verse != verse] + [Lyric(verse, text, syllabic)]
+        lyr.sort(key=lambda x: x.verse)
+        updates[note.id] = replace(current, lyrics=tuple(lyr))
+        prev = (updates[note.id], [x.verse for x in lyr].index(verse))
+    events = [updates.get(e.id, e) for e in part.events]
+    return _set_events(score, part, events)
+
+
+def remove_lyrics(score: Score, args: list[str]) -> Score:
+    args, verse = _verse(args)
+    _need(args, 1, "remove lyrics ADDRESS [--verse N] (from that note to the end of the voice)")
+    a = parse_address(args[0])
+    part, staff, voice = _lane(score, a.lane or Lane(a.part, None, None))
+    ids = {e.id for e in lyric_notes(part, staff, voice, position(score, a))}
+    events = [replace(e, lyrics=tuple(x for x in e.lyrics if x.verse != verse)) if e.id in ids else e
+              for e in part.events]
+    return _set_events(score, part, events)
+
+
+def cmd_grace(score: Score, args: list[str]) -> Score:
+    """grace ADDRESS PITCH [LENGTH] [acciaccatura|appoggiatura|after]: a grace note just before the
+    note at ADDRESS (after the grace notes already there), or after it."""
+    usage = "grace ADDRESS PITCH [LENGTH] [acciaccatura|appoggiatura|after], e.g. grace b3.2 A5 1/8"
+    _need(args, 2, usage)
+    lengths = args[2:]
+    kind = lengths.pop() if lengths and lengths[-1] in GRACES else "acciaccatura"
+    if len(lengths) > 1 or any(x in GRACES for x in lengths):
+        raise MusicError(f"usage: {usage}")
+    display = parse_whole(lengths[0]) if lengths else Q(1, 2)
+    if plain(display) is None:
+        raise MusicError("a grace note needs a single plain or dotted note value")
+    (part, e), = _events_at(score, parse_address(args[0]))
+    pitch = parse_pitch(args[1])
+    score, (eid,) = score.new_ids("e")
+    score, (hid,) = score.new_ids("n")
+    new = Event(eid, e.staff, e.voice, e.onset, 0, (Head(hid, pitch),), (), kind, score.ticks(display))
+    # sorted_events orders each grace group by increasing event id.
+    return change_events(score, part.id, {}, added=[new])
+
+
+def remove_grace(score: Score, args: list[str]) -> Score:
+    """Remove matching grace pitches on one side of the main note."""
+    if not args or args[1:] not in ([], ["after"]):
+        raise MusicError("usage: remove grace ADDRESS[:PITCH] [after]")
+    after = len(args) == 2
+    a = parse_address(args[0])
+    (part, e), = _events_at(score, replace(a, pitch=None))
+    key = e.staff, e.voice, e.onset
+    changes = {}
+    remaining = False
+    for x in part.lane(e.staff, e.voice):
+        if x.onset != e.onset or not x.grace or (x.grace == "after") != after:
+            continue
+        heads = tuple(h for h in x.heads if a.pitch and h.pitch != a.pitch)
+        if heads != x.heads:
+            changes[x.id] = replace(x, heads=heads) if heads else None
+        remaining |= bool(heads)
+    if not changes:
+        raise MusicError(f"no grace note {'after' if after else 'before'} the note at {args[0]}")
+    if not after and not remaining:
+        spans = tuple(s for s in part.spans
+                      if not (s.from_grace and (s.staff, s.voice, s.start) == key)
+                      and not (s.to_grace and (*s.end_lane, s.end) == key))
+        score = score.with_part(replace(part, spans=spans))
+    return change_events(score, part.id, changes)
+
+
+def remove_lyric(score: Score, args: list[str]) -> Score:
+    """remove lyric ADDRESS [--verse N]: the syllable of that one note."""
+    args, verse = _verse(args)
+    if len(args) != 1:
+        raise MusicError("usage: remove lyric ADDRESS [--verse N]")
+    a = parse_address(args[0])
+    part, staff, voice = _lane(score, a.lane or Lane(a.part, None, None))
+    at = position(score, a)
+    hit = [e for e in part.lane(staff, voice) if e.onset == at and not e.grace
+           and (not a.pitch or any(h.pitch == a.pitch for h in e.heads)) and any(x.verse == verse for x in e.lyrics)]
+    if not hit:
+        raise MusicError(f"no syllable of verse {verse} on a note at {args[0]}")
+    events = [replace(e, lyrics=tuple(x for x in e.lyrics if x.verse != verse)) if e is hit[0] else e
+              for e in part.events]
+    return _set_events(score, part, events)
+
+
+def remove_rehearsal(score: Score, args: list[str]) -> Score:
+    if len(args) != 1:
+        raise MusicError("usage: remove rehearsal bN")
+    index = _bar_of(score, args[0], "a rehearsal mark stands")
+    marks = tuple(r for r in score.rehearsal if r[0] != index)
+    if len(marks) == len(score.rehearsal):
+        raise MusicError(f"no rehearsal mark at {args[0]}")
+    return replace(score, rehearsal=marks)
+
+
+def cmd_group(score: Score, args: list[str]) -> Score:
+    _need(args, 2, 'group FIRST LAST [bracket|brace|line|square] ["NAME"] [--no-barline]')
+    barline = "--no-barline" not in args
+    args = [x for x in args if x != "--no-barline"]
+    ids = [p.id for p in score.parts]
+    first, last = score.part(args[0]).id, score.part(args[1]).id
+    if ids.index(first) > ids.index(last):
+        raise MusicError("the first part of a group comes before the last")
+    symbol = args[2] if len(args) > 2 else "bracket"
+    if symbol not in GROUP_SYMBOLS:
+        raise MusicError(f"group symbols: {', '.join(GROUP_SYMBOLS)}")
+    name = " ".join(args[3:])
+    groups = tuple(g for g in score.groups if g.first != first) + (Group(first, last, symbol, name, barline),)
+    return replace(score, groups=tuple(sorted(groups, key=lambda g: (ids.index(g.first), -ids.index(g.last)))))
+
+
+def remove_group(score: Score, args: list[str]) -> Score:
+    _need(args, 1, "remove group FIRST")
+    groups = tuple(g for g in score.groups if g.first != args[0])
+    if len(groups) == len(score.groups):
+        raise MusicError(f"no group starts at part {args[0]}")
+    return replace(score, groups=groups)
+
+
+def _bar_range(score: Score, text: str) -> tuple[int, int]:
+    pid, staff, _, a, b = parse_range(text)
+    if pid or staff:
+        raise MusicError("repeats, voltas and jumps belong to all parts; give a plain range, e.g. b5-b8")
+    return score.bar_index(a), score.bar_index(b)
+
+
+def cmd_repeat(score: Score, args: list[str], remove: bool = False) -> Score:
+    _need(args, 1, "repeat bA-bB [TIMES] (start repeat at bA, end repeat at bB, played TIMES times, default 2)")
+    i, j = _bar_range(score, args[0])
+    times = int(args[1]) if len(args) > 1 else 2
+    if not remove and not 2 <= times <= 10:
+        raise MusicError("a repeat is played 2-10 times")
+    bars = list(score.bars)
+    bars[i] = replace(bars[i], repeat_start=not remove)
+    bars[j] = replace(bars[j], repeat_end=0 if remove else times)
+    return replace(score, bars=tuple(bars))
+
+
+def cmd_volta(score: Score, args: list[str]) -> Score:
+    _need(args, 2, "volta bA[-bB] NUMBERS [--open], e.g. volta b7-b8 1 or volta b9 2 --open")
+    open_end = "--open" in args
+    args = [x for x in args if x != "--open"]
+    i, j = _bar_range(score, args[0])
+    try:
+        numbers = tuple(int(x) for x in args[1].split(","))
+    except ValueError:
+        raise MusicError("volta numbers are like 1 or 1,2") from None
+    voltas = tuple(v for v in score.voltas if not (v.first <= j and i <= v.last)) + (Volta(i, j, numbers, open_end),)
+    return replace(score, voltas=tuple(sorted(voltas, key=lambda v: v.first)))
+
+
+def remove_volta(score: Score, args: list[str]) -> Score:
+    _need(args, 1, "remove volta bN")
+    i, _ = _bar_range(score, args[0])
+    voltas = tuple(v for v in score.voltas if v.first != i)
+    if len(voltas) == len(score.voltas):
+        raise MusicError(f"no volta starts at {args[0]}")
+    return replace(score, voltas=voltas)
+
+
+def cmd_jump(score: Score, args: list[str]) -> Score:
+    _need(args, 2, f"jump bN KIND; markers at the bar start: {', '.join(MARKERS)}; jumps at its end: {', '.join(JUMPS)}")
+    i, _ = _bar_range(score, args[0])
+    if args[1] not in MARKERS + JUMPS:
+        raise MusicError(f"jump kinds: {', '.join(MARKERS + JUMPS)}")
+    jumps = tuple(x for x in score.jumps if not (x.bar == i and x.kind == args[1])) + (Jump(i, args[1]),)
+    return replace(score, jumps=tuple(sorted(jumps, key=lambda x: (x.bar, (MARKERS + JUMPS).index(x.kind)))))
+
+
+def remove_jump(score: Score, args: list[str]) -> Score:
+    _need(args, 1, "remove jump bN [KIND]")
+    i, _ = _bar_range(score, args[0])
+    jumps = tuple(x for x in score.jumps if not (x.bar == i and (len(args) < 2 or x.kind == args[1])))
+    if len(jumps) == len(score.jumps):
+        raise MusicError(f"no jump at {args[0]}")
+    return replace(score, jumps=jumps)
+
+
+def _clip_volta(v: Volta, i: int, j: int, count: int) -> Volta:
+    """A volta that overlaps deleted bars i..j keeps its remaining bars."""
+    first = v.first if v.first < i else (i if v.first <= j else v.first - count)
+    last = v.last if v.last < i else (i - 1 if v.last <= j else v.last - count)
+    return replace(v, first=first, last=max(first, last))
+
+
+STRUCTURE_REMOVERS = {
+    "lyrics": remove_lyrics, "lyric": remove_lyric, "grace": remove_grace, "rehearsal": remove_rehearsal, "group": remove_group, "repeat": lambda s, a: cmd_repeat(s, a, remove=True),
+    "volta": remove_volta, "jump": remove_jump, "tuplet": remove_tuplet, "movement": remove_movement,
+}
+
+
+SUGGESTIONS = {
+    "does not fill the bar": "write the missing beats, add rests, or repeat the write with --fill",
+    "has a gap": "repeat the write with --fill, or add rests",
+    "crosses the bar line": "use append, which ties across bar lines",
+    "incomplete": "complete the tuplet: three 1/12 make a beat of triplet eighths",
+    "cannot be written as one note": "split it into two tied notes, e.g. C4~ 1/4; C4 1/16",
+}
+
+
+def apply_batch(score: Score, commands: list[str], clipboard: dict | None = None) -> BatchResult:
+    """Apply every command, then validate; on any error nothing is applied. `clipboard` is the
+    project's clipboard; the result carries it as the commands left it."""
+    from .commands import CLIPBOARD
+    token = CLIPBOARD.set(clipboard)
+    try:
+        return _apply_batch(score, commands)
+    finally:
+        CLIPBOARD.reset(token)
+
+
+def _apply_batch(score: Score, commands: list[str]) -> BatchResult:
+    from .commands import CLIPBOARD
+    before = score
+    records = []
+    for k, line in enumerate(c for c in commands if c.strip() and not c.strip().startswith("#")):
+        try:
+            score = apply_command(score, line)
+            pruned = tuple(_prune_slurs(_prune_tuplets(p, score.tpq)) for p in score.parts)
+            if any(a is not b for a, b in zip(pruned, score.parts)):
+                score = score.derive(parts=pruned)
+        except EditError:
+            raise
+        except Exception as exc:
+            if type(exc).__name__ == "MissingComponent":
+                raise
+            if not isinstance(exc, (MusicError, ValueError, IndexError)):
+                raise
+            raise EditError(str(exc), k + 1, line, _suggest(str(exc))) from None
+        records.append({"op": line.split(" ", 1)[0], "command": line})
+    issues = validate(score)
+    bad = errors(issues)
+    if bad:
+        first = bad[0]
+        raise EditError(f"the result is not valid: {first.where}: {first.message}"
+                        + (f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""), None, "", _suggest(first.message))
+    # a batch that needed finer ticks rescaled the score: compare at its resolution
+    seen = before if before.tpq == score.tpq else rescale(before, score.tpq // before.tpq)
+    changed = not same_music(seen, score)
+    if not changed:
+        score = before  # keep the ids and the resolution of the unchanged score
+    return BatchResult(score, changed, touched_bars(seen, score) if changed else [],
+                       [i for i in issues if i.level == "warning"], records, CLIPBOARD.get())
+
+
+def _ev_music(e: Event) -> tuple:
+    return (e.staff, e.voice, e.onset, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop) for h in e.heads), e.marks, e.grace,
+            e.display, e.whole_bar, e.hidden, e.lyrics)
+
+
+def _part_head(p: Part) -> tuple:
+    return (p.id, p.name, p.abbreviation, p.instrument, p.staves, p.clefs,
+            tuple((x.kind, x.staff, x.voice, x.start, x.end) for x in p.spans),
+            tuple((d.kind, d.staff, d.at, d.value) for d in p.directions),
+            tuple((t.staff, t.voice, t.start, t.end, t.actual, t.normal) for t in p.tuplets),
+            p.changes, p.repeats)
+
+
+def _score_head(s: Score) -> tuple:
+    return (s.meta, s.bars, s.meters, s.keys, s.tempos, s.rehearsal, s.groups, s.voltas, s.jumps,
+            s.movements, len(s.parts))
+
+
+def _musical(score: Score) -> tuple:
+    """Everything musical about a score, without ids: equal for a rewrite that changes nothing."""
+    return _score_head(score), tuple((_part_head(p), tuple(map(_ev_music, p.events))) for p in score.parts)
+
+
+_same_grid = same_grid
+
+
+def same_music(a: Score, b: Score) -> bool:
+    """_musical(a) == _musical(b), skipping parts and events that are the same objects."""
+    a, b = _same_grid(a, b)
+    if _score_head(a) != _score_head(b):
+        return False
+    for p, q in zip(a.parts, b.parts):
+        if p is q:
+            continue
+        if _part_head(p) != _part_head(q) or len(p.events) != len(q.events):
+            return False
+        if not all(x is y or _ev_music(x) == _ev_music(y) for x, y in zip(p.events, q.events)):
+            return False
+    return True
+
+
+def _suggest(message: str) -> str:
+    for key, hint in SUGGESTIONS.items():
+        if key in message:
+            return hint
+    return ""
+
+
+def bar_contents(score: Score) -> dict[int, tuple]:
+    """Bar number -> what is written in the bar (notes, rests, marks and lyrics of every part,
+    positions relative to the bar), without ids. One pass over the events."""
+    out: dict[int, list] = {b.number: [] for b in score.bars}
+    numbers = [b.number for b in score.bars]
+    starts = [b.start for b in score.bars]
+
+    def put(at: int, item: tuple) -> None:
+        if not numbers:
+            return
+        k = max(0, min(len(numbers) - 1, bisect_right(starts, at) - 1))
+        out[numbers[k]].append((at - starts[k], item))
+    for p in score.parts:
+        for e in p.events:
+            put(e.onset, (p.id, "e", e.staff, e.voice, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop) for h in e.heads), e.marks,
+                          e.grace, e.display, e.whole_bar, e.hidden, e.lyrics))
+        for x in p.spans:
+            put(x.start, (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start))
+        for d in p.directions:
+            put(d.at, (p.id, "d", d.kind, d.staff, d.value))
+        for t in p.tuplets:
+            put(t.start, (p.id, "t", t.staff, t.voice, t.end - t.start, t.actual, t.normal))
+    return {n: tuple(items) for n, items in out.items()}     # events are kept sorted, so order is stable
+
+
+def touched_bars(a: Score, b: Score) -> list[int]:
+    """Bar numbers whose contents differ between two scores (bars that exist in one only count).
+
+    With the same bars and parts, only the parts that changed are compared, and in them only the
+    bars that hold an event, span, direction or tuplet present in one score and not the other
+    (unchanged ones are the same objects); the answer is that of comparing every bar."""
+    a, b = _same_grid(a, b)
+    if (a.bars is not b.bars and a.bars != b.bars) or [p.id for p in a.parts] != [p.id for p in b.parts]:
+        return _touched_all(a, b)
+    index, n = a.bar_index_, len(a.bars)
+    numbers = [x.number for x in a.bars]
+
+    def bar(at: int) -> int:
+        return max(0, min(n - 1, index._floor(at)))
+    found: set[int] = set()
+    for p, q in zip(a.parts, b.parts):
+        if p is q:
+            continue
+        candidates: set[int] = set()
+        for xs, ys, at in ((p.events, q.events, lambda e: e.onset), (p.spans, q.spans, lambda x: x.start),
+                           (p.directions, q.directions, lambda d: d.at), (p.tuplets, q.tuplets, lambda t: t.start)):
+            ix, iy = {id(x) for x in xs}, {id(y) for y in ys}
+            candidates |= {bar(at(x)) for x in xs if id(x) not in iy}
+            candidates |= {bar(at(y)) for y in ys if id(y) not in ix}
+        if not candidates:
+            continue
+        ca, cb = _part_contents(p, candidates, bar, index.starts), _part_contents(q, candidates, bar, index.starts)
+        found |= {numbers[k] for k in candidates if ca.get(k) != cb.get(k)}
+    return sorted(found)
+
+
+def _part_contents(p: Part, bars: set[int], bar, starts) -> dict[int, list]:
+    """What bar_contents holds for one part, for some bar indices."""
+    out: dict[int, list] = {}
+    for e in p.events:
+        k = bar(e.onset)
+        if k in bars:
+            out.setdefault(k, []).append((e.onset - starts[k], (p.id, "e", e.staff, e.voice, e.duration,
+                                          tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop) for h in e.heads), e.marks, e.grace, e.display,
+                                          e.whole_bar, e.hidden, e.lyrics)))
+    for x in p.spans:
+        k = bar(x.start)
+        if k in bars:
+            out.setdefault(k, []).append((x.start - starts[k], (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start)))
+    for d in p.directions:
+        k = bar(d.at)
+        if k in bars:
+            out.setdefault(k, []).append((d.at - starts[k], (p.id, "d", d.kind, d.staff, d.value)))
+    for t in p.tuplets:
+        k = bar(t.start)
+        if k in bars:
+            out.setdefault(k, []).append((t.start - starts[k], (p.id, "t", t.staff, t.voice, t.end - t.start,
+                                                               t.actual, t.normal)))
+    return out
+
+
+def _touched_all(a: Score, b: Score) -> list[int]:
+    ca, cb = bar_contents(a), bar_contents(b)
+    lengths_a = {x.number: x.length for x in a.bars}
+    lengths_b = {x.number: x.length for x in b.bars}
+    return sorted(n for n in set(ca) | set(cb) if ca.get(n) != cb.get(n) or lengths_a.get(n) != lengths_b.get(n))
+
+
+__all__ = ["apply_batch", "apply_command", "EditError", "BatchResult", "fill_rests", "extend_bars", "INSTRUMENTS"]
+
+
+from . import commands  # noqa: E402,F401  (its commands use the helpers above and join COMMANDS)

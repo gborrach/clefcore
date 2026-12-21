@@ -1,0 +1,111 @@
+# Import and export
+
+<!-- nav -->
+[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+<!-- /nav -->
+
+Create a project with `clefcore import SOURCE PROJECT`. MusicXML, compressed
+MusicXML (MXL), MIDI and cleftext (`.cleft`) are handled by the core.
+Other notation formats use the optional music21 import adapter. Printed
+scores in supported image or PDF formats require an installed Audiveris.
+
+The MusicXML reader limits the input file, the uncompressed MXL container
+and the root XML document to 32 MiB each. For multi-movement MXL files,
+the combined score members also have a 32 MiB limit. Use self-contained
+packages. External links and nested opus documents are unsupported.
+
+MusicXML playback tempos (`<sound tempo="…"/>`) retain their timing without adding a printed
+metronome mark. Accompanying words remain visible. Single words elements retain their spacing,
+including the original spelling of recognized dashed tempo lines such as `ritard.`.
+
+## Choose a format
+
+| Format | Read | Write | What to expect |
+|---|---|---|---|
+| MusicXML | Core, including compressed MXL | Core, uncompressed XML | Exchange notation with an editor. Review the import report. |
+| MIDI | Core | Core | Performance and timing. Spelling, slurs and page layout cannot be recovered reliably. |
+| `.cleft` | Core | Core | Preserve the score and IDs without project history. |
+| Humdrum `**kern` | `[import]` | Core | Use `.krn` or `.kern` for export. |
+| MEI | `[import]` | `[render]` | Read through music21 and write through Verovio. |
+| ABC | `[import]` | — | Import a file or write a voice from ABC. |
+
+```mermaid
+flowchart LR
+    A[Source file] --> B[Read and report losses]
+    B --> C{Valid and accepted?}
+    C -->|Yes| D[New project]
+    C -->|No| E[Return diagnostics]
+    D --> F[Export selected parts]
+```
+
+MusicXML import keeps textual dynamic indications such as *sempre* and *sotto voce*
+as separate `other-dynamics` directions on their original staff. MusicXML export
+retains their text, including spaces, but may split a combined marking into
+separate directions. Only standard dynamic symbols affect MIDI velocity.
+`remove dyn` removes both kinds at the selected location.
+
+## Workflow
+
+With clefcore installed, run in an empty directory.
+
+```bash
+clefcore new original.clef --bars 2
+clefcore write original.clef 'b1 | R1: 1 C5 1/4; 2 E5 1/4; 3 G5 1/2'
+clefcore export original.clef score.musicxml
+clefcore import score.musicxml imported.clef
+clefcore check imported.clef
+clefcore compare original.clef score.musicxml --json
+clefcore export imported.clef score.mid
+```
+
+Check the note F1 and the per-bar differences. A perfect note match alone cannot verify marks or layout.
+Inspect the import report for elements the score model cannot represent.
+Use `--strict` to refuse a lossy import. MIDI import defaults to
+`--quantize auto` to distinguish notated MIDI from a performance. Use
+`off` to disable performance quantization or a grid such as `1/16` to quantize a performance.
+
+## Output
+
+Export supports MusicXML, MIDI, kern, MEI and cleft. Use `--format` to
+select the format explicitly when needed. `--parts` selects comma-separated
+part IDs and `--each` writes a file per part. `--unfold` writes repeat and
+jump order out. MIDI unfolds by default; `--as-written` plays the score
+once. See [Playback](Playback.md).
+
+`--bars 5-8` exports just those bars as an excerpt: the bars keep their
+numbers but the excerpt starts at tick 0, and the clef, meter, key and tempo
+in force at the opening are carried in. Ties are cut at the excerpt's edges by
+default; `--ties` keeps them open instead, so a note the excerpt opens on, tied
+from an earlier bar, is marked as receiving a tie and a tie running past the
+last bar keeps its start. An open tie still sounds its full length in MIDI.
+
+Humdrum `**kern` export writes lyrics in a `**text` spine per voice and verse;
+a melisma is a `__` under each note the syllable covers. Text directions, chord
+symbols, rehearsal marks, voltas and jumps have no encoding that renderers
+share, so they are kept as readable layout text (`!LO:TX`) above the staff
+rather than a token no renderer agrees on.
+
+`.cleft` is the lossless score text format and preserves IDs. Project history
+remains in the .clef project file. See [Files](Files.md).
+
+## Visual output
+
+`render` draws a range of up to 64 bars to SVG or PNG. SVG note heads retain
+IDs. `proof` produces A4 pages in PDF, SVG or PNG. Multiple SVG or PNG pages
+receive numbered filenames. Install the `render` extra for Verovio rendering.
+`proof --engine musescore` requires an installed MuseScore 4.
+
+<!-- pages -->
+
+---
+
+← [MCP](MCP.md) · [Documentation](Home.md) · [Model](Model.md) →
+
+
+## Multiple movements in compressed MusicXML
+
+Export to `.mxl` to keep movement boundaries. Each movement has its own file
+and local numbering. Bars preceding the first heading travel in a separate
+unnumbered prelude. Import reads the archive in manifest order and restores
+global bar addresses. Only score files inside the archive are supported.
+Missing members, external links, nested opuses and ambiguous joins are refused.
