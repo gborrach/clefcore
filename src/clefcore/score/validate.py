@@ -320,7 +320,7 @@ def _note_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...], set,
                     err(where, f"{h.pitch.name} is outside MIDI 0-127")
                 if h.tie and starts is None:
                     starts = main_at(part)
-                if h.tie and tie_target(starts, e, h) is None:
+                if h.tie and tie_target(starts, e, h) is None and not (h.tie_open and e.end == score.end):
                     other = " of the voice it names" if h.tie_staff or h.tie_voice else ""
                     err(where, f"the tie on {h.pitch.name} does not reach the same pitch in the next chord{other}")
                 if inst_at:

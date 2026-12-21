@@ -104,3 +104,14 @@ def test_gallery_can_be_regenerated(tmp_path, monkeypatch):
     assert gallery["main"]() == 0
     saved = DOCS / "assets/examples"
     assert {p.name for p in saved.glob("*.png")} == {n for _, n in gallery["examples"]()}
+
+
+def test_readme_links_resolve_from_package_description():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for match in re.finditer(r'\]\(([^)]+)\)|(?:src|href)="([^"]+)"', text):
+        url = match[1] or match[2]
+        assert url.startswith(("https://", "#")), url
+        for prefix in ("https://raw.githubusercontent.com/gborrach/clefcore/main/",
+                       "https://github.com/gborrach/clefcore/blob/main/"):
+            if url.startswith(prefix):
+                assert (ROOT / url.removeprefix(prefix).split("#")[0]).is_file(), url

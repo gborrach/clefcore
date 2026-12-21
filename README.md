@@ -1,7 +1,14 @@
-<h1 align="center"><img src="docs/assets/clefcore-logo.png" alt="clefcore" width="480"></h1>
+<h1 align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/clefcore-logo.png" alt="clefcore" width="480"></h1>
 
 <p align="center"><strong>Write, edit and verify music scores from code.</strong><br>
 A lightweight music notation engine with version history for agents and programs.</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/clefcore/"><img src="https://img.shields.io/pypi/v/clefcore" alt="PyPI version"></a>
+  <a href="https://github.com/gborrach/clefcore/actions/workflows/ci.yml"><img src="https://github.com/gborrach/clefcore/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/gborrach/clefcore/blob/main/LICENSE"><img src="https://img.shields.io/pypi/l/clefcore" alt="MIT licence"></a>
+  <a href="https://pypi.org/project/clefcore/"><img src="https://img.shields.io/pypi/pyversions/clefcore" alt="Python versions"></a>
+</p>
 
 <p align="center"><kbd>Python 3.10+</kbd> <kbd>MIT</kbd> <kbd>Zero core dependencies</kbd> <kbd>MusicXML 4.0</kbd> <kbd>MCP</kbd></p>
 
@@ -25,7 +32,7 @@ score.write("b1 | 11: 1 G4 1/4; 2 A4 1/4; 3 B4 1/2")
 score.edit(["copy b1 to b2", "transpose b2 up P4"])
 ```
 
-<p align="center"><img src="docs/assets/violin-example.png" alt="Two violin bars in 4/4. G4, A4, B4 followed by C5, D5, E5. Each bar has two quarter notes and a half note." width="540"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/violin-example.png" alt="Two violin bars in 4/4. G4, A4, B4 followed by C5, D5, E5. Each bar has two quarter notes and a half note." width="540"></p>
 
 ## Highlights
 
@@ -73,7 +80,7 @@ during that operation in a separate run with `tracemalloc`.
 
 Measured on an Apple M5 with 16 GB of RAM, macOS 27.3 and Python 3.15.3.
 
-Reproduce these measurements with [`python benchmarks/highlights.py`](benchmarks/highlights.py).
+Reproduce these measurements with [`python benchmarks/highlights.py`](https://github.com/gborrach/clefcore/blob/main/benchmarks/highlights.py).
 
 ## Install
 
@@ -215,22 +222,22 @@ music with `clefcore import scan.pdf scan.clef`.
 
 ## Documentation
 
-Browse the [documentation](docs/Home.md) on GitHub or open `docs/` as an Obsidian vault.
+Browse the [documentation](https://github.com/gborrach/clefcore/blob/main/docs/Home.md) on GitHub or open `docs/` as an Obsidian vault.
 
 | Goal | Guide |
 |---|---|
-| Create a first score | [Getting started](docs/Getting-started.md) |
-| See notation with its source code | [Illustrated examples](docs/Examples.md) |
-| Choose an interface | [CLI](docs/CLI.md) · [Python API](docs/Python-API.md) · [MCP](docs/MCP.md) |
-| Exchange scores | [Import and export](docs/Import-export.md) |
-| Understand the score model | [Model](docs/Model.md) |
-| Write notes and address a beat | [Bar text](docs/Bar-text.md) |
-| Find an edit command | [Commands](docs/Commands.md) |
-| Understand validation | [Invariants](docs/Invariants.md) |
-| Check MIDI playback | [Playback](docs/Playback.md) |
-| Inspect project and text formats | [Files](docs/Files.md) |
-| Measure time and memory | [Performance](docs/Performance.md) |
-| Explore the code or contribute | [Contributing](CONTRIBUTING.md) |
+| Create a first score | [Getting started](https://github.com/gborrach/clefcore/blob/main/docs/Getting-started.md) |
+| See notation with its source code | [Illustrated examples](https://github.com/gborrach/clefcore/blob/main/docs/Examples.md) |
+| Choose an interface | [CLI](https://github.com/gborrach/clefcore/blob/main/docs/CLI.md) · [Python API](https://github.com/gborrach/clefcore/blob/main/docs/Python-API.md) · [MCP](https://github.com/gborrach/clefcore/blob/main/docs/MCP.md) |
+| Exchange scores | [Import and export](https://github.com/gborrach/clefcore/blob/main/docs/Import-export.md) |
+| Understand the score model | [Model](https://github.com/gborrach/clefcore/blob/main/docs/Model.md) |
+| Write notes and address a beat | [Bar text](https://github.com/gborrach/clefcore/blob/main/docs/Bar-text.md) |
+| Find an edit command | [Commands](https://github.com/gborrach/clefcore/blob/main/docs/Commands.md) |
+| Understand validation | [Invariants](https://github.com/gborrach/clefcore/blob/main/docs/Invariants.md) |
+| Check MIDI playback | [Playback](https://github.com/gborrach/clefcore/blob/main/docs/Playback.md) |
+| Inspect project and text formats | [Files](https://github.com/gborrach/clefcore/blob/main/docs/Files.md) |
+| Measure time and memory | [Performance](https://github.com/gborrach/clefcore/blob/main/docs/Performance.md) |
+| Explore the code or contribute | [Contributing](https://github.com/gborrach/clefcore/blob/main/CONTRIBUTING.md) |
 
 ## Development
 
@@ -252,13 +259,13 @@ python benchmarks/run.py --analysis
 python benchmarks/highlights.py --update
 ```
 
-`--check` compares synthetic piano and orchestra scores against the [performance targets](benchmarks/targets.json).
+`--check` compares synthetic piano and orchestra scores against the [performance targets](https://github.com/gborrach/clefcore/blob/main/benchmarks/targets.json).
 `--analysis` reports per-operation timings and memory in JSON. The Highlights script prints
 Markdown. With `--update`, it also refreshes the marked block above. Keep machine details
 outside the markers.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/gborrach/clefcore/blob/main/LICENSE).
 
-See [distribution notices](NOTICE.md) and [security and private reporting](SECURITY.md).
+See [distribution notices](https://github.com/gborrach/clefcore/blob/main/NOTICE.md) and [security and private reporting](https://github.com/gborrach/clefcore/blob/main/SECURITY.md).

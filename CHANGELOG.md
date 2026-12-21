@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0a2 (unreleased)
+
+- Add compatibility fixtures from the first published alpha.
+- Retain explicit incoming and outgoing excerpt ties in imports and project history.
+- Preserve shorter untied chord members in spare voices and diagnose contradictory durations.
+- Preserve nested repeat playback order and close unambiguous ending stops without a number.
+- Reduce generated invisible rests through compact binary grouping and stable primary voices across staves.
+- Improve package description links and badges.
+
 ## 0.1.0a1
 
 First alpha for Python 3.10 through 3.15. The project format, Python

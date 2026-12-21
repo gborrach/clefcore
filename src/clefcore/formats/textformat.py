@@ -147,6 +147,11 @@ def _item(part: Part, e: Event, bar_start: int, frame: tuple, ids: _Ids, event_l
         out.append("!whole")
     if e.hidden:
         out.append("!hidden")
+    for i, h in enumerate(e.heads, 1):
+        if h.tie_stop:
+            out.append(f"!tie-stop:{i}")
+        if h.tie_open:
+            out.append(f"!tie-open:{i}")
     for x in e.lyrics:
         text = json.dumps(x.text, ensure_ascii=False).replace(" ", "\\u0020").replace(";", "\\u003b")
         out.append(f"!lyric:{x.verse}:{x.syllabic}{':extend' if x.extend else ''}:{text}")
@@ -316,12 +321,17 @@ def _parse_item(part, lanes, bar_start, frame, staff, voice, item, ids, event_la
     eid = tokens.pop()[1:] if tokens[-1].startswith("#") else ""
     whole = hidden = False
     lyrics = []
+    tie_stops, tie_opens = set(), set()
     while tokens[-1].startswith("!"):
         flag = tokens.pop()[1:]
         if flag == "whole":
             whole = True
         elif flag == "hidden":
             hidden = True
+        elif flag.startswith("tie-stop:"):
+            tie_stops.add(int(flag.split(":")[1]))
+        elif flag.startswith("tie-open:"):
+            tie_opens.add(int(flag.split(":")[1]))
         elif flag.startswith("lyric:"):
             _, verse, syllabic, rest = flag.split(":", 3)
             extend = rest.startswith("extend:")
@@ -338,6 +348,8 @@ def _parse_item(part, lanes, bar_start, frame, staff, voice, item, ids, event_la
     onset = bar_start + _offset(beat, frame[0], frame[1])
     q = _parse_whole(length)
     if content in ("r", "R"):
+        if tie_stops or tie_opens:
+            raise ValueError("tie endpoint on a rest")
         return Event(ids.get(eid, "r"), staff, voice, onset, q, (), tuple(marks), whole_bar=content == "R",
                      hidden=hidden)
     grace = ""
@@ -346,7 +358,7 @@ def _parse_item(part, lanes, bar_start, frame, staff, voice, item, ids, event_la
     if not event_last:
         event_id = ids.get(eid, "e")
     heads = []
-    for text in content.split("+"):
+    for i, text in enumerate(content.split("+"), 1):
         m = _HEAD.match(text)
         if m is None:
             raise ValueError(f"bad note {text!r}")
@@ -362,7 +374,9 @@ def _parse_item(part, lanes, bar_start, frame, staff, voice, item, ids, event_la
         if not 0 <= velocity <= 127 or m.group(5) == "0":
             raise ValueError(f"bad velocity in {text!r}: use 1 to 127")
         heads.append(Head(ids.get(m.group(7) or "", "n"), parse_pitch_cached(m.group(1)), bool(tie),
-                          tie_staff, tie_voice, courtesy, m.group(3) or "", m.group(4) or "", velocity))
+                          tie_staff, tie_voice, courtesy, m.group(3) or "", m.group(4) or "", velocity, i in tie_stops, i in tie_opens))
+    if not (tie_stops | tie_opens) <= set(range(1, len(heads) + 1)):
+        raise ValueError("tie endpoint names an absent chord head")
     if event_last:
         event_id = ids.get(eid, "e")
     return Event(event_id, staff, voice, onset, Q(0) if grace else q, tuple(heads), tuple(marks), grace,

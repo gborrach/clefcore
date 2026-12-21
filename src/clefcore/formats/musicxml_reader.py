@@ -21,7 +21,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (TEMPO_LINES, from_quarters, span_order, tie_target, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
-from ..score.notation import plain, ratio
+from ..score.notation import plain, ratio, split
 from ..score.pitch import CLEFS, MusicError, Pitch, written_key
 
 Q = Fraction
@@ -869,9 +869,16 @@ class _Reader:
                         nums = tuple(int(x) for x in re.findall(r"\d+", end.get("number", "1"))) or (1,)
                         if end.get("type") == "start":
                             open_volta[end.get("number", "1")] = (index, nums)
-                        elif end.get("number", "1") in open_volta:
-                            first_bar, nums = open_volta.pop(end.get("number", "1"))
-                            voltas.append(Volta(first_bar, index, nums, end.get("type") == "discontinue"))
+                        elif end.get("type") in ("stop", "discontinue"):
+                            number = end.get("number", "1")
+                            # Some exporters omit the ending number on a stop.
+                            # Only a single open ending makes that repair unambiguous.
+                            if not number and len(open_volta) == 1:
+                                number = next(iter(open_volta))
+                                report.notes.append(f"bar {bar.number}: an unnumbered ending stop closes ending {number}")
+                            if number in open_volta:
+                                first_bar, nums = open_volta.pop(number)
+                                voltas.append(Volta(first_bar, index, nums, end.get("type") == "discontinue"))
                 elif tag == "sound" and e.find("instrument-change") is not None:
                     info = e.find("instrument-change/virtual-instrument")
                     if info is not None and _text(info, "virtual-library") == "clefcore":
@@ -1270,6 +1277,59 @@ class _Reader:
         if words and not used_words:
             directions.append(("text", staff, at, label))
 
+    def _shorter_chord_members(self, notes, voice_map, staves, name):
+        """Place shorter chord members in spare voices without changing their duration.
+
+        Only use a spare lane for a complete group of equal-length members.
+        Longer members are left to the existing malformed-chord diagnostic.
+        """
+        result = None
+        ends = {}
+        names = {}
+        lead = None
+        pending = []
+        for i, n in enumerate(notes):
+            if not n.chord:
+                if result is not None:
+                    result.extend(pending)
+                pending = []
+                lead = n
+            if (n.chord and lead is not None and not n.grace and not lead.grace
+                    and n.pitch is not None and lead.pitch is not None
+                    and 0 < n.duration < lead.duration and plain(n.duration)
+                    and n.tmod is None and not n.brackets and not (n.tie or n.tie_stop)
+                    and n.staff == lead.staff):
+                staff = min(max(lead.staff, 1), staves)
+                mapping = voice_map[staff]
+                existing = names.setdefault(staff, [])
+                label = next((v for v in existing if ends[staff, v] <= n.onset), None)
+                in_group = next((x.xml_voice for x in pending if x.onset == n.onset
+                                 and x.duration == n.duration), None)
+                if in_group is not None:
+                    pending.append(replace(n, xml_voice=in_group))
+                    continue
+                if label is None:
+                    free = next((v for v in range(1, 5) if v not in mapping.values()), None)
+                    if free is not None:
+                        label = f"clefcore-short-{free}"
+                        while label in mapping:
+                            label += "-"
+                        mapping[label] = free
+                        existing.append(label)
+                if label is not None:
+                    if result is None:
+                        result = notes[:i]
+                    ends[staff, label] = n.onset + n.duration
+                    pending.append(replace(n, xml_voice=label, chord=False))
+                    self.report.notes.append(f"part {name}: a shorter chord member is retained in a separate voice")
+                    continue
+            if result is not None:
+                result.append(n)
+        if result is None:
+            return notes
+        result.extend(pending)
+        return result
+
     # ---- events: voices per staff, slurs, gaps ----
     def _events(self, notes: list[_Note], bars: list[Bar], staves: int, next_id: list[int], name: str):
         report = self.report
@@ -1290,6 +1350,14 @@ class _Reader:
             first = 4 * (staff - 1) + 1         # the staff's own block, with its first voice
             if first in numbers.values() and all(first <= v < first + 4 for v in numbers.values()):
                 voice_map[staff] = {x: v - first + 1 for x, v in numbers.items()}
+            elif len(m) <= 4 and str(first) in m and m[str(first)] != 1 and len(set(m.values())) == len(m):
+                # Cross-staff voices may occur before the staff's own primary
+                # voice. Keep that primary lane at 1 instead of creating a
+                # fictitious full-bar rest on almost every affected measure.
+                primary = str(first)
+                other = next(x for x, v in m.items() if v == 1)
+                m[other], m[primary] = m[primary], 1
+        notes = self._shorter_chord_members(notes, voice_map, staves, name)
         events: list[Event] = []
         by_lane: dict[tuple[int, int], list[Event]] = defaultdict(list)
         open_slurs: dict[str, tuple[int, int, Q, bool]] = {}
@@ -1501,8 +1569,8 @@ def _fill(events: list[Event], view: "_ScoreView", staves: int, next_id, report:
                     # Keep conventional grouping inside tuplets and for MIDI imports.
                     try:
                         if (hidden and voice_map and (staff, voice, index) not in tuplet_bars
-                                and ratio(t - bar.start) == (1, 1) and plain(stop - t)):
-                            pieces = [stop - t]
+                                and ratio(t - bar.start) == (1, 1) and ratio(stop - t) == (1, 1)):
+                            pieces = split(stop - t)
                         else:
                             pieces = _rest_pieces(view, index, t, stop, inside)
                     except (ValueError, MusicError):
@@ -1706,7 +1774,7 @@ def _ties_that_reach(events: list[Event], lanes, bars: list[Bar], report: Import
         lane.sort(key=lambda x: x.onset)
         for x in lane:
             if any(h.tie for h in x.heads):
-                keep = {h.pitch for h in x.heads if h.tie and tie_target(index, x, h) is not None}
+                keep = {h.pitch for h in x.heads if h.tie and (tie_target(index, x, h) is not None or (h.tie_open and x.end == bars[-1].end))}
                 if any(h.tie and h.pitch not in keep for h in x.heads):
                     report.alter(f"part {name}: a tie in bar {_bar_number(bars, x.onset)} reaches no equal "
                                  "pitch after rounding and is dropped")
@@ -1833,7 +1901,9 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
                     explicit = targets[0] if len(targets) == 1 else None
                     if h.tie and (h.pitch not in keep or explicit is not None):
                         other = explicit or _tie_elsewhere(starts_at, x, h.pitch)    # a tie into another voice or staff
-                        if other is None:
+                        if other is None and not x.grace and x.end == bars[-1].end:
+                            h = replace(h, tie_open=True)
+                        elif other is None:
                             report.alter(f"part {name}: a tie in bar {_bar_number(bars, x.onset)} reaches no "
                                          "equal pitch and is dropped")
                             h = replace(h, tie=False)
@@ -1845,6 +1915,23 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
             elif x.grace:
                 x = replace(x, heads=tuple(replace(h, tie=False) for h in x.heads))
             result.append(x)
+    # A stop at the very beginning can represent an incoming excerpt tie.
+    # Internal orphan stops are still ignored. No earlier event can supply
+    # a tie at the opening, except a tied before-grace at the same onset.
+    opening_targets = {
+        (h.tie_lane(e), h.pitch.midi)
+        for e in result if e.grace and e.grace != "after" and e.end == bars[0].start
+        for h in e.heads if h.tie
+    }
+    for i, e in enumerate(result):
+        if not e.grace and e.onset == bars[0].start:
+            heads = tuple(
+                replace(h, tie_stop=True)
+                if h.id in incoming_ties and ((e.staff, e.voice), h.pitch.midi) not in opening_targets
+                else h for h in e.heads
+            )
+            if heads != e.heads:
+                result[i] = replace(e, heads=heads)
     return result
 
 

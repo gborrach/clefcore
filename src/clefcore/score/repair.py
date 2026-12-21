@@ -64,7 +64,7 @@ def apply(score: Score, codes: tuple[str, ...] | None = None) -> Score:
 
     # open ties: drop every tie that does not reach, once per part
     for pid in dict.fromkeys(p.pid for p in plans if p.repair.code == OPEN_TIE):
-        broken = broken_ties(score.part(pid))
+        broken = broken_ties(score.part(pid), score.end)
         if broken:
             score = untie(score, pid, broken)
 
@@ -107,7 +107,7 @@ def _open_tie_plans(score: Score) -> list[_Plan]:
     from ..editing.primitives import broken_ties
     out = []
     for p in score.parts:
-        for eid, pitch in broken_ties(p):
+        for eid, pitch in broken_ties(p, score.end):
             e = _event(score, p.id, eid)
             if e is None:
                 continue

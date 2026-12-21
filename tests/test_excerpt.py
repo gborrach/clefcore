@@ -159,3 +159,114 @@ def test_the_acceptance_excerpt_is_schema_valid(tmp_path):
     r = subprocess.run(["xmllint", "--nonet", "--noout", "--schema", str(d / "musicxml.xsd"), str(out)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-2000:]
+
+def test_musicxml_import_preserves_incoming_excerpt_tie(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    ex = excerpt(incoming_tie(), 2, 2, ties=True)
+    file = tmp_path / "excerpt.musicxml"
+    file.write_text(to_musicxml(ex))
+    restored, _ = read_musicxml(file)
+    assert heads(restored)[0].tie_stop
+    assert not errors(validate(restored))
+
+
+def test_import_and_project_history_keep_both_excerpt_endpoints(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+    from clefcore.formats.textformat import dumps, loads, to_document
+    from clefcore.history.project import Project
+    from clefcore.interface import ops
+
+    ex = excerpt(chain(5), 2, 4, ties=True)
+    file = tmp_path / "excerpt.musicxml"
+    file.write_text(to_musicxml(ex))
+    restored, _ = read_musicxml(file)
+    assert heads(restored)[0].tie_stop
+    assert heads(restored)[-1].tie_open
+    assert not errors(validate(restored))
+    assert loads(dumps(to_document(restored))) == restored
+    project = Project.create(tmp_path / "excerpt.clef", restored)
+    ops.edit(str(project.path), ["dyn b1 p"])
+    reopened = Project.open(project.path)
+    assert reopened.state(0) == restored
+    assert heads(reopened.score)[-1].tie_open
+    assert to_musicxml(reopened.score).count('<tie type="start"/>') == 3
+
+
+def test_explicit_open_tie_is_removed_when_boundary_becomes_internal(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+    from clefcore.editing.primitives import fix_ties
+    from dataclasses import replace
+
+    file = tmp_path / "excerpt.musicxml"
+    file.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(file)
+    part = score.parts[0]
+    # Put an explicit endpoint on an internal note whose destination has changed.
+    events = list(part.events)
+    original = events[0]
+    events[0] = replace(original, heads=(replace(original.heads[0], tie_open=True),))
+    events[1] = replace(events[1], heads=(replace(events[1].heads[0], pitch=original.heads[0].pitch.transpose(1, 2)),))
+    broken = replace(score, parts=(replace(part, events=tuple(events)),))
+    fixed = fix_ties(broken)
+    assert not heads(fixed)[0].tie and not heads(fixed)[0].tie_open
+
+
+def test_excerpt_without_ties_cuts_preexisting_explicit_endpoints(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    original, _ = read_musicxml(path)
+    cut = excerpt(original, original.bars[0].number, original.bars[-1].number)
+    assert not heads(cut)[0].tie_stop
+    assert not heads(cut)[-1].tie
+    assert heads(cut)[0].tie
+
+
+def test_inserting_a_bar_before_an_open_incoming_tie_drops_it(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(path)
+    edited = apply_batch(score, ["insert bars 1 before b1"]).score
+    assert not any(h.tie_stop for h in heads(edited))
+    assert heads(edited)[-1].tie_open
+    assert not errors(validate(edited))
+
+
+def test_inserting_a_bar_after_an_open_outgoing_tie_drops_it(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(path)
+    edited = apply_batch(score, ["insert bars 1 at end"]).score
+    assert not heads(edited)[-1].tie
+    assert not heads(edited)[-1].tie_open
+    assert heads(edited)[0].tie_stop
+    assert not errors(validate(edited))
+
+
+def test_copy_and_paste_do_not_duplicate_an_incoming_endpoint(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(path)
+    for commands in (["copy b1 to b2"], ["copy b1", "paste b2"]):
+        copied = apply_batch(score, commands).score
+        assert sum(h.tie_stop for h in heads(copied)) == 1
+        assert not errors(validate(copied))
+
+
+def test_writing_beyond_excerpt_end_clears_the_open_endpoint(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(path)
+    extended = apply_batch(score, ["write b4 | 11: 1 D5 1"]).score
+    assert not any(h.tie_open for h in heads(extended))
+    assert not errors(validate(extended))
