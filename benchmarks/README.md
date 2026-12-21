@@ -8,6 +8,22 @@ filesystem and power settings. Compare median and median absolute deviation
 For complex optimizations aim for at least 10% lower median time or 20% lower
 peak allocations on the target workload.
 
+Run `python benchmarks/highlights.py` to print the three README tables or
+add `--update` to replace only the marked block. Keep machine details outside
+the markers. The script runs seven samples per phase on a seeded 800-bar
+piano score with 14,400 events. Each table reports median elapsed time and
+peak Python allocations in decimal MB from a separate tracing pass.
+
+- **Project operations** include writing all bars to an existing empty project
+  in one batch. Validation and saving start with a loaded project.
+- **Score editing** starts in memory. Search returns all C4 matches, transpose
+  raises the whole score by a major second, and copy replaces the last eight
+  bars with the first eight. For smaller piano inputs, copy uses at most half
+  the bars, rounded down. These phases require at least two bars. The
+  multi-score operations below use the same size for each input.
+- **Import and export** read MusicXML from disk and generate MusicXML and MIDI
+  in memory without writing the output files.
+
 Each phase restores its input outside the timed interval. Compare a warmed
 file with the first read after rewriting identical bytes. Neither test evicts
 the OS page cache. Save serializes a loaded project. Allocation tracing and

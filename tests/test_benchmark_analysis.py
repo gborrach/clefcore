@@ -139,3 +139,28 @@ def test_multi_project_workloads_do_real_work_without_writing(tmp_path):
     assert overlaid.valid and len(overlaid.score.parts) == 2
     assert not errors(validate(joined.score)) and not errors(validate(overlaid.score))
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("bars", [2, 5, 20])
+def test_piano_editing_phases_are_repeatable_and_keep_the_project_unchanged(tmp_path, bars):
+    from clefcore.interface import ops
+
+    path = tmp_path / "piano.clef"
+    ops.new(str(path), bars=bars, parts="piano")
+    lines = [f"b{i} | R1: 1 {'C4' if i <= bars // 2 else 'G4'} 1" for i in range(1, bars + 1)]
+    ops.write(str(path), "\n".join(lines))
+    before = path.read_bytes()
+    phase = _analysis().phase
+    search = phase("find", path, None, lines)
+    assert [hit["bar"] for hit in search()] == list(range(1, bars // 2 + 1))
+    for name in ("transpose", "copy"):
+        operation = phase(name, path, None, lines)
+        result = operation()
+        assert operation() == result
+        notes = [e.heads[0].pitch.name for e in result.parts[0].events if e.heads]
+        if name == "transpose":
+            assert notes == ["D4"] * (bars // 2) + ["A4"] * (bars - bars // 2)
+        else:
+            count = min(8, bars // 2)
+            assert notes == ["C4"] * (bars // 2) + ["G4"] * (bars - bars // 2 - count) + ["C4"] * count
+    assert path.read_bytes() == before

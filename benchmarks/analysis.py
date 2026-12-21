@@ -90,6 +90,18 @@ def phase(name, path, xml_path, lines):
     if name == "export_midi":
         score = Project.open(path).score
         return lambda: to_midi(score)
+    if name in ("find", "transpose", "copy"):
+        from clefcore.editing.query import find
+        score = Project.open(path).score
+        if name == "find":
+            return lambda: find(score, pitch="C4")
+        bars = len(score.bars)
+        if name == "transpose":
+            command = f"transpose b1-b{bars} up M2"
+        else:
+            count = min(8, bars // 2)
+            command = f"copy b1-b{count} to b{bars - count + 1}"
+        return lambda: apply_batch(score, [command]).score
     if name in ("merge", "diff", "join", "overlay"):
         from clefcore.editing.merge import three_way, diff
         from clefcore.editing.join import join
@@ -190,7 +202,7 @@ def analyze(folder, bars, runs, kind, piano_bar, orchestra_bar, orchestra):
     phases = ["open", "open_after_write", "write_batch", "edit", "edit_save", "save", "validate",
               "export_xml", "import_xml", "export_midi"]
     if kind == "piano" and bars >= 2:
-        phases.extend(("untie_chain", "indexed_lookups", "changing_signatures", "merge", "diff", "join", "overlay"))
+        phases.extend(("find", "transpose", "copy", "untie_chain", "indexed_lookups", "changing_signatures", "merge", "diff", "join", "overlay"))
     for name in phases:
         phase_baseline = empty_baseline if name == "write_batch" else baseline
 
