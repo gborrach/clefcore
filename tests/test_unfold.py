@@ -251,3 +251,8 @@ def test_nested_repeats_replay_inner_section_on_each_outer_pass():
     score = replace(score, bars=tuple(bars))
     assert _played(score) == [1, 2, 3, 2, 3, 4, 1, 2, 3, 2, 3, 4, 5]
     assert not errors(validate(unfold(score)[0]))
+
+
+def test_repeat_after_alternate_endings_is_a_separate_section():
+    score = _score(7, ["repeat b1-b3", "volta b3 1", "volta b4 2", "repeat b5-b6"])
+    assert _played(score) == [1, 2, 3, 1, 2, 4, 5, 6, 5, 6, 7]

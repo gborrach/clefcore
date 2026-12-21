@@ -45,6 +45,16 @@ def _playing_order(score: Score) -> tuple[list[int], list[int]]:
     order: list[int] = []
     passes_out: list[int] = []
     i, start, passes, jumped, mode = 0, 0, 1, False, ""
+    # Pair explicitly marked repeats in written order. A skipped first
+    # ending may have contained the closing repeat, so playback state alone
+    # cannot distinguish a subsequent section from an inner repeat.
+    pending = []
+    closes = {}
+    for index, bar in enumerate(bars):
+        if bar.repeat_start:
+            pending.append(index)
+        if bar.repeat_end and pending:
+            closes[pending.pop()] = index
     enclosing = []
     active = False
     limit = 64 * max(n, 1)
@@ -58,7 +68,7 @@ def _playing_order(score: Score) -> tuple[list[int], list[int]]:
                 i = v.last + 1
                 continue
         if bars[i].repeat_start and (i != start or not active):
-            if active and i != start:
+            if active and closes.get(start, -1) > i:
                 enclosing.append((start, passes))
             start, passes, active = i, 1, True
         order.append(i)
