@@ -341,7 +341,7 @@ def test_midi_files_read_by_music21():
     assert 74 in pitches                                           # D5 of the first bar
 
 
-def test_spelling_follows_the_key():
+def test_midi_pitch_spelling_selects_sharps_or_flats_by_key_signature():
     from clefcore.formats.midi import spell
     from clefcore.score.pitch import Key
     assert spell(66, Key(1)).name == "F#4" and spell(70, Key(-1)).name == "Bb4"
