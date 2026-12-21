@@ -45,6 +45,8 @@ def _playing_order(score: Score) -> tuple[list[int], list[int]]:
     order: list[int] = []
     passes_out: list[int] = []
     i, start, passes, jumped, mode = 0, 0, 1, False, ""
+    enclosing = []
+    active = False
     limit = 64 * max(n, 1)
     while i < n:
         if len(order) > limit:
@@ -55,8 +57,10 @@ def _playing_order(score: Score) -> tuple[list[int], list[int]]:
             if not wanted:
                 i = v.last + 1
                 continue
-        if bars[i].repeat_start and i != start:     # a new section; a loop back keeps its pass
-            start, passes = i, 1
+        if bars[i].repeat_start and (i != start or not active):
+            if active and i != start:
+                enclosing.append((start, passes))
+            start, passes, active = i, 1, True
         order.append(i)
         passes_out.append(passes)
         kinds = ends.get(i, set())
@@ -76,7 +80,11 @@ def _playing_order(score: Score) -> tuple[list[int], list[int]]:
             i = start
             continue
         if times:
-            start, passes = i + 1, 1
+            if enclosing:
+                start, passes = enclosing.pop()
+                active = True
+            else:
+                start, passes, active = i + 1, 1, False
         jump = next((k for k in kinds if k.startswith(("dc", "ds"))), None)
         if jump and not jumped:
             jumped = True
@@ -87,7 +95,8 @@ def _playing_order(score: Score) -> tuple[list[int], list[int]]:
                 i = markers["segno"]
             else:
                 i = 0
-            start, passes = i, 1
+            start, passes, active = i, 1, False
+            enclosing.clear()
             continue
         i += 1
     return order, passes_out

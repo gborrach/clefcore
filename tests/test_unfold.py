@@ -237,3 +237,17 @@ def test_the_unfold_operation_is_reachable_from_the_python_api(tmp_path):
     out = Project.open(path).unfold()
     assert out["changed"] and out["bars"] == 5
     assert Project.open(path).info()["bars"]["count"] == 5
+
+
+def test_nested_repeats_replay_inner_section_on_each_outer_pass():
+    from dataclasses import replace
+
+    score = _score(5, [])
+    bars = list(score.bars)
+    bars[0] = replace(bars[0], repeat_start=True)
+    bars[1] = replace(bars[1], repeat_start=True)
+    bars[2] = replace(bars[2], repeat_end=2)
+    bars[3] = replace(bars[3], repeat_end=2)
+    score = replace(score, bars=tuple(bars))
+    assert _played(score) == [1, 2, 3, 2, 3, 4, 1, 2, 3, 2, 3, 4, 5]
+    assert not errors(validate(unfold(score)[0]))
