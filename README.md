@@ -77,16 +77,19 @@ Reproduce these measurements with [`python benchmarks/highlights.py`](benchmarks
 
 ## Install
 
-Use Python 3.10 or later. The first alpha candidate is `0.1.0a1`. Project files,
-commands and APIs may evolve during the alpha series. Keep a copy of original
-scores and check import diagnostics before editing.
-
-Install from a local checkout with `python -m pip install .`. Once the alpha
-is available on PyPI, install the prerelease with
+Install the latest prerelease from [PyPI](https://pypi.org/project/clefcore/) with Python 3.10 or later.
 
 ```bash
 python -m pip install --pre clefcore
+clefcore --version
 ```
+
+To install the [first alpha](https://github.com/gborrach/clefcore/releases/tag/v0.1.0a1), run
+`python -m pip install clefcore==0.1.0a1`. To install from a local checkout, run
+`python -m pip install .` in the repository root.
+
+Project files, commands and APIs may evolve during the alpha series.
+Keep a copy of original scores and check import diagnostics before editing.
 
 To reproduce the violin image, install the [render extra](#optional-extras) and run
 `score.render("violin-example.png")` after the opening example.
