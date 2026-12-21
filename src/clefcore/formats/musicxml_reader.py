@@ -21,7 +21,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (TEMPO_LINES, from_quarters, span_order, tie_target, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
-from ..score.notation import plain, ratio
+from ..score.notation import plain, ratio, split
 from ..score.pitch import CLEFS, MusicError, Pitch, written_key
 
 Q = Fraction
@@ -1501,8 +1501,8 @@ def _fill(events: list[Event], view: "_ScoreView", staves: int, next_id, report:
                     # Keep conventional grouping inside tuplets and for MIDI imports.
                     try:
                         if (hidden and voice_map and (staff, voice, index) not in tuplet_bars
-                                and ratio(t - bar.start) == (1, 1) and plain(stop - t)):
-                            pieces = [stop - t]
+                                and ratio(t - bar.start) == (1, 1) and ratio(stop - t) == (1, 1)):
+                            pieces = split(stop - t)
                         else:
                             pieces = _rest_pieces(view, index, t, stop, inside)
                     except (ValueError, MusicError):

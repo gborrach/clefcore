@@ -345,3 +345,21 @@ def test_cross_staff_hidden_gap_preserves_the_return_attack(tmp_path):
     assert [(score.quarters(e.onset), score.quarters(e.duration), e.hidden) for e in upper] == [
         (0, 1, False), (1, 2, True), (3, 1, False)]
     assert all(not e.hidden for e in score.parts[0].lane(2, 1) if e.heads)
+
+
+def test_generated_binary_hidden_gap_uses_few_notated_rests(tmp_path):
+    from clefcore.formats.musicxml import to_musicxml
+
+    # A gap of five eighths after an off-beat attack in voice two can use
+    # a half rest and an eighth rest because neither is printed.
+    body = (attrs(2) + note("C", 8)
+            + '<backup><duration>8</duration></backup>'
+            + '<forward><duration>2</duration></forward>' + note("D", 1, voice=2))
+    score, _ = read(tmp_path, body)
+    lane = score.parts[0].lane(1, 2)
+    assert [(score.quarters(e.duration), e.hidden) for e in lane if e.is_rest] == [
+        (1, True), (2, True), (Q(1, 2), True)]
+    path = tmp_path / "again.musicxml"
+    path.write_text(to_musicxml(score))
+    again, _ = read_musicxml(path)
+    assert to_musicxml(again, ids=False) == to_musicxml(score, ids=False)
