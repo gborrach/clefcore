@@ -279,3 +279,18 @@ def test_brass_transposition_preserves_written_and_sounding_pitch(tmp_path, name
     restored, _ = read_musicxml(path)
     assert sounding_notes(restored, 0) == sounding_notes(s, 0)
     assert to_midi(s) == to_midi(restored)
+
+
+def test_absolute_onsets_across_pickup_and_irregular_measure(tmp_path):
+    measures = (
+        f'<measure number="0" implicit="yes">{attrs(1)}{note("C", 1, "quarter")}</measure>'
+        f'<measure number="1">{note("D", 2, "half")}</measure>'
+        f'<measure number="2">{note("E", 4, "whole")}</measure>'
+    )
+    score, _ = read(tmp_path, measures)
+    path = tmp_path / "roundtrip.musicxml"
+    path.write_text(to_musicxml(score))
+    restored, _ = read_musicxml(path)
+    for result in (score, restored):
+        assert [result.quarters(b.start) for b in result.bars] == [0, 1, 3]
+        assert [result.quarters(e.onset) for e in result.parts[0].events if e.heads] == [0, 1, 3]
