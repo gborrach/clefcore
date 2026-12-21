@@ -210,3 +210,40 @@ def test_explicit_open_tie_is_removed_when_boundary_becomes_internal(tmp_path):
     broken = replace(score, parts=(replace(part, events=tuple(events)),))
     fixed = fix_ties(broken)
     assert not heads(fixed)[0].tie and not heads(fixed)[0].tie_open
+
+
+def test_excerpt_without_ties_cuts_preexisting_explicit_endpoints(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    original, _ = read_musicxml(path)
+    cut = excerpt(original, original.bars[0].number, original.bars[-1].number)
+    assert not heads(cut)[0].tie_stop
+    assert not heads(cut)[-1].tie
+    assert heads(cut)[0].tie
+
+
+def test_inserting_a_bar_before_an_open_incoming_tie_drops_it(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(path)
+    edited = apply_batch(score, ["insert bars 1 before b1"]).score
+    assert not any(h.tie_stop for h in heads(edited))
+    assert heads(edited)[-1].tie_open
+    assert not errors(validate(edited))
+
+
+def test_inserting_a_bar_after_an_open_outgoing_tie_drops_it(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(path)
+    edited = apply_batch(score, ["insert bars 1 at end"]).score
+    assert not heads(edited)[-1].tie
+    assert not heads(edited)[-1].tie_open
+    assert heads(edited)[0].tie_stop
+    assert not errors(validate(edited))

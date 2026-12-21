@@ -1382,6 +1382,9 @@ def cmd_insert(score: Score, args: list[str]) -> Score:
             if e.end == at and any(h.tie for h in e.heads):
                 score = _replace_event(score, part, e, replace(e, heads=tuple(replace(h, tie=False) for h in e.heads)))
                 part = score.part(p.id)
+            if index == 0 and e.onset == delta and any(h.tie_stop for h in e.heads):
+                score = _replace_event(score, part, e, replace(e, heads=tuple(replace(h, tie_stop=False) for h in e.heads)))
+                part = score.part(p.id)
     return score
 
 

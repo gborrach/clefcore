@@ -1076,6 +1076,8 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
         if start <= e.onset < end:
             heads = []
             for h in e.heads:
+                if not ties and (h.tie_stop or h.tie_open):
+                    h = replace(h, tie_stop=False, tie=h.tie and not h.tie_open, tie_open=False)
                 if h.tie:
                     b = tie_target(index, e, h)
                     if b is not None and b.onset >= end:
