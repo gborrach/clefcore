@@ -168,7 +168,7 @@ def paste(score: Score, src: Score, sel: dict, target, octave: int = 0) -> Score
                 continue
             staff, voice = mapping[(e.staff, e.voice)]
             heads = tuple(replace(h, pitch=h.pitch.transpose(steps, semis) if (steps, semis) != (0, 0) else h.pitch,
-                                  tie=h.tie and e.end != src_end) for h in e.heads)
+                                  tie=h.tie and e.end != src_end, tie_stop=False) for h in e.heads)
             score, copy = fresh(score, e, staff=staff, voice=voice, onset=e.onset + delta, heads=heads)
             new.append(copy)
         dest = score.part(dest.id)

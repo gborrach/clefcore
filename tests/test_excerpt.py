@@ -247,3 +247,26 @@ def test_inserting_a_bar_after_an_open_outgoing_tie_drops_it(tmp_path):
     assert not heads(edited)[-1].tie_open
     assert heads(edited)[0].tie_stop
     assert not errors(validate(edited))
+
+
+def test_copy_and_paste_do_not_duplicate_an_incoming_endpoint(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(path)
+    for commands in (["copy b1 to b2"], ["copy b1", "paste b2"]):
+        copied = apply_batch(score, commands).score
+        assert sum(h.tie_stop for h in heads(copied)) == 1
+        assert not errors(validate(copied))
+
+
+def test_writing_beyond_excerpt_end_clears_the_open_endpoint(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    path = tmp_path / "excerpt.musicxml"
+    path.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(path)
+    extended = apply_batch(score, ["write b4 | 11: 1 D5 1"]).score
+    assert not any(h.tie_open for h in heads(extended))
+    assert not errors(validate(extended))

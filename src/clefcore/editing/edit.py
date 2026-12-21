@@ -162,7 +162,15 @@ def extend_bars(score: Score, count: int) -> Score:
         start += full
     score = replace(score, bars=tuple(bars))
     for p in score.parts:
+        # A previously explicit open endpoint must become an ordinary cut
+        # when the score grows past it.
         for staff in range(1, p.staves + 1):
+            for voice in range(1, 5):
+                for event in p.window(staff, voice, last.start, last.end):
+                    if event.end == last.end and any(h.tie_open for h in event.heads):
+                        part = score.part(p.id)
+                        score = _replace_event(score, part, event, replace(
+                            event, heads=tuple(replace(h, tie=False) if h.tie_open else h for h in event.heads)))
             score = fill_rests(score, p.id, staff, 1, first_new, len(bars) - 1)
     return score
 
@@ -1462,7 +1470,9 @@ def cmd_copy(score: Score, args: list[str]) -> Score:
         src = [e for e in p.events if src_start <= e.onset < src_end and sel(e)]
         new = []
         for e in src:
-            heads = tuple(replace(h, tie=False) for h in e.heads) if e.end == src_end else e.heads
+            heads = e.heads
+            if e.end == src_end or any(h.tie_stop for h in heads):
+                heads = tuple(replace(h, tie=h.tie and e.end != src_end, tie_stop=False) for h in heads)
             score, copy = fresh(score, e, onset=e.onset + delta, heads=heads)
             new.append(copy)
         part = score.part(p.id)
