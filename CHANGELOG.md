@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0a2 (unreleased)
+
+- Add compatibility fixtures from the first published alpha.
+- Retain incoming tie endpoints when importing excerpts.
+- Preserve nested repeat playback order.
+- Reduce generated binary invisible rest fragments.
+- Improve package description links and badges.
+
 ## 0.1.0a1
 
 First alpha for Python 3.10 through 3.15. The project format, Python
