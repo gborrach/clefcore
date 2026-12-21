@@ -233,7 +233,7 @@ def _verse_for_pass(e: Event, pass_n: int) -> tuple:
 
 def _head_rest(h: Head) -> tuple:
     """A head's fields after its id."""
-    return (h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop)
+    return (h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open)
 
 
 def _clef_before(part: Part, clefs: list, staff: int):

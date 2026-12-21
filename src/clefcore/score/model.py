@@ -130,6 +130,12 @@ class Head:
     velocity: int = 0                # how loud it is played, 1 to 127 as in MIDI; 0: from the dynamics
     tie_stop: bool = False           # an incoming tie with no source in the score (an excerpt opening)
 
+    tie_open: bool = False           # an explicit outgoing tie at the end of an excerpt
+
+    def __post_init__(self):
+        if self.tie_open and not self.tie:
+            object.__setattr__(self, "tie_open", False)
+
     def tie_lane(self, e: "Event") -> tuple[int, int]:
         """The (staff, voice) where this head's tie lands (tie_staff and tie_voice count only
         while `tie` is set)."""
@@ -834,7 +840,8 @@ def _event_dict(e: Event, tpq: int) -> dict:
                        **({"notehead": h.notehead} if h.notehead else {}),
                        **({"fingering": h.fingering} if h.fingering else {}),
                        **({"velocity": h.velocity} if h.velocity else {}),
-                       **({"tie_stop": True} if h.tie_stop else {})}
+                       **({"tie_stop": True} if h.tie_stop else {}),
+                       **({"tie_open": True} if h.tie_open else {})}
                       for h in e.heads]
     if e.marks:
         d["marks"] = list(e.marks)
@@ -923,7 +930,7 @@ def from_dict(d: dict) -> Score:
         return Event(id_number(e["id"]), e["staff"], e["voice"], _f(e["onset"]), _f(e["duration"]),
                      tuple(Head(id_number(h["id"]), parse_pitch(h["pitch"]), h.get("tie", False), *h.get("tie_to", (0, 0)),
                                 h.get("courtesy", ""), h.get("notehead", ""), h.get("fingering", ""),
-                                h.get("velocity", 0), h.get("tie_stop", False))
+                                h.get("velocity", 0), h.get("tie_stop", False), h.get("tie_open", False))
                            for h in e.get("heads", [])),
                      tuple(e.get("marks", [])), e.get("grace", ""),
                      _f(e["display"]) if "display" in e else None, e.get("whole_bar", False), e.get("hidden", False),
@@ -1071,8 +1078,8 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
             for h in e.heads:
                 if h.tie:
                     b = tie_target(index, e, h)
-                    if b is not None and b.onset >= end and not ties:
-                        h = replace(h, tie=False)          # the tie ran past the excerpt: cut it
+                    if b is not None and b.onset >= end:
+                        h = replace(h, tie=ties, tie_open=ties)
                 if (e.id, h.pitch.midi) in incoming:
                     h = replace(h, tie_stop=True)
                 heads.append(h)

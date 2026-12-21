@@ -837,7 +837,7 @@ def cmd_tie(score: Score, args: list[str], on: bool = True) -> Score:
             raise MusicError("tie ADDRESS[:PITCH] to VOICE, e.g. tie b1.4:C5 to 12 or tie R/b2.3 to L1")
         lane = parse_lane(args[2])
         target = (lane.staff if lane.staff != e.staff else 0, lane.voice if lane.voice != e.voice else 0)
-    heads = tuple(replace(h, tie=on, tie_staff=target[0] if on else 0, tie_voice=target[1] if on else 0)
+    heads = tuple(replace(h, tie=on, tie_staff=target[0] if on else 0, tie_voice=target[1] if on else 0, tie_open=False)
                   if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
     return _replace_event(score, part, e, replace(e, heads=heads))
 
@@ -1859,7 +1859,7 @@ def _apply_batch(score: Score, commands: list[str]) -> BatchResult:
 
 
 def _ev_music(e: Event) -> tuple:
-    return (e.staff, e.voice, e.onset, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop) for h in e.heads), e.marks, e.grace,
+    return (e.staff, e.voice, e.onset, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open) for h in e.heads), e.marks, e.grace,
             e.display, e.whole_bar, e.hidden, e.lyrics)
 
 
@@ -1920,7 +1920,7 @@ def bar_contents(score: Score) -> dict[int, tuple]:
         out[numbers[k]].append((at - starts[k], item))
     for p in score.parts:
         for e in p.events:
-            put(e.onset, (p.id, "e", e.staff, e.voice, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop) for h in e.heads), e.marks,
+            put(e.onset, (p.id, "e", e.staff, e.voice, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open) for h in e.heads), e.marks,
                           e.grace, e.display, e.whole_bar, e.hidden, e.lyrics))
         for x in p.spans:
             put(x.start, (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start))
@@ -1969,7 +1969,7 @@ def _part_contents(p: Part, bars: set[int], bar, starts) -> dict[int, list]:
         k = bar(e.onset)
         if k in bars:
             out.setdefault(k, []).append((e.onset - starts[k], (p.id, "e", e.staff, e.voice, e.duration,
-                                          tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop) for h in e.heads), e.marks, e.grace, e.display,
+                                          tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open) for h in e.heads), e.marks, e.grace, e.display,
                                           e.whole_bar, e.hidden, e.lyrics)))
     for x in p.spans:
         k = bar(x.start)

@@ -169,3 +169,44 @@ def test_musicxml_import_preserves_incoming_excerpt_tie(tmp_path):
     restored, _ = read_musicxml(file)
     assert heads(restored)[0].tie_stop
     assert not errors(validate(restored))
+
+
+def test_import_and_project_history_keep_both_excerpt_endpoints(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+    from clefcore.formats.textformat import dumps, loads, to_document
+    from clefcore.history.project import Project
+    from clefcore.interface import ops
+
+    ex = excerpt(chain(5), 2, 4, ties=True)
+    file = tmp_path / "excerpt.musicxml"
+    file.write_text(to_musicxml(ex))
+    restored, _ = read_musicxml(file)
+    assert heads(restored)[0].tie_stop
+    assert heads(restored)[-1].tie_open
+    assert not errors(validate(restored))
+    assert loads(dumps(to_document(restored))) == restored
+    project = Project.create(tmp_path / "excerpt.clef", restored)
+    ops.edit(str(project.path), ["dyn b1 p"])
+    reopened = Project.open(project.path)
+    assert reopened.state(0) == restored
+    assert heads(reopened.score)[-1].tie_open
+    assert to_musicxml(reopened.score).count('<tie type="start"/>') == 3
+
+
+def test_explicit_open_tie_is_removed_when_boundary_becomes_internal(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+    from clefcore.editing.primitives import fix_ties
+    from dataclasses import replace
+
+    file = tmp_path / "excerpt.musicxml"
+    file.write_text(to_musicxml(excerpt(chain(5), 2, 4, ties=True)))
+    score, _ = read_musicxml(file)
+    part = score.parts[0]
+    # Put an explicit endpoint on an internal note whose destination has changed.
+    events = list(part.events)
+    original = events[0]
+    events[0] = replace(original, heads=(replace(original.heads[0], tie_open=True),))
+    events[1] = replace(events[1], heads=(replace(events[1].heads[0], pitch=original.heads[0].pitch.transpose(1, 2)),))
+    broken = replace(score, parts=(replace(part, events=tuple(events)),))
+    fixed = fix_ties(broken)
+    assert not heads(fixed)[0].tie and not heads(fixed)[0].tie_open

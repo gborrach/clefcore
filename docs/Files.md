@@ -98,3 +98,9 @@ must retain every version and be safe to repeat. Unsupported project format
 versions are rejected before writing. File and interface contracts may still
 evolve during the alpha series. Deprecations and required migrations will be
 described in the changelog.
+
+Explicit ties at imported excerpt boundaries are retained in project history.
+The optional head properties `tie_stop` and `tie_open` record incoming and
+outgoing endpoints. Cleftext history items use `!tie-stop:N` and
+`!tie-open:N`, where N is the one-based head position in the chord.
+An outgoing endpoint without a destination is valid only at the score end.

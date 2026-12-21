@@ -169,19 +169,19 @@ def untie_into(score: Score, pid: str, e: Event, pitch: Pitch) -> Score:
     return untie(score, pid, prev)
 
 
-def broken_ties(part: Part) -> list[tuple[str, Pitch]]:
+def broken_ties(part: Part, end: int | None = None) -> list[tuple[str, Pitch]]:
     """(event id, pitch) of ties that do not reach the same pitch in the next chord of their voice
     (or of the staff and voice they name)."""
     from ..score.model import main_at, tie_target
     index = main_at(part)
     return [(a.id, h.pitch) for a in part.events if not a.grace for h in a.heads
-            if h.tie and tie_target(index, a, h) is None]
+            if h.tie and tie_target(index, a, h) is None and not (h.tie_open and a.end == end)]
 
 
 def fix_ties(score: Score) -> Score:
     """Drop every tie that no longer reaches the same pitch (after a range edit cut through it)."""
     for p in score.parts:
-        broken = broken_ties(p)
+        broken = broken_ties(p, score.end)
         if broken:
             score = untie(score, p.id, broken)
     return score

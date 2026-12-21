@@ -1706,7 +1706,7 @@ def _ties_that_reach(events: list[Event], lanes, bars: list[Bar], report: Import
         lane.sort(key=lambda x: x.onset)
         for x in lane:
             if any(h.tie for h in x.heads):
-                keep = {h.pitch for h in x.heads if h.tie and tie_target(index, x, h) is not None}
+                keep = {h.pitch for h in x.heads if h.tie and (tie_target(index, x, h) is not None or (h.tie_open and x.end == bars[-1].end))}
                 if any(h.tie and h.pitch not in keep for h in x.heads):
                     report.alter(f"part {name}: a tie in bar {_bar_number(bars, x.onset)} reaches no equal "
                                  "pitch after rounding and is dropped")
@@ -1833,7 +1833,9 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
                     explicit = targets[0] if len(targets) == 1 else None
                     if h.tie and (h.pitch not in keep or explicit is not None):
                         other = explicit or _tie_elsewhere(starts_at, x, h.pitch)    # a tie into another voice or staff
-                        if other is None:
+                        if other is None and not x.grace and x.end == bars[-1].end:
+                            h = replace(h, tie_open=True)
+                        elif other is None:
                             report.alter(f"part {name}: a tie in bar {_bar_number(bars, x.onset)} reaches no "
                                          "equal pitch and is dropped")
                             h = replace(h, tie=False)
