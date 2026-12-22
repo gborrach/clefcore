@@ -1,0 +1,148 @@
+"""What the operations say, in the terms of an MCP client: tools and arguments instead of commands and
+options, the guide as one text, and results of a size a client can read.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shlex
+
+from .. import __version__
+from . import ops
+from . import topics as _topics             # the argument of guide() is called topics
+from .operations import BY_NAME, OPERATIONS, Operation
+
+LIMIT = 50_000              # characters of a result, about as much as clients accept in one reply
+NOTE = """Examples in this guide show the command line. Over MCP, `clefcore NAME FILE ...` is the tool NAME (`_`
+for `-`) without FILE, because the session's project is used. An option such as `--fill` is the
+argument `fill`: true. `--from` is `start`, `--at` is `version`, `--in` is `range` and an output file is
+`output`. Edit commands are the items of `commands` in `edit` and keep their own options. `guide` with
+`topic` gives the arguments of one tool."""
+
+
+def for_mcp(text: str, op: Operation | None = None) -> str:
+    """A message or description with its commands and options named as tools and arguments."""
+    def command(m: re.Match) -> str:
+        words = m[1].split()
+        if words[0] == "guide" and len(words) > 1:
+            return "`guide` with `list`: true" if words[1] == "--list" else f"`guide` with `topic`: {words[1]}"
+        found = BY_NAME.get(words[0])
+        return f"the `{found.tool_name}` tool" if found and found.tool_name else m[0]
+    text = re.sub(r"`clefcore ([^`]+)`", command, text)
+    for p in op.params if op else ():
+        flag = p.cli if p.cli.startswith("--") else "" if p.positional else "--" + p.arg.replace("_", "-")
+        if flag:
+            text = re.sub(rf"{flag}(?![\w-])( \S+\.\w+)?",
+                          lambda m, name=p.mcp or p.arg: f"`{name}`" + (f":{m[1]}" if m[1] else ""), text)
+    return text
+
+
+def for_mcp_error(data: dict, op: Operation) -> dict:
+    out = dict(data)
+    for key in ("error", "suggestion"):
+        if isinstance(out.get(key), str):
+            out[key] = for_mcp(out[key], op)
+    if isinstance(out.get("errors"), list):
+        out["errors"] = [for_mcp(x, op) if isinstance(x, str) else x for x in out["errors"]]
+    if "query" in out:
+        word = out["query"].split()[-1]
+        out["query"] = {"tool": "guide", "arguments": {"list": True} if word == "--list" else {"topic": word}}
+    return out
+
+
+def shorten(data: dict, op: Operation) -> dict:
+    """A result over LIMIT with its longest text or list cut after a whole line or item, saying so."""
+    out, cut = data, []
+    while len(json.dumps(out, ensure_ascii=False)) > LIMIT:
+        sizes = {k: len(json.dumps(v, ensure_ascii=False)) for k, v in out.items()
+                 if isinstance(v, (str, list)) and k != "truncated"}
+        key = max(sizes, key=sizes.__getitem__, default=None)
+        if key is None or sizes[key] < 1000 or key in {c["field"] for c in cut}:
+            break
+        value = out[key]
+        items = value.splitlines() if isinstance(value, str) else value
+        room = LIMIT - 600 - (len(json.dumps(out, ensure_ascii=False)) - sizes[key])
+        room, kept = max(room, LIMIT // 4), 0
+        for item in items:
+            room -= len(json.dumps(item, ensure_ascii=False)) + 2
+            if room < 0:
+                break
+            kept += 1
+        names = {p.mcp or p.arg for p in op.params}
+        narrow = next((n for n in ("bars", "range", "limit", "parts", "part") if n in names), "")
+        cut.append({"field": key, "kept": kept, "of": len(items), "unit": "lines" if isinstance(value, str) else "items"})
+        hint = f"ask for less with `{narrow}`" if narrow else "`export` writes the whole score to a file"
+        head = {k: out[k] for k in ("schema", "ok") if k in out}
+        rest = {k: v for k, v in out.items() if k not in head}
+        rest[key] = "\n".join(items[:kept]) if isinstance(value, str) else items[:kept]
+        out = {**head, **rest, "truncated": {"fields": cut, "hint": f"the result was too long; {hint}"}}
+        out = {**head, "truncated": out.pop("truncated"), **{k: v for k, v in out.items() if k not in head}}
+    return out
+
+
+# ---- the guide -------------------------------------------------------------------------------
+
+def guide(topic: str = "", topics: bool = False) -> dict:
+    """The guide as text alone: the whole of it, the list of topics, or one of them."""
+    if topics:
+        text = _listing()
+    elif topic:
+        text = "\n\n".join(map(_entry, _topics.explain(topic)["entries"]))
+    else:
+        head, _, rest = ops.guide()["text"].partition("\n\n")
+        text = f"{head}\n\n{NOTE}\n\n{rest}"
+    return {"schema": ops.SCHEMA, "ok": True, "version": __version__, "text": text}
+
+
+def _listing() -> str:
+    def rows(items):
+        return [f"- {name}: {summary}" for name, summary in items]
+    lines = ["`guide` with `topic` explains one of these.", "", "Chapters"]
+    lines += rows((n, s) for n, (_, s) in _topics.CHAPTERS.items())
+    lines += ["", "Tools"] + rows((op.tool_name, for_mcp(op.summary, op)) for op in OPERATIONS if op.tool_name)
+    lines += ["", "Edit commands (items of `commands` in `edit`)"]
+    return "\n".join(lines + rows((c.name, c.summary) for c in _topics.ENTRIES.values()))
+
+
+def _entry(e: dict) -> str:
+    if e["kind"] == "chapter":
+        return f"{NOTE}\n\n{e['text']}" if "clefcore " in e["text"] else e["text"]
+    if e["kind"] == "edit command":
+        text = _topics._command_text(e)
+        for x in e["examples"]:
+            text = text.replace(f"clefcore edit FILE {_topics._quoted(x)}", x)
+        return for_mcp(text.replace("examples:", "examples (items of `commands` in `edit`):", 1))
+    op = BY_NAME[e["name"]]
+    if not op.tool_name:
+        return f"{op.name}: {op.summary}\nThere is no tool for it: run `{e['usage']}` on the command line."
+    from .mcp import TOOLS
+    schema = next(t for t in TOOLS if t["name"] == op.tool_name)
+    lines = [f"{op.tool_name} (tool): {schema['description']}"]
+    fields = schema["inputSchema"]
+    if fields["properties"]:
+        lines.append("arguments:")
+    for name, spec in fields["properties"].items():
+        kind = " or ".join(spec["type"]) if isinstance(spec["type"], list) else spec["type"]
+        lines.append(f"  {name} ({kind}{', required' if name in fields['required'] else ''}): {spec['description']}")
+    calls = [x for x in (_as_call(op, line) for line in op.examples) if x is not None]
+    if calls:
+        lines += ["examples:"] + [f"  {op.tool_name} {json.dumps(x, ensure_ascii=False)}" for x in calls]
+    return "\n".join(lines)
+
+
+def _as_call(op: Operation, line: str) -> dict | None:
+    """The arguments of a tool call that does what a command line does (None: it needs the command line)."""
+    from .cli import build_parser
+    if not op.cli:
+        return None
+    args = build_parser().parse_args(shlex.split(line)[1:])
+    if getattr(args, "command_file", ""):
+        return None
+    out = {}
+    for p in op.params:
+        value = getattr(args, p.arg)
+        if p.kind == "text":
+            value = " ".join(value) if len(value) == 1 else "\n".join(value)
+        if value != p.default and value not in (None, "", []):
+            out[p.mcp or p.arg] = value
+    return out

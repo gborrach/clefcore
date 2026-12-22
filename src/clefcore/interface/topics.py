@@ -19,7 +19,7 @@ CHAPTERS = {
     "writing-faster": ("## Writing faster", "many bars or commands in one call"),
     "addresses": ("## Edit commands (`clefcore edit FILE 'command' ...`)", "how to name bars, beats, notes and ranges"),
 }
-KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings"}
+KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings", "version": "integer or string"}
 
 
 def _chapter(name: str) -> dict:

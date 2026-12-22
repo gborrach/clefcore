@@ -80,7 +80,8 @@ def mcp() -> str:
         schema = tool["inputSchema"]
         fields = [[], []]
         for name, spec in schema["properties"].items():
-            kind = "string[]" if spec["type"] == "array" else spec["type"]
+            kind = spec["type"]
+            kind = "string[]" if kind == "array" else " or ".join(kind) if isinstance(kind, list) else kind
             fields[int(name not in schema["required"])].append(f"`{name}` ({kind})")
         required, optional = (", ".join(group) or "—" for group in fields)
         lines.append(f"| `{tool['name']}` | {required} | {optional} |")

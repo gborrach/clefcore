@@ -27,8 +27,9 @@ PATH. The default author is `agent:mcp`.
 
 Initialize the connection, list tools, then call `guide` for syntax. With `list` set to true it
 names every tool, edit command and chapter in one line each. With `topic`, such as `slur` or
-`export`, it returns the syntax, options, accepted values, defaults and examples of one of them,
-as text and as structured `entries`. Without arguments it returns the whole guide.
+`export`, it returns the syntax, options, accepted values, defaults and examples of one of them.
+Without arguments it returns the whole guide. The guide and the errors name tools and
+arguments, not command-line options.
 `new`, `open` or `import` selects the project for the session. Paths refer
 to the server's filesystem. Subsequent project tools use that selection.
 Edits are saved to the project file. Use `write` for bar text and `edit`
@@ -50,7 +51,19 @@ clefcore mcp <<'MESSAGES'
 MESSAGES
 ```
 
+## Tool hints
+
+Each tool declares what it does through the standard annotations, which a client may use when it
+asks for permission. `readOnlyHint` marks tools that write nothing. `destructiveHint` marks tools
+that can replace a file or stored data: `render`, `proof`, `export` and `align` (with `match`),
+`reference`, `performance`, `tag` and `compact`. Edits are not marked because every edit is a new version that `undo`
+and `restore` can take back. Every tool works on local files only. Arguments with fixed values
+list them as `enum` in the schema.
+
 ## Results and errors
+
+A result longer than 50,000 characters is cut after a whole line or item. The field `truncated`
+then says which field was cut, how much was kept and which argument asks for less, such as `bars`.
 
 A tool call returns text content containing a JSON object with `schema` and
 `ok`. Check `isError` on the tool result and `exit_code` in the error
@@ -92,7 +105,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `export` | `output` (string) | `format` (string), `parts` (string), `each` (boolean), `unfold` (boolean), `as_written` (boolean), `bars` (string), `ties` (boolean) |
 | `log` | — | `limit` (integer) |
 | `diff` | `a` (integer) | `b` (integer) |
-| `restore` | `version` (string) | — |
+| `restore` | `version` (integer or string) | — |
 | `undo` | — | — |
 | `redo` | — | — |
 | `merge` | `base` (string), `a` (string), `b` (string) | `output` (string), `dry_run` (boolean), `strict` (boolean), `message` (string) |

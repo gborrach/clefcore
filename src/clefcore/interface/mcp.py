@@ -11,6 +11,7 @@ from typing import Any
 
 from .. import __version__
 from . import ops
+from .mcp_text import for_mcp, for_mcp_error, guide, shorten
 from .operations import BY_TOOL, OPERATIONS, Operation, call
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -20,7 +21,7 @@ B = {"type": "boolean"}
 A = {"type": "array", "items": {"type": "string"}}
 
 
-SCHEMA_TYPES = {"str": S, "text": S, "int": I, "bool": B, "commands": A}
+SCHEMA_TYPES = {"str": S, "text": S, "int": I, "bool": B, "commands": A, "version": {"type": ["integer", "string"]}}
 
 
 def _tool(op: Operation) -> dict:
@@ -30,10 +31,15 @@ def _tool(op: Operation) -> dict:
         name = p.mcp or p.arg
         if name == "-":
             continue
-        props[name] = {**SCHEMA_TYPES[p.kind], "description": p.description}
+        props[name] = {**SCHEMA_TYPES[p.kind], "description": for_mcp(p.describe(p.mcp_help or p.help), op)}
+        if p.values:
+            props[name]["enum"] = list(p.values)
         if p.required:
             required.append(name)
-    return {"name": op.tool_name, "description": op.tool_summary or op.summary[:1].upper() + op.summary[1:] + ".",
+    summary = op.tool_summary or op.summary[:1].upper() + op.summary[1:] + "."
+    return {"name": op.tool_name, "description": for_mcp(summary, op),
+            "annotations": {"readOnlyHint": op.effect == "reads", "destructiveHint": op.effect == "replaces",
+                            "openWorldHint": False},
             "inputSchema": {"type": "object", "properties": props, "required": required,
                             "additionalProperties": False}}
 
@@ -48,6 +54,11 @@ def _type_errors(schema: dict, arguments: dict) -> list[str]:
         spec = schema["properties"].get(key)
         if spec is None:
             errors.append(f"unknown argument {key}")
+        elif isinstance(spec["type"], list):
+            if not isinstance(value, (int, str)) or isinstance(value, bool):
+                errors.append(f"{key} must be an integer or a string")
+        elif "enum" in spec and value and value not in spec["enum"]:
+            errors.append(f"{key} must be one of: {', '.join(spec['enum'])}")
         elif spec["type"] == "array":
             if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
                 errors.append(f"{key} must be an array of strings")
@@ -73,7 +84,7 @@ class Server:
 
     def _need(self) -> str:
         if not self.project:
-            raise ops.ClefcoreError(2, "no project in this session; call `new` or `open` first")
+            raise ops.ClefcoreError(2, "no project in this session; call `new`, `open` or `import` first")
         return self.project
 
     def call(self, name: str, a: dict) -> dict:
@@ -81,6 +92,8 @@ class Server:
         if op is None:
             raise ops.ClefcoreError(2, f"unknown tool {name}")
         values = {p.arg: a[p.mcp or p.arg] for p in op.params if (p.mcp or p.arg) in a}
+        if op.name == "guide":
+            return guide(**values)
         path = self._need() if op.project else None
         result = call(op, path, values, self.author)
         if op.opens:
@@ -118,9 +131,9 @@ class Server:
                 data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": "; ".join(problems), "exit_code": 2}, True
             else:
                 try:
-                    data, is_error = self.call(name, args), False
+                    data, is_error = shorten(self.call(name, args), BY_TOOL[name]), False
                 except ops.ClefcoreError as exc:
-                    data, is_error = exc.to_dict(), True
+                    data, is_error = for_mcp_error(exc.to_dict(), BY_TOOL[name]), True
                 except Exception as exc:  # a server must survive a failing call
                     data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": f"internal error: {exc}",
                                       "exit_code": 3}, True
