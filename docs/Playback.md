@@ -95,6 +95,12 @@ Export with `--without-fermatas` a MIDI file to read back as notation.
 
 MIDI export skips cue notes. Pedal spans emit sustain controller CC64, with 127 at the start and 0 at the end. Use `unfold` to materialize the playback order in the score.
 
+A quarter tone is the semitone below it on a second channel of its part, which a pitch bend raises by
+50 cents throughout (bend range 2 semitones). Other notes of the part, in the same chord too, stay in
+tune. MIDI has 15 channels for pitched parts: when a large score leaves none free, its parts share one
+channel for quarter tones, and each note there sets the sound of its instrument. A MIDI import reads a
+bend held at a quarter tone as part of the pitch, and ignores slides and vibrato.
+
 ## Velocity and articulations
 
 A note's own velocity (`velocity b3.1:E5 100`, `E5=100` in a bar, 1 to 127) overrides all of

@@ -512,7 +512,8 @@ class _AccidentalState:
         return ACCIDENTAL_NAMES[p.alter]
 
 
-ACCIDENTAL_NAMES = {-2: "flat-flat", -1: "flat", 0: "natural", 1: "sharp", 2: "double-sharp"}
+ACCIDENTAL_NAMES = {-2: "flat-flat", -1: "flat", 0: "natural", 1: "sharp", 2: "double-sharp",
+                    -1.5: "three-quarters-flat", -0.5: "quarter-flat", 0.5: "quarter-sharp", 1.5: "three-quarters-sharp"}
 
 
 def _tuplet_xml(role: str, number: int, t, value) -> str:

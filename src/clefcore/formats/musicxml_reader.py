@@ -23,7 +23,7 @@ from ..score.model import (TEMPO_LINES, from_quarters, span_order, tidy_keys, ti
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import plain, ratio, split
-from ..score.pitch import CLEFS, MusicError, Pitch, written_key
+from ..score.pitch import CLEFS, MusicError, Pitch, whole, written_key
 
 Q = Fraction
 TYPES = {"breve": Q(8), "whole": Q(4), "half": Q(2), "quarter": Q(1), "eighth": Q(1, 2), "16th": Q(1, 4),
@@ -1084,9 +1084,12 @@ class _Reader:
                 return None
             alter_text = _text(p, "alter", "0") or "0"
             alter = float(alter_text)
-            if alter != int(alter):
+            nearest = round(2 * alter) / 2                # the score holds quarter tones, up to a double sharp or flat
+            if abs(nearest) > 2:
+                nearest = round(alter)
+            if nearest != alter:
                 report.missing("microtone", bar.number)
-            pitch = Pitch(_text(p, "step", "C"), int(round(alter)), int(_text(p, "octave", "4")))
+            pitch = Pitch(_text(p, "step", "C"), whole(nearest), int(_text(p, "octave", "4")))
         # Keep paths relative to the note: MusicXML allows multiple notations blocks.
         has_notations = e.find("notations") is not None
         ties = e.findall("tie")

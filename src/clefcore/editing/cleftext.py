@@ -13,7 +13,7 @@ from fractions import Fraction
 
 from ..score.model import id_text, ordered_marks, MARKS, Event, Score
 from ..score.notation import nesting
-from ..score.pitch import MusicError, Pitch, parse_pitch
+from ..score.pitch import ACC_PATTERN, MusicError, Pitch, parse_pitch
 from ..score.text import (GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
                           format_whole, parse_whole)
 
@@ -22,13 +22,13 @@ _LANE = re.compile(r"^(?:([a-z][a-z0-9-]*)\.)?(R|L|[1-9])([1-4])$")
 _TIE = r"(~(?:[RL1-9][1-4])?)?"
 # after the pitch: ? a cautionary accidental (?? editorial), /HEAD a notehead, ^N a finger, =N a velocity
 _COURTESY = r"(?:\?\??)?(?:/(?:diamond|cross|x|slash|triangle|circle-x|paren))?(?:\^[0-5])?(?:=\d{1,3})?"
-_PITCHES = re.compile(r"^[A-G](?:##|#|bb|b|n)?-?\d" + _COURTESY + _TIE + r"(?:\+[A-G](?:##|#|bb|b|n)?-?\d"
+_PITCHES = re.compile(rf"^[A-G](?:{ACC_PATTERN})?-?\d" + _COURTESY + _TIE + rf"(?:\+[A-G](?:{ACC_PATTERN})?-?\d"
                       + _COURTESY + _TIE + r")*$")
 _DECOR = re.compile(r"^([^?/^=~]+)(\?\??)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1,3}))?(.*)$")
 _BEAT = re.compile(r"^(\d+)(?:\+(\d+/\d+|\d+))?$")
 _ADDRESS = re.compile(
     r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<bar>\d+)(?:\.(?P<beat>\d+|end)(?:\+(?P<frac>\d+/\d+|\d+))?)?"
-    r"(?::(?P<pitch>[A-G](?:##|#|bb|b|n)?-?\d))?(?:@(?P<id>[ner]\d+))?$")
+    rf"(?::(?P<pitch>[A-G](?:{ACC_PATTERN})?-?\d))?(?:@(?P<id>[ner]\d+))?$")
 _RANGE = re.compile(r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<a>\d+)(?:-b?(?P<b>\d+))?$")
 
 

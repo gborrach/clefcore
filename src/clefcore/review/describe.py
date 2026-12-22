@@ -25,7 +25,8 @@ from ..score.pitch import Pitch
 
 Q = Fraction
 
-ALTER = {-2: " double flat", -1: " flat", 0: "", 1: " sharp", 2: " double sharp"}
+ALTER = {-2: " double flat", -1: " flat", 0: "", 1: " sharp", 2: " double sharp", -1.5: " three-quarter flat", -0.5: " quarter flat", 0.5: " quarter sharp",
+         1.5: " three-quarter sharp"}
 VALUE = {"breve": "breve", "whole": "whole note", "half": "half note", "quarter": "quarter note",
          "eighth": "eighth note", "16th": "sixteenth note", "32nd": "32nd note", "64th": "64th note",
          "128th": "128th note"}

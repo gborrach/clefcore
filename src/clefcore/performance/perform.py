@@ -29,7 +29,7 @@ from pathlib import Path
 from ..adapters.extras import MissingComponent
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Score, id_text, main_at, tie_target
-from ..score.pitch import MusicError
+from ..score.pitch import MusicError, whole
 
 Q = Fraction
 CLUSTER_S = 0.035
@@ -43,7 +43,7 @@ class Played:
     id: str                    # p000001, in order of onset
     onset: float               # seconds
     offset: float
-    pitch: int                 # MIDI number
+    pitch: int | float         # MIDI number, x.5 for a quarter tone
     velocity: int
 
 
@@ -52,7 +52,7 @@ class Written:
     id: str                    # the note head's id
     part: str
     onset: Q                   # quarters
-    pitch: int                 # sounding MIDI number
+    pitch: int | float         # sounding MIDI number
     name: str                  # written name
 
 
@@ -152,7 +152,7 @@ def _profiles(np, groups, pitches):
     out = np.zeros((len(groups), 128), dtype=np.float32)
     for g, members in enumerate(groups):
         for k in members:
-            out[g, pitches[k]] += 1
+            out[g, int(pitches[k])] += 1
     return out
 
 
@@ -373,7 +373,7 @@ def report(score: Score, written: list[Written], played: list[Played], result: A
 
 def from_stored(notes: list) -> list[Played]:
     """Played notes from a project's performance.json ([onset, offset, pitch, velocity], in order)."""
-    return [Played(f"p{k + 1:06d}", float(on), float(off), int(pitch), int(vel))
+    return [Played(f"p{k + 1:06d}", float(on), float(off), whole(pitch), int(vel))
             for k, (on, off, pitch, vel) in enumerate(sorted(notes))]
 
 

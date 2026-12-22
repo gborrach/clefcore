@@ -23,7 +23,7 @@ from pathlib import Path
 from .ornaments import Ornaments, has_ornaments
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Bar, Direction, Event, Head, Key, Lyric, Meter, Part, Score, Span, Tempo, from_quarters, make_part, sorted_events
-from ..score.pitch import MusicError, Pitch
+from ..score.pitch import BASE, MusicError, Pitch, whole
 
 Q = Fraction
 GM_PROGRAM = {
@@ -55,6 +55,9 @@ ATTACK = {"fp": (96, 49), "sfp": (112, 49), "sfpp": (112, 36)}
 ARTICULATION_VELOCITY = {"accent": 16, "marcato": 24}
 ARTICULATION_LENGTH = {"staccato": Q(1, 2), "staccatissimo": Q(1, 4)}
 MAX_TPQ = 32767
+# a pitch bend of 50 cents up: the range set to 2 semitones (RPN 0, then none), and a quarter of it
+BEND_RANGE = ((101, 0), (100, 0), (6, 2), (38, 0), (101, 127), (100, 127))
+QUARTER_UP = (10240 & 0x7F, 10240 >> 7)
 
 
 # ---- writing ---------------------------------------------------------------------------------
@@ -278,7 +281,7 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
             heads, notes = (grace[0], *heads), [(grace[1], *notes[0][1:]), *notes[1:]]
         for begin, stop, semis in notes:
             if 0 <= pitch + semis <= 127:
-                yield _whole(begin), (stop.numerator, stop.denominator), pitch + semis, velocity, heads, name
+                yield _whole(begin), (stop.numerator, stop.denominator), whole(pitch + semis), velocity, heads, name
 
     if extra is not None:
         for e, h, start, end in extra.graces:
@@ -338,6 +341,14 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
         conductor.append((tick(at), 3, _meta(0x51, int(round(60_000_000 / per_quarter)).to_bytes(3, "big"))))
     tracks = [_track(conductor)]
     channels = [c for c in range(16) if c != 9]
+    # A quarter tone is the semitone below it on a second channel of its part, which a pitch bend
+    # raises by 50 cents throughout: other notes of the part, held or released, stay in tune.
+    bent_parts = [p.id for p in score.parts if any(h.pitch.quarter_tone for e in p.events for h in e.heads)]
+    spare = channels[len(score.parts):] or channels[-1:] if bent_parts else []
+    if bent_parts:
+        channels = [c for c in channels if c not in spare]
+    bent = {pid: spare[k % len(spare)] for k, pid in enumerate(bent_parts)}
+    crowded = len(bent_parts) > len(spare)          # parts that share such a channel name their sound at each note
     for k, part in enumerate(score.parts):
         ch = channels[k % len(channels)]
         ev: list[tuple[int, int, bytes]] = [(0, 0, _meta(0x03, part.name.encode("utf-8"))),
@@ -347,13 +358,27 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
         for e in part.events:
             if e.lyrics and not e.grace and "cue" not in e.marks:
                 ev.append((tick(e.onset), 2, _meta(0x05, e.lyrics[0].text.encode("utf-8"))))
+        both = [ch]
+        if part.id in bent:
+            up = bent[part.id]
+            both.append(up)
+            ev += [(at, order, bytes([0xC0 | up, x[1]])) for at, order, x in ev if x[0] == 0xC0 | ch]
+            ev += [(0, 2, bytes([0xB0 | up, control, value])) for control, value in BEND_RANGE]
+            ev.append((0, 2, bytes([0xE0 | up, *QUARTER_UP])))
         for start, end, pitch, velocity, _, _ in sounding(score, part, ornaments, tempo):
-            ev.append((tick(start), 4, bytes([0x90 | ch, pitch, velocity])))
-            ev.append((tick(*end), 3, bytes([0x80 | ch, pitch, 0])))
+            channel = ch
+            if type(pitch) is float:
+                pitch, channel = int(pitch), up
+                if crowded:
+                    program = GM_PROGRAM.get(part.instrument_at(start).removesuffix("-concert"), 0)
+                    ev.append((tick(start), 4, bytes([0xC0 | up, program])))
+            ev.append((tick(start), 4, bytes([0x90 | channel, pitch, velocity])))
+            ev.append((tick(*end), 3, bytes([0x80 | channel, pitch, 0])))
         for x in part.spans:                 # the sustain pedal: down at its start, up at its end
             if x.kind == "pedal":
-                ev.append((tick(x.start), 4, bytes([0xB0 | ch, 64, 127])))
-                ev.append((tick(x.end), 2, bytes([0xB0 | ch, 64, 0])))
+                for channel in both:
+                    ev.append((tick(x.start), 4, bytes([0xB0 | channel, 64, 127])))
+                    ev.append((tick(x.end), 2, bytes([0xB0 | channel, 64, 0])))
         tracks.append(_track(ev))
     header = b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), tpq)
     return header + b"".join(tracks)
@@ -396,6 +421,22 @@ def _read_var(data: bytes, i: int) -> tuple[int, int]:
             return n, i
 
 
+def _quarter_tone(bends: list[tuple[int, float]], start: int, end: int) -> int | float:
+    """The semitones, an odd number of quarter tones, that a pitch bend adds to a note, or 0. The bend
+    is within 5 cents of them for three quarters of the note: a slide or a vibrato adds nothing."""
+    held: dict[int, int] = defaultdict(int)
+    until = end
+    for at, semitones in reversed(bends):
+        if at < until:
+            halves = round(2 * semitones)
+            if halves % 2 and abs(2 * semitones - halves) <= 0.1:
+                held[halves] += until - max(at, start)
+            until = max(at, start)
+        if at <= start:
+            break
+    return next((halves / 2 for halves, ticks in held.items() if 4 * ticks >= 3 * (end - start)), 0)
+
+
 def parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tuple]]]:
     """(ticks per quarter, tracks, meta events (tick, kind, values)) of a Standard MIDI File."""
     try:
@@ -420,7 +461,11 @@ def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tup
         i = end
         track = _Track(notes=[], lyrics=[], pedal=[])
         tick, status = 0, 0
-        on: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
+        # pitch bend by channel: (tick, semitones) at each move, and the semitones of a full bend
+        bends: dict[int, list[tuple[int, float]]] = {}
+        ranges: dict[int, int] = {}
+        selected: dict[tuple[int, int], int] = {}
+        on: dict[tuple[int, int], list[tuple]] = defaultdict(list)
         while j < end:
             delta, j = _read_var(data, j)
             tick += delta
@@ -463,7 +508,14 @@ def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tup
                     if ch == 9:
                         track.percussion += 1
                     elif tick > start:
-                        track.notes.append((start, tick, args[0], ch, velocity))
+                        pitch = args[0] + _quarter_tone(bends[ch], start, tick) if ch in bends else args[0]
+                        track.notes.append((start, tick, pitch, ch, velocity))
+            elif kind == 0xE0:
+                bends.setdefault(ch, []).append((tick, (((args[1] << 7) | args[0]) - 8192) / 8192 * ranges.get(ch, 2)))
+            elif kind == 0xB0 and args[0] in (100, 101):
+                selected[ch, args[0]] = args[1]
+            elif kind == 0xB0 and args[0] == 6 and selected.get((ch, 101)) == selected.get((ch, 100)) == 0:
+                ranges[ch] = args[1]                    # semitones of a full bend
             elif kind == 0xB0 and args[0] == 64 and ch != 9:
                 down = args[1] >= 64
                 if not track.pedal or track.pedal[-1][1] != down:
@@ -477,7 +529,11 @@ def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tup
 def spell(midi: int, key: Key) -> Pitch:
     """A spelling for a sounding pitch in a key: the key's own notes first, then sharps in sharp keys
     and flats in flat keys."""
-    names = []
+    if midi != int(midi):                    # a quarter tone: next to a natural note
+        near = [Pitch(step, midi - base - 12 * octave, octave - 1) for octave in (int(midi) // 12, int(midi) // 12 + 1)
+                for step, base in BASE.items() if abs(midi - base - 12 * octave) == 0.5]
+        return min(near, key=lambda p: p.alter * (1 if key.fifths < 0 else -1))
+    midi, names = int(midi), []
     for step, base in (("C", 0), ("D", 2), ("E", 4), ("F", 5), ("G", 7), ("A", 9), ("B", 11)):
         for alter in (-1, 0, 1):
             if (base + alter) % 12 == midi % 12:

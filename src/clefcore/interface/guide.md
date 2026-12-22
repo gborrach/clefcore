@@ -105,7 +105,8 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
 - An item is `BEAT NOTES LENGTH [MARKS]`.
   - BEAT: beats as printed (in 6/8 the beat is the eighth), plus an offset in whole notes:
     `1`, `2+1/8`, `3+1/16`. In a pickup bar, beats start where the printed bar would.
-  - NOTES: a pitch `C4` (middle C), `F#5`, `Bb3`, `Cn4` (explicit natural), `E##4`; a chord
+  - NOTES: a pitch `C4` (middle C), `F#5`, `Bb3`, `Cn4` (explicit natural), `E##4`;
+    quarter tones `Gqs4` (sharp), `Gqf4` (flat), `Gtqs4` and `Gtqf4` (three quarters); a chord
     `C4+E4+G4`; `r` a rest; `R` a whole-bar rest. A `~` after a pitch ties it to the same pitch
     in the next chord of the voice: `C5~`; `C5~R2` (or `~12`) ties it into the chord that starts
     there in another voice or staff. `F#5?` shows an accidental the key or the bar already

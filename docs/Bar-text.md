@@ -43,7 +43,8 @@ head       = step [ accidental ] octave [ "?" | "??" ] [ "/" notehead ] [ "^" fi
              [ "~" [ staff voice ] ] ;
              (* ? cautionary accidental, ?? editorial; =velocity 1 to 127; ~ ties to the next chord of the voice,
                 ~R2 or ~L1 to the chord in that staff and voice *)
-accidental = "#" | "##" | "b" | "bb" | "n" ;
+accidental = "#" | "##" | "b" | "bb" | "n"
+           | "qs" | "qf" | "tqs" | "tqf" ;         (* a quarter tone sharp or flat, three quarters sharp or flat *)
 duration   = fraction { "." } | "0" ;              (* whole notes: 1/4 is a quarter; 0 for grace notes *)
 mark       = "stacc" | "staccatiss" | "ten" | "acc" | "marc" | "ferm" | "ferm-short" | "ferm-long" | "cue" | "tr" | "mord" | "prall"
            | "turn" | "invturn" | "breath" | "caes" | "arp" | "arp-up" | "arp-down"

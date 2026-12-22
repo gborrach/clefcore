@@ -44,8 +44,9 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
   score is rescaled exactly to a finer grid and the edit runs again. Equal tick values share one
   `int` object, as equal pitches share one `Pitch`. Seconds appear only in the performance layer
   (`performance/perform.py`).
-- **Pitch** is `(step, alter, octave)` with explicit spelling (`alter` from -2 to 2); the MIDI
-  number is derived (C4 = 60). Parts of transposing instruments hold written pitch; keys are
+- **Pitch** is `(step, alter, octave)` with explicit spelling (`alter` from -2 to 2, in half steps
+  of 0.5 for quarter tones: `Gqs4` is G4 raised by one, `Gtqf4` lowered by three); the MIDI number is
+  derived (C4 = 60, `Cqs4` = 60.5). Parts of transposing instruments hold written pitch; keys are
   concert keys, shown transposed for those parts. A part may have keys of its own from a bar on;
   its accidentals, ornaments, chords and written key signature then use them. These are concert
   keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The text view has

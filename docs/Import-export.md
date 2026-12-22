@@ -66,7 +66,8 @@ written notes: a MIDI file that plays trills or grace notes differs from the sco
 Export with `--without-ornaments` a MIDI file to compare, or to read back as notation.
 Inspect the import report for elements the score model cannot represent. It also names the details
 that are dropped from a sign that is read, such as `turn slash`, `inverted-mordent long` or
-`glissando line-type dashed`, and the bars where one staff of a part has a key of its own.
+`glissando line-type dashed`, pitches rounded to a quarter tone (`microtone`), accidental signs of other
+microtonal systems, and the bars where one staff of a part has a key of its own.
 Use `--strict` to refuse a lossy import. MIDI import defaults to
 `--quantize auto` to distinguish notated MIDI from a performance. Use
 `off` to disable performance quantization or a grid such as `1/16` to quantize a performance.

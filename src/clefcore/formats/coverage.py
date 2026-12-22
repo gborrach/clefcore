@@ -56,6 +56,10 @@ _DETAILS = {"trill-mark": _TRILL, "wavy-line": _TRILL, "turn": ("slash", *_TRILL
             "mordent": _MORDENT, "inverted-mordent": _MORDENT, "grace": ("steal-time-following", "make-time")}
 
 
+_ACCIDENTALS = {"", "sharp", "natural", "flat", "double-sharp", "sharp-sharp", "flat-flat", "double-flat", "natural-sharp",
+                "natural-flat", "quarter-flat", "quarter-sharp", "three-quarters-flat", "three-quarters-sharp"}
+
+
 def _simplified(e) -> list[str]:
     """What is dropped from an element that is read, or read in a simpler form."""
     tag = e.tag
@@ -65,6 +69,9 @@ def _simplified(e) -> list[str]:
     if tag == "glissando":                         # the score holds one kind of line, the wavy one
         line = e.get("line-type", "wavy")
         return [f"glissando line-type {line}"] if line != "wavy" and e.get("type") == "start" else []
+    if tag == "accidental":                        # signs of other microtonal systems: the pitch is read
+        name = (e.text or "").strip()
+        return [f"accidental {name}"] if name not in _ACCIDENTALS else []
     if tag == "barline":
         return [f"{x.tag} on a bar line" for x in e if x.tag in ("fermata", "segno", "coda")]
     if tag == "attributes":
@@ -73,7 +80,7 @@ def _simplified(e) -> list[str]:
     return [f"{tag} {name}" for name in _DETAILS[tag] if e.get(name, "no") != "no"]
 
 
-SIMPLIFIED = {tag: _simplified for tag in ("fermata", "glissando", "barline", "attributes", *_DETAILS)}
+SIMPLIFIED = {tag: _simplified for tag in ("fermata", "glissando", "accidental", "barline", "attributes", *_DETAILS)}
 
 
 def element_class(tag: str) -> str:
