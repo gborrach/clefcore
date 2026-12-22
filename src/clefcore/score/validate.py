@@ -11,7 +11,7 @@ from .instruments import TABLE as INSTRUMENTS
 from .model import (event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS,
                     NOTE_SPAN_NAMES, SPAN_KINDS, SYLLABIC, Event,
                     Score, lane_rank, main_at, tie_target)
-from .notation import chain, explicit, lane_groups, nesting, notate, plain, tuplet_groups, unit
+from .notation import chain, explicit, lane_groups, nesting, notate_ticks, plain, tuplet_groups, unit
 from .pitch import MusicError
 
 
@@ -149,7 +149,7 @@ def _plain_bar_valid(tpq, length, instrument, events) -> bool:
             if onset != 0 or duration != length:
                 return False
         else:
-            if notate(Fraction(duration, tpq)) is None:
+            if notate_ticks(duration, tpq) is None:
                 return False
             durations.append(duration)
         if len(set(pitches)) != len(pitches):
@@ -310,7 +310,7 @@ def _note_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...], set,
                     if e.whole_bar or explicit(score.quarters(e.duration), a, n) is None:
                         err(where, f"a length of {score.quarters(e.duration)} quarters cannot be written in a "
                                    f"{a}:{n} tuplet" + (" (nested)" if parent.get(t.id) is not None else ""))
-                elif notate(score.quarters(e.duration)) is None:
+                elif notate_ticks(e.duration, score.tpq) is None:
                     err(where, f"a length of {score.quarters(e.duration)} quarters cannot be written as one note; tie two")
             while change and change[0] <= e.onset:
                 inst_at = INSTRUMENTS.get(change[1])

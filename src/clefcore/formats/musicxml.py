@@ -8,7 +8,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import replace
 from fractions import Fraction
-from math import lcm
+from math import gcd
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -17,7 +17,7 @@ from ..score.harmony import figured_bass_xml, harmony_xml
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
                            excerpt, id_text, lane_rank, main_at, tie_target)
-from ..score.notation import explicit, lane_groups, notate, plain
+from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import CLEFS, Key, MusicError, Pitch, written_key
 
 Q = Fraction
@@ -50,7 +50,6 @@ def _clef(number: int, name: str) -> str:
 
 
 def _divisions(score: Score) -> int:
-    d = 1
     values = [b.start for b in score.bars] + [b.length for b in score.bars]
     for p in score.parts:
         for e in p.events:
@@ -58,11 +57,9 @@ def _divisions(score: Score) -> int:
         values += [s.start for s in p.spans] + [s.end for s in p.spans] + [x.at for x in p.directions]
         values += [c[0] for c in p.clefs]
     values += [t.at for t in score.tempos]
-    tpq = score.tpq
-    for v in set(values):
-        d = lcm(d, Q(v, tpq).denominator)
-        if d > MAX_DIVISIONS:
-            raise MusicError("the rhythms need too fine a time grid for MusicXML")
+    d = score.tpq // gcd(score.tpq, *set(values))      # the least that makes every time a whole number
+    if d > MAX_DIVISIONS:
+        raise MusicError("the rhythms need too fine a time grid for MusicXML")
     return d
 
 
@@ -88,13 +85,13 @@ def _beam_groups(score: Score, index: int, events: list[Event], meter, beam_span
     else:
         group = meter.beat * 3 if meter.denominator >= 8 and meter.numerator % 3 == 0 and meter.numerator > 3 \
             else max(meter.beat, Q(1))
-        group = group * score.tpq                      # ticks (a Fraction if the grid is coarser)
+        ticks, per = (group * score.tpq).as_integer_ratio()     # a group lasts ticks / per
 
         def group_of(p):
-            return p // group
+            return p * per // ticks
 
         def at_end(p):
-            return p % group == 0
+            return p * per % ticks == 0
     out: dict[str, str] = {}
     run: list[Event] = []
 
@@ -107,7 +104,7 @@ def _beam_groups(score: Score, index: int, events: list[Event], meter, beam_span
     for e in events:
         if e.grace:
             continue
-        n = notate(score.quarters(e.duration))
+        n = notate_ticks(e.duration, score.tpq)
         beamable = not e.is_rest and n is not None and n.type in ("eighth", "16th", "32nd", "64th", "128th")
         g = group_of(e.onset - bar.start + shift)
         if not beamable or g != current:
@@ -457,7 +454,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     cursor = _move(out, flush(cursor, staff, e.onset), max(cursor, e.onset), dur)
                 elif e is evs[0]:
                     cursor = _move(out, cursor, e.onset, dur)
-                if e.whole_bar and short and notate(score.quarters(e.duration)) is not None:
+                if e.whole_bar and short and notate_ticks(e.duration, score.tpq) is not None:
                     # readers draw a whole-bar rest as a full bar: in a short bar write its value
                     e = replace(e, whole_bar=False)
                 out += _note_xml(e, score.tpq, mvoice, part.staves > 1, dur, tuplet_of.get(e.id), beams.get(e.id), ids,
@@ -534,7 +531,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         type_, dots, mod = None, 0, None
     else:
         n = explicit(Q(e.duration, tpq), tuplet[0], tuplet[1]) if tuplet else None
-        n = n or notate(Q(e.duration, tpq))
+        n = n or notate_ticks(e.duration, tpq)
         type_, dots, mod = n.type, n.dots, (n.actual, n.normal) if n.tuplet else None
     heads = e.heads or (None,)
     for k, h in enumerate(heads):
