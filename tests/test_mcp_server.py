@@ -72,3 +72,104 @@ def test_what_a_library_prints_stays_out_of_the_protocol(tmp_path):
     lines = run.stdout.decode().splitlines()
     assert json.loads(lines[0]) == PONG and lines[1:] == ["after"]
     assert b"more noise" in run.stderr and b"noise" in run.stderr
+
+
+# ---- what a client is told -------------------------------------------------------------------
+
+def _files(path):
+    return {p.name: p.read_bytes() for p in path.iterdir()}
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    server = mcp.Server()
+    server.call("new", {"path": "a.clef", "parts": "violin", "bars": 2})
+    server.call("write", {"text": "b1 | 11: 1 C5 1/2; 3 D5 1/2"})
+    return server
+
+
+def ask(server, name, **arguments):
+    reply = server.handle(tool(1, name, **arguments))["result"]
+    return json.loads(reply["content"][0]["text"]), reply["isError"]
+
+
+def test_descriptions_speak_of_tools_and_arguments():
+    text = json.dumps(mcp.TOOLS)
+    for word in ("clefcore ", "--", "standard input"):
+        assert word not in text
+
+
+@pytest.mark.parametrize("name, arguments, words", [
+    ("write", {"text": "b1 | 11: 1 C5 1/4"}, "`fill`"),
+    ("edit", {"commands": ["slurr b1.1 b1.3"]}, "`guide` with `topic`: slur"),
+    ("compare", {}, "the `reference` tool"), ("open", {"path": "none.clef"}, "the `new` tool"),
+    ("merge", {"base": "a.clef", "a": "a.clef", "b": "a.clef"}, "`output`: merged.clef"),
+])
+def test_errors_speak_of_tools_and_arguments(server, name, arguments, words):
+    data, failed = ask(server, name, **arguments)
+    said = data["error"] + data.get("suggestion", "")
+    assert failed and words in said and "`clefcore" not in said and " --" not in said
+
+
+def test_an_unknown_topic_gives_the_next_call(server):
+    data, failed = ask(server, "guide", topic="slurr")
+    assert failed and data["query"] == {"tool": "guide", "arguments": {"topic": "slur"}}
+    assert not ask(server, data["query"]["tool"], **data["query"]["arguments"])[1]
+
+
+def test_fixed_values_are_in_the_schema_and_checked(server):
+    schemas = {t["name"]: t["inputSchema"]["properties"] for t in mcp.TOOLS}
+    assert schemas["overlay"]["align"]["enum"] == ["downbeat", "bar"] and "mxl" in schemas["export"]["format"]["enum"]
+    data, failed = ask(server, "export", output="x.bin", format="doc")
+    assert failed and "format must be one of: musicxml" in data["error"]
+
+
+@pytest.mark.parametrize("version", [1, "1", "first"])
+def test_restore_takes_a_number_or_a_tag(server, version):
+    server.call("tag", {"name": "first", "version": 1})
+    assert ask(server, "restore", version=version)[0]["restored"] == 1
+    assert ask(server, "restore", version=True)[1]
+
+
+def test_read_only_tools_write_nothing(server, tmp_path):
+    from clefcore.interface.operations import BY_TOOL
+    ops_with = {"diff": {"a": 0}, "open": {"path": "a.clef"}, "compare": {"reference": "a.clef"}, "find": {"pitch": "C5"}}
+    before = _files(tmp_path)
+    for t in mcp.TOOLS:
+        hints = t["annotations"]
+        assert not (hints["readOnlyHint"] and hints["destructiveHint"])
+        if hints["readOnlyHint"] and t["name"] != "fit":            # fit needs a performance and an extra
+            data, failed = ask(server, t["name"], **ops_with.get(t["name"], {}))
+            assert not failed, (t["name"], data)
+        assert BY_TOOL[t["name"]].effect in ("reads", "adds", "replaces")
+    assert _files(tmp_path) == before
+
+
+def test_long_results_are_cut_at_a_line_and_say_so(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    server = mcp.Server()
+    server.call("new", {"path": "long.clef", "parts": "violin", "bars": 1200})
+    server.call("write", {"text": "\n".join(f"b{n} | 11: " + "; ".join(f"{k} C5 1/4" for k in range(1, 5))
+                                              for n in range(1, 1201))})
+    for name, arguments, field in (("show", {}, "text"), ("describe", {}, "text"), ("blame", {}, "bars"),
+                                   ("find", {"pitch": "C5"}, "found")):
+        reply = server.handle(tool(1, name, **arguments))["result"]["content"][0]["text"]
+        data = json.loads(reply)
+        (cut,) = data["truncated"]["fields"]
+        assert len(reply) <= 50_000 and cut["field"] == field and 0 < cut["kept"] < cut["of"]
+        assert list(data)[:3] == ["schema", "ok", "truncated"]
+    lines = json.loads(server.handle(tool(1, "show"))["result"]["content"][0]["text"])["text"].splitlines()
+    assert lines[-1].endswith("4 C5 1/4")
+    assert "truncated" not in ask(server, "show", bars="b1-b400")[0]
+
+
+def test_tool_examples_are_valid_calls():
+    from clefcore.interface.mcp_text import _as_call
+    from clefcore.interface.operations import OPERATIONS
+    schemas = {t["name"]: t["inputSchema"] for t in mcp.TOOLS}
+    for op in OPERATIONS:
+        for line in op.examples if op.tool_name else ():
+            arguments = _as_call(op, line)
+            if arguments is not None:
+                assert mcp._type_errors(schemas[op.tool_name], arguments) == [], line

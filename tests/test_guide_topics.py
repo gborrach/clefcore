@@ -182,9 +182,14 @@ def test_a_misspelled_edit_command_names_the_closest(tmp_path):
 def test_the_mcp_guide_tool_takes_a_topic():
     from clefcore.interface.mcp import Server
     server = Server()
-    assert server.call("guide", {})["text"] == ops.guide()["text"]
-    assert server.call("guide", {"topic": "slur"}) == ops.guide("slur")
-    assert server.call("guide", {"list": True}) == ops.guide(topics=True)
+    whole = server.call("guide", {})["text"]
+    assert "Over MCP, `clefcore NAME FILE ...` is the tool NAME" in whole and "## Bar text" in whole
+    listed = server.call("guide", {"list": True})["text"]
+    assert len(listed) < len(whole) / 2
+    for name in [t["name"] for t in ops.guide(topics=True)["topics"]]:
+        text = server.call("guide", {"topic": name})["text"]
+        assert text.strip()
+        assert f"- {name.replace('-', '_')}: " in listed or f"- {name}: " in listed or "no tool for it" in text
 
 
 NEEDS_EXTRA = {"align", "fit", "render", "proof"}

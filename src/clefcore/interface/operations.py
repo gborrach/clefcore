@@ -27,11 +27,14 @@ class Param:
     mcp: str = ""                     # the MCP argument name, if not arg; "-" for CLI only
     short: str = ""                   # e.g. -m
     values: tuple[str, ...] = ()      # the accepted values, when they are a fixed list
+    mcp_help: str = ""                # the help over MCP, where it differs
 
     @property
     def description(self) -> str:
-        """The help with the accepted values and the default, for MCP schemas and the guide."""
-        text = self.help
+        """The help with the accepted values and the default."""
+        return self.describe(self.help)
+
+    def describe(self, text: str) -> str:
         if self.values:
             text += f"; one of: {', '.join(self.values)}"
         if self.default not in (None, "", False):
@@ -53,6 +56,7 @@ class Operation:
     cli: bool = True                  # offered by `clefcore`
     extra: dict = field(default_factory=dict)
     examples: tuple[str, ...] = ()    # complete command lines
+    effect: str = "adds"              # reads, adds (a version or a new file) or replaces (a file or stored data)
 
     @property
     def tool_name(self) -> str | None:
@@ -122,7 +126,8 @@ OPERATIONS: tuple[Operation, ...] = (
     ), tool_summary="The score in full sentences (notes, values, beats, dynamics, slurs, lyrics, repeats), for "
                     "screen readers and spoken review."),
     Operation("write", "replace voices in bars with cleftext lines (one bar per line)", ops.write, (
-        Param("text", "text", "bar lines, or - (or nothing) to read standard input", required=True, positional=True),
+        Param("text", "text", "bar lines, or - (or nothing) to read standard input", required=True, positional=True,
+              mcp_help="cleftext, one line per bar, e.g. b1 | R1: 1 C5 1/2; 3 D5 1/2"),
         Param("fill", "bool", "fill gaps with rests", False), DRY_RUN, MESSAGE,
     ), author=True, tool_summary="Replace voices in bars with cleftext lines, one bar per line (all or nothing)."),
     Operation("append", "continue a voice; notes are split and tied across bar lines, bars are added", ops.append, (
@@ -133,7 +138,7 @@ OPERATIONS: tuple[Operation, ...] = (
     ), author=True, tool_summary="Continue a voice with items without beats; ties across bar lines and adds bars."),
     Operation("edit", "apply edit commands as one atomic batch", ops.edit, (
         Param("commands", "commands", "commands, or - (or nothing) to read one per line from standard input",
-              required=True, positional=True),
+              required=True, positional=True, mcp_help="edit commands, one per item, e.g. slur R1/b1.1 b2.1"),
         DRY_RUN, MESSAGE,
     ), author=True, extra={"command_file": True},
         tool_summary="Apply edit commands as one batch, all or nothing (syntax in guide)."),
@@ -232,7 +237,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("b", "int", "the later version (default: the current one)", positional=True, optional_positional=True),
     )),
     Operation("restore", "make an earlier version current (as a new version)", ops.restore, (
-        Param("n", help="a version number or a tag", required=True, positional=True, mcp="version"),
+        Param("n", "version", "a version number or a tag", required=True, positional=True, mcp="version"),
     ), author=True),
     Operation("undo", "go back one step (as a new version); repeat to go further back", ops.undo, author=True),
     Operation("redo", "go forward again after undo", ops.redo, author=True),
@@ -356,7 +361,13 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "instruments": ('clefcore instruments',),
 }
 
-OPERATIONS = tuple(replace(op, examples=op.examples or EXAMPLES.get(op.name, ())) for op in OPERATIONS)
+# what an operation does to files, for the hints MCP clients use when they ask for permission
+READS = {"guide", "open", "info", "show", "describe", "fit", "compare", "check", "log", "diff", "find", "summary",
+         "blame", "instruments"}
+REPLACES = {"performance", "reference", "align", "render", "proof", "export", "tag", "compact", "upgrade"}
+OPERATIONS = tuple(replace(op, examples=op.examples or EXAMPLES.get(op.name, ()),
+                           effect="reads" if op.name in READS else "replaces" if op.name in REPLACES else "adds")
+                   for op in OPERATIONS)
 BY_NAME = {op.name: op for op in OPERATIONS}
 BY_TOOL = {op.tool_name: op for op in OPERATIONS if op.tool_name}
 
