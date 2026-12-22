@@ -100,6 +100,24 @@ def test_slurs_to_grace_notes():
     assert "8eeq)" in to_kern(s)
 
 
+def test_two_voices_tied_into_one_note_both_sound(tmp_path):
+    from clefcore import Project
+    from clefcore.history.project import Project as Stored
+    song = Project.new(tmp_path / "a.clef", bars=2, parts="piano")
+    song.write("b1 | R1: 1 r 1/2; 3 C5~ 1/2 | R2: 1 r 1/2.; 4 C5~R1 1/4\nb2 | R1: 1 C5 1", fill=True)
+    c5 = [(n["start"], n["length"], [n["id"], *n["tied"]]) for n in song.view("audio")["audio"]["parts"][0]["notes"]]
+    assert [(a, b) for a, b, _ in c5] == [("2", "6"), ("3", "5")]
+    assert len({i for *_, ids in c5 for i in ids}) == 3                     # the last note belongs to both
+    s = Stored.open(song.path).score
+    for options in ({}, {"ornaments": False}):
+        tpq, tracks, _ = parse_smf(to_midi(s, **options))
+        played = sorted((Q(a, tpq), Q(b, tpq)) for tr in tracks for a, b, p, *_ in tr.notes if p == 72)
+        assert played == [(2, 8), (3, 8)]
+    assert [(x[0], x[2]) for x in sounding_notes(s, 0)] == [(2, 6), (3, 5)]
+    song.export(tmp_path / "a.mid")
+    assert song.compare(str(tmp_path / "a.mid"))["note_f1"] == 1
+
+
 def test_explicit_tie_stop_in_other_voice_wins_over_same_pitch(tmp_path):
     s = new_score(parse_meter("4/4"), parse_key("C"), 2, ("piano",))
     s = apply_batch(s, ["write b1 | R1: 1 C5~R2 1 | L1: 1 C3 1",

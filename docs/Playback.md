@@ -87,6 +87,8 @@ these. Without one, an `accent` adds 16 to the velocity of the dynamic and a `ma
 chain the first note sets the velocity and the last the length. MusicXML keeps a note's velocity
 in the note's `dynamics` attribute (a percentage of forte, velocity 90).
 
+When two voices tie into the same note, each voice starts its own sound, and both last to the end of that note.
+
 Related: [Model](Model.md) (`Head.velocity`), [Files](Files.md).
 
 <!-- pages -->
