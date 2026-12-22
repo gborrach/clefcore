@@ -1,7 +1,8 @@
 """The information of a score by kind, computed from the one score a project keeps:
 
-- text: what is written, also when it is not printed (close to MusicXML);
-- image: what is seen, as a notation program draws it: places on the staff, signs and words (positions
+- text: what is written, also when it is not printed, at sounding pitch as in audio, or at the pitch
+  each player reads when asked;
+- image: what is seen, as a notation program draws it, at the pitch each player reads: places on the staff, signs and words (positions
   on the page need a drawing engine, see render.py);
 - audio: what is heard, with the notes of grace notes and ornaments (the calculations of MIDI export).
 
@@ -15,8 +16,9 @@ from bisect import bisect_right
 from fractions import Fraction
 
 from ..editing.cleftext import _bare, address_text, tie_text
-from ..formats.midi import GM_PROGRAM, sounding, tempo_points
+from ..formats.midi import GM_PROGRAM, sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
+from ..score.harmony import transpose_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
@@ -28,7 +30,8 @@ KINDS = ("text", "image", "audio")
 
 
 def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: int | None = None,
-          part: str | None = None, as_written: bool = False, ornaments: bool = True, fermatas: bool = True) -> dict:
+          part: str | None = None, as_written: bool = False, ornaments: bool = True, fermatas: bool = True,
+          written_pitch: bool = False) -> dict:
     """{kind: its view} for bars first..last (numbers; default all) and one part or all of them."""
     for kind in kinds:
         if kind not in KINDS:
@@ -36,7 +39,7 @@ def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: 
     lo = 0 if first is None else score.bar_index(first)
     hi = len(score.bars) - 1 if last is None else score.bar_index(last)
     parts = [score.part(part)] if part else list(score.parts)
-    make = {"text": _text, "image": _image, "audio": lambda *a: _audio(*a, as_written, ornaments, fermatas)}
+    make = {"text": lambda *a: _text(*a, written_pitch), "image": _image, "audio": lambda *a: _audio(*a, as_written, ornaments, fermatas)}
     return {kind: make[kind](score, parts, lo, hi) for kind in dict.fromkeys(kinds)}
 
 
@@ -70,15 +73,31 @@ def _overlaps(score: Score, lo: int, hi: int):
 
 # ---- text --------------------------------------------------------------------------------------
 
-def _text(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
+def _sounding_name(score: Score, p: Part, e, pitch) -> str:
+    """The name of the pitch heard, spelled at the interval of the instrument, or by the key where
+    that spelling would need more than a double sharp or flat."""
+    steps, semitones = INSTRUMENTS[p.instrument_at(e.onset)].transposition
+    try:
+        return pitch.transpose(steps, semitones).name
+    except MusicError:
+        return spell(pitch.midi + semitones, score.key_of(p, score.bar_of(e.onset))).name
+
+
+def _printed_keys(score: Score, p: Part) -> list:
+    """The (bar index, key) changes of a part as it is printed, for the instrument in effect."""
+    at = {i for i, _ in score.keys_of(p)} | {score.bar_of(pos) for pos, _ in p.changes}
+    return [(i, written_key(score.key_of(p, i), INSTRUMENTS[p.instrument_at(score.bars[i].start)].transposition)) for i in sorted(at)]
+
+
+def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> dict:
     bars, inside = score.bars, _overlaps(score, lo, hi)
     number = lambda i: bars[i].number  # noqa: E731
     out = {
-        "meta": dict(score.meta),
+        "meta": dict(score.meta), "pitch": "written" if written else "sounding",
         "bars": [{"bar": b.number, "start": _quarters(score, b.start), "length": _quarters(score, b.length),
                   **_given(repeat_start=b.repeat_start, repeat_end=b.repeat_end)} for b in bars[lo:hi + 1]],
         "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text}),
-        "keys": _in_force(score.keys, lo, hi, lambda i, k: {"bar": number(i), "key": k.name}),
+        **({} if written else {"keys": _in_force(score.keys, lo, hi, lambda i, k: {"bar": number(i), "key": k.name})}),
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
                     "unit": format_whole(t.unit), **_given(text=t.text, not_printed=t.playback_only)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
         "rehearsal": [{"bar": number(i), "text": text} for i, text in score.rehearsal if lo <= i <= hi],
@@ -99,17 +118,21 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
             lyrics = [{"verse": x.verse, "text": x.text, "syllabic": x.syllabic, **_given(extend=x.extend)}
                       for x in e.lyrics]
             for k, h in enumerate(e.heads):
-                notes.append({"id": id_text("n", h.id), "event": event_id(e), **place, "pitch": h.pitch.name,
+                notes.append({"id": id_text("n", h.id), "event": event_id(e), **place,
+                              "pitch": h.pitch.name if written else _sounding_name(score, p, e, h.pitch),
                               **_given(tie=h.tie, tie_to=tie_text(e, h, p.keyboard)[1:], tie_from_before=h.tie_stop,
                                        tie_past_end=h.tie_open, grace=e.grace, marks=list(e.marks), lyrics=lyrics if not k else [])})
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         out["parts"].append({
             "id": p.id, "name": p.name, "instrument": p.instrument,
             **_given(instrument_changes=[{"address": at(1, pos), "instrument": name} for pos, name in p.changes],
-                     keys=_in_force(score.keys_of(p), lo, hi, lambda i, k: {"bar": number(i), "key": k.name})
-                     if p.keys else []),
+                     keys=_in_force(_printed_keys(score, p) if written else score.keys_of(p), lo, hi,
+                                    lambda i, k: {"bar": number(i), "key": k.name}) if written or p.keys else []),
             "notes": notes, "rests": rests,
-            "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), "value": d.value} for d in p.directions if inside(d.at, d.at + 1)],
+            "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at),
+                            "value": d.value if written or d.kind != "chord" else
+                            transpose_symbol(d.value, *INSTRUMENTS[p.instrument_at(d.at)].transposition)}
+                           for d in p.directions if inside(d.at, d.at + 1)],
             "spans": [{"id": id_text("s", s.id), "kind": s.kind,
                        "from": at(s.staff, s.start, s.voice if s.kind in NOTE_SPANS else None),
                        "to": at(s.end_lane[0], s.end, s.end_lane[1] if s.kind in NOTE_SPANS else None),
@@ -200,8 +223,7 @@ def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
             "id": p.id, "label": p.name, "abbreviation": p.abbreviation, "staves": p.staves,
             "clefs": [{"address": at(s, start), "staff": s, "clef": p.clef_at(s, start)} for s in range(1, p.staves + 1)]
             + [{"address": at(s, pos), "staff": s, "clef": clef} for pos, s, clef in p.clefs if start < pos < bars[hi].end],
-            "keys": _in_force(score.keys_of(p), lo, hi, lambda i, key: {"bar": number(i), **_signature(  # noqa: B023
-                written_key(key, INSTRUMENTS[p.instrument_at(bars[i].start)].transposition))}),  # noqa: B023
+            "keys": _in_force(_printed_keys(score, p), lo, hi, lambda i, key: {"bar": number(i), **_signature(key)}),
             "notes": notes, "rests": rests,
             "words_and_signs": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), "value": d.value}
                                 for d in p.directions if inside(d.at, d.at + 1)],

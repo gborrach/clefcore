@@ -3,7 +3,8 @@
 ## Unreleased
 
 - `view` returns the score's information by kind: `text` (what is written), `image` (what is seen) and
-  `audio` (what is heard), for any bars, part and version. Note ids connect the three.
+  `audio` (what is heard), for any bars, part and version. Note ids connect the three. `text` is at
+  sounding pitch, like `audio`, and `--written-pitch` gives what each player reads, like `image`.
 - MIDI export and the audio view play grace notes, trills, mordents, turns, tremolos and arpeggios,
   close to MuseScore 4. `--without-ornaments` gives the earlier MIDI files, which `compare` and
   reading MIDI back as notation need. `Project.export` in Python takes the options of `export`.

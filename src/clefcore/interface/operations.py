@@ -133,7 +133,9 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("as_written", "bool", "audio: the music once, as written, without playing the repeats", False),
         Param("without_ornaments", "bool", "audio: leave out grace notes and play ornament signs as plain notes", False),
         Param("without_fermatas", "bool", "audio: do not slow the tempo down under fermatas", False),
-    ), tool_summary="The score's information of one kind or several. text: what is written, hidden rests included. "
+        Param("written_pitch", "bool", "text: the pitches, keys and chord symbols each player reads, not those heard", False),
+    ), tool_summary="The score's information of one kind or several. text: what is written, hidden rests included, at "
+                    "sounding pitch like audio; edit commands take written pitch, as image shows it. "
                     "image: what is seen: note values, places on the staff, accidentals, beams, signs, words, breaks. "
                     "audio: what is heard: pitches, times in seconds, velocities, the notes of grace notes and "
                     "ornaments, tempo, pedal. Note ids are the same in each. Name bars to keep it short."),
