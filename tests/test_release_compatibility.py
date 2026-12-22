@@ -23,7 +23,7 @@ EXPECTED = {name: notes for path in FIXTURES.glob("*-events.json")
 
 def test_every_published_version_has_fixtures():
     assert sorted(EXPECTED) == PROJECTS
-    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2"}
+    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2", "0.1.0a3"}
 
 
 @pytest.mark.parametrize("name", PROJECTS)
@@ -65,9 +65,10 @@ def test_future_project_format_is_refused_without_writing(tmp_path):
     assert path.read_bytes() == original
 
 
-def test_optional_entries_of_the_second_alpha(tmp_path):
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3"])
+def test_optional_entries(tmp_path, version):
     path = tmp_path / "score.clef"
-    shutil.copyfile(FIXTURES / "0.1.0a2-history.clef", path)
+    shutil.copyfile(FIXTURES / f"{version}-history.clef", path)
     assert ops.reference(str(path))["reference"]["name"] == "reference.mid"
     assert ops.performance(str(path))["performance"]["name"] == "reference.mid"
     assert ops.compare(str(path))["reference"] == "reference.mid"
@@ -78,9 +79,10 @@ def test_optional_entries_of_the_second_alpha(tmp_path):
         assert mark in marks
 
 
-def test_undo_and_redo_in_a_compacted_project_of_the_second_alpha(tmp_path):
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3"])
+def test_undo_and_redo_in_a_compacted_project(tmp_path, version):
     path = tmp_path / "score.clef"
-    shutil.copyfile(FIXTURES / "0.1.0a2-compacted.clef", path)
+    shutil.copyfile(FIXTURES / f"{version}-compacted.clef", path)
     pitches = lambda: ops.show_text(str(path))["text"]  # noqa: E731
     for note in ("G5", "D5"):
         ops.undo(str(path))
@@ -89,10 +91,11 @@ def test_undo_and_redo_in_a_compacted_project_of_the_second_alpha(tmp_path):
     assert "G5" in pitches()
 
 
-def test_excerpt_ties_of_the_second_alpha(tmp_path):
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3"])
+def test_excerpt_ties(tmp_path, version):
     from_text = tmp_path / "text.clef"
-    ops.import_file(str(FIXTURES / "0.1.0a2-excerpt.cleft"), str(from_text))
-    scores = [Project.open(p).score for p in (from_text, FIXTURES / "0.1.0a2-excerpt.clef")]
+    ops.import_file(str(FIXTURES / f"{version}-excerpt.cleft"), str(from_text))
+    scores = [Project.open(p).score for p in (from_text, FIXTURES / f"{version}-excerpt.clef")]
     assert canonical(scores[0]) == canonical(scores[1])
     head = scores[0].parts[0].events[0].heads[0]
     assert head.tie_stop and head.tie_open
