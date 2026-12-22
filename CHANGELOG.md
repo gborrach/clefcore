@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.1.0a3
+
+### Protect projects
+
+- `export`, `render`, `proof` and `align --match` refuse to overwrite a project. In earlier versions
+  `export` with an explicit format and a `.clef` destination replaced the project and its history.
+- Undo and redo work after `compact`, across the versions it keeps.
+- Projects from both earlier alphas are tested, and the documentation states which files are
+  supported and how migrations and deprecations work before 1.0.
+
+### Agents and MCP
+
+- `clefcore guide --list` names every command and `clefcore guide NAME` explains one, with its
+  options, accepted values and examples. The MCP `guide` tool takes `list` and `topic`.
+- `clefcore help` shows the same pages, and a misspelled name returns the closest matches.
+- MCP descriptions, errors and the guide name tools and arguments. Schemas describe every argument
+  and list fixed values, and annotations mark tools that only read or that can replace data.
+- The MCP server answers malformed messages with an error and keeps running.
+- MCP results over 50,000 characters are cut after a whole line or item and marked `truncated`.
+
+### Errors
+
+- A batch whose result is invalid names the command that caused it and lists every problem.
+- Overlaps and gaps give the beat, file errors name the folder or file, and unknown marks and tempos
+  show what is accepted.
+- `ClefcoreError` is importable from `clefcore`, and its text holds the command and the suggestion.
+  Arguments of the wrong type are reported by name, and paths can be `pathlib` objects.
+
+### Corrections
+
+- `compare` counts simultaneous unisons one by one, so its counts and bar differences agree.
+- MCP messages, piped commands and redirected output use UTF-8 whatever the system's locale.
+- The error for a missing Audiveris names the project's official releases.
+
+### Changed behaviour
+
+- The error for an unknown edit command names the closest commands instead of all of them.
+- An internal error exits with code 3. It used to exit with 1, the code of an invalid score.
+- `command_index` and `command` are filled in when the result of a batch is invalid.
+- The MCP `guide` tool returns text only. The structured entries remain in `clefcore guide --json`.
+
+### Alpha limitations
+
+The limitations of 0.1.0a2 still apply. MIDI export plays one attack when two voices tie into the
+same note. `compare` reports a difference where MIDI import merges unisons of different lengths.
+The Python `Project` class leaves out some operations and options, which `clefcore.interface.ops`
+provides.
+
 ## 0.1.0a2
 
 - Add compatibility fixtures from the first published alpha.
