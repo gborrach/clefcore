@@ -27,7 +27,7 @@ _put("read", """accent accidental actual-notes alter arpeggiate backup bar-style
  step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
  turn type voice wavy-line wedge words work work-title""")
 _put("other", """accidental-mark accord accordion-high accordion-low accordion-middle accordion-registration artificial
- base-pitch bend bend-alter damp damp-all delayed-turn
+ base-pitch bend bend-alter bracket damp damp-all delayed-turn
  display-octave display-step doit double-tongue down-bow falloff fingernails
  first-fret frame frame-frets frame-note frame-strings fret group grouping hammer-on harmonic harp-pedals heel
  instrument inversion key-alter key-octave key-step natural non-arpeggiate open-string
@@ -35,7 +35,7 @@ _put("other", """accidental-mark accord accordion-high accordion-low accordion-m
  pull-off release schleifer scoop scordatura senza-misura shake slash slide snap-pizzicato
  sounding-pitch spiccato staff-lines staff-tuning stopped stress string tap thumb-position toe
  touching-pitch triple-tongue tuning-alter tuning-octave tuning-step unpitched unstress up-bow with-bar""")
-_put("layout", """appearance bottom-margin bracket cancel credit credit-type credit-words defaults display-text distance
+_put("layout", """appearance bottom-margin cancel credit credit-type credit-words defaults display-text distance
  eyeglasses glyph group-barline left-margin line-width lyric-font lyric-language measure-numbering millimeters
  multiple-rest music-font normal-dot note-size page-height page-layout page-margins page-width
  part-abbreviation-display part-name-display print right-margin scaling staff-distance staff-layout staff-size
@@ -57,30 +57,89 @@ _DETAILS = {"trill-mark": _TRILL, "wavy-line": _TRILL, "turn": ("slash", *_TRILL
 
 
 _ACCIDENTALS = {"", "sharp", "natural", "flat", "double-sharp", "sharp-sharp", "flat-flat", "double-flat", "natural-sharp",
-                "natural-flat", "quarter-flat", "quarter-sharp", "three-quarters-flat", "three-quarters-sharp"}
+                "natural-flat", "quarter-flat", "quarter-sharp", "three-quarters-flat", "three-quarters-sharp",
+                "triple-sharp", "triple-flat"}      # the last two are reported with the pitch
 
 
-def _simplified(e) -> list[str]:
-    """What is dropped from an element that is read, or read in a simpler form."""
-    tag = e.tag
-    if tag == "fermata":
-        shape = (e.text or "").strip()
-        return [f"fermata {shape}"] if shape not in ("", "normal", "angled", "square") else []
-    if tag == "glissando":                         # the score holds one kind of line, the wavy one
-        line = e.get("line-type", "wavy")
-        return [f"glissando line-type {line}"] if line != "wavy" and e.get("type") == "start" else []
-    if tag == "accidental":                        # signs of other microtonal systems: the pitch is read
-        name = (e.text or "").strip()
-        return [f"accidental {name}"] if name not in _ACCIDENTALS else []
-    if tag == "barline":
-        return [f"{x.tag} on a bar line" for x in e if x.tag in ("fermata", "segno", "coda")]
-    if tag == "attributes":
-        fifths = {k.findtext("fifths") for k in e.findall("key") if k.get("number")}
-        return ["key of one staff"] if len(fifths) > 1 else []
-    return [f"{tag} {name}" for name in _DETAILS[tag] if e.get(name, "no") != "no"]
+def _text(e) -> str:
+    return (e.text or "").strip()
 
 
-SIMPLIFIED = {tag: _simplified for tag in ("fermata", "glissando", "accidental", "barline", "attributes", *_DETAILS)}
+def _starts_line(e) -> list[str]:
+    """A slur, tie or hairpin drawn with another line than a solid one."""
+    line = e.get("line-type", "solid")
+    lost = [f"{e.tag} line-type {line}"] if line != "solid" and e.get("type") not in ("stop", "continue") else []
+    return lost + (["wedge niente"] if e.get("niente") == "yes" else [])
+
+
+def _bar_line(e) -> list[str]:
+    lost = [f"{x.tag} on a bar line" for x in e if x.tag in ("fermata", "segno", "coda", "wavy-line")]
+    where, style = e.get("location", "right"), (e.findtext("bar-style") or "regular").strip()
+    if where == "middle":
+        return lost + ["bar line inside a bar"]
+    held = ("regular", "light-light", "light-heavy") if where == "right" else ("regular",)
+    if style not in held and e.find("repeat") is None:
+        lost.append(f"bar line {style}")
+    return lost
+
+
+def _metronome(e) -> list[str]:
+    lost = ["metronome in parentheses"] if e.get("parentheses") == "yes" else []
+    if len(e.findall("beat-unit")) > 1:
+        return lost + ["metronome with two note values"]
+    speed = (e.findtext("per-minute") or "").strip()
+    try:
+        float(speed or 0)
+    except ValueError:
+        lost.append(f"metronome {speed}")
+    return lost
+
+
+def _glissando(e) -> list[str]:
+    if e.get("type") != "start":
+        return []
+    line = e.get("line-type", "wavy")              # the score holds one kind of line, the wavy one
+    return ([f"glissando line-type {line}"] if line != "wavy" else []) + (["glissando text"] if _text(e) else [])
+
+
+def _attributes(e) -> list[str]:
+    """What applies to one staff only, and keys that have no name."""
+    lost = []
+    for tag, name, inside in (("key", "key", "fifths"), ("time", "meter", "beats"), ("transpose", "transposition", "chromatic")):
+        if len({x.findtext(inside) for x in e.findall(tag) if x.get("number")}) > 1:
+            lost.append(f"{name} of one staff")
+    for fifths in {x.findtext("fifths") or "0" for x in e.findall("key")}:
+        if fifths.strip().lstrip("-").isdigit() and abs(int(fifths)) > 7:
+            lost.append(f"key of {abs(int(fifths))} {'sharps' if int(fifths) > 0 else 'flats'}")
+    return lost
+
+
+def _value(name: str, plain):
+    """Report the text of an element unless it is one of the plain values."""
+    return lambda e: () if (e.text or "") in plain or _text(e) in plain else (f"{name} {_text(e)}",)
+
+
+def _details(e) -> list[str]:
+    return [f"{e.tag} {name}" for name in _DETAILS[e.tag] if e.get(name, "no") != "no"]
+
+
+# what is dropped from an element that is read, or read in a simpler form
+SIMPLIFIED = {
+    **dict.fromkeys(_DETAILS, _details), **dict.fromkeys(("slur", "tied", "wedge"), _starts_line),
+    "accidental": _value("accidental", _ACCIDENTALS),                  # signs of other microtonal systems: the pitch is read
+    "attributes": _attributes,
+    "barline": _bar_line,
+    "bracket": lambda e: ("bracket",) if e.get("type") == "start" else (),
+    "breath-mark": _value("breath-mark", ("", "comma")),
+    "caesura": _value("caesura", ("", "normal")),
+    "fermata": _value("fermata", ("", "normal", "angled", "square")),
+    "fingering": lambda e: [f"fingering {x}" for x in ("substitution", "alternate") if e.get(x) == "yes"],
+    "glissando": _glissando,
+    "metronome": _metronome,
+    "mode": _value("mode", ("", "major", "minor", "none")),
+    "pedal": lambda e: () if e.get("type") in ("start", "stop", "continue") else (f"pedal {e.get('type')}",),
+    "stem": _value("stem", ("", "up", "down")),
+}
 
 
 def element_class(tag: str) -> str:

@@ -27,7 +27,7 @@ from ..score.model import (TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_t
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import plain, ratio, split
-from ..score.pitch import CLEFS, MusicError, Pitch, whole, written_key
+from ..score.pitch import BASE, CLEFS, STEPS, MusicError, Pitch, whole, written_key
 
 Q = Fraction
 TYPES = {"breve": Q(8), "whole": Q(4), "half": Q(2), "quarter": Q(1), "eighth": Q(1, 2), "16th": Q(1, 4),
@@ -218,6 +218,18 @@ def _text(e: ET.Element | None, path: str, default: str = "") -> str:
         return default
     words = x.text.split()
     return words[0] if len(words) == 1 else " ".join(words) or default
+
+
+def _whole(e, path: str, default: str) -> int:
+    """A count of divisions. The format allows decimals: 8.0 is 8, and a part of a division is refused."""
+    text = _text(e, path, default)
+    try:
+        return int(text)
+    except ValueError:
+        value = float(text)
+        if value != int(value):
+            raise MusicError(f"a <{path}> of {text} is not a whole number") from None
+        return int(value)
 
 
 def _clef_name(sign: str, line: int, octave: int) -> str | None:
@@ -473,7 +485,7 @@ def _length(e, divisions: int) -> int | tuple[int, Q]:
     files converted from those keep the error at finer divisions. When the length is within one
     division or 1/64 of the value that <type>, dots and tuplet spell, that value is the length meant:
     a dot or a tuplet changes a length by a fifth or more, so the two cannot be confused."""
-    raw = int(_text(e, "duration", "0") or 0)
+    raw = _whole(e, "duration", "0")
     if e.find("time-modification") is None and _raw(_text(e, "type"), len(e.findall("dot")), divisions) == raw:
         return raw                                 # most notes: the length is the one spelled
     length = Q(raw, divisions)
@@ -598,6 +610,10 @@ def _read(source) -> tuple[Score, ImportReport]:
     report = ImportReport()
     try:
         return _Reader(source, report).read(), report
+    except MusicError:
+        raise
+    except ValueError as exc:                    # a value that is not of its type, as a beat of "x"
+        raise MusicError(f"cannot read a value as MusicXML: {exc}") from None
     except Resolution as exc:                    # the first pass collects every length, so none should be left
         raise MusicError(f"a time in parts of 1/{exc.factor} of a quarter cannot be read") from None
     finally:
@@ -618,6 +634,7 @@ class _Scan:
         self.reach: list[Q] = []
         self.divisions_used = {1}
         self.grid = GRID                              # holds every length and position of the file
+        self.meters: list[Meter] = []                 # of each measure of the first part
         self.first: list[ET.Element] = []             # the first part's measures, with only their <attributes>
         self.lost: dict[tuple[str, int], None] = {}   # (element, bar index)
         self.instruments: dict[tuple[str, int], None] = {}
@@ -626,7 +643,7 @@ class _Scan:
         self._start()
 
     def _start(self) -> None:
-        self.index, self.divisions, self.nominal = 0, 1, Q(4)
+        self.index, self.divisions, self.nominal, self.meter = 0, 1, Q(4), Meter(4, 4)
 
     def part(self, xml_id: str) -> None:
         self.ids.append(xml_id)
@@ -642,12 +659,16 @@ class _Scan:
         attributes = measure.findall("attributes")
         for a in attributes:
             if a.find("divisions") is not None:
-                self.divisions = int(_text(a, "divisions", "1")) or 1
+                self.divisions = _whole(a, "divisions", "1") or 1
                 self.divisions_used.add(self.divisions)
             t = a.find("time")
             if t is not None and t.find("beats") is not None:
                 try:
-                    self.nominal = _meter(t).length
+                    self.meter = _meter(t)
+                    self.nominal = self.meter.length
+                    main = self.meters[self.index] if self.ids and self.index < len(self.meters) else self.meter
+                    if replace(self.meter, symbol="") != replace(main, symbol=""):         # C is 4/4
+                        self.lost["meter of a later part", self.index] = None
                 except (ValueError, ZeroDivisionError):
                     pass
         length = self._measure_length(measure, divisions, self.nominal)
@@ -656,6 +677,7 @@ class _Scan:
         elif length > self.reach[self.index]:
             self.reach[self.index] = length
         if not self.ids:
+            self.meters.append(self.meter)
             kept = ET.Element("measure", measure.attrib)
             kept.extend(attributes)
             self.first.append(kept)
@@ -723,11 +745,11 @@ class _Scan:
                 lengths.append(found)
                 t += found
             elif tag == "backup":
-                t -= int(_text(e, "duration", "0"))
+                t -= _whole(e, "duration", "0")
             elif tag == "forward":
-                t += int(_text(e, "duration", "0"))
+                t += _whole(e, "duration", "0")
             elif tag == "attributes" and e.find("divisions") is not None:
-                new = int(_text(e, "divisions", "1")) or 1
+                new = _whole(e, "divisions", "1") or 1
                 if new != divisions and (t or longest):
                     changed = True
                     break
@@ -750,7 +772,7 @@ class _Scan:
         clock = _Clock(Q(1, divisions))
         for e in measure:
             if e.tag == "attributes" and e.find("divisions") is not None:
-                divisions = int(_text(e, "divisions", "1")) or 1
+                divisions = _whole(e, "divisions", "1") or 1
                 clock = _Clock(Q(1, divisions), t)
             padding = False
             if e.tag == "note":
@@ -762,15 +784,15 @@ class _Scan:
                 if e.find("chord") is not None:
                     continue
                 if e.get("print-object") == "no" and e.find("type") is None and e.find("rest") is None:
-                    t = clock.move(int(_text(e, "duration", "0") or 0))      # a playback note, left out
+                    t = clock.move(_whole(e, "duration", "0"))      # a playback note, left out
                     continue
                 padding = e.find("rest") is not None and e.find("type") is None
                 self.lengths[-1].append(found)
                 t = clock.advance(raw, length)
             elif e.tag == "backup":
-                t = clock.move(-int(_text(e, "duration", "0")))
+                t = clock.move(-_whole(e, "duration", "0"))
             elif e.tag == "forward":
-                t = clock.move(int(_text(e, "duration", "0")))
+                t = clock.move(_whole(e, "duration", "0"))
             if t > longest:
                 if not padding and typed is longest:
                     typed = t
@@ -788,6 +810,7 @@ class _Reader:
     def __init__(self, source: "_File | _Tree", report: ImportReport):
         self.source, self.report = source, report
         self.grid = GRID                     # ticks per quarter while reading, completed by the first pass
+        self.signs: set[tuple[str, int]] = set()     # repeats, tempos and other signs of the first part (see _shared)
         self.rounded = 0                     # lengths read as their notated value (see _duration)
         self.playback = 0                    # invisible notes without a written value, left out
         self.unusual = False                 # the part needs the check for lengths that cannot be written
@@ -965,6 +988,9 @@ class _Reader:
             fixed = _meter_for(bars[0][2], bars[0][3])
             meters_out = [(0, fixed)]
         numbers = [m.get("number") for m in measures]
+        named = [m.get("number") for m in measures if m.get("implicit") != "yes" and not _whole_number(m.get("number", "0"))]
+        if named:
+            self.report.notes.append(f"bars are numbered in order: printed numbers such as {named[0]} are not kept")
         if numbers and numbers[0] not in ("0", "1"):
             self.report.notes.append(f"bars are renumbered from {first_number}")
         meters_out.sort(key=lambda m: m[0])
@@ -1017,17 +1043,19 @@ class _Reader:
                 tag = e.tag
                 if tag == "attributes":
                     if e.find("divisions") is not None:
-                        divisions = int(_text(e, "divisions", "1")) or 1
+                        divisions = _whole(e, "divisions", "1") or 1
                         clock = _Clock(grid // divisions, t)
                     if e.find("staves") is not None:
                         staves = max(1, min(2, int(_text(e, "staves", "1"))))
                         if int(_text(e, "staves", "1")) > 2:
-                            report.notes.append(f"part {name}: more than two staves are read as two")
+                            report.alter(f"part {name}: more than two staves are read as two")
                     tr = e.find("transpose")
                     if tr is not None:
                         octave = int(_text(tr, "octave-change", "0") or 0)
-                        new = (int(_text(tr, "diatonic", "0") or 0) + 7 * octave,
-                                         int(_text(tr, "chromatic", "0") or 0) + 12 * octave)
+                        semitones = float(_text(tr, "chromatic", "0"))
+                        if semitones != round(semitones):
+                            report.missing("transposition by a part of a semitone", bar.number)
+                        new = (int(_text(tr, "diatonic", "0") or 0) + 7 * octave, round(semitones) + 12 * octave)
                         if (index, t) == (0, 0):
                             first_transposition = new
                         elif new != transposition:
@@ -1065,20 +1093,20 @@ class _Reader:
                             measure_repeats.append((m, span if n is None else min(n, span)))
                             open_repeat = None
                 elif tag == "backup":
-                    t = clock.move(-int(_text(e, "duration", "0")))
+                    t = clock.move(-_whole(e, "duration", "0"))
                 elif tag == "forward":
-                    t = clock.move(int(_text(e, "duration", "0")))
+                    t = clock.move(_whole(e, "duration", "0"))
                 elif tag == "note":
                     n = self._note(e, divisions, bar, t, last_onset)
                     if n is None:
                         if e.find("chord") is None and e.find("grace") is None:   # its time still passes
-                            raw = int(_text(e, "duration", "0") or 0)
+                            raw = _whole(e, "duration", "0")
                             t = clock.advance(raw, raw * (grid // divisions))
                         continue
                     if not n.chord and not n.grace:
                         last_onset = n.onset
                         clock.at(n.onset - bar.start)
-                        t = clock.advance(int(_text(e, "duration", "0") or 0), n.duration)
+                        t = clock.advance(_whole(e, "duration", "0"), n.duration)
                         trill_tail = [n] if "trill" in n.marks else []
                         if trill_tail:
                             trill_groups.append(trill_tail)
@@ -1096,7 +1124,7 @@ class _Reader:
                         trill_tail.clear()
                     notes.append(n)
                 elif tag == "harmony":
-                    at = min(max(bar.start + t + int(_text(e, "offset", "0") or 0) * (grid // divisions), bar.start), bar.end)
+                    at = min(max(bar.start + t + round(float(_text(e, "offset", "0"))) * (grid // divisions), bar.start), bar.end)
                     symbol = self._harmony(e, bar.number)
                     if symbol:
                         directions.append(("chord", int(_text(e, "staff", "1") or 1), at, symbol))
@@ -1106,16 +1134,23 @@ class _Reader:
                     if figures:
                         directions.append(("figured-bass", int(_text(e, "staff", "1") or 1), at, figures))
                 elif tag == "direction":
-                    at = bar.start + t + int(_text(e, "offset", "0") or 0) * (grid // divisions)
+                    at = bar.start + t + round(float(_text(e, "offset", "0"))) * (grid // divisions)
                     at = min(max(at, bar.start), bar.end)
                     staff = int(_text(e, "staff", "1") or 1)
                     self._direction(e, at, staff, index, first, directions, hairpins, open_wedges, spans, open_pedal,
                                     tempos, rehearsal, jumps)
-                elif tag == "barline" and first:
+                elif tag == "barline" and not first:
+                    for x in e:
+                        if x.tag == "repeat":
+                            self._shared(f"{x.get('direction')} repeat", index, first)
+                        elif x.tag == "ending" and x.get("type") == "start":
+                            self._shared("ending", index, first)
+                elif tag == "barline":
                     loc = e.get("location", "right")
                     style = _text(e, "bar-style")
                     rep = e.find("repeat")
                     if rep is not None:
+                        self._shared(f"{rep.get('direction')} repeat", index, first)
                         if rep.get("direction") == "forward":
                             barflags[index]["repeat_start"] = True
                         else:
@@ -1128,6 +1163,7 @@ class _Reader:
                     if end is not None:
                         nums = tuple(int(x) for x in re.findall(r"\d+", end.get("number", "1"))) or (1,)
                         if end.get("type") == "start":
+                            self._shared("ending", index, first)
                             open_volta[end.get("number", "1")] = (index, nums)
                         elif end.get("type") in ("stop", "discontinue"):
                             number = end.get("number", "1")
@@ -1145,9 +1181,17 @@ class _Reader:
                         label = _text(info, "virtual-name")
                         if label in INSTRUMENTS and INSTRUMENTS[label].staves == staves:
                             named_changes[bar.start + t] = label
-                elif tag == "sound" and first and e.get("tempo"):
-                    if not any(x.at == bar.start + t for x in tempos):
-                        tempos.append(Tempo(bar.start + t, _tempo(e.get("tempo")), playback_only=True))
+                elif tag == "sound":
+                    for jump in ("dacapo", "dalsegno", "fine", "tocoda"):       # a jump is read with its printed text
+                        if e.get(jump):
+                            report.missing(f"sound {jump} without a text", bar.number)
+                    if e.get("tempo"):
+                        self._shared("tempo", index, first)
+                    if first and e.get("tempo") and not any(x.at == bar.start + t for x in tempos):
+                        try:
+                            tempos.append(Tempo(bar.start + t, _tempo(e.get("tempo")), playback_only=True))
+                        except ValueError:
+                            report.missing(f"tempo {e.get('tempo')}", bar.number)
             for group in trill_groups:
                 if len(group) == 3 and group[2].pitch == group[0].pitch:
                     group[1].grace = group[2].grace = "after"
@@ -1171,6 +1215,8 @@ class _Reader:
                 if key in open_wedges:
                     report.alter("a hairpin without an end is dropped")
                 open_wedges[key] = ("cresc" if typ == "crescendo" else "dim", staff, at, "")
+        for _ in open_pedal:
+            report.alter("a pedal without an end is dropped")
         for wedge_kind, *_ in open_wedges.values():
             report.alter(f"a {wedge_kind} without an end is dropped")
         # instrument
@@ -1293,7 +1339,11 @@ class _Reader:
                 nearest = round(alter)
             if nearest != alter:
                 report.missing("microtone", bar.number)
-            pitch = Pitch(_text(p, "step", "C"), whole(nearest), int(_text(p, "octave", "4")))
+            step, octave = _text(p, "step", "C"), int(_text(p, "octave", "4"))
+            if abs(nearest) > 2:
+                report.missing("triple sharp or flat", bar.number)
+                step, nearest, octave = _respell(step, nearest, octave)
+            pitch = Pitch(step, whole(nearest), octave)
         # Keep paths relative to the note: MusicXML allows multiple notations blocks.
         has_notations = e.find("notations") is not None
         ties = e.findall("tie")
@@ -1306,6 +1356,10 @@ class _Reader:
         fermata = e.find("notations/fermata") if has_notations else None
         if fermata is not None:
             marks.append({"angled": "fermata-short", "square": "fermata-long"}.get((fermata.text or "").strip(), "fermata"))
+            if len(e.findall("notations/fermata")) > 1:
+                report.missing("second fermata", bar.number)
+        for d in (e.findall("notations/dynamics/*") if has_notations else ()):
+            report.missing(f"dynamics {d.tag} inside a note", bar.number)
         if e.find("cue") is not None and rest is None:
             marks.append("cue")
         tremolo_lines: list[tuple[str, str]] = []
@@ -1339,12 +1393,14 @@ class _Reader:
                 notehead = "paren"
             elif value != "normal":
                 report.missing(f"notehead {value}", bar.number)
+        if rest is None:
+            self._report_look(e, grace is not None, nh, bar.number)
         fingering = ""
         fingers = [(f.text or "").strip() for f in (e.findall("notations/technical/fingering") if has_notations else [])]
         if fingers and rest is None:
             if fingers[0] in ("0", "1", "2", "3", "4", "5"):
                 fingering = fingers[0]
-            else:
+            if fingers != [fingering]:
                 report.missing("fingering other than one finger", bar.number)
         marks = list(ordered_marks(marks))
         lyrics = []
@@ -1355,6 +1411,8 @@ class _Reader:
             texts = [x.text or "" for x in ly.findall("text")]
             if not any(texts):
                 continue
+            if rest is not None:
+                report.missing("lyric on a rest", bar.number)
             ext = ly.find("extend")
             if any(x.verse == max(1, min(10, verse)) for x in lyrics):
                 report.missing("lyric with a repeated verse number", bar.number)
@@ -1382,7 +1440,7 @@ class _Reader:
             "acciaccatura" if grace.get("slash") == "yes" else "appoggiatura"
         return _Note(staff, voice, onset, duration, pitch, tie, kind, display, tuple(marks),
                      rest is not None and (rest.get("measure") == "yes"), chord, tuple(lyrics), slurs,
-                     _tmod(e, Q(int(_text(e, "duration", "0") or 0), divisions) if grace is None else None)
+                     _tmod(e, Q(_whole(e, "duration", "0"), divisions) if grace is None else None)
                      if e.find("time-modification") is not None else None,
                      *_brackets((e.findall("notations/tuplet") if has_notations else [])),
                      untyped=grace is None and e.find("type") is None and not (rest is not None and rest.get("measure") == "yes"),
@@ -1397,6 +1455,20 @@ class _Reader:
                                   for x in ties + tied),
                      beam=beam)
 
+    def _report_look(self, e, grace: bool, notehead, bar: int) -> None:
+        """Details of a note that the score cannot hold and that change how it is read or played."""
+        report, kind = self.report, e.find("type")
+        if e.get("print-object") == "no":
+            report.missing("hidden note", bar)
+        if e.get("pizzicato") == "yes":
+            report.missing("note pizzicato", bar)
+        size = kind.get("size", "full") if kind is not None else "full"
+        if size != "full" and not grace and e.find("cue") is None:       # grace notes and cues are small anyway
+            report.missing(f"note size {size}", bar)
+        filled = notehead.get("filled") if notehead is not None else None
+        if filled and kind is not None and (filled == "yes") == (kind.text in ("half", "whole", "breve", "long", "maxima")):
+            report.missing(f"notehead filled {filled}", bar)
+
     def _harmony(self, e, bar_number: int) -> str | None:
         """The chord symbol of a <harmony>, or None (reported) when clefcore cannot hold it."""
         kind = _text(e, "kind")
@@ -1408,25 +1480,42 @@ class _Reader:
 
         def alter(x: str) -> int:
             try:
-                value = int(float(x or "0"))
+                value = whole(float(x or "0"))
             except ValueError:
                 value = 0
             if value not in (-1, 0, 1):
-                self.report.missing("harmony with a double sharp or flat", bar_number)
+                self.report.missing("harmony with a double sharp or flat" if value == int(value) else "harmony with a quarter tone", bar_number)
                 return 0
             return value
 
+        if len(e.findall("root")) > 1:
+            self.report.missing("harmony with two chords", bar_number)
         degrees = []
         for d in e.findall("degree"):
             dtype = _text(d, "degree-type")
-            degree_alter = int(float(_text(d, "degree-alter", "0") or "0"))
+            degree_alter = whole(float(_text(d, "degree-alter", "0") or "0"))
+            if dtype == "alter" and degree_alter == 0:
+                continue                                     # it changes nothing
             if dtype in ("add", "alter") and degree_alter in (-1, 0, 1):
                 degrees.append((int(float(_text(d, "degree-value", "0") or "0")), degree_alter, dtype))
             else:
                 self.report.missing("degree", bar_number)
         bass = _text(e, "bass/bass-step") or None
-        return symbol_text(_text(e, "root/root-step", "C"), alter(_text(e, "root/root-alter")), kind,
-                           bass, alter(_text(e, "bass/bass-alter")), tuple(degrees))
+        if kind == "major":                          # in a symbol, C#5 would be a chord on C sharp
+            degrees.sort(key=lambda d: d[2] != "add")
+        while kind == "major" and degrees and degrees[0][2] == "alter":
+            if degrees[0][:2] == (5, 1):
+                kind = "augmented"
+            else:
+                self.report.missing("harmony major with an altered degree", bar_number)
+            del degrees[0]
+        root, root_alter = _text(e, "root/root-step", "C"), alter(_text(e, "root/root-alter"))
+        written = (e.find("kind").get("text") or "").strip()
+        if written and kind != "none":               # the text of the chord without its root, as clefcore writes it
+            own = [symbol_text(root, 0, kind, degrees=x)[1:].casefold() for x in ((), tuple(degrees))]
+            if written.casefold() not in own:
+                self.report.missing(f"chord symbol written {written}", bar_number)
+        return symbol_text(root, root_alter, kind, bass, alter(_text(e, "bass/bass-alter")), tuple(degrees))
 
     def _figured_bass(self, e, bar_number: int) -> str | None:
         """The figured bass of a <figured-bass>, or None (reported) when clefcore cannot hold it."""
@@ -1450,6 +1539,13 @@ class _Reader:
             self.report.missing("empty figured bass", bar_number)
             return None
         return figures_text(tuple(figures))
+
+    def _shared(self, kind: str, index: int, first: bool) -> None:
+        """A sign of the whole score, which is read from the first part: report one that only a later part has."""
+        if first:
+            self.signs.add((kind, index))
+        elif (kind, index) not in self.signs:
+            self.report.missing(f"{kind} of a later part", self.view.bars[index].number)
 
     def _direction(self, e, at, staff, index, first, directions, hairpins, open_wedges, spans, open_pedal, tempos, rehearsal,
                    jumps) -> None:
@@ -1497,7 +1593,10 @@ class _Reader:
                         spans.append(("pedal", staff, 0, open_pedal.pop(staff), at))
                     if kind in ("start", "change", "resume"):
                         open_pedal[staff] = at
-                elif x.tag == "metronome" and first:
+                elif x.tag in ("metronome", "rehearsal", "segno", "coda") and not first:
+                    self._shared("tempo" if x.tag == "metronome" else x.tag, index, first)
+                elif x.tag == "metronome":
+                    self._shared("tempo", index, first)
                     unit = TYPES.get(_text(x, "beat-unit", "quarter"), Q(1))
                     unit = unit * (2 - Q(1, 2 ** len(x.findall("beat-unit-dot"))))
                     try:
@@ -1508,11 +1607,13 @@ class _Reader:
                         tempos[:] = [t for t in tempos if t.at != at]
                         tempos.append(Tempo(at, bpm, unit, label))
                         used_words = True
-                elif x.tag == "rehearsal" and first:
+                elif x.tag == "rehearsal":
+                    self._shared("rehearsal", index, first)
                     rehearsal.append((index, (x.text or "").strip()))
-                elif x.tag in ("segno", "coda") and first:
+                elif x.tag in ("segno", "coda"):
+                    self._shared(x.tag, index, first)
                     jumps.append(Jump(index, x.tag))
-        if sound is not None and first:
+        if sound is not None:
             kind = None
             low = words.lower()
             if sound.get("dacapo") == "yes":
@@ -1524,14 +1625,18 @@ class _Reader:
             elif sound.get("tocoda"):
                 kind = "tocoda"
             if kind:
+                self._shared("jump", index, first)
+            if sound.get("tempo"):
+                self._shared("tempo", index, first)
+            if kind and first:
                 jumps.append(Jump(index, kind))
                 used_words = True
-            if sound.get("tempo") and not any(t.at == at for t in tempos):
+            if first and sound.get("tempo") and not any(t.at == at for t in tempos):
                 try:
                     tempos.append(Tempo(at, _tempo(sound.get("tempo")), text=label, playback_only=True))
                     used_words = True
                 except ValueError:
-                    pass
+                    self.report.missing(f"tempo {sound.get('tempo')}", self.view.bars[index].number)
         if words and not used_words:
             directions.append(("text", staff, at, label))
 
@@ -2352,6 +2457,20 @@ def _meter_for(length: Q, meter: Meter) -> Meter:
         if n.denominator == 1:
             return Meter(int(n), den)
     return Meter(max(1, int(length)), 4)
+
+
+def _whole_number(text: str) -> bool:
+    return text.lstrip("-").isdigit()
+
+
+def _respell(step: str, alter: int, octave: int) -> tuple[str, int, int]:
+    """The same sound on the nearest step that needs at most one sharp or flat: C### is D#."""
+    position, sound = STEPS.index(step) + 7 * octave, BASE[step] + 12 * octave + alter
+    while abs(alter) > 1:
+        position += 1 if alter > 0 else -1
+        octave, k = divmod(position, 7)
+        alter = sound - 12 * octave - BASE[STEPS[k]]
+    return STEPS[position % 7], alter, octave
 
 
 def _tempo(text: str) -> Fraction:

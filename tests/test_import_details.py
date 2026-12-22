@@ -8,6 +8,22 @@ NOTE = "<note>{grace}<pitch><step>{step}</step><octave>4</octave></pitch>{length
        "<notations>{notations}</notations></note>"
 
 
+def direction(text):
+    return f"<direction><direction-type>{text}</direction-type></direction>"
+
+
+def right(style):
+    return note("G") + note("A") + f'<barline location="right"><bar-style>{style}</bar-style></barline>'
+
+
+def tempo(inside, mark=""):
+    return direction(f"<metronome{mark}><beat-unit>quarter</beat-unit>{inside}</metronome>") + note("G") + note("A")
+
+
+def chord(kind, text):
+    return f'<harmony><root><root-step>C</root-step></root><kind text="{text}">{kind}</kind></harmony>' + note("G") + note("A")
+
+
 def note(step, notations="", grace=""):
     return NOTE.format(step=step, notations=notations, grace=grace, length="" if grace else "<duration>2</duration>")
 
@@ -49,10 +65,49 @@ def ornament(text):
     (note("G", grace='<grace steal-time-following="20"/>') + note("A") + note("B"), ["grace steal-time-following"]),
     (note("G", "<fermata>half-curve</fermata>") + note("A"), ["fermata half-curve"]),
     (note("G") + note("A") + '<barline location="right"><fermata type="upright"/></barline>', ["fermata on a bar line"]),
+    *((right(style), [f"bar line {style}"]) for style in ("dashed", "dotted", "heavy", "heavy-heavy", "heavy-light", "tick", "short", "none")),
+    ('<barline location="left"><bar-style>light-light</bar-style></barline>' + note("G") + note("A"), ["bar line light-light"]),
+    (note("G") + '<barline location="middle"><bar-style>dashed</bar-style></barline>' + note("A"), ["bar line inside a bar"]),
+    (note("G", "<articulations><caesura>thick</caesura></articulations>") + note("A"), ["caesura thick"]),
+    (note("G", "<articulations><breath-mark>tick</breath-mark></articulations>") + note("A"), ["breath-mark tick"]),
+    (direction('<pedal type="sostenuto"/>') + note("G") + note("A") + direction('<pedal type="stop"/>'), ["pedal sostenuto"]),
+    (direction('<pedal type="start"/>') + note("G") + direction('<pedal type="change"/>') + note("A")
+     + direction('<pedal type="stop"/>'), ["pedal change"]),
+    ("<attributes><key><fifths>0</fifths><mode>dorian</mode></key></attributes>" + note("G") + note("A"), ["mode dorian"]),
+    (tempo("<per-minute>90-100</per-minute>"), ["metronome 90-100"]),
+    (tempo("<beat-unit>eighth</beat-unit>"), ["metronome with two note values"]),
+    (tempo("<per-minute>90</per-minute>", ' parentheses="yes"'), ["metronome in parentheses"]),
+    (direction('<bracket type="start" number="1" line-end="down"/>') + note("G") + note("A")
+     + direction('<bracket type="stop" number="1" line-end="down"/>'), ["bracket"]),
+    (direction('<wedge type="crescendo" niente="yes" line-type="dashed"/>') + note("G") + note("A")
+     + direction('<wedge type="stop"/>'), ["wedge line-type dashed", "wedge niente"]),
+    (note("G", '<slur type="start" number="1" line-type="dashed"/>') + note("A", '<slur type="stop" number="1"/>'),
+     ["slur line-type dashed"]),
+    (note("G", '<glissando type="start">gliss.</glissando>') + note("A", '<glissando type="stop"/>'), ["glissando text"]),
+    (note("G", '<technical><fingering substitution="yes">2</fingering></technical>') + note("A"), ["fingering substitution"]),
+    (note("G", "<technical><fingering>1</fingering><fingering>2</fingering></technical>") + note("A"),
+     ["fingering other than one finger"]),
+    (note("G").replace("<note>", '<note print-object="no">') + note("A"), ["hidden note"]),
+    (note("G").replace("<note>", '<note pizzicato="yes">') + note("A"), ["note pizzicato"]),
+    (note("G").replace("<type>", '<type size="cue">') + note("A"), ["note size cue"]),
+    (note("G").replace("</type>", "</type><stem>none</stem>") + note("A"), ["stem none"]),
+    (note("G").replace("</type>", '</type><notehead filled="yes">normal</notehead>') + note("A"), ["notehead filled yes"]),
+    (chord("major-seventh", "\u0394"), ["chord symbol written \u0394"]),
+    (note("G", "<dynamics><p/></dynamics>") + note("A"), ["dynamics p inside a note"]),
+    (note("G", '<fermata/><fermata type="inverted"/>') + note("A"), ["second fermata"]),
+    ("<note><rest/><duration>2</duration><voice>1</voice><type>half</type><lyric><text>la</text></lyric></note>" + note("A"),
+     ["lyric on a rest"]),
+    (note("G") + note("A") + '<sound dacapo="yes"/>', ["sound dacapo without a text"]),
+    ('<sound tempo="0"/>' + note("G") + note("A"), ["tempo 0"]),
+    ("<attributes><key><fifths>9</fifths></key></attributes>" + note("G") + note("A"), ["key of 9 sharps"]),
+    ("<harmony>" + "<root><root-step>C</root-step></root><kind>major</kind>" * 2 + "</harmony>" + note("G") + note("A"),
+     ["harmony with two chords"]),
+    (chord("major", "").replace("</root-step>", "</root-step><root-alter>0.5</root-alter>") , ["harmony with a quarter tone"]),
 ])
 def test_a_dropped_detail_is_reported(tmp_path, content, lost):
-    report = one(tmp_path, content)
+    score, report = read(tmp_path, (("", ""), [note("G") + note("A"), content]))
     assert report.to_dict()["not_represented"] == {name: [2] for name in lost}
+    assert score.parts[0].name == "Part 0"
     assert not report.lossless
 
 
@@ -60,6 +115,15 @@ def test_a_dropped_detail_is_reported(tmp_path, content, lost):
     ornament("<inverted-mordent/>"), ornament('<mordent long="no"/>'), ornament('<turn slash="no"/>'), ornament("<trill-mark/>"),
     note("G", '<glissando type="start" line-type="wavy"/>') + note("A", '<glissando type="stop"/>'),
     note("G", "<fermata/>") + note("A", '<fermata type="inverted">normal</fermata>'),
+    right("light-light"), right("light-heavy"), right("regular"),
+    '<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>' + note("G") + note("A"),
+    note("G", "<articulations><breath-mark>comma</breath-mark><caesura>normal</caesura></articulations>") + note("A"),
+    "<attributes><key><fifths>0</fifths><mode>minor</mode></key></attributes>" + note("G") + note("A"),
+    tempo("<per-minute>90</per-minute>", ' parentheses="no"'), tempo("<per-minute>72.5</per-minute>"),
+    note("G", grace="<grace/>").replace("<type>", '<type size="cue">') + note("G") + note("A"),
+    note("G").replace("<note>", "<note><cue/>").replace("<type>", '<type size="cue">') + note("A"),
+    note("G").replace("</type>", '</type><stem>up</stem><notehead filled="no">normal</notehead>') + note("A"),
+    chord("major-seventh", "Maj7"), chord("major", ""),
 ])
 def test_a_plain_sign_is_not_reported(tmp_path, content):
     assert one(tmp_path, content).lossless
@@ -122,3 +186,79 @@ def test_what_clefcore_writes_is_read_back_without_losses(tmp_path):
     path = tmp_path / "b.musicxml"
     path.write_text(to_musicxml(score), encoding="utf-8")
     assert read_musicxml(path)[1].lossless
+
+
+@pytest.mark.parametrize("step, alter, sign, name", [
+    ("G", 3, "triple-sharp", "A#4"), ("A", -3, "triple-flat", "Gb4"), ("E", 3, "triple-sharp", "G4"),
+    ("B", 3, "triple-sharp", "D5"), ("C", -3, "triple-flat", "A3"),
+])
+def test_a_triple_accidental_keeps_its_sound(tmp_path, step, alter, sign, name):
+    content = note(step).replace("</step>", f"</step><alter>{alter}</alter>").replace(
+        "</type>", f"</type><accidental>{sign}</accidental>") + note("A")
+    score, report = read(tmp_path, (("", ""), [note("G") + note("A"), content]))
+    assert score.parts[0].events[2].heads[0].pitch.name == name
+    assert report.not_represented == {"triple sharp or flat": [2]}
+    path = tmp_path / "b.musicxml"
+    path.write_text(to_musicxml(score), encoding="utf-8")            # it stopped with an internal error
+    again, report = read_musicxml(path)
+    assert [e.heads for e in again.parts[0].events] == [e.heads for e in score.parts[0].events] and report.lossless
+
+
+def test_the_first_of_two_fingerings_is_kept(tmp_path):
+    two = note("G", "<technical><fingering>1</fingering><fingering>2</fingering></technical>") + note("A")
+    assert read(tmp_path, (("", ""), [two]))[0].parts[0].events[0].heads[0].fingering == "1"
+
+
+def test_printed_bar_numbers_that_are_not_kept_are_named(tmp_path):
+    path = tmp_path / "a.musicxml"
+    read(tmp_path, (("", ""), [BAR, BAR]))
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace('number="2"', 'number="1a"'), encoding="utf-8")
+    report = read_musicxml(path)[1]
+    assert report.lossless and any("printed numbers such as 1a" in x for x in report.notes)
+    path.write_text(text.replace('number="2"', 'number="X1" implicit="yes"'), encoding="utf-8")      # it prints no number
+    assert not any("printed numbers" in x for x in read_musicxml(path)[1].notes)
+
+
+METRONOME = direction("<metronome><beat-unit>quarter</beat-unit><per-minute>90</per-minute></metronome>")
+REPEAT = '<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>'
+HALVES = "<attributes><time><beats>2</beats><beat-type>2</beat-type></time></attributes>"
+
+
+@pytest.mark.parametrize("content, lost", [
+    (METRONOME + BAR, "tempo of a later part"), ('<sound tempo="90"/>' + BAR, "tempo of a later part"),
+    (direction("<rehearsal>A</rehearsal>") + BAR, "rehearsal of a later part"),
+    (direction("<segno/>") + BAR, "segno of a later part"), (BAR + REPEAT, "backward repeat of a later part"),
+    (HALVES + BAR, "meter of a later part"),
+])
+def test_a_sign_that_only_a_later_part_has_is_reported(tmp_path, content, lost):
+    plain = ("", "")
+    assert read(tmp_path, (plain, [BAR, BAR]), (plain, [BAR, content]))[1].not_represented == {lost: [2]}
+    assert lost not in read(tmp_path, (plain, [BAR, content]), (plain, [BAR, content]))[1].not_represented
+
+
+def test_common_time_is_four_four(tmp_path):
+    common = '<attributes><time symbol="common"><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+    assert read(tmp_path, (("", ""), [BAR, BAR]), (("", ""), [BAR, common + BAR]))[1].lossless
+
+
+@pytest.mark.parametrize("head, lost", [
+    ('<time number="2"><beats>2</beats><beat-type>2</beat-type></time>', "meter of one staff"),
+    ('<transpose number="1"><chromatic>-2</chromatic></transpose><transpose number="2"><chromatic>-3</chromatic></transpose>',
+     "transposition of one staff"),
+])
+def test_what_applies_to_one_staff_is_reported(tmp_path, head, lost):
+    read(tmp_path, (("", "<staves>2</staves>"), [BAR]))
+    path = tmp_path / "a.musicxml"
+    text = path.read_text(encoding="utf-8").replace("<time>", '<time number="1">').replace("</attributes>", head + "</attributes>", 1)
+    path.write_text(text, encoding="utf-8")
+    assert list(read_musicxml(path)[1].not_represented) == [lost]
+
+
+def test_a_part_with_three_staves_is_not_lossless(tmp_path):
+    report = read(tmp_path, (("", "<staves>3</staves>"), [BAR]))[1]
+    assert any("more than two staves" in x for x in report.altered)
+
+
+def test_a_pedal_without_an_end_is_reported(tmp_path):
+    assert "a pedal without an end is dropped" in one(tmp_path, direction('<pedal type="start"/>') + BAR).altered

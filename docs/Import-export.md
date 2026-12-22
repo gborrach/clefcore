@@ -67,7 +67,10 @@ Export with `--without-ornaments` a MIDI file to compare, or to read back as not
 Inspect the import report for elements the score model cannot represent. It also names the details
 that are dropped from a sign that is read, such as `turn slash`, `inverted-mordent long` or
 `glissando line-type dashed`, pitches rounded to a quarter tone (`microtone`), accidental signs of other
-microtonal systems, and the bars where one staff of a part has a key of its own.
+microtonal systems, and the bars where one staff of a part has a key of its own. Bar lines, caesuras, breath
+marks and pedal signs of other kinds, tempo ranges, modes other than major and minor, and hidden or small notes
+are named too. A note with a triple sharp or flat keeps its sound and takes a simpler spelling. Placement,
+colours, fonts and page layout are appearance: import leaves them out without naming them.
 Use `--strict` to refuse a lossy import. MIDI import defaults to
 `--quantize auto` to distinguish notated MIDI from a performance. Use
 `off` to disable performance quantization or a grid such as `1/16` to quantize a performance.
