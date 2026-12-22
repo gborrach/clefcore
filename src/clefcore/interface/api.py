@@ -13,6 +13,11 @@ from __future__ import annotations
 from . import ops
 
 
+def _path(score) -> str:
+    """The path of a project given as a Project or as a path."""
+    return score.path if isinstance(score, Project) else str(score)
+
+
 class Project:
     def __init__(self, path: str, author: str = "user"):
         self.path, self.author = str(path), author
@@ -28,15 +33,41 @@ class Project:
         return cls(path, author)
 
     @classmethod
-    def import_file(cls, source: str, path: str, author: str = "user", strict: bool = False) -> "Project":
-        ops.import_file(str(source), str(path), strict, author)
+    def import_file(cls, source: str, path: str, author: str = "user", strict: bool = False,
+                    quantize: str = "auto") -> "Project":
+        ops.import_file(str(source), str(path), strict, author, quantize)
         return cls(path, author)
+
+    @staticmethod
+    def merge(base, a, b, output: str = "", dry_run: bool = False, strict: bool = False, author: str = "user",
+              message: str = "") -> dict:
+        return ops.merge(_path(base), _path(a), _path(b), str(output), dry_run, strict, author, message)
+
+    @staticmethod
+    def join(a, b, output: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
+        return ops.join(_path(a), _path(b), str(output), dry_run, author, message)
+
+    @staticmethod
+    def overlay(a, b, output: str = "", dry_run: bool = False, align: str = "downbeat", author: str = "user",
+                message: str = "") -> dict:
+        return ops.overlay(_path(a), _path(b), str(output), dry_run, align, author, message)
+
+    @staticmethod
+    def guide(topic: str = "", topics: bool = False) -> dict:
+        return ops.guide(topic, topics)
+
+    @staticmethod
+    def instruments() -> dict:
+        return ops.instruments()
 
     def info(self) -> dict:
         return ops.info(self.path)
 
     def show(self, bars: str = "", **options) -> dict:
         return ops.show_text(self.path, bars, **options)
+
+    def summary(self, part: str = "") -> dict:
+        return ops.summary(self.path, part)
 
     def find(self, pattern: str = "", **options) -> dict:
         return ops.find(self.path, pattern, **options)
@@ -65,11 +96,12 @@ class Project:
     def repair(self, codes: str = "", dry_run: bool = False, message: str = "") -> dict:
         return ops.repair(self.path, codes, dry_run, self.author, message)
 
-    def align(self, performance: str = "", parts: str = "", version: int | None = None, match: str = "") -> dict:
-        return ops.align(self.path, performance, parts, version, match)
+    def align(self, performance: str = "", parts: str = "", version: int | None = None, match: str = "",
+              unfold: bool = False) -> dict:
+        return ops.align(self.path, performance, parts, version, match, unfold)
 
-    def fit(self, performance: str = "", parts: str = "", version: int | None = None) -> dict:
-        return ops.fit(self.path, performance, parts, version)
+    def fit(self, performance: str = "", parts: str = "", version: int | None = None, unfold: bool = False) -> dict:
+        return ops.fit(self.path, performance, parts, version, unfold)
 
     def performance(self, source: str = "", clear: bool = False) -> dict:
         return ops.performance(self.path, source, clear)
@@ -101,8 +133,26 @@ class Project:
     def restore(self, version: int | str) -> dict:
         return ops.restore(self.path, version, self.author)
 
+    def undo(self) -> dict:
+        return ops.undo(self.path, self.author)
+
+    def redo(self) -> dict:
+        return ops.redo(self.path, self.author)
+
+    def invert(self, to: int, output: str = "", dry_run: bool = False, message: str = "") -> dict:
+        return ops.invert(self.path, to, str(output), dry_run, self.author, message)
+
     def tag(self, name: str, version: int | None = None) -> dict:
         return ops.tag(self.path, name, version)
 
     def blame(self, bars: str = "") -> dict:
         return ops.blame(self.path, bars)
+
+    def compact(self, keep_last: int = 20) -> dict:
+        return ops.compact(self.path, keep_last)
+
+    def upgrade(self) -> dict:
+        return ops.upgrade(self.path)
+
+    def flatten(self, out: str) -> dict:
+        return ops.flatten(self.path, str(out), self.author)
