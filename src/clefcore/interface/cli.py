@@ -11,7 +11,7 @@ import sys
 
 from .. import __version__
 from . import ops
-from .operations import BY_NAME, OPERATIONS, call
+from .operations import AUTHOR_HELP, BY_NAME, COMMAND_FILE_HELP, FILE_HELP, JSON_HELP, OPERATIONS, call
 
 
 def _read_input(values: list[str]) -> str:
@@ -44,31 +44,39 @@ class _CommandParser(argparse.ArgumentParser):
 def build_parser() -> argparse.ArgumentParser:
     """The `clefcore` parser, built from the table of operations (operations.py)."""
     parser = argparse.ArgumentParser(prog="clefcore", description="Write, edit, version and verify music scores. "
-                                     "Start with `clefcore guide`.")
+                                     "Start with `clefcore guide`, or `clefcore guide --list` for "
+                                     "every command and edit command in one line each.")
     parser.add_argument("--version", action="version", version=f"clefcore {__version__}")
     sub = parser.add_subparsers(dest="command", parser_class=_CommandParser)
     for op in OPERATIONS:
         if not op.cli:
             continue
-        p = sub.add_parser(op.name, help=op.summary, description=op.summary)
-        p.add_argument("--json", action="store_true", help="print the result as JSON (schema clefcore/1)")
+        p = sub.add_parser(op.name, help=op.summary, description=op.summary, epilog=_examples(op),
+                           formatter_class=argparse.RawDescriptionHelpFormatter)
+        p.add_argument("--json", action="store_true", help=JSON_HELP)
         if op.project:
-            p.add_argument("file")
+            p.add_argument("file", help=FILE_HELP)
         for param in op.params:
             _add_param(p, param)
         if op.extra.get("command_file"):
-            p.add_argument("--file", dest="command_file", default="", help="read commands from a file")
+            p.add_argument("--file", dest="command_file", default="", help=COMMAND_FILE_HELP)
         if op.author:
-            p.add_argument("--author", default="")
+            p.add_argument("--author", default="", help=AUTHOR_HELP)
+    sub.add_parser("help", help="show the options of a command, or the syntax of an edit command").add_argument(
+        "topic", nargs="?", default="", help="a command, e.g. export or slur (default: this overview)")
     sub.add_parser("mcp", help="run the MCP server on standard input and output")
     return parser
+
+
+def _examples(op) -> str:
+    return "\n".join(["examples:", *(f"  {x}" for x in op.examples)])
 
 
 TYPES = {"int": int}
 
 
 def _add_param(p: argparse.ArgumentParser, param) -> None:
-    help_text = param.help or None
+    help_text = param.description.replace("%", "%%")
     if param.positional:
         name = param.cli or param.arg
         if param.kind in ("text", "commands"):
@@ -253,8 +261,34 @@ def _ranges(numbers: list[int]) -> str:
     return ranges(numbers)
 
 
+def _fail(exc: ops.ClefcoreError, as_json: bool) -> int:
+    if as_json:
+        print(json.dumps(exc.to_dict(), ensure_ascii=False))
+        return exc.code
+    print(f"error: {exc.message}", file=sys.stderr)
+    for k in ("command", "suggestion"):
+        if exc.details.get(k):
+            print(f"  {k}: {exc.details[k]}", file=sys.stderr)
+    for e in exc.details.get("errors", []):
+        print(f"  {e}", file=sys.stderr)
+    return exc.code
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["help"]:                       # help X: the options of X, or an edit command's syntax
+        topics = [x for x in argv[1:] if x != "--json"]
+        if not topics or topics[0] in ("mcp", "help", "-h", "--help"):
+            argv = topics[:1] if topics[:1] == ["mcp"] else []
+            argv.append("--help")
+        elif topics[0] in BY_NAME and BY_NAME[topics[0]].cli and "--json" not in argv:
+            argv = [topics[0], "--help"]
+        else:
+            argv = ["guide", *argv[1:]]
+    elif argv and not argv[0].startswith("-") and not (argv[0] == "mcp" or argv[0] in BY_NAME and BY_NAME[argv[0]].cli):
+        from .topics import unknown_command
+        return _fail(unknown_command(argv[0]), "--json" in argv)
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -265,16 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = run(args)
     except ops.ClefcoreError as exc:
-        if args.json:
-            print(json.dumps(exc.to_dict(), ensure_ascii=False))
-        else:
-            print(f"error: {exc.message}", file=sys.stderr)
-            for k in ("command", "suggestion"):
-                if exc.details.get(k):
-                    print(f"  {k}: {exc.details[k]}", file=sys.stderr)
-            for e in exc.details.get("errors", []):
-                print(f"  {e}", file=sys.stderr)
-        return exc.code
+        return _fail(exc, args.json)
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
     else:

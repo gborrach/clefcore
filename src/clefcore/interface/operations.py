@@ -7,7 +7,7 @@ drift apart.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from . import ops
@@ -26,6 +26,17 @@ class Param:
     cli: str = ""                     # the CLI flag or positional name, if not derived from arg
     mcp: str = ""                     # the MCP argument name, if not arg; "-" for CLI only
     short: str = ""                   # e.g. -m
+    values: tuple[str, ...] = ()      # the accepted values, when they are a fixed list
+
+    @property
+    def description(self) -> str:
+        """The help with the accepted values and the default, for MCP schemas and the guide."""
+        text = self.help
+        if self.values:
+            text += f"; one of: {', '.join(self.values)}"
+        if self.default not in (None, "", False):
+            text += f" (default {self.default})"
+        return text
 
 
 @dataclass(frozen=True)
@@ -41,6 +52,7 @@ class Operation:
     opens: str = ""                   # the argument naming a project this operation creates or opens
     cli: bool = True                  # offered by `clefcore`
     extra: dict = field(default_factory=dict)
+    examples: tuple[str, ...] = ()    # complete command lines
 
     @property
     def tool_name(self) -> str | None:
@@ -51,27 +63,41 @@ class Operation:
 
 MESSAGE = Param("message", help="the version's message", default="", short="-m")
 DRY_RUN = Param("dry_run", "bool", "report what would change and change nothing", False)
-AT = Param("version", "int", "an earlier version", cli="--at")
+AT = Param("version", "int", "an earlier version (default: the current one)", cli="--at")
+PARTS = Param("parts", help="part ids separated by commas (default all)", default="")
+PART = Param("part", help="one part id, as listed by info (default all)", default="")
+FILE_HELP = "the project (.clef)"
+AUTHOR_HELP = "who makes the change (default: $CLEFCORE_AUTHOR, or user)"
+COMMAND_FILE_HELP = "read commands from a file, one per line"
+JSON_HELP = "print the result as JSON (schema clefcore/1)"
 
 OPERATIONS: tuple[Operation, ...] = (
-    Operation("guide", "workflow and syntax for agents", ops.guide, project=False,
-              tool_summary="Workflow and syntax: cleftext bar text, addresses and edit commands. Read first."),
+    Operation("guide", "workflow and syntax for agents, or one command or topic", ops.guide, (
+        Param("topic", help="a command, an edit command or a topic, e.g. export, slur or bar-text (default: the whole "
+                            "guide)", default="", positional=True, optional_positional=True),
+        Param("topics", "bool", "list every topic and command, one line each", False, cli="--list", mcp="list"),
+    ), project=False, examples=("clefcore guide --list", "clefcore guide slur", "clefcore guide export --json"),
+        tool_summary="Workflow and syntax. With list, every tool, edit command and topic in one line each; with "
+                     "topic, the arguments, options, accepted values and examples of one of them; with neither, the "
+                     "whole guide."),
     Operation("new", "create a project file (.clef) with empty bars", ops.new, (
         Param("path", help="the project to create (.clef)", required=True, positional=True, cli="file"),
-        Param("meter", default="4/4"),
+        Param("meter", help="e.g. 3/4, 6/8, C or 3+2/8", default="4/4"),
         Param("key", help="e.g. C, G, Bb, F#m, Ebm or -3", default="C"),
-        Param("bars", "int", default=4),
-        Param("parts", help="comma-separated instruments; see `clefcore instruments`", default="piano"),
+        Param("bars", "int", "number of empty bars", 4),
+        Param("parts", help="instruments separated by commas; `clefcore instruments` lists them", default="piano"),
         Param("pickup", help="length of a pickup bar in whole notes, e.g. 1/4", default=""),
         Param("tempo", help='e.g. "96" or "96 1/4. Andante"', default=""),
-        *(Param(f, default="") for f in ("title", "subtitle", "composer", "arranger", "lyricist")),
+        *(Param(f, help=f"the {f} printed on the score", default="")
+          for f in ("title", "subtitle", "composer", "arranger", "lyricist")),
     ), project=False, author=True, opens="path",
         tool_summary="Create a project file (.clef) with empty bars and make it the session's project."),
     Operation("open", "make an existing project the session's project", ops.info, (
-        Param("path", required=True, positional=True),
+        Param("path", help="the project to open (.clef)", required=True, positional=True),
     ), project=False, opens="path", cli=False, tool_summary="Make an existing .clef project the session's project."),
     Operation("import", "create a project from a MusicXML, MXL or MIDI file (a performance is quantised)", ops.import_file, (
-        Param("source", required=True, positional=True),
+        Param("source", help="the file to import: MusicXML, MXL, MIDI or .cleft; ABC, kern and MEI with the [import] extra; "
+                             "PDF or an image with Audiveris", required=True, positional=True),
         Param("path", help="the project to create (.clef)", required=True, positional=True, cli="file"),
         Param("strict", "bool", "refuse files with elements the score cannot hold", False),
         Param("quantize", help="MIDI only: auto (quantise a performance, read notated MIDI as it is), off, "
@@ -83,15 +109,15 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("info", "parts, bars, meters, keys and tempos", ops.info),
     Operation("show", "print bars as cleftext (the format `write` reads)", ops.show_text, (
         Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
-        Param("part", default=""),
-        Param("ids", "bool", default=False),
+        PART,
+        Param("ids", "bool", "add the ids of notes and rests (leave them out of text for write)", False),
         Param("marks", "bool", "also list dynamics, text, slurs, hairpins and pedal", False),
         AT,
         Param("concert", "bool", "show sounding pitch (for reading; write takes written pitch)", False),
     ), tool_summary="Bars as cleftext, one line per bar; marks lists dynamics, slurs, hairpins, pedal and text."),
     Operation("describe", "the score in full sentences, one paragraph a bar, for screen readers", ops.describe, (
         Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
-        Param("part", default=""), AT,
+        PART, AT,
         Param("concert", "bool", "sounding pitch instead of written pitch", False),
     ), tool_summary="The score in full sentences (notes, values, beats, dynamics, slurs, lyrics, repeats), for "
                     "screen readers and spoken review."),
@@ -127,7 +153,7 @@ OPERATIONS: tuple[Operation, ...] = (
               "and extra, bar by bar, with tempo (the [align] extra)", ops.align, (
                   Param("performance", help="a MIDI or match file; leave out to use the stored performance",
                         default="", positional=True, optional_positional=True),
-                  Param("parts", help="part ids separated by commas (default all)", default=""), AT,
+                  PARTS, AT,
                   Param("match", help="also write the alignment as a match file (the [match] extra)", default=""),
                   Param("unfold", "bool", "play the repeats, voltas and jumps out first (bars numbered as played)", False),
               ), tool_summary="Align a played performance (MIDI, or the stored one) with the score: missing and "
@@ -136,7 +162,7 @@ OPERATIONS: tuple[Operation, ...] = (
               "1.0 is exact at a steady tempo (the [align] extra)", ops.fit, (
                   Param("performance", help="a MIDI file; leave out to use the stored performance", default="",
                         positional=True, optional_positional=True),
-                  Param("parts", help="part ids separated by commas (default all)", default=""), AT,
+                  PARTS, AT,
                   Param("unfold", "bool", "play the repeats, voltas and jumps out first (bars numbered as played)", False),
               ), tool_summary="Per-bar fit of the written rhythm to the performance (1.0 exact): finds bars whose "
                               "rhythm is written wrong."),
@@ -173,20 +199,21 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("out", help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
               required=True, positional=True, mcp="output"),
         Param("bars", help="a range, e.g. b1-b8 (at most 64 bars; default all)", default=""),
-        Param("parts", help="part ids separated by commas (default all)", default=""), AT,
+        PARTS, AT,
     ), tool_summary="Draw bars as SVG or PNG (Verovio) to look at what was written; in SVG note heads keep their ids."),
     Operation("proof", "the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra)", ops.proof, (
         Param("out", help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
               required=True, positional=True, mcp="output"),
-        Param("parts", help="part ids separated by commas (default all)", default=""), AT,
-        Param("engine", help="verovio (default, the [render] extra) or musescore (an installed MuseScore 4)",
-              default="verovio"),
+        PARTS, AT,
+        Param("engine", help="verovio needs the [render] extra, musescore an installed MuseScore 4",
+              default="verovio", values=("verovio", "musescore")),
     ), tool_summary="The whole score as A4 pages (PDF, or PNG or SVG pages), to read what was written; "
                     "engine musescore uses an installed MuseScore."),
     Operation("export", "export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei "
               "(by extension or --format)", ops.export, (
         Param("out", help="output path, e.g. score.musicxml", required=True, positional=True, mcp="output"),
-        Param("fmt", default="", cli="--format", mcp="format"),
+        Param("fmt", help="the format, when the extension does not name it", default="", cli="--format", mcp="format",
+              values=("musicxml", "mxl", "midi", "kern", "cleft", "mei")),
         Param("parts", help="part ids separated by commas: export only these parts (default all)", default=""),
         Param("each", "bool", "one file a part (the named ones, or all), named OUT-PARTID.EXT", False),
         Param("unfold", "bool", "write the repeats, voltas and jumps out as they are played (MIDI does by default)",
@@ -198,11 +225,11 @@ OPERATIONS: tuple[Operation, ...] = (
               False),
     )),
     Operation("log", "list versions, newest first", ops.log, (
-        Param("limit", "int", "0 lists every version", 20),
+        Param("limit", "int", "how many versions; 0 lists all", 20),
     )),
     Operation("diff", "bars and marks that differ between versions a and b (default: current)", ops.diff, (
-        Param("a", "int", required=True, positional=True),
-        Param("b", "int", positional=True, optional_positional=True),
+        Param("a", "int", "the earlier version", required=True, positional=True),
+        Param("b", "int", "the later version (default: the current one)", positional=True, optional_positional=True),
     )),
     Operation("restore", "make an earlier version current (as a new version)", ops.restore, (
         Param("n", help="a version number or a tag", required=True, positional=True, mcp="version"),
@@ -245,8 +272,8 @@ OPERATIONS: tuple[Operation, ...] = (
               positional=True),
         Param("output", help="write the ensemble to a new project (.clef)", default="", cli="--output",
               mcp="output"),
-        Param("align", help="how to line the scores up: downbeat (first downbeats together) or bar "
-                            "(first bars together)", default="downbeat"),
+        Param("align", help="line up the first downbeats, or the first bars", default="downbeat",
+              values=("downbeat", "bar")),
         DRY_RUN, MESSAGE,
     ), project=False, author=True,
         tool_summary="Overlay two independent scores as separate parts on one shared timeline: an ensemble. "
@@ -254,35 +281,82 @@ OPERATIONS: tuple[Operation, ...] = (
                      "meter or repeat instructions, and writes only when the overlay is valid."),
     Operation("find", 'find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every '
               "octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels", ops.find, (
-                  Param("pattern", default="", positional=True, optional_positional=True),
-                  Param("pitch", default=""), Param("mark", default=""), Param("lyrics", default=""),
-                  Param("out_of_range", "bool", default=False),
+                  Param("pattern", help='notes in order, e.g. "C5 1/4; D5 1/4"; octaves may be left out',
+                        default="", positional=True, optional_positional=True),
+                  Param("pitch", help="a pitch with or without its octave, e.g. F#5 or F#", default=""),
+                  Param("mark", help="a mark on a note, e.g. stacc or trill; `guide mark` lists them", default=""),
+                  Param("lyrics", help="sung words or part of them", default=""),
+                  Param("out_of_range", "bool", "notes outside the instrument's range", False),
                   Param("text", help="words, textual dynamics, rehearsal marks or tempo labels", default=""),
                   Param("bpm", help="exact written metronome value, e.g. 96 or 72.5", default=""),
                   Param("tempo", help="words in a tempo label, e.g. Allegro con brio", default=""),
                   Param("where", help="a range, e.g. violin/b1-b8", default="", cli="--in", mcp="range"),
               )),
     Operation("summary", "range, note counts, empty bars and dynamics per part", ops.summary, (
-        Param("part", default="", positional=True, optional_positional=True),
+        Param("part", help="one part id (default all)", default="", positional=True, optional_positional=True),
     )),
     Operation("tag", "name a version (default: the current one)", ops.tag, (
-        Param("name", required=True, positional=True),
-        Param("version", "int", positional=True, optional_positional=True, cli="n"),
+        Param("name", help="the name, usable wherever a version is", required=True, positional=True),
+        Param("version", "int", "the version to name (default: the current one)", positional=True,
+              optional_positional=True, cli="n"),
     )),
     Operation("blame", "the last version that changed each bar", ops.blame, (
-        Param("bars", default="", positional=True, optional_positional=True),
+        Param("bars", help="e.g. b5 or b5-b8 (default all)", default="", positional=True, optional_positional=True),
     )),
     Operation("compact", "merge old versions; keeps version 0, tagged versions and the last N", ops.compact, (
-        Param("keep_last", "int", default=20),
+        Param("keep_last", "int", "how many recent versions to keep", 20),
     )),
     Operation("upgrade", "rewrite the history of an older project in clefcore/2, keeping every version", ops.upgrade,
               tool=None),
     Operation("flatten", "write a new project with the current score as version 0, without the history",
-              ops.flatten, (Param("out", required=True, positional=True),), author=True, tool=None),
+              ops.flatten, (Param("out", help="the project to create (.clef)", required=True, positional=True),),
+              author=True, tool=None),
     Operation("instruments", "list instrument names for --parts and `add instrument`", ops.instruments,
               project=False, tool_summary="Instrument names for parts."),
 )
 
+# a complete command line or two for each operation
+EXAMPLES: dict[str, tuple[str, ...]] = {
+    "new": ('clefcore new song.clef --parts violin,cello --meter 3/4 --key G --bars 8 --title "Waltz"',),
+    "import": ('clefcore import score.musicxml song.clef', 'clefcore import take.mid song.clef --quantize 1/16',),
+    "info": ('clefcore info song.clef',),
+    "show": ('clefcore show song.clef b5-b8 --marks', 'clefcore show song.clef --part violin --at 3',),
+    "describe": ('clefcore describe song.clef b1-b4',),
+    "write": ("clefcore write song.clef 'b1 | R1: 1 C5 1/2; 3 D5 1/2' --fill",),
+    "append": ("clefcore append song.clef R1 'E5 1/4; D5 1/4' --from b5.1",),
+    "edit": ("clefcore edit song.clef 'dyn b1.1 p' 'key b1 D' --dry-run", 'clefcore edit song.clef --file commands.txt',),
+    "unfold": ('clefcore unfold song.clef --dry-run',),
+    "performance": ('clefcore performance song.clef take.mid',),
+    "align": ('clefcore align song.clef take.mid --unfold',),
+    "fit": ('clefcore fit song.clef take.mid',),
+    "reference": ('clefcore reference song.clef original.musicxml',),
+    "compare": ('clefcore compare song.clef original.musicxml',),
+    "apply-structure": ('clefcore apply-structure song.clef original.musicxml --dry-run',),
+    "check": ('clefcore check song.clef',),
+    "repair": ('clefcore repair song.clef open-tie,overlap --dry-run',),
+    "render": ('clefcore render song.clef bars.png --bars b1-b8',),
+    "proof": ('clefcore proof song.clef proof.pdf',),
+    "export": ('clefcore export song.clef song.musicxml', 'clefcore export song.clef song.mid --parts violin --as-written',),
+    "log": ('clefcore log song.clef --limit 5',),
+    "diff": ('clefcore diff song.clef 3 5',),
+    "restore": ('clefcore restore song.clef 3',),
+    "undo": ('clefcore undo song.clef',),
+    "redo": ('clefcore redo song.clef',),
+    "merge": ('clefcore merge base.clef mine.clef yours.clef --output merged.clef',),
+    "invert": ('clefcore invert song.clef 3 --dry-run',),
+    "join": ('clefcore join first.clef second.clef --output both.clef',),
+    "overlay": ('clefcore overlay violin.clef piano.clef --output duo.clef --align bar',),
+    "find": ('clefcore find song.clef "C5 1/4; D5 1/4" --in b1-b8', 'clefcore find song.clef --mark stacc',),
+    "summary": ('clefcore summary song.clef violin',),
+    "tag": ('clefcore tag song.clef draft',),
+    "blame": ('clefcore blame song.clef b1-b4',),
+    "compact": ('clefcore compact song.clef --keep-last 20',),
+    "upgrade": ('clefcore upgrade song.clef',),
+    "flatten": ('clefcore flatten song.clef clean.clef',),
+    "instruments": ('clefcore instruments',),
+}
+
+OPERATIONS = tuple(replace(op, examples=op.examples or EXAMPLES.get(op.name, ())) for op in OPERATIONS)
 BY_NAME = {op.name: op for op in OPERATIONS}
 BY_TOOL = {op.tool_name: op for op in OPERATIONS if op.tool_name}
 

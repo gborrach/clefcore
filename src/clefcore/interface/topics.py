@@ -1,0 +1,168 @@
+"""One entry of the guide at a time: an operation, an edit command or a chapter.
+
+Everything comes from the declarations the interfaces are built from (operations.py), the edit
+command reference (editing/reference.py) and the chapters of guide.md.
+"""
+from __future__ import annotations
+
+from difflib import get_close_matches
+
+from ..editing.reference import ENTRIES, Command, details
+from .operations import (AUTHOR_HELP, BY_NAME, BY_TOOL, COMMAND_FILE_HELP, FILE_HELP, JSON_HELP, OPERATIONS,
+                         Operation)
+from .ops import ClefcoreError
+
+# topic -> (heading in guide.md, summary); a chapter ends at the next heading
+CHAPTERS = {
+    "workflow": ("## Workflow", "from an empty project to an exported score"),
+    "bar-text": ("## Bar text (cleftext)", "how bars are written and read: voices, beats, notes, lengths, marks"),
+    "writing-faster": ("## Writing faster", "many bars or commands in one call"),
+    "addresses": ("## Edit commands (`clefcore edit FILE 'command' ...`)", "how to name bars, beats, notes and ranges"),
+}
+KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings"}
+
+
+def _chapter(name: str) -> dict:
+    from importlib.resources import files
+    heading, summary = CHAPTERS[name]
+    text = files("clefcore.interface").joinpath("guide.md").read_text(encoding="utf-8")
+    body = text.partition(heading + "\n")[2]
+    for end in ("\n## ", "<!-- edit-commands -->"):
+        body = body.partition(end)[0]
+    return {"kind": "chapter", "name": name, "summary": summary, "text": body.strip()}
+
+
+def _arguments(op: Operation) -> list[dict]:
+    """Every argument with its name on the command line and as an MCP argument (None: not there)."""
+    out = []
+
+    def add(cli, mcp, kind, help, required=False, default=None, values=()):
+        entry = {"cli": cli if op.cli else None, "mcp": mcp if op.tool_name else None, "type": kind, "help": help,
+                 "required": required}
+        if values:
+            entry["values"] = list(values)
+        if default not in (None, ""):
+            entry["default"] = default
+        if entry["cli"] or entry["mcp"]:
+            out.append(entry)
+
+    if op.project:
+        add("file", None, "string", FILE_HELP, True)
+    for p in op.params:
+        flag = p.cli or (p.arg if p.positional else "--" + p.arg.replace("_", "-"))
+        add(flag + (f", {p.short}" if p.short else ""), None if p.mcp == "-" else p.mcp or p.arg,
+            KINDS.get(p.kind, "string"), p.help, p.required, p.default, p.values)
+    if op.extra.get("command_file"):
+        add("--file", None, "string", COMMAND_FILE_HELP)
+    if op.author:
+        add("--author", None, "string", AUTHOR_HELP)
+    add("--json", None, "boolean", JSON_HELP, default=False)
+    return out
+
+
+def _usage(op: Operation) -> str:
+    words = ["clefcore", op.name] + (["FILE"] if op.project else [])
+    for p in op.params:
+        if p.positional:
+            name = (p.cli or p.arg).upper() + ("..." if p.kind in ("text", "commands") else "")
+            words.append(f"[{name}]" if p.optional_positional else name)
+    return " ".join(words + ["[OPTIONS]"])
+
+
+def _operation(op: Operation) -> dict:
+    return {"kind": "operation", "name": op.name, "summary": op.summary, "usage": _usage(op) if op.cli else None,
+            "tool": op.tool_name, "arguments": _arguments(op), "examples": list(op.examples)}
+
+
+def _command(c: Command) -> dict:
+    def pairs(items, key):
+        return [{key: a, "help": b} for a, b in items]
+    return {"kind": "edit command", "name": c.name, "summary": c.summary, "syntax": pairs(c.forms, "form"),
+            "options": pairs(c.options, "option"), "values": pairs(c.values, "name"), "examples": list(c.examples),
+            "notes": details(c.name)}
+
+
+def _table(rows: list[tuple[str, str]]) -> list[str]:
+    width = min(max((len(a) for a, _ in rows), default=0), 34)
+    return [f"  {a:<{width}}  {b}".rstrip() for a, b in rows]
+
+
+def _operation_text(e: dict) -> str:
+    lines = [f"{e['name']} (operation): {e['summary']}"]
+    if e["usage"]:
+        lines.append(f"usage: {e['usage']}")
+    lines.append(f"MCP tool: {e['tool']}" if e["tool"] else "MCP tool: none, command line only")
+    rows = []
+    for a in e["arguments"]:
+        name = a["cli"] or a["mcp"]
+        if a["cli"] and a["mcp"] and a["mcp"] != a["cli"].split(",")[0].lstrip("-").replace("-", "_"):
+            name += f" (MCP: {a['mcp']})"
+        text = a["help"] + (f"; one of: {', '.join(a['values'])}" if "values" in a else "")
+        text += " (required)" if a["required"] else f" (default {a['default']})" if a.get("default") else ""
+        rows.append((name, text))
+    lines += ["arguments:"] + _table(rows)
+    return "\n".join(lines + (["examples:"] + [f"  {x}" for x in e["examples"]] if e["examples"] else []))
+
+
+def _command_text(e: dict) -> str:
+    lines = [f"{e['name']} (edit command): {e['summary']}", "syntax:"]
+    lines += _table([(x["form"], x["help"]) for x in e["syntax"]])
+    for title, key, items in (("options:", "option", e["options"]), ("values:", "name", e["values"])):
+        if items:
+            lines += [title] + _table([(x[key], x["help"]) for x in items])
+    lines += ["examples:"] + [f"  clefcore edit FILE {_quoted(x)}" for x in e["examples"]]
+    return "\n".join(lines + ["notes:", "  " + e["notes"].replace("\n", "\n  ")])
+
+
+def _quoted(command: str) -> str:
+    return f"'{command}'" if "'" not in command else '"' + command + '"'
+
+
+def names() -> list[str]:
+    return [*CHAPTERS, *(op.name for op in OPERATIONS), *(n for n in ENTRIES if n not in BY_NAME)]
+
+
+def explain(topic: str) -> dict:
+    """Every entry with that name: `write`, say, is an operation and an edit command."""
+    words = topic.strip().lower().split()
+    name = words[0] if words else ""
+    op = BY_NAME.get(name) or BY_TOOL.get(name)
+    entries = [_chapter(name)] if name in CHAPTERS else []
+    if op:
+        entries.append(_operation(op))
+    if name in ENTRIES:
+        entries.append(_command(ENTRIES[name]))
+    if not entries:
+        raise _unknown("topic", name)
+    render = {"chapter": lambda e: e["text"], "operation": _operation_text, "edit command": _command_text}
+    return {"topic": name, "entries": entries, "text": "\n\n".join(render[e["kind"]](e) for e in entries)}
+
+
+def listing() -> dict:
+    """Every topic in one line each."""
+    groups = (("chapter", "Chapters", [(n, s) for n, (_, s) in CHAPTERS.items()]),
+              ("operation", "Operations (`clefcore NAME`, or the MCP tool of that name)",
+               [(op.name, op.summary) for op in OPERATIONS]),
+              ("edit command", "Edit commands (`clefcore edit FILE 'NAME ...'`, or the MCP tool `edit`)",
+               [(c.name, c.summary) for c in ENTRIES.values()]))
+    lines = ["`clefcore guide NAME` (MCP: guide with topic) explains one of these.", ""]
+    for _, title, rows in groups:
+        lines += [title] + _table(rows) + [""]
+    topics = [{"kind": kind, "name": n, "summary": s} for kind, _, rows in groups for n, s in rows]
+    return {"topics": topics, "text": "\n".join(lines).rstrip()}
+
+
+def _unknown(what: str, name: str) -> ClefcoreError:
+    close = get_close_matches(name.lower(), names(), 3)
+    message = f"unknown {what} {name!r}" + (f"; did you mean {' or '.join(close)}?" if close else "")
+    query = f"clefcore guide {close[0]}" if close else "clefcore guide --list"
+    return ClefcoreError(2, message, suggestion=f"run `{query}`" + ("" if close else " for every name"),
+                         closest=close, query=query)
+
+
+def unknown_command(name: str) -> ClefcoreError:
+    """The error for `clefcore NAME` when there is no such operation."""
+    if name in ENTRIES:
+        return ClefcoreError(2, f"{name} is an edit command: clefcore edit FILE '{ENTRIES[name].examples[0]}'",
+                             suggestion=f"run `clefcore guide {name}`", closest=[name], query=f"clefcore guide {name}")
+    return _unknown("command", name)

@@ -19,8 +19,12 @@ clefcore check song.clef
 clefcore export song.clef song.musicxml
 ```
 
-Use `clefcore COMMAND --help` for argument syntax and `clefcore guide` for
-[bar text](Bar-text.md) and [edit commands](Commands.md). Project commands
+Use `clefcore guide --list` to see every operation and edit command in one line each, and
+`clefcore guide NAME` for the options, accepted values and examples of one of them, such as
+`clefcore guide export` or `clefcore guide slur`. Add `--json` for structured data.
+`clefcore help COMMAND` shows the same page as `clefcore COMMAND --help`. `clefcore guide`
+prints everything, including [bar text](Bar-text.md) and [edit commands](Commands.md). A
+misspelled name returns the closest matches and the query to run next. Project commands
 usually take the .clef path first. `show --ids` includes identifiers, `--marks`
 includes separate directions and spans, and `--concert` displays sounding pitch.
 Write using written pitch.
@@ -62,7 +66,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 
 | Command | Arguments and options | Purpose |
 |---|---|---|
-| `guide` | — | workflow and syntax for agents |
+| `guide` | `[topic]` `--list` | workflow and syntax for agents, or one command or topic |
 | `new` | `file` `--meter` `--key` `--bars` `--parts` `--pickup` `--tempo` `--title` `--subtitle` `--composer` `--arranger` `--lyricist` `--author` | create a project file (.clef) with empty bars |
 | `import` | `source` `file` `--strict` `--quantize` `--author` | create a project from a MusicXML, MXL or MIDI file (a performance is quantised) |
 | `info` | `file` | parts, bars, meters, keys and tempos |
@@ -100,6 +104,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `upgrade` | `file` | rewrite the history of an older project in clefcore/2, keeping every version |
 | `flatten` | `file` `out` `--author` | write a new project with the current score as version 0, without the history |
 | `instruments` | — | list instrument names for --parts and `add instrument` |
+| `help` | `[topic]` | Show the options of a command, or the syntax of an edit command |
 | `mcp` | — | Start the [MCP server](MCP.md) over stdio |
 
 <!-- reference:end -->
