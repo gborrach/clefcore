@@ -54,6 +54,29 @@ none follows the part's other staves (a dynamic written for the right hand then 
 `sf`, `sfz`, `sffz`, `fz`, `rf` and `rfz` accent the notes where they stand, and the dynamic goes
 on after them; `fp`, `sfp` and `sfpp` play their notes loud and set the soft dynamic that follows.
 
+A dynamic can have a loudness of its own: `dyn b1.1 p=40` plays that *p* at velocity 40, where the usual
+one is 49. For `fp` and the accents it is the loudness of the notes under the sign. A dynamic in words is
+played only when it has one: `dyn b1.1 --text "sotto voce" --velocity 30`. MusicXML keeps it as the
+`dynamics` of a `sound` (a percentage of forte, velocity 90).
+
+## The sound of a part
+
+A part plays the General MIDI program of its instrument. `sound` changes that, for the whole part or from
+a bar on:
+
+| Command | Meaning |
+|---|---|
+| `sound violin program 49` | the program, from 1 to 128 as in MusicXML; a MIDI file holds it counted from 0 |
+| `sound violin volume 80` | from 0 to 100, MIDI controller CC7 |
+| `sound violin pan -30` | in degrees: -90 is left, 0 the middle, 90 right; MIDI controller CC10. Beyond 90 it is behind, which MIDI plays at the side |
+| `sound violin/b9 program 46` | from bar 9 on |
+| `sound violin volume auto`, `sound violin auto` | as Clefcore plays the instrument |
+
+MusicXML and MIDI import keep these values where they differ from what Clefcore plays anyway; MIDI import
+reads those before the first note. A change of instrument inside a part starts with the usual sound of the new
+one. `change instrument` for the whole part drops the program and keeps volume and pan. `view FILE audio`
+and `clefcore info FILE` show the sound of each part.
+
 ## Grace notes and ornaments
 
 A score holds the sign, never the notes it stands for. MIDI export and `view FILE audio` compute those

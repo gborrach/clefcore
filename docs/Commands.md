@@ -108,7 +108,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 
 | Action | Examples and behaviour |
 |---|---|
-| dynamic | `dyn b1.1 p` (pppp-ffff, mp, mf, sf, sfz, sffz, fp, sfp, rfz, fz); for one instrument or staff: `dyn violin/b1.1 pp`, `dyn piano.L/b3.1 sfz`. Add words with `dyn b1.1 --text "sotto voce"` and remove only those words with `remove dyn b1.1 --text`. Each staff plays its own dynamics (one with none follows the others); sf, sfz, fz, rf, rfz and sffz accent their notes only; fp, sfp and sfpp are loud on their notes, then soft |
+| dynamic | `dyn b1.1 p` (pppp-ffff, mp, mf, sf, sfz, sffz, fp, sfp, rfz, fz); for one instrument or staff: `dyn violin/b1.1 pp`, `dyn piano.L/b3.1 sfz`. `dyn b1.1 p=40` plays it at velocity 40. Add words with `dyn b1.1 --text "sotto voce"` and remove only those words with `remove dyn b1.1 --text`. Each staff plays its own dynamics (one with none follows the others); sf, sfz, fz, rf, rfz and sffz accent their notes only; fp, sfp and sfpp are loud on their notes, then soft |
 | hairpin | `cresc b1.1 b2.3`, `dim b3.1 b4.end`; MIDI spreads the change of loudness over the notes, from the dynamic where the hairpin starts to the first dynamic at or after its end (`dyn b1.1 p`, `cresc b1.1 b1.3`, `dyn b2.1 f`); without a dynamic after it, nothing changes |
 | articulation | `mark b3.1:E5 stacc acc`, `unmark b3.1 stacc`, `mark b4.3 ferm` (`ferm-short` is the angled sign, `ferm-long` the square one), `mark b2.1 cue` (a small note that is not played) |
 | slur | `slur R1/b1.1 b2.3` (first and last note of one voice); `slur R1/b4.1 L1/b4.3` ends in another staff or voice. Use `from-grace` or `to-grace` for a preceding grace group |
@@ -144,6 +144,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | Action | Examples and behaviour |
 |---|---|
 | transposition | `transposition trumpet Eb` (a written C sounds E♭, in the octave nearest to the usual sound of the instrument), `transposition horn down M9` (with the octave), `transposition horn sounding` (written as it sounds), `transposition horn off` (as the instrument again): what sounds stays, and the written notes and chord symbols follow; `transposition clarinet/b9 A` from a bar on: the written notes stay |
+| sound | `sound violin program 49 volume 80 pan -30` (the General MIDI program from 1 to 128, the volume from 0 to 100, the pan from -90 left to 90 right), `sound violin volume auto` or `sound violin auto` (as Clefcore plays the instrument), `sound violin/b9 program 46` from a bar on |
 | instruments | `add instrument clarinet-bb --name "Clarinet"`, `remove instrument clarinet`, `rename instrument violin "Violin I"`, `change instrument violin viola` (keeps the sound), `change instrument violin/b3 clarinet-bb` (an instrument change within the part: the written notes stay, the instrument in effect changes from that bar), `change instrument clarinet concert` (write sounding pitches and chord symbols, keep the instrument and playback), `move instrument flute before violin` (part groups keep their members), `duplicate instrument violin --name "Violin II"` |
 | parts (older names) | `part add violin`, `part add clarinet-bb --id cl`, `part remove cl`, `part rename violin "Violin I"` |
 | part group | `group violin cello bracket "Strings"` (bracket, brace, line, square; `--no-barline`) |

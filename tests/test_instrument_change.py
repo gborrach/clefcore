@@ -6,7 +6,8 @@ from fractions import Fraction as Q
 from pathlib import Path
 
 from clefcore.editing.edit import apply_batch
-from clefcore.formats.midi import GM_PROGRAM, parse_smf, to_midi
+from clefcore.formats.midi import parse_smf, to_midi
+from clefcore.score.sound import GM_PROGRAM
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.performance.perform import written_notes

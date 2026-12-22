@@ -16,12 +16,13 @@ from bisect import bisect_right
 from fractions import Fraction
 
 from ..editing.cleftext import _bare, address_text, tie_text
-from ..formats.midi import GM_PROGRAM, sounding, spell, tempo_points
+from ..formats.midi import sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol
-from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank
+from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import CLEFS, STEPS, MusicError, Pitch, written_key
+from ..score.sound import sounds_of
 from ..score.text import format_beat, format_whole
 from ..score.unfold import unfold
 
@@ -140,7 +141,7 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
                      keys=_in_force(_printed_keys(score, p) if written else score.keys_of(p), lo, hi,
                                     lambda i, k: {"bar": number(i), "key": k.name}) if written or p.keys else []),
             "notes": notes, "rests": rests,
-            "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at),
+            "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), **_given(velocity=d.velocity),
                             "value": d.value if written or d.kind != "chord" else
                             transpose_symbol(d.value, *p.transposition_at(d.at))}
                            for d in p.directions if inside(d.at, d.at + 1)],
@@ -322,15 +323,19 @@ def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool, 
                 "seconds": begins, "duration": round(ends - begins, 6), "pitch": pitch, "velocity": velocity,
                 **_given(ornament=ornament, own_velocity=bool(heads[0].velocity))}))
         out["parts"].append({
-            "id": p.id, "program": GM_PROGRAM.get(p.instrument.removesuffix("-concert"), 0),
+            "id": p.id, **_sound(sounds_of(part)[0]),
             "notes": [row for _, _, row in sorted(notes, key=lambda x: x[:2])],
-            **_given(programs=[{"start": _quarters(played, at), "program": GM_PROGRAM.get(name.removesuffix("-concert"), 0)}
-                               for at, name in part.changes]),
+            **_given(programs=[{"start": _quarters(played, row[0]), **_sound(row)} for row in sounds_of(part)[1:]]),
             "pedal": [{"start": _quarters(played, s.start), "end": _quarters(played, s.end), "seconds": clock(s.start),
                        "duration": round(clock(s.end) - clock(s.start), 6)}
                       for s in part.spans if s.kind == "pedal" and played.bar_of(s.start) in keep],
         })
     return out
+
+
+def _sound(row) -> dict:
+    _, program, own = row
+    return {**sound_dict(own), "program": program}
 
 
 def _seconds(score: Score, tempo):

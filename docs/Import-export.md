@@ -42,7 +42,8 @@ flowchart LR
 MusicXML import keeps textual dynamic indications such as *sempre* and *sotto voce*
 as separate `other-dynamics` directions on their original staff. MusicXML export
 retains their text, including spaces, but may split a combined marking into
-separate directions. Only standard dynamic symbols affect MIDI velocity.
+separate directions. They affect MIDI velocity only when they have
+[a loudness of their own](Playback.md#dynamics-by-staff).
 `remove dyn` removes both kinds at the selected location.
 
 ## Workflow
@@ -69,7 +70,8 @@ that are dropped from a sign that is read, such as `turn slash`, `inverted-morde
 `glissando line-type dashed`, pitches rounded to a quarter tone (`microtone`), accidental signs of other
 microtonal systems, and the bars where one staff of a part has a key of its own. Bar lines, caesuras, breath
 marks and pedal signs of other kinds, tempo ranges, modes other than major and minor, and hidden or small notes
-are named too. A note with a triple sharp or flat keeps its sound and takes a simpler spelling. Placement,
+are named too, and so is what a file plays without a sign: `sound dynamics without a sign`, `swing` and
+`note time-only`. A note with a triple sharp or flat keeps its sound and takes a simpler spelling. Placement,
 colours, fonts and page layout are appearance: import leaves them out without naming them.
 Use `--strict` to refuse a lossy import. MIDI import defaults to
 `--quantize auto` to distinguish notated MIDI from a performance. Use

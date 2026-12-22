@@ -81,7 +81,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
     ('Marks and text', (
         ('dynamic', ('dyn',),
          '`dyn b1.1 p` (pppp-ffff, mp, mf, sf, sfz, sffz, fp, sfp, rfz, fz); for one instrument or staff: '
-         '`dyn violin/b1.1 pp`, `dyn piano.L/b3.1 sfz`. Add words with `dyn b1.1 --text "sotto voce"` and remove only those words with `remove dyn b1.1 --text`. Each staff plays its own dynamics (one with none follows '
+         '`dyn violin/b1.1 pp`, `dyn piano.L/b3.1 sfz`. `dyn b1.1 p=40` plays it at velocity 40. Add words with `dyn b1.1 --text "sotto voce"` and remove only those words with `remove dyn b1.1 --text`. Each staff plays its own dynamics (one with none follows '
          'the others); sf, sfz, fz, rf, rfz and sffz accent their notes only; fp, sfp and sfpp are loud on their '
          'notes, then soft'),
         ('hairpin', ('cresc', 'dim'),
@@ -150,6 +150,8 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
     ('Instruments', (
         ('transposition', ('transposition',),
          '`transposition trumpet Eb` (a written C sounds E♭, in the octave nearest to the usual sound of the instrument), `transposition horn down M9` (with the octave), `transposition horn sounding` (written as it sounds), `transposition horn off` (as the instrument again): what sounds stays, and the written notes and chord symbols follow; `transposition clarinet/b9 A` from a bar on: the written notes stay'),
+        ('sound', ('sound',),
+         '`sound violin program 49 volume 80 pan -30` (the General MIDI program from 1 to 128, the volume from 0 to 100, the pan from -90 left to 90 right), `sound violin volume auto` or `sound violin auto` (as Clefcore plays the instrument), `sound violin/b9 program 46` from a bar on'),
         ('instruments', ('change', 'move', 'duplicate', 'rename'),
          '`add instrument clarinet-bb --name "Clarinet"`, `remove instrument clarinet`, `rename instrument violin "Violin I"`, `change instrument violin viola` (keeps the sound), `change instrument violin/b3 clarinet-bb` (an instrument change within the part: the written notes stay, the instrument in effect changes from that bar), `change instrument clarinet concert` (write sounding pitches and chord symbols, keep the instrument and playback), `move instrument flute before violin` (part groups keep their members), `duplicate instrument violin --name "Violin II"`'),
         ('parts (older names)', ('part',),

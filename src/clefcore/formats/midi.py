@@ -22,21 +22,11 @@ from pathlib import Path
 
 from .ornaments import Ornaments, has_ornaments
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import Bar, Direction, Event, Head, Key, Lyric, Meter, Part, Score, Span, Tempo, from_quarters, make_part, sorted_events
+from ..score.model import Bar, Direction, Event, Head, Key, Lyric, Meter, Part, Score, Span, Tempo, from_quarters, make_part, sorted_events, tidy_part
 from ..score.pitch import BASE, MusicError, Pitch, whole
+from ..score.sound import ACCENT, ATTACK, USUAL_CONTROL, VELOCITY, own_sound, pan_control, sounds_of, volume_control
 
 Q = Fraction
-GM_PROGRAM = {
-    "piano": 0, "harpsichord": 6, "celesta": 8, "glockenspiel": 9, "vibraphone": 11, "marimba": 12, "xylophone": 13,
-    "organ": 19, "guitar": 24, "bass-guitar": 33, "violin": 40, "viola": 41, "cello": 42, "double-bass": 43,
-    "harp": 46, "timpani": 47, "soprano": 52, "mezzo-soprano": 52, "alto": 52, "tenor": 52, "baritone": 52,
-    "bass": 52, "voice": 53, "trumpet-bb": 56, "trumpet-c": 56, "cornet": 56, "trombone": 57, "bass-trombone": 57,
-    "horn-d": 60, "horn-bb-basso": 60, "trumpet-d": 56,
-    "tuba": 58, "horn": 60, "euphonium": 58, "soprano-sax": 64, "alto-sax": 65, "tenor-sax": 66,
-    "baritone-sax": 67, "oboe": 68, "english-horn": 69, "bassoon": 70, "contrabassoon": 70, "clarinet-bb": 71,
-    "clarinet-a": 71, "clarinet-eb": 71, "bass-clarinet": 71, "piccolo": 72, "flute": 73, "alto-flute": 73,
-    "recorder": 74, "staff": 0, "grand-staff": 0,
-}
 PROGRAM_INSTRUMENT = {0: "piano", 1: "piano", 2: "piano", 3: "piano", 4: "piano", 5: "piano", 6: "harpsichord",
                       8: "celesta", 9: "glockenspiel", 11: "vibraphone", 12: "marimba", 13: "xylophone",
                       16: "organ", 17: "organ", 18: "organ", 19: "organ", 20: "organ", 24: "guitar", 25: "guitar",
@@ -45,12 +35,6 @@ PROGRAM_INSTRUMENT = {0: "piano", 1: "piano", 2: "piano", 3: "piano", 4: "piano"
                       56: "trumpet-c", 57: "trombone", 58: "tuba", 60: "horn", 64: "soprano-sax", 65: "alto-sax",
                       66: "tenor-sax", 67: "baritone-sax", 68: "oboe", 69: "english-horn", 70: "bassoon",
                       71: "clarinet-bb", 72: "piccolo", 73: "flute", 74: "recorder"}
-VELOCITY = {"pppppp": 8, "ppppp": 12, "pppp": 16, "ppp": 24, "pp": 36, "p": 49, "mp": 64, "mf": 80, "f": 96,
-            "ff": 112, "fff": 120, "ffff": 124, "fffff": 126, "ffffff": 127}
-# accents: the notes where they stand only; the dynamic around them goes on
-ACCENT = {"sf": 112, "sfz": 112, "fz": 112, "rf": 112, "rfz": 112, "sffz": 124}
-# loud, then soft: the notes where they stand at the first velocity, then the second as the dynamic
-ATTACK = {"fp": (96, 49), "sfp": (112, 49), "sfpp": (112, 36)}
 # articulations as played: added velocity, and the part of the written length that sounds
 ARTICULATION_VELOCITY = {"accent": 16, "marcato": 24}
 ARTICULATION_LENGTH = {"staccato": Q(1, 2), "staccatissimo": Q(1, 4)}
@@ -168,6 +152,10 @@ def _hold(score: Score, points: list[tuple[Q, Q]]) -> list[tuple[Q, Q]]:
     return sorted(out.items())
 
 
+def _loud(d: Direction) -> bool:
+    return d.kind == "dynamic" or d.kind == "other-dynamics" and d.velocity > 0      # words alone say no loudness
+
+
 def dynamic_points(score: Score, part: Part, staff: int) -> tuple[list[tuple[Q, int]], dict[Q, int]]:
     """How loud the notes of one staff are played: (position, velocity) of the dynamic as it goes
     on, and the velocity of accented positions (sf, sfz, fz…; the first, loud part of fp, sfp,
@@ -178,22 +166,22 @@ def dynamic_points(score: Score, part: Part, staff: int) -> tuple[list[tuple[Q, 
     dynamic at or after its end (accents left aside), spread evenly over the notes in between by
     their position, and reaches it there. A dynamic inside the hairpin takes over from where it
     stands; a hairpin with no dynamic after it changes nothing."""
-    own = [d for d in part.directions if d.kind == "dynamic" and d.staff == staff]
+    own = [d for d in part.directions if _loud(d) and d.staff == staff]
     own_hairpins = [x for x in part.spans if x.kind in ("cresc", "dim") and x.staff == staff]
-    dynamics = own if own or own_hairpins else [d for d in part.directions if d.kind == "dynamic"]
+    dynamics = own if own or own_hairpins else [d for d in part.directions if _loud(d)]
     hairpins = own_hairpins if own or own_hairpins else [x for x in part.spans if x.kind in ("cresc", "dim")]
     levels: list[tuple[Q, Q]] = []                  # the dynamic from a position on
     accents: dict[Q, int] = {}
     arrivals: list[tuple[Q, Q]] = []                # what a hairpin may end on: (position, velocity there)
     for d in sorted(dynamics, key=lambda d: d.at):
         if d.value in ACCENT:
-            accents[d.at] = ACCENT[d.value]
+            accents[d.at] = d.velocity or ACCENT[d.value]
         elif d.value in ATTACK:
-            accents[d.at] = ATTACK[d.value][0]
+            accents[d.at] = d.velocity or ATTACK[d.value][0]
             levels.append((d.at, Q(ATTACK[d.value][1])))
-            arrivals.append((d.at, Q(ATTACK[d.value][0])))
+            arrivals.append((d.at, Q(accents[d.at])))
         else:
-            levels.append((d.at, Q(VELOCITY.get(d.value, 80))))
+            levels.append((d.at, Q(d.velocity or VELOCITY.get(d.value, 80))))
             arrivals.append(levels[-1])
     onsets = sorted({e.onset for e in part.events if e.heads and not e.grace and e.staff == staff})
     points = dict(levels)
@@ -351,10 +339,15 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
     crowded = len(bent_parts) > len(spare)          # parts that share such a channel name their sound at each note
     for k, part in enumerate(score.parts):
         ch = channels[k % len(channels)]
-        ev: list[tuple[int, int, bytes]] = [(0, 0, _meta(0x03, part.name.encode("utf-8"))),
-                                            (0, 1, bytes([0xC0 | ch, GM_PROGRAM.get(part.instrument.removesuffix("-concert"), 0)]))]
-        ev += [(tick(at), 1, bytes([0xC0 | ch, GM_PROGRAM.get(inst.removesuffix("-concert"), 0)]))
-               for at, inst in part.changes]     # an instrument change within the part switches the sound there
+        ev: list[tuple[int, int, bytes]] = [(0, 0, _meta(0x03, part.name.encode("utf-8")))]
+        programs, given = sounds_of(part), {7: None, 10: None}
+        for at, program, own in programs:          # a change of instrument or sound within the part switches it there
+            ev.append((tick(at), 1, bytes([0xC0 | ch, program - 1])))
+            now = {7: None if own.volume is None else volume_control(own.volume),
+                   10: None if own.pan is None else pan_control(own.pan)}
+            ev += [(tick(at), 1, bytes([0xB0 | ch, control, USUAL_CONTROL[control] if value is None else value]))
+                   for control, value in now.items() if value != given[control]]
+            given = now
         for e in part.events:
             if e.lyrics and not e.grace and "cue" not in e.marks:
                 ev.append((tick(e.onset), 2, _meta(0x05, e.lyrics[0].text.encode("utf-8"))))
@@ -362,7 +355,7 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
         if part.id in bent:
             up = bent[part.id]
             both.append(up)
-            ev += [(at, order, bytes([0xC0 | up, x[1]])) for at, order, x in ev if x[0] == 0xC0 | ch]
+            ev += [(at, order, bytes([x[0] & 0xF0 | up, *x[1:]])) for at, order, x in ev if x[0] in (0xC0 | ch, 0xB0 | ch)]
             ev += [(0, 2, bytes([0xB0 | up, control, value])) for control, value in BEND_RANGE]
             ev.append((0, 2, bytes([0xE0 | up, *QUARTER_UP])))
         for start, end, pitch, velocity, _, _ in sounding(score, part, ornaments, tempo):
@@ -370,8 +363,8 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
             if type(pitch) is float:
                 pitch, channel = int(pitch), up
                 if crowded:
-                    program = GM_PROGRAM.get(part.instrument_at(start).removesuffix("-concert"), 0)
-                    ev.append((tick(start), 4, bytes([0xC0 | up, program])))
+                    program = next(x for at, x, _ in reversed(programs) if at <= start)
+                    ev.append((tick(start), 4, bytes([0xC0 | up, program - 1])))
             ev.append((tick(start), 4, bytes([0x90 | channel, pitch, velocity])))
             ev.append((tick(*end), 3, bytes([0x80 | channel, pitch, 0])))
         for x in part.spans:                 # the sustain pedal: down at its start, up at its end
@@ -409,6 +402,8 @@ class _Track:
     lyrics: list[tuple[int, str]] = None
     percussion: int = 0
     pedal: list[tuple[int, bool]] = None               # (tick, down) of the sustain pedal (CC 64)
+    volume: int | None = None                          # the first of CC 7 and of CC 10, before the notes
+    pan: int | None = None
 
 
 def _read_var(data: bytes, i: int) -> tuple[int, int]:
@@ -516,6 +511,10 @@ def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tup
                 selected[ch, args[0]] = args[1]
             elif kind == 0xB0 and args[0] == 6 and selected.get((ch, 101)) == selected.get((ch, 100)) == 0:
                 ranges[ch] = args[1]                    # semitones of a full bend
+            elif kind == 0xB0 and args[0] == 7 and track.volume is None and not track.notes and ch != 9:
+                track.volume = args[1]
+            elif kind == 0xB0 and args[0] == 10 and track.pan is None and not track.notes and ch != 9:
+                track.pan = args[1]
             elif kind == 0xB0 and args[0] == 64 and ch != 9:
                 down = args[1] >= 64
                 if not track.pedal or track.pedal[-1][1] != down:
@@ -609,7 +608,7 @@ def _performance(tpq: int, tracks: list[_Track], metas, step: Q, report,
             if not pedal or pedal[-1][1] != down:
                 pedal.append((int(t * new), down))
         out.append(_Track(tr.name, tr.program, [(int(a * new), int(b * new), p, 0, v) for a, b, p, v in notes],
-                          lyrics, tr.percussion, pedal))
+                          lyrics, tr.percussion, pedal, tr.volume, tr.pan))
     if lost_lyrics:
         report.alter(f"{lost_lyrics} lyrics far from any note are left out")
     if ends_only:
@@ -738,8 +737,8 @@ def read_midi(path: str | Path, quantize: str = "auto"):
             continue
         inst = PROGRAM_INSTRUMENT.get(tr.program if tr.program is not None else 0, "staff")
         if tr.program is not None and tr.program not in PROGRAM_INSTRUMENT:
-            report.notes.append(f"track {n + 1}: General MIDI program {tr.program} has no instrument here; "
-                                "read as a staff")
+            report.notes.append(f"track {n + 1}: General MIDI program {tr.program + 1} has no instrument here; "
+                                "read as a staff that plays it")
         part = make_part(parts, inst, tr.name or INSTRUMENTS[inst].name)
         steps, semis = INSTRUMENTS[inst].transposition
         events: list[Event] = []
@@ -779,7 +778,9 @@ def read_midi(path: str | Path, quantize: str = "auto"):
         events = _fill(events, view, part.staves, counter, report, part.name)
         spans = _pedal_spans(tr.pedal, q, bars, part.staves, counter)
         directions = _dynamics(tr.notes, q, bars, counter) if performed else ()
-        part = replace(part, events=sorted_events(events), spans=spans, directions=directions)
+        sound = own_sound(inst, (tr.program or 0) + 1, None if tr.volume is None else round(tr.volume * 100 / 127, 4),
+                          None if tr.pan is None else round(tr.pan * 180 / 127 - 90, 4))
+        part = tidy_part(replace(part, events=sorted_events(events), spans=spans, directions=directions, sounds=((0, sound),)))
         from .musicxml_reader import _snap, _unwritable  # last resort, as for MusicXML
         bad = _unwritable(part, bars)
         if bad:

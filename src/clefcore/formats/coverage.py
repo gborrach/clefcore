@@ -43,7 +43,7 @@ _put("layout", """appearance bottom-margin cancel credit credit-type credit-word
  tuplet-dot tuplet-normal tuplet-number tuplet-type word-font""")
 _put("meta", """encoder encoding encoding-date encoding-description ensemble identification instrument-abbreviation
  instrument-sound instruments midi-bank midi-channel midi-device midi-instrument midi-program midi-unpitched
- miscellaneous miscellaneous-field movement-number pan rights software solo source straight supports swing
+ miscellaneous miscellaneous-field movement-number pan rights software solo source straight first second swing-type swing-style supports swing
  virtual-instrument virtual-library virtual-name volume work-number""")
 _put("container", """(chord) articulations attributes direction direction-type dynamics measure-style notations ornaments sound
  staff-details technical""")
@@ -138,6 +138,7 @@ SIMPLIFIED = {
     "metronome": _metronome,
     "mode": _value("mode", ("", "major", "minor", "none")),
     "pedal": lambda e: () if e.get("type") in ("start", "stop", "continue") else (f"pedal {e.get('type')}",),
+    "swing": lambda e: () if e.find("straight") is not None else ("swing",),
     "stem": _value("stem", ("", "up", "down")),
 }
 

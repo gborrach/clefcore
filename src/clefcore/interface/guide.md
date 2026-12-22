@@ -92,7 +92,8 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | note head, fingering, courtesy accidental | image | `notehead n000012 diamond`, `fingering n000012 2`, `courtesy n000012` |
 | beam | image | `beam n000012 n000016` |
 | velocity of one note | audio | `velocity n000012 90`, `velocity n000012 off` |
-| velocity of a passage | text, audio | `dyn ADDRESS mf`, with the address the view gives |
+| velocity of a passage | text, audio | `dyn ADDRESS mf`, or `dyn ADDRESS mf=70`, with the address the view gives |
+| program, volume and pan of a part | audio | `sound flute program 74 volume 80 pan -30`, `sound flute auto` |
 | a note, a mark, a line, a tuplet | any | `delete n000012`, `remove d000024`, `remove s000025`, `remove t000026` |
 
 ## Bar text (cleftext)

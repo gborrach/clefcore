@@ -92,6 +92,7 @@ def _sections(score):
             buckets(part.repeats, lambda x: x[0]),
             buckets(part.keys, lambda x: x[0]),
             buckets(part.transpositions, lambda x: score.bar_of(x[0])),
+            buckets(part.sounds, lambda x: score.bar_of(x[0])),
         )
         for k, music in enumerate(zip(*columns)):
             out[k, part.id, "music"] = music
@@ -133,7 +134,7 @@ def _assemble(score, sections):
     for part in score.parts:
         data = [sections[k, part.id, "music"] for k in indices]
         attrs = {name: sections[0, part.id, name] for name in ("name", "abbreviation", "instrument", "staves")}
-        for i, name in enumerate(("events", "spans", "directions", "tuplets", "clefs", "changes", "repeats", "keys", "transpositions")):
+        for i, name in enumerate(("events", "spans", "directions", "tuplets", "clefs", "changes", "repeats", "keys", "transpositions", "sounds")):
             values = (v for items in data for v in items[i])
             attrs[name] = tuple(map(event if i == 0 else unique, values)) if i < 4 else tuple(values)
         parts.append(replace(part, **attrs))

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from .model import (Event, Part, Score, main_at, same_grid, sorted_events, span_order, tidy_keys, tidy_transpositions, tie_target)
+from .model import (Event, Part, Score, main_at, same_grid, sorted_events, span_order, tidy_keys, tidy_part, tie_target)
 
 
 class JoinError(Exception):
@@ -89,6 +89,7 @@ def _shift_part(part: Part, offset: int, index_shift: int, id_shift: int) -> Par
         repeats=tuple((k + index_shift, n) for k, n in part.repeats),
         keys=tuple((k + index_shift, key) for k, key in part.keys),
         transpositions=tuple((a + offset, t) for a, t in part.transpositions),
+        sounds=tuple((a + offset, x) for a, x in part.sounds),
     )
 
 
@@ -109,7 +110,7 @@ def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: in
     for first in a.parts:
         events, spans, directions, tuplets = list(first.events), list(first.spans), list(first.directions), list(first.tuplets)
         clefs, changes, repeats = list(first.clefs), list(first.changes), list(first.repeats)
-        transpositions = list(first.transpositions)
+        transpositions, sounds = list(first.transpositions), list(first.sounds)
         keys = [*first.keys, (index_shift, None)]     # its own key ends with the first score
         for second in b.parts:
             if mapping.get(second.id) != first.id:
@@ -126,7 +127,8 @@ def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: in
             repeats += list(moved.repeats)
             keys += moved.keys
             transpositions += [(offset, second.transposition_at(0)), *moved.transpositions]
-        parts.append(tidy_transpositions(replace(first, transpositions=tuple(transpositions), events=sorted_events(events), spans=tuple(sorted(spans, key=span_order)),
+            sounds += [(offset, second.sound_at(0)), *moved.sounds]
+        parts.append(tidy_part(replace(first, transpositions=tuple(transpositions), sounds=tuple(sounds), events=sorted_events(events), spans=tuple(sorted(spans, key=span_order)),
                               directions=tuple(sorted(directions, key=lambda d: (d.at, d.staff, d.id))),
                               tuplets=tuple(sorted(tuplets, key=lambda t: (t.start, t.staff, t.voice))),
                               clefs=_dedupe_clefs(clefs), changes=tuple(sorted(changes)),

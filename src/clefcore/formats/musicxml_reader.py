@@ -23,10 +23,11 @@ from pathlib import Path, PurePosixPath
 from .coverage import SIMPLIFIED, element_class, represented
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_transpositions, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (AUTOMATIC, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import plain, ratio, split
+from ..score.sound import own_sound, usual_velocity
 from ..score.pitch import BASE, CLEFS, STEPS, MusicError, Pitch, whole, written_key
 
 Q = Fraction
@@ -495,6 +496,21 @@ def _length(e, divisions: int) -> int | tuple[int, Q]:
     return raw
 
 
+def _sound(m, instrument: str) -> Sound:
+    """The sound that a <midi-instrument> gives, as far as it is not the usual one of the instrument.
+    A value that is not a number, or outside its range, says nothing."""
+    if m is None:
+        return AUTOMATIC
+
+    def value(tag: str, low: int, high: int) -> float | None:
+        try:
+            x = float(_text(m, tag))
+        except ValueError:
+            return None
+        return x if low <= x <= high else None
+    return own_sound(instrument, int(value("midi-program", 1, 128) or 0), value("volume", 0, 100), value("pan", -180, 180))
+
+
 def _put_back(lane: list, old, new) -> None:
     """Replace `old` (by identity, usually the last event of its lane) with `new`."""
     for k in range(len(lane) - 1, -1, -1):
@@ -852,6 +868,7 @@ class _Reader:
                         *(x.denominator for b in bars for x in (b.start, b.length)))
         bars = [replace(b, start=self.ticks(b.start), length=self.ticks(b.length)) for b in bars]
         self.view = _ScoreView(bars, meters, self.grid)
+        self.sounds = {m.get("id"): m for sp in score_parts.values() for m in sp.findall("midi-instrument")}
         parts: list[Part] = []
         tempos: list[Tempo] = []
         rehearsal: list[tuple[int, str]] = []
@@ -870,7 +887,8 @@ class _Reader:
             if scan.counts[k] != len(bars):
                 raise MusicError(f"part {name!r} has {scan.counts[k]} measures, the first part {len(bars)}")
             self._lengths, scan.lengths[k] = iter(scan.lengths[k]), None
-            part, extra = self._part(measures, name, bars, k == 0, next_id, [p.id for p in parts], pid_xml, declared)
+            part, extra = self._part(measures, name, bars, k == 0, next_id, [p.id for p in parts], pid_xml, declared,
+                                     sp.find("midi-instrument").get("id") if sp is not None and sp.find("midi-instrument") is not None else "")
             if sp is not None and _text(sp, "part-abbreviation"):
                 part = replace(part, abbreviation=_text(sp, "part-abbreviation"))
             ids_by_xml[pid_xml] = part.id
@@ -1003,7 +1021,7 @@ class _Reader:
 
     # ---- one part ----
     def _part(self, measures, name: str, bars: list[Bar], first: bool, next_id: list[int], taken: list[str],
-              xml_id: str = "", declared: str = ""):
+              xml_id: str = "", declared: str = "", midi_id: str = ""):
         report = self.report
         self.unusual = False
         grid = self.grid                              # times are in ticks of this grid
@@ -1021,6 +1039,8 @@ class _Reader:
         hairpins = []
         open_wedges: dict[tuple[str, int, str], tuple[str, int, int, str]] = {}
         open_pedal: dict[int, int] = {}
+        sounds: list[tuple[int, ET.Element | None]] = []      # (position, midi-instrument) of a change within the part
+        instrument_id = ""                            # of the first note
         tempos, rehearsal, jumps = [], [], []
         voltas: list[Volta] = []
         open_volta: dict[str, tuple[int, tuple[int, ...]]] = {}
@@ -1097,6 +1117,8 @@ class _Reader:
                 elif tag == "forward":
                     t = clock.move(_whole(e, "duration", "0"))
                 elif tag == "note":
+                    if not instrument_id and e.find("instrument") is not None:
+                        instrument_id = e.find("instrument").get("id", "")
                     n = self._note(e, divisions, bar, t, last_onset)
                     if n is None:
                         if e.find("chord") is None and e.find("grace") is None:   # its time still passes
@@ -1175,7 +1197,11 @@ class _Reader:
                             if number in open_volta:
                                 first_bar, nums = open_volta.pop(number)
                                 voltas.append(Volta(first_bar, index, nums, end.get("type") == "discontinue"))
-                elif tag == "sound" and e.find("instrument-change") is not None:
+                elif tag == "sound" and (e.find("instrument-change") is not None or e.find("midi-instrument") is not None):
+                    changed = e.find("instrument-change")
+                    if changed is not None:
+                        sounds.append((bar.start + t, self.sounds.get(changed.get("id"))))
+                    sounds += [(bar.start + t, m) for m in e.findall("midi-instrument")]
                     info = e.find("instrument-change/virtual-instrument")
                     if info is not None and _text(info, "virtual-library") == "clefcore":
                         label = _text(info, "virtual-name")
@@ -1185,6 +1211,8 @@ class _Reader:
                     for jump in ("dacapo", "dalsegno", "fine", "tocoda"):       # a jump is read with its printed text
                         if e.get(jump):
                             report.missing(f"sound {jump} without a text", bar.number)
+                    if e.get("dynamics"):
+                        report.missing("sound dynamics without a sign", bar.number)
                     if e.get("tempo"):
                         self._shared("tempo", index, first)
                     if first and e.get("tempo") and not any(x.at == bar.start + t for x in tempos):
@@ -1252,8 +1280,8 @@ class _Reader:
         notes_before = len(self.report.notes)
         events, slur_spans, beam_groups = self._events(notes, bars, staves, next_id, name)
         direction_objs = []
-        for kind, staff, at, value in directions:
-            direction_objs.append(Direction(_id(next_id, "d"), kind, min(staff, staves), at, value))
+        for kind, staff, at, value, *velocity in directions:
+            direction_objs.append(Direction(_id(next_id, "d"), kind, min(staff, staves), at, value, *velocity))
         fixed_spans = spans
         span_objs = [Span(_id(next_id, "s"), kind, min(staff, staves), voice, s, e, *rest)
                      for kind, staff, voice, s, e, *rest in fixed_spans + slur_spans
@@ -1264,7 +1292,10 @@ class _Reader:
                     tuple(sorted(direction_objs, key=lambda d: (d.at, d.staff, d.id))),
                     changes=tuple(change_objs), repeats=tuple(sorted(measure_repeats)),
                     transpositions=((0, base_transposition), *changes_read))
-        part = tidy_transpositions(part)
+        if instrument_id not in self.sounds:
+            instrument_id = midi_id
+        rows = [(0, self.sounds.get(instrument_id)), *sounds]
+        part = tidy_part(replace(part, sounds=tuple((at, _sound(m, part.instrument_at(at))) for at, m in rows if at < end)))
         if self.tuplet_spans:
             from ..score.change import prune_tuplets
             wanted = tuple(Tuplet(_id(next_id, "t"), st, v, a, b, x, y)
@@ -1462,6 +1493,8 @@ class _Reader:
             report.missing("hidden note", bar)
         if e.get("pizzicato") == "yes":
             report.missing("note pizzicato", bar)
+        if e.get("time-only"):
+            report.missing("note time-only", bar)
         size = kind.get("size", "full") if kind is not None else "full"
         if size != "full" and not grace and e.find("cue") is None:       # grace notes and cues are small anyway
             report.missing(f"note size {size}", bar)
@@ -1554,6 +1587,7 @@ class _Reader:
         label = fragments[0] if words and len(fragments) == 1 else words
         sound = e.find("sound")
         used_words = False
+        loud, before = sound.get("dynamics") if sound is not None else None, len(directions)
         for dt in e.findall("direction-type"):
             for x in dt:
                 if x.tag == "dynamics":
@@ -1613,6 +1647,13 @@ class _Reader:
                 elif x.tag in ("segno", "coda"):
                     self._shared(x.tag, index, first)
                     jumps.append(Jump(index, x.tag))
+        if loud:
+            signs = [k for k in range(before, len(directions)) if directions[k][0] in ("dynamic", "other-dynamics")]
+            velocity = _velocity(loud, self.report, self.view.bars[index].number)
+            if not signs:
+                self.report.missing("sound dynamics without a sign", self.view.bars[index].number)
+            elif directions[signs[-1]][0] != "dynamic" or velocity != usual_velocity(directions[signs[-1]][3]):
+                directions[signs[-1]] = (*directions[signs[-1]], velocity)
         if sound is not None:
             kind = None
             low = words.lower()

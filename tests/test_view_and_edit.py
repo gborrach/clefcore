@@ -191,7 +191,7 @@ OTHER = {
     model.Lyric: dict(verse=3, text="other", syllabic="begin", extend=True),
     model.Span: dict(id=None, kind="cresc", staff=2, voice=2, start=1, end=9, end_staff=2, end_voice=2, from_grace=True,
                      to_grace=True, text="words"),
-    model.Direction: dict(id=None, kind="text", staff=2, at=5, value="mf"),
+    model.Direction: dict(id=None, kind="text", staff=2, at=5, value="mf", velocity=33),
     model.Tuplet: dict(id=None, staff=None, voice=None, start=None, end=None, actual=5, normal=4),      # a lane with notes
     model.Bar: dict(number=None, start=None, length=None, barline="double", repeat_start=True, repeat_end=3,
                     counted=False, system_break=True, page_break=True, end=None),
@@ -202,7 +202,8 @@ OTHER = {
     model.Tempo: dict(at=3, bpm=Fraction(77), unit=Fraction(1, 2), text="Largo", playback_only=True),
     model.Part: dict(id=None, name="Other", abbreviation="Oth.", instrument="organ", staves=None, clefs=((0, 1, "alto"), (0, 2, "bass")),
                      events=None, spans=None, directions=None, tuplets=None, changes=((0, "violin"),), repeats=((1, 1),), keys=((0, Key(3)),),
-                     transpositions=((0, (2, 3)),), _lanes=None),
+                     transpositions=((0, (2, 3)),),
+                     sounds=((0, model.Sound(49)),), _lanes=None),
     model.Score: dict(meta=(("title", "Other"),), parts=None, bars=None, meters=((0, parse_meter("2/2")),),
                       keys=((0, Key(3)),), tempos=None, rehearsal=((0, "Z"),), next_id=None, groups=None, voltas=None,
                       jumps=None, tpq=None, movements=None),
@@ -257,8 +258,9 @@ def test_every_field_of_the_model_is_considered():
 def test_every_field_of_the_model_shows_in_a_view(score, cls, field):
     seen = views(score, ("text", "image"))
     changed = views(_change(score, cls, field, OTHER[cls][field]), ("text", "image"))
-    if (cls, field) == (model.Head, "velocity"):
-        seen, changed = (views(s, ("audio",)) for s in (score, _change(score, cls, field, 99)))
+    if field in ("velocity", "sounds"):
+        value = 99 if cls is model.Head else OTHER[cls][field]
+        seen, changed = (views(s, ("audio",)) for s in (score, _change(score, cls, field, value)))
     assert changed != seen
 
 

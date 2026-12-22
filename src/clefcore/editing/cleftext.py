@@ -374,6 +374,8 @@ def show_marks(score: Score, part: str | None = None) -> str:
             value = d.value if d.kind in ("dynamic", "chord", "figured-bass") else _quote(d.value)
             if d.kind == "other-dynamics":
                 value = "--text " + value
+            if d.velocity:
+                value += f" --velocity {d.velocity}" if d.kind == "other-dynamics" else f"={d.velocity}"
             lines.append(f"{verb} {address_text(score, p.id, d.staff, d.at)} {value}")
         for s in sorted(p.spans, key=lambda x: (x.start, x.staff, x.kind, x.end)):
             voice = s.voice if s.kind in ("slur", "gliss", "trill", "tremolo", "beam") else None

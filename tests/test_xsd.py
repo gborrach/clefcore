@@ -52,6 +52,8 @@ def everything():
         "write b1 | clarinet.11: 1 E5 1/2; 3 F#5 1/2",
         "write b1 | soprano.11: 1 D5 1/4; 2 E5 1/4; 3 F#5 1/2",
         'lyrics soprano/b1.1 "Sun- light‿o- ver"',
+        "sound piano program 5 volume 80.5 pan -30", "sound piano/b3 program 7 volume auto",
+        "dyn piano.L/b2.1 mf=70", 'dyn piano.L/b3.1 --text "sotto voce" --velocity 30',
         "dyn piano.R/b1.1 p", "cresc piano.R/b1.1 b1.4", "slur piano.R1/b1.2 b1.3", "pedal piano.L/b1.1 b2.4",
         "text piano.R/b2.1 dolce", "tempo b1 96 1/4", "rehearsal b3 A", "clef piano.L/b3 treble",
         "key b3 Bb", "meter b4 3/4", "barline b4 final", "mark piano.R1/b2.3 fermata",
