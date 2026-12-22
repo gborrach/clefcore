@@ -31,6 +31,10 @@
   and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one staff
   has of its own, chords written across two staves and notes repeated in a chord. `--strict`
   refuses files with these.
+- More clefs: `bass8va`, treble and bass clefs two octaves higher or lower (`treble15ma`, `treble15mb`,
+  `bass15ma`, `bass15mb`), the French violin clef (`french`), the baritone C clef (`baritone-c`) and the
+  subbass clef (`subbass`). MusicXML import replaced them with plain clefs. Projects with these clefs
+  need this version or a later one.
 - Quarter tones: `Gqs4` is a quarter sharp, `Gqf4` a quarter flat, `Gtqs4` and `Gtqf4` three quarters.
   MusicXML import and export keep them, where import rounded them to a semitone. MIDI export plays
   them on a second channel of the part, tuned 50 cents up, and MIDI import reads held bends of a

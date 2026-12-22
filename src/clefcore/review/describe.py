@@ -56,7 +56,11 @@ DYNAMICS = {"pppppp": "pianissississississimo", "ppppp": "pianississississimo", 
 CLEFS = {"treble": "treble clef", "bass": "bass clef", "alto": "alto clef", "tenor": "tenor clef",
          "treble8vb": "treble clef, an octave lower", "treble8va": "treble clef, an octave higher",
          "bass8vb": "bass clef, an octave lower", "percussion": "percussion clef", "soprano": "soprano clef",
-         "mezzo": "mezzo-soprano clef", "baritone": "baritone clef"}
+         "mezzo": "mezzo-soprano clef", "baritone": "baritone clef",
+         "bass8va": "bass clef, an octave higher", "treble15ma": "treble clef, two octaves higher",
+         "treble15mb": "treble clef, two octaves lower", "bass15ma": "bass clef, two octaves higher",
+         "bass15mb": "bass clef, two octaves lower", "french": "French violin clef",
+         "baritone-c": "baritone C clef", "subbass": "subbass clef"}
 JUMPS = {"segno": "segno", "coda": "coda", "fine": "Fine", "tocoda": "to coda", "dc": "da capo",
          "ds": "dal segno", "dc-al-fine": "da capo al fine", "dc-al-coda": "da capo al coda",
          "ds-al-fine": "dal segno al fine", "ds-al-coda": "dal segno al coda"}
