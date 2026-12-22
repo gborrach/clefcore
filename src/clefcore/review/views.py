@@ -13,11 +13,11 @@ from __future__ import annotations
 from bisect import bisect_right
 from fractions import Fraction
 
-from ..editing.cleftext import _bare, address_text
+from ..editing.cleftext import _bare, address_text, tie_text
 from ..formats.midi import GM_PROGRAM, sounding, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank
+from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import MusicError, written_key
 from ..score.text import format_beat, format_whole
@@ -79,9 +79,9 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
         "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text}),
         "keys": _in_force(score.keys, lo, hi, lambda i, k: {"bar": number(i), "key": k.name}),
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
-                    "unit": format_whole(t.unit), **_given(text=t.text)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
+                    "unit": format_whole(t.unit), **_given(text=t.text, not_printed=t.playback_only)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
         "rehearsal": [{"bar": number(i), "text": text} for i, text in score.rehearsal if lo <= i <= hi],
-        "voltas": [{"first": number(v.first), "last": number(v.last), "numbers": list(v.numbers)}
+        "voltas": [{"first": number(v.first), "last": number(v.last), "numbers": list(v.numbers), **_given(open=v.open_end)}
                    for v in score.voltas if v.first <= hi and v.last >= lo],
         "jumps": [{"bar": number(j.bar), "kind": j.kind} for j in score.jumps if lo <= j.bar <= hi],
         "movements": [{"bar": number(m.first), "title": m.title} for m in score.movements if lo <= m.first <= hi],
@@ -99,17 +99,22 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                       for x in e.lyrics]
             for k, h in enumerate(e.heads):
                 notes.append({"id": id_text("n", h.id), "event": event_id(e), **place, "pitch": h.pitch.name,
-                              **_given(tie=h.tie, grace=e.grace, marks=list(e.marks), lyrics=lyrics if not k else [])})
-        at = lambda staff, pos: _bare(address_text(score, p.id, staff, pos))  # noqa: E731, B023
+                              **_given(tie=h.tie, tie_to=tie_text(e, h, p.keyboard)[1:], tie_from_before=h.tie_stop,
+                                       tie_past_end=h.tie_open, grace=e.grace, marks=list(e.marks), lyrics=lyrics if not k else [])})
+        at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         out["parts"].append({
-            "id": p.id, "name": p.name, "instrument": p.instrument, "notes": notes, "rests": rests,
-            "directions": [{"id": id_text("d", d.id), "kind": d.kind, "at": at(d.staff, d.at), "staff": d.staff,
-                            "value": d.value} for d in p.directions if inside(d.at, d.at + 1)],
-            "spans": [{"id": id_text("s", s.id), "kind": s.kind, "from": at(s.staff, s.start),
-                       "to": at(s.end_lane[0], s.end), "staff": s.staff, "voice": s.voice, **_given(text=s.text)}
+            "id": p.id, "name": p.name, "instrument": p.instrument,
+            **_given(instrument_changes=[{"address": at(1, pos), "instrument": name} for pos, name in p.changes]),
+            "notes": notes, "rests": rests,
+            "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), "value": d.value} for d in p.directions if inside(d.at, d.at + 1)],
+            "spans": [{"id": id_text("s", s.id), "kind": s.kind,
+                       "from": at(s.staff, s.start, s.voice if s.kind in NOTE_SPANS else None),
+                       "to": at(s.end_lane[0], s.end, s.end_lane[1] if s.kind in NOTE_SPANS else None),
+                       **_given(text=s.text, from_grace=s.from_grace, to_grace=s.to_grace)}
                       for s in p.spans if s.kind not in (*OCTAVE_LINES, "beam") and inside(s.start, s.end)],
-            "tuplets": [{"id": id_text("t", t.id), "from": at(t.staff, t.start), "to": at(t.staff, t.end),
-                         "staff": t.staff, "voice": t.voice, "ratio": f"{t.actual}:{t.normal}"}
+            "tuplets": [{"id": id_text("t", t.id), "from": at(t.staff, t.start, t.voice),
+                         "to": at(t.staff, max(e.onset for e in p.window(t.staff, t.voice, t.start, t.end)), t.voice),
+                         "ratio": f"{t.actual}:{t.normal}"}
                         for t in p.tuplets if inside(t.start, t.end)],
         })
     return out
@@ -166,15 +171,18 @@ def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                         beam=beams.get(e.id) if not k else "", small=bool(e.grace) or "cue" in e.marks,
                         accidental=ACCIDENTAL_NAMES[h.pitch.alter] if h.courtesy else needed, courtesy=h.courtesy,
                         notehead=h.notehead, fingering=h.fingering)})
-        at = lambda staff, pos: _bare(address_text(score, p.id, staff, pos))  # noqa: E731, B023
+        at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         start = bars[lo].start
         out["parts"].append({
             "id": p.id, "label": p.name, "abbreviation": p.abbreviation, "staves": p.staves,
-            "clefs": [{"at": at(s, start), "staff": s, "clef": p.clef_at(s, start)} for s in range(1, p.staves + 1)]
-            + [{"at": at(s, pos), "staff": s, "clef": clef} for pos, s, clef in p.clefs if start < pos < bars[hi].end],
+            "clefs": [{"address": at(s, start), "staff": s, "clef": p.clef_at(s, start)} for s in range(1, p.staves + 1)]
+            + [{"address": at(s, pos), "staff": s, "clef": clef} for pos, s, clef in p.clefs if start < pos < bars[hi].end],
             "notes": notes, "rests": rests,
-            "octave_lines": [{"id": id_text("s", s.id), "kind": s.kind, "staff": s.staff, "from": at(s.staff, s.start),
-                              "to": at(s.staff, s.end)} for s in p.spans if s.kind in OCTAVE_LINES and inside(s.start, s.end)],
+            "set_beams": [{"id": id_text("s", s.id), "from": at(s.staff, s.start, s.voice), "to": at(s.staff, s.end, s.voice)}
+                          for s in beam_spans if inside(s.start, s.end)],
+            "octave_lines": [{"id": id_text("s", s.id), "kind": s.kind, "from": at(s.staff, s.start),
+                              "to": at(s.staff, max((e.onset for e in p.events if e.staff == s.staff and e.heads
+                                                     and s.start <= e.onset < s.end), default=s.start))} for s in p.spans if s.kind in OCTAVE_LINES and inside(s.start, s.end)],
             "measure_repeats": [{"bar": bars[i].number, "bars": n} for i, n in p.repeats if i <= hi and i + n > lo],
         })
     return out
@@ -226,7 +234,8 @@ def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool) 
             notes.append((start, pitch, {
                 "id": ids[0], **_given(tied=ids[1:]), "bar": score.bars[order[index]].number,
                 "start": _quarters(played, start), "length": _quarters(played, Fraction(end, per) - start),
-                "seconds": begins, "duration": round(ends - begins, 6), "pitch": pitch, "velocity": velocity}))
+                "seconds": begins, "duration": round(ends - begins, 6), "pitch": pitch, "velocity": velocity,
+                **_given(own_velocity=bool(heads[0].velocity))}))
         out["parts"].append({
             "id": p.id, "program": GM_PROGRAM.get(p.instrument.removesuffix("-concert"), 0),
             "notes": [row for _, _, row in sorted(notes, key=lambda x: x[:2])],

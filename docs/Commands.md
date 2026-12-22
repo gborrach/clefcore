@@ -117,7 +117,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | pedal | `pedal L/b1.1 b1.4` |
 | text | `text b1.1 "dolce"`, `text piano.L/b5.1 "marcato"` (above the staff named) |
 | lyrics | `lyrics soprano/b1.1 "Sun- light on the wa- ter"` |
-| remove a mark | `remove dyn b1.1`, `remove chord symbol b1.1`, `remove slur R1/b1.1`, `remove cresc b1.1`, `remove lyrics soprano/b5.1 --verse 2` (to the end of the voice), `remove lyric b5.1` (one syllable only), `remove rehearsal b9`, `remove group violin`, `remove repeat b1-b8`, `remove volta b7`, `remove jump b8 fine` |
+| remove a mark | `remove dyn b1.1`, `remove chord symbol b1.1`, `remove slur R1/b1.1`, `remove cresc b1.1`, `remove lyrics soprano/b5.1 --verse 2` (to the end of the voice), `remove lyric b5.1` (one syllable only), `remove rehearsal b9`, `remove group violin`, `remove repeat b1-b8`, `remove volta b7`, `remove jump b8 fine`; `remove s000025` removes the one mark, line or tuplet with that id in `clefcore view` |
 
 ## Bars and structure
 

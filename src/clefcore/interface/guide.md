@@ -67,12 +67,30 @@ merged.clef` takes the bars each copy changed since `base.clef` and lists as con
 previews with `--dry-run`. `clefcore invert song.clef N` takes back the changes made since version N as a
 new version. `clefcore upgrade song.clef` rewrites the history of an older project in the current format.
 
+## See and change one thing
+
+`clefcore view FILE text|image|audio BARS` gives the notation, the drawing or the sound of the notes as
+JSON, with the same note ids in each. Use it after an import or an edit to see what the project holds.
+
+To change one thing, name it by its id in an edit command. An id finds the right note even when a grace
+note has the pitch and beat of its main note, and it stays the same when bars are inserted before it.
+
+| To change | Seen in | Command |
+|---|---|---|
+| pitch | text, audio | `pitch n000012 Eb4` |
+| length | text, image, audio | `set length n000012 1/2` |
+| articulation, ornament, fermata | text | `mark n000012 stacc`, `unmark n000012 stacc` |
+| tie | text, audio | `tie n000012`, `untie n000012` |
+| note head, fingering, courtesy accidental | image | `notehead n000012 diamond`, `fingering n000012 2`, `courtesy n000012` |
+| beam | image | `beam n000012 n000016` |
+| velocity of one note | audio | `velocity n000012 90`, `velocity n000012 off` |
+| velocity of a passage | text, audio | `dyn ADDRESS mf`, with the address the view gives |
+| a note, a mark, a line, a tuplet | any | `delete n000012`, `remove d000024`, `remove s000025`, `remove t000026` |
+
 ## Bar text (cleftext)
 
 `clefcore show` prints one line per bar; `clefcore write` reads the same lines. `clefcore describe`
 reads the score in full sentences, one paragraph a bar, for screen readers.
-`clefcore view FILE text|image|audio BARS` gives the notation, the drawing or the sound of the notes as
-JSON, with the same note ids in each.
 
     b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/4; 4 r 1/4 | L1: 1 G2 1/2.; 4 r 1/4
 

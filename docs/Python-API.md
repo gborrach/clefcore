@@ -72,13 +72,19 @@ song = Project.new("waltz.clef", meter="3/4", bars=4)
 song.write("b1 | R1: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4 | L1: 1 G2 1/2.")
 found = song.view("image,audio", "b1-b4", part="piano")
 heard = {note["id"]: note["seconds"] for note in found["audio"]["parts"][0]["notes"]}
+
+first = found["image"]["parts"][0]["notes"][0]["id"]       # change that note alone
+song.edit([f"pitch {first} A4", f"velocity {first} 90"])
 ```
 
 A note has the same `id` in every kind, and in the MusicXML and SVG files Clefcore writes. Tied notes
 sound as one: `audio` gives the first id and the others in `tied`. Repeats are played, so a note can
 appear twice, unless `as_written=True`. Grace notes and cue notes are not in `audio`, as in MIDI
 export. `start` and `length` are in quarters, and `value` is a note value as in [bar text](Bar-text.md).
-Positions on the page are in the SVG that `render` draws. The command line and MCP have the same
+Positions on the page are in the SVG that `render` draws.
+
+After an import or an edit, `view` shows what the project holds, and an id from it names what to
+change. `clefcore guide view-and-change` lists the command for each kind of information. The command line and MCP have the same
 operation, `view`.
 
 ## Errors

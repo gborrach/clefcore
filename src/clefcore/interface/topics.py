@@ -15,6 +15,7 @@ from .ops import ClefcoreError
 # topic -> (heading in guide.md, summary); a chapter ends at the next heading
 CHAPTERS = {
     "workflow": ("## Workflow", "from an empty project to an exported score"),
+    "view-and-change": ("## See and change one thing", "what the project holds, and the command that changes each thing"),
     "bar-text": ("## Bar text (cleftext)", "how bars are written and read: voices, beats, notes, lengths, marks"),
     "writing-faster": ("## Writing faster", "many bars or commands in one call"),
     "addresses": ("## Edit commands (`clefcore edit FILE 'command' ...`)", "how to name bars, beats, notes and ranges"),
