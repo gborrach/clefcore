@@ -224,8 +224,8 @@ def _reduced(r: tuple[int, int]) -> tuple[int, int]:
 
 def _tmod(e, length: Q | None = None) -> tuple[int, int] | None:
     """actual:normal of a note's tuplet. A <normal-type> that differs from the note's <type> is
-    read two ways by exporters: music21 writes 13 32nds in the time of 6 16ths (13:12 in 32nds),
-    Sibelius writes a quarter inside an eighth triplet as 3:2 with normal-type eighth. When the
+    read two ways by exporters: some write 13 32nds in the time of 6 16ths (13:12 in 32nds),
+    others write a quarter inside an eighth triplet as 3:2 with normal-type eighth. When the
     note's length is known, the reading that matches it wins; otherwise the ratio is taken as is."""
     tm = e.find("time-modification")
     if tm is None:

@@ -67,7 +67,7 @@ TABLE: dict[str, Instrument] = {i.key: i for i in [
     _i("viola", "Viola", "Vla.", "alto", 48, 88),
     _i("cello", "Violoncello", "Vc.", "bass", 36, 76),
     _i("double-bass", "Contrabass", "Cb.", "bass", 28, 67, (-7, -12)),
-    _i("guitar", "Guitar", "Gtr.", "treble8vb", 40, 83),  # the octave clef carries the octave, as in MuseScore
+    _i("guitar", "Guitar", "Gtr.", "treble8vb", 40, 83),  # the octave clef carries the octave
     _i("bass-guitar", "Bass Guitar", "B. Gtr.", "bass8vb", 28, 67),
     _i("soprano", "Soprano", "S.", "treble", 60, 81),
     _i("mezzo-soprano", "Mezzo-soprano", "Mz.", "treble", 57, 77),

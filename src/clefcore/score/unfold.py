@@ -4,8 +4,8 @@ that way (for MIDI, alignment with a performance, or as an edit).
 Conventions:
 - a repeat plays its section as many times as its end bar line says (2 unless given);
 - an end repeat with no start sign goes back to the bar after the previous end repeat or run of
-  voltas, or to the first bar of the movement. This is the usual reading; MuseScore goes back to
-  the last start sign or to the first bar, however far it is (missing_starts names these places);
+  voltas, or to the first bar of the movement. The notation leaves
+  this open (missing_starts names these places);
 - on pass n of a section, the volta that holds n is played and the others are skipped; a bar line
   that closes a volta repeats while a later volta of the group is still to come;
 - D.C. goes back to the first bar and D.S. to the segno, once; after that jump repeats are not

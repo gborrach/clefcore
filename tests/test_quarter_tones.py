@@ -120,7 +120,7 @@ def test_midi_is_read_back(tmp_path):
 
 @pytest.mark.parametrize("bends, pitch", [
     ([(0, 10240)], 67.5), ([(0, 6144)], 66.5), ([(0, 8192)], 67), ([(0, 8800)], 67),
-    ([(0, 10240), (95, 8192)], 67.5),                                 # let go just before the end, as MuseScore does
+    ([(0, 10240), (95, 8192)], 67.5),                                 # let go just before the end
     ([(0, 10240), (40, 8192)], 67), ([(k * 10, 8192 + 400 * k) for k in range(10)], 67),              # a slide
 ])
 def test_a_held_bend_of_a_quarter_tone_is_read(bends, pitch):

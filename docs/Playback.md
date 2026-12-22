@@ -23,10 +23,9 @@ the project. The `unfold` edit changes the score itself.
   "al Coda" goes from To Coda to the coda;
 - ties and slurs that the new order cuts are left out.
 
-The usual reading of an end repeat with no start sign differs from MuseScore's, which goes back to the
-last start sign or to the first bar, however far it is. With end repeats at bars 2 and 4, clefcore
-plays 1 2 1 2 3 4 3 4 and MuseScore 1 2 1 2 3 4 1 2 3 4. `check` warns about these repeats, and
-`repair repeat-start` adds the missing sign, after which both play the same.
+An end repeat with no start sign goes back to the bar after the previous repeat. With end repeats at
+bars 2 and 4, clefcore plays 1 2 1 2 3 4 3 4. `check` warns about these repeats, because the notation
+leaves the place open, and `repair repeat-start` adds the missing sign.
 
 `align --unfold` and `fit --unfold` compare a performance that plays the repeats with the score as
 it is played; each bar of the report names the `written_bar` it plays.
@@ -58,7 +57,7 @@ on after them; `fp`, `sfp` and `sfpp` play their notes loud and set the soft dyn
 ## Grace notes and ornaments
 
 A score holds the sign, never the notes it stands for. MIDI export and `view FILE audio` compute those
-notes, close to what MuseScore 4 plays. `--without-ornaments` leaves grace notes out and plays the
+notes. `--without-ornaments` leaves grace notes out and plays the
 signs as plain notes.
 
 | Written | Heard |
@@ -84,7 +83,7 @@ Glissandos, accidentals on ornaments and the sound attributes of MusicXML (`stea
 
 A fermata slows the tempo of every part, from its note or rest to the next note or rest of any part.
 The length becomes 2 times for `fermata`, 1.5 for `fermata-short` (the angled sign) and 3 for
-`fermata-long` (the square one), as in MuseScore 4. Where several meet, the longest counts. The
+`fermata-long` (the square one). Where several meet, the longest counts. The
 positions of the notes in quarters do not change. `--without-fermatas` keeps the written tempo, in
 `export` to MIDI and in the audio of `view`. Breath marks and caesuras add no pause.
 

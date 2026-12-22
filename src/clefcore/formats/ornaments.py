@@ -1,4 +1,4 @@
-"""The notes heard for a grace note or an ornament sign, close to what MuseScore 4 plays.
+"""The notes heard for a grace note or an ornament sign.
 
 The score holds only what is written: a grace note with its value, or a sign on a note. This module
 computes when each note starts and ends, from the written values, the key, the accidentals in the bar

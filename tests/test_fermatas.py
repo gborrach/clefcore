@@ -1,4 +1,4 @@
-"""Fermatas: their shapes, and the tempo under them. The tempos were measured with MuseScore 4.7.8."""
+"""Fermatas: their shapes, and the tempo under them."""
 from fractions import Fraction as F
 
 import pytest

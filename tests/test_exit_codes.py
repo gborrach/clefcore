@@ -106,7 +106,7 @@ CASES = [
     ("render a.clef a.svg @without verovio", MISSING, "clefcore[render]"),
     ("render a.clef none/a.svg @drawn", FILE, "none does not exist"),
     ("proof a.clef a.doc", INPUT, "ending in .svg or .png, or .pdf"),
-    ("proof a.clef a.pdf --engine lilypond", INPUT, "verovio"),
+    ("proof a.clef a.pdf --engine other", INPUT, "verovio"),
     ("proof a.clef a.doc --engine musescore", INPUT, "ending in .pdf, .png or .svg"),
     ("proof a.clef a.pdf --engine musescore --at 99", INPUT, "no version 99"),
     ("proof a.clef a.pdf --engine musescore @without musescore", MISSING, "MuseScore 4"),

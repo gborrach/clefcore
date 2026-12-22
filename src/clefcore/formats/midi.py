@@ -119,7 +119,7 @@ def _to_ticks(tpq: int, score_tpq: int):
 
 
 TEMPO_LINES = ("rit", "rall", "accel")
-FERMATA_LENGTH = {"fermata-short": Q(3, 2), "fermata": Q(2), "fermata-long": Q(3)}     # as MuseScore 4 plays them
+FERMATA_LENGTH = {"fermata-short": Q(3, 2), "fermata": Q(2), "fermata-long": Q(3)}
 
 
 def tempo_points(score: Score, fermatas: bool = True) -> list[tuple[Q, Q]]:
