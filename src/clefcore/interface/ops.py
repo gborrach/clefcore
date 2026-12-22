@@ -15,7 +15,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
 from ..formats.musicxml import write_musicxml
 from ..score.pitch import MusicError, parse_key, parse_meter
-from ..history.project import Project, ProjectError
+from ..history.project import Project, ProjectError, is_project
 from ..editing.cleftext import _bare, address_text, format_whole, parse_range, parse_whole, show, show_marks
 from ..score.validate import errors, validate
 
@@ -36,6 +36,16 @@ def _open(path: str) -> Project:
         return Project.open(path)
     except ProjectError as exc:
         raise ClefcoreError(6, str(exc)) from None
+
+
+def _protect(*files: str) -> None:
+    """Refuse to write an exported, drawn or aligned file over a project, whose history would be lost."""
+    for name in files:
+        if name.lower().endswith(".clef"):
+            raise ClefcoreError(6, f"{name} names a project (.clef), which only project operations write; "
+                                   "choose another file name, or copy the .clef file to keep a duplicate")
+        if is_project(name):
+            raise ClefcoreError(6, f"{name} holds a clefcore project and would be overwritten; choose another file name")
 
 
 def _ok(**data) -> dict:
@@ -423,11 +433,14 @@ def export(path: str, out: str, fmt: str = "", parts: str = "", each: bool = Fal
         stem, dot, ext = out.rpartition(".")
         if not dot:
             raise ClefcoreError(2, "give the output an extension, e.g. parts.musicxml")
+        ids = names or [p.id for p in project.score.parts]
+        _protect(*(f"{stem}-{pid}.{ext}" for pid in ids))         # before the first file is written
         files = []
-        for pid in names or [p.id for p in project.score.parts]:
+        for pid in ids:
             files.append(export(path, f"{stem}-{pid}.{ext}", fmt, pid, unfold=unfold, as_written=as_written,
                                 bars=bars, ties=ties)["file"])
         return _ok(version=project.version, files=files, format=fmt or ext)
+    _protect(out)
     score = only_parts(project.score, names)
     if bars:
         first, last = _parse_bars(bars)
@@ -482,6 +495,7 @@ def _pages_out(out: str, pages: list[str]) -> list[str]:
     from ..review.render import to_png
     stem, ext = out[:-4], out[-4:]
     files = [out] if len(pages) == 1 else [f"{stem}-{k}{ext}" for k in range(1, len(pages) + 1)]
+    _protect(*files)
     for name, svg in zip(files, pages):
         if ext == ".png":
             Path(name).write_bytes(to_png(svg))
@@ -501,6 +515,7 @@ def _drawing(path: str, out: str, version: int | None, draw, pdf: bool = False) 
         pages = draw(score)
         if out.endswith(".pdf"):
             from ..review.render import to_pdf
+            _protect(out)
             Path(out).write_bytes(to_pdf(pages))
             files = [out]
         else:
@@ -539,6 +554,7 @@ def proof(path: str, out: str, parts: str = "", version: int | None = None, engi
         if not out.endswith((".svg", ".png", ".pdf")):
             raise ClefcoreError(2, "give a file name ending in .pdf, .png or .svg")
         project = _open(path)
+        _protect(out, *map(str, Path(out).parent.glob(f"{Path(out).stem}-*{Path(out).suffix}")))
         try:
             score = project.state(version) if version is not None else project.score
             files = musescore_proof(score, out, [p for p in parts.split(",") if p] or None)
@@ -790,6 +806,8 @@ def align(path: str, performance: str = "", parts: str = "", version: int | None
     order and each names its `written_bar`."""
     if match and not match.endswith(".match"):
         raise ClefcoreError(2, "give a match file name ending in .match")
+    if match:
+        _protect(match)
 
     def run(score, played, names, given):
         from ..performance.perform import align as pair, report, written_notes

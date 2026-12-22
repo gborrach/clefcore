@@ -44,6 +44,15 @@ def _dumps(obj) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
+def is_project(path: str | Path) -> bool:
+    """Whether a file is a clefcore project, whatever its name."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return {"manifest.json", "score.json"} <= set(z.namelist())
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return False
+
+
 @dataclass
 class Project:
     path: Path

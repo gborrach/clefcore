@@ -68,6 +68,9 @@ Use `--strict` to refuse a lossy import. MIDI import defaults to
 
 ## Output
 
+`export`, `render`, `proof` and `align --match` replace an existing file of the same name, but
+never a project: a name ending in `.clef`, or a file that holds a project, is refused.
+
 Export supports MusicXML, MIDI, kern, MEI and cleft. Use `--format` to
 select the format explicitly when needed. `--parts` selects comma-separated
 part IDs and `--each` writes a file per part. `--unfold` writes repeat and
