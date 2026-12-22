@@ -93,7 +93,7 @@ def map_chords(score: Score, sel: Selection, fn: Callable[[tuple[Pitch, ...], Ke
         for e in part.events:
             if not e.heads or not sel.holds(e, pid):
                 continue
-            new = fn(tuple(h.pitch for h in e.heads), score.key_at(score.bar_of(e.onset)))
+            new = fn(tuple(h.pitch for h in e.heads), score.key_of(part, score.bar_of(e.onset)))
             if new is None:
                 continue
             answered += 1

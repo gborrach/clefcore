@@ -199,6 +199,10 @@ def overlay(a: Score, b: Score, align: str = "downbeat") -> OverlayResult:
         instrumentation.append({"id": new_id, "instrument": part.instrument, "staves": part.staves,
                                 "source": "second"})
 
+    # a key that opens a score is also the key of the bars added before it, as for the score's own
+    parts = [replace(p, keys=((0, p.keys[0][1]), *p.keys[1:]))
+             if p.keys and p.keys[0][0] == (before_b if p.id in renamed.values() else prepended) else p for p in parts]
+
     def combine(field, attr):
         merged = {}
         for source, delta in ((a, prepended), (b, before_b)):

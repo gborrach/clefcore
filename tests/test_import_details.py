@@ -82,21 +82,30 @@ def key(fifths, number=""):
 BAR = note("G") + note("A")
 
 
-def test_a_key_of_one_part_is_reported_where_it_differs(tmp_path):
+def own(score):
+    return [[(i, k.fifths if k else None) for i, k in p.keys] for p in score.parts]
+
+
+def test_a_key_of_one_part_is_kept_where_it_differs(tmp_path):
     change = f"<attributes>{key(-1)}</attributes>"
     score, report = read(tmp_path, ((key(0), ""), [BAR, BAR, change + BAR]), ((key(-1), ""), [BAR, BAR, BAR]))
-    assert report.not_represented == {"key of one part": [1]}            # from bar 3 both have one flat
-    assert "part Part 1: its own key from bar 1 is replaced by the score's" in report.notes
     assert [k.fifths for _, k in score.keys] == [0, -1]
+    assert own(score) == [[], [(0, -1), (2, None)]] and report.lossless      # from bar 3 both have one flat
 
 
 def test_a_transposing_part_has_the_same_key(tmp_path):
     clarinet = "<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>"
     tritone = "<transpose><diatonic>3</diatonic><chromatic>6</chromatic></transpose>"
     parts = [((key(1), ""), [BAR]), ((key(3), clarinet), [BAR]), ((key(7), tritone), [BAR]), (("", ""), [BAR])]
-    assert "key of one part" not in read(tmp_path, *parts)[1].not_represented
+    assert own(read(tmp_path, *parts)[0]) == [[], [], [], []]
     parts[1] = ((key(1), clarinet), [BAR])
-    assert read(tmp_path, *parts)[1].not_represented == {"key of one part": [1]}
+    assert own(read(tmp_path, *parts)[0]) == [[], [(0, -1)], [], []]
+
+
+def test_a_second_key_in_a_bar_of_one_part_is_reported(tmp_path):
+    inside = note("G") + f"<attributes>{key(2)}</attributes>" + note("A")
+    score, report = read(tmp_path, ((key(0), ""), [BAR, BAR]), ((key(1), ""), [inside, BAR]))
+    assert own(score) == [[], [(0, 1)]] and any("a key change inside bar 1 is dropped" in x for x in report.altered)
 
 
 def test_a_key_of_one_staff_is_reported(tmp_path):

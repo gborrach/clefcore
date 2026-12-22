@@ -251,14 +251,14 @@ def to_kern(score: Score) -> str:
     if rows[-2] == ["*"] * width:
         del rows[-2]
     meters = dict(score.meters)
-    keys = dict(score.keys)
+    keys = {i: dict(score.keys_of(score.parts[columns[i][1][0]])) for i in kern_cols}
     cue = {i: False for i in kern_cols}
     for index, bar in enumerate(score.bars):
         if index:                            # the bar line, then what changes after it
             style = _barline(score.bars[index - 1], bar)
             line("data", {i: f"={bar.number or ''}{style}" for i in range(width)})
-        if index in keys:
-            line("interp", {i: _key(keys[index].fifths) for i in kern_cols})
+        if any(index in keys[i] for i in kern_cols):
+            line("interp", {i: _key(keys[i][index].fifths) for i in kern_cols if index in keys[i]})
         if index in meters:
             line("interp", {i: f"*M{meters[index].numerator}/{meters[index].denominator}" for i in kern_cols})
         if not index and bar.repeat_start:

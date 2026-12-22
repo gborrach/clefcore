@@ -252,8 +252,11 @@ _ALL = (
         options=(("--keep-bars", "keep the length of every bar"),
                  ("--pad-bars", "fill short bars with rests and keep the pickup")),
         values=(BAR, ("METER", "e.g. 3/4, 6/8, C, C| or additive groups such as 3+2/8"))),
-    Command("key", "change the key from a bar on", (("key bN KEY", "for every part, at concert pitch"),),
-            ("key b1 D", "key b3 Bbm", "key b1 -3"),
+    Command("key", "change the key from a bar on", (
+        ("key bN KEY", "for every part, at concert pitch"),
+        ("key PART/bN KEY", "for that part alone, at concert pitch, whatever the others change to"),
+        ("key PART/bN off", "that part follows the others again")),
+            ("key b1 D", "key b3 Bbm", "key b1 -3", "key violin/b2 F", "key violin/b3 off"),
             values=(BAR, ("KEY", "a major key (D), a minor key (Bbm) or a number of sharps, negative for flats"))),
     Command("clef", "change the clef of a staff", (("clef ADDRESS CLEF", "from that bar or beat on"),),
             ("clef L/b3 treble", "clef R/b3.3 bass"),

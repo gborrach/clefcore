@@ -105,7 +105,9 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         out["parts"].append({
             "id": p.id, "name": p.name, "instrument": p.instrument,
-            **_given(instrument_changes=[{"address": at(1, pos), "instrument": name} for pos, name in p.changes]),
+            **_given(instrument_changes=[{"address": at(1, pos), "instrument": name} for pos, name in p.changes],
+                     keys=_in_force(score.keys_of(p), lo, hi, lambda i, k: {"bar": number(i), "key": k.name})
+                     if p.keys else []),
             "notes": notes, "rests": rests,
             "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), "value": d.value} for d in p.directions if inside(d.at, d.at + 1)],
             "spans": [{"id": id_text("s", s.id), "kind": s.kind,
@@ -172,7 +174,7 @@ def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                                  [s for s in beam_spans if (s.staff, s.voice) == (staff, voice)
                                   and s.start < bar.end and s.end >= bar.start])
             transposition = INSTRUMENTS[p.instrument_at(bar.start)].transposition
-            accidentals = _AccidentalState(written_key(score.key_at(index), transposition))
+            accidentals = _AccidentalState(written_key(score.key_of(p, index), transposition))
             for e in events:
                 shape = _shape(score, e, tuplets.get(e.id))
                 place = {**_place(score, index, e), **shape}
@@ -198,7 +200,7 @@ def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
             "id": p.id, "label": p.name, "abbreviation": p.abbreviation, "staves": p.staves,
             "clefs": [{"address": at(s, start), "staff": s, "clef": p.clef_at(s, start)} for s in range(1, p.staves + 1)]
             + [{"address": at(s, pos), "staff": s, "clef": clef} for pos, s, clef in p.clefs if start < pos < bars[hi].end],
-            "keys": _in_force(score.keys, lo, hi, lambda i, key: {"bar": number(i), **_signature(  # noqa: B023
+            "keys": _in_force(score.keys_of(p), lo, hi, lambda i, key: {"bar": number(i), **_signature(  # noqa: B023
                 written_key(key, INSTRUMENTS[p.instrument_at(bars[i].start)].transposition))}),  # noqa: B023
             "notes": notes, "rests": rests,
             "words_and_signs": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), "value": d.value}

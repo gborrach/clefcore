@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .model import NOTE_SPANS, Bar, Event, Head, Part, Score, Span, Volta, sorted_events, span_order
+from .model import NOTE_SPANS, Bar, Event, Head, Part, Score, Span, Volta, sorted_events, span_order, tidy_keys
 from .pitch import MusicError
 
 
@@ -219,9 +219,12 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
         by_bar = score.bar_events(p.id)
         events: list[Event] = []
         changes = []
+        own_keys = []
         clefs: list[tuple[int, int, str]] = []
         for k, i in enumerate(order):
             b = score.bars[i]
+            if p.keys:
+                own_keys.append((k, p.own_key(i)))
             if p.changes:
                 inst = p.instrument_at(b.start)
                 if inst != (changes[-1][1] if changes else p.instrument):
@@ -260,7 +263,8 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
         parts.append(Part(p.id, p.name, p.abbreviation, p.instrument, p.staves, tuple(clefs), sorted_events(events),
                           tuple(sorted(spans, key=span_order)),
                           tuple(sorted(directions, key=lambda x: (x.at, x.staff, x.id))),
-                          tuple(sorted(tuplets, key=lambda x: (x.start, x.staff, x.voice))), changes=tuple(changes)))
+                          tuple(sorted(tuplets, key=lambda x: (x.start, x.staff, x.voice))), changes=tuple(changes),
+                          keys=tidy_keys(own_keys)))
     out = Score(score.meta, tuple(parts), tuple(bars), tuple(meters), tuple(keys),
                 tuple(sorted(tempos, key=lambda x: x.at)), tuple(rehearsal), counter[0], score.groups, (), (),
                 score.tpq)
