@@ -23,6 +23,10 @@
   `ferm-short` and `ferm-long` are the angled and square signs, read from and written to MusicXML.
   MIDI files of scores with fermatas change, and `--without-fermatas` gives the earlier tempo. Files
   with the new marks need this version or a later one.
+- `check` warns about an end repeat with no start sign after an earlier repeat, which programs play in
+  different ways, and `repair repeat-start` adds the sign. A repeat no longer goes back before the
+  first bar of its movement, and a section that follows first and second endings is repeated when only
+  its end is marked.
 - The import report lists what used to be dropped in silence: details of ornaments, glissando lines
   and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one part or
   staff has of its own, chords written across two staves and notes repeated in a chord. `--strict`

@@ -1,8 +1,11 @@
 """Repeats, voltas and jumps played out: the order in which the bars sound, and the score written
 that way (for MIDI, alignment with a performance, or as an edit).
 
-Conventions, as MuseScore and music21 play them:
+Conventions:
 - a repeat plays its section as many times as its end bar line says (2 unless given);
+- an end repeat with no start sign goes back to the bar after the previous end repeat or run of
+  voltas, or to the first bar of the movement. This is the usual reading; MuseScore goes back to
+  the last start sign or to the first bar, however far it is (missing_starts names these places);
 - on pass n of a section, the volta that holds n is played and the others are skipped; a bar line
   that closes a volta repeats while a later volta of the group is still to come;
 - D.C. goes back to the first bar and D.S. to the segno, once; after that jump repeats are not
@@ -24,10 +27,29 @@ def playing_order(score: Score) -> list[int]:
     return _playing_order(score)[0]
 
 
-def _playing_order(score: Score) -> tuple[list[int], list[int]]:
+def missing_starts(score: Score) -> list[tuple[int, int]]:
+    """The repeats that go back to a bar with no start sign, other than the first of the score or of a
+    movement: (index of that bar, index of the bar with the end sign). A start sign added there leaves
+    the playing order as it is; places where it would not, as in endings drawn wrong, are left out."""
+    if not any(b.repeat_end for b in score.bars):
+        return []
+    found: dict[int, int] = {}
+    order, _ = _playing_order(score, found)
+    out = []
+    for start, end in sorted(found.items()):
+        signed = replace(score, bars=tuple(replace(b, repeat_start=True) if i == start else b
+                                           for i, b in enumerate(score.bars)))
+        if _playing_order(signed)[0] == order:
+            out.append((start, end))
+            score = signed
+    return out
+
+
+def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tuple[list[int], list[int]]:
     """The bar indices in the order they are played, and for each the pass of its section: the
     first time a section plays is pass 1, the second pass 2, and so on. A bar after a repeat or a
-    jump starts a fresh count at 1."""
+    jump starts a fresh count at 1. `unmarked` receives the repeats with no start sign: {the bar they
+    go back to: the bar with the end sign}."""
     bars = score.bars
     n = len(bars)
     voltas = sorted(score.voltas, key=lambda v: v.first)
@@ -57,15 +79,37 @@ def _playing_order(score: Score) -> tuple[list[int], list[int]]:
             closes[pending.pop()] = index
     enclosing = []
     active = False
+    openings = {0, *(m.first for m in score.movements)}
+
+    def section_ends(v: Volta, index: int, done: int) -> bool:
+        """Whether the run of voltas that v closes ends its section on pass `done`, because an end repeat
+        with no start sign follows from `index`. The run must hold an end repeat of its own: the bar
+        that repeats a volta drawn too short stands after it."""
+        if later[v.first] or not any(bars[k].repeat_end for w in voltas if w is v or _same_group(voltas, w, v)
+                                     for k in range(w.first, w.last + 1)):
+            return False
+        for k in range(index, n):
+            w = volta_at.get(k)
+            if bars[k].repeat_start or (w is not None and w.first == k and done in w.numbers):
+                return False
+            if bars[k].repeat_end:
+                return True
+        return False
+
     limit = 64 * max(n, 1)
     while i < n:
         if len(order) > limit:
             raise MusicError("the repeats and jumps do not come to an end")
+        if i in openings and start < i:               # a movement begins: nothing goes back before it
+            start, passes, active = i, 1, False
+            enclosing.clear()
         v = volta_at.get(i)
         if v is not None and i == v.first:
             wanted = (not later[v.first]) if jumped else passes in v.numbers
             if not wanted:
                 i = v.last + 1
+                if not jumped and passes > max(v.numbers) and section_ends(v, i, passes):
+                    start, passes, active = (*enclosing.pop(), True) if enclosing else (i, 1, False)
                 continue
         if bars[i].repeat_start and (i != start or not active):
             if active and closes.get(start, -1) > i:
@@ -86,10 +130,12 @@ def _playing_order(score: Score) -> tuple[list[int], list[int]]:
         if v is not None and times and later[v.first]:
             times = max(times, max(v.numbers) + 1)
         if times and not jumped and passes < times:
+            if unmarked is not None and not bars[start].repeat_start and start not in openings:
+                unmarked[start] = i
             passes += 1
             i = start
             continue
-        if times:
+        if times or (v is not None and i == v.last and not jumped and section_ends(v, i + 1, passes)):
             if enclosing:
                 start, passes = enclosing.pop()
                 active = True

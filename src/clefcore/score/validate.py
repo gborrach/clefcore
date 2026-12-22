@@ -12,6 +12,7 @@ from .model import (event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS
                     Score, lane_rank, main_at, tie_target)
 from .notation import chain, explicit, lane_groups, nesting, notate_ticks, plain, tuplet_groups, unit
 from .pitch import MusicError
+from .unfold import missing_starts
 
 
 TICKS = "a time is not a whole number of ticks"
@@ -89,6 +90,13 @@ def validate(score: Score) -> list[Issue]:
     for i, b in enumerate(bars):
         if b.repeat_end and not 2 <= b.repeat_end <= 10:
             err(f"b{b.number}", "a repeat is played 2-10 times")
+    if not any(i.level == "error" for i in issues):           # the order they play in needs a sound score
+        try:
+            for start, end in missing_starts(score):
+                warn(f"b{bars[end].number}", f"the repeat has no start sign and goes back to b{bars[start].number}, after the "
+                     "previous repeat; other programs may go back further (`repair repeat-start` adds the sign)")
+        except MusicError:
+            pass                                              # jumps with no place to go to
     for v in score.voltas:
         if not 0 <= v.first <= v.last < len(bars) or not v.numbers or min(v.numbers) < 1:
             err("volta", f"bad volta at bar index {v.first}")

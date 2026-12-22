@@ -477,7 +477,7 @@ def check(path: str) -> dict:
 @_operation
 def repair(path: str, codes: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
     """Preview or apply targeted repairs for score diagnostics: empty voices, open ties and
-    overlapping events or hairpins. Each repair names the problem and the proposed change; only the selected ones are
+    overlapping events or hairpins, and repeats with no start sign. Each repair names the problem and the proposed change; only the selected ones are
     made, and the repaired score must be valid to be committed as a new version."""
     from ..score.repair import CODES, apply, find
     project = _open(path)

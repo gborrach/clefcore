@@ -203,13 +203,13 @@ OPERATIONS: tuple[Operation, ...] = (
               ), author=True),
     Operation("check", "validate the score", ops.check),
     Operation("repair", "preview or apply targeted repairs for score diagnostics", ops.repair, (
-        Param("codes", help="repairs to make, separated by commas: open-tie, empty-voice, overlap, overlapping-mark "
-                            "(default: every repairable diagnostic)", default="", positional=True,
+        Param("codes", help="repairs to make, separated by commas: open-tie, empty-voice, overlap, overlapping-mark, "
+                            "repeat-start (default: every repairable diagnostic)", default="", positional=True,
               optional_positional=True),
         DRY_RUN, MESSAGE,
     ), author=True,
         tool_summary="Preview or apply targeted repairs for score diagnostics (empty voices, open ties, "
-                     "overlapping events or hairpins): each repair names the problem and the proposed change, and only the "
+                     "overlapping events or hairpins, repeats with no start sign): each repair names the problem and the proposed change, and only the "
                      "selected ones are made."),
     Operation("render", "draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids",
               ops.render, (
