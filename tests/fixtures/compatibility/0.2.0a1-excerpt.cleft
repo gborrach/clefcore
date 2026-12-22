@@ -1,0 +1,54 @@
+{
+ "bars": {
+  "first": 1,
+  "lengths": [
+   [
+    1,
+    "4"
+   ]
+  ]
+ },
+ "format": "clefcore/2",
+ "groups": [],
+ "jumps": [],
+ "keys": [
+  {
+   "bar": 0,
+   "fifths": 0,
+   "mode": "major"
+  }
+ ],
+ "meta": {},
+ "meters": [
+  {
+   "bar": 0,
+   "meter": "4/4"
+  }
+ ],
+ "next_id": 3,
+ "parts": [
+  {
+   "abbreviation": "Vln.",
+   "clefs": [
+    {
+     "at": "0",
+     "clef": "treble",
+     "staff": 1
+    }
+   ],
+   "directions": [],
+   "id": "violin",
+   "ids": "event-last",
+   "instrument": "violin",
+   "music": [
+    "b1 11: 1 C5~@n000001 1 !tie-stop:1 !tie-open:1"
+   ],
+   "name": "Violin",
+   "spans": [],
+   "staves": 1
+  }
+ ],
+ "rehearsal": [],
+ "tempos": [],
+ "voltas": []
+}

@@ -78,6 +78,15 @@ def compacted(ops, path: Path, work: Path) -> None:
     ops.compact(s, keep_last=2)
 
 
+def notation(ops, path: Path, work: Path) -> None:
+    """What projects can hold since 0.2: quarter tones, keys and transpositions of one part, clefs, fermatas."""
+    s = str(path)
+    ops.new(s, parts="trumpet-c,violin", bars=4, key="D")
+    ops.edit(s, ["transposition trumpet Eb", "transposition trumpet/b3 F", "key violin/b2 G", "key violin/b4 off",
+                 "clef violin/b3 french",
+                 "write b1 | trumpet.11: 1 B4 1 | violin.11: 1 Gqs4 1/4; 2 Atqf4 1/4 ferm-short; 3 D5 1/2 ferm-long"])
+
+
 def main(out: Path) -> None:
     import tempfile
 
@@ -86,7 +95,7 @@ def main(out: Path) -> None:
     from clefcore.interface import ops
     out.mkdir(parents=True)
     expected = {}
-    for make in (history, excerpt, compacted):
+    for make in (history, excerpt, compacted, notation):
         path = out / f"{clefcore.__version__}-{make.__name__}.clef"
         with tempfile.TemporaryDirectory() as work:
             make(ops, path, Path(work))

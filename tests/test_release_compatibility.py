@@ -23,7 +23,7 @@ EXPECTED = {name: notes for path in FIXTURES.glob("*-events.json")
 
 def test_every_published_version_has_fixtures():
     assert sorted(EXPECTED) == PROJECTS
-    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2", "0.1.0a3"}
+    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2", "0.1.0a3", "0.2.0a1"}
 
 
 @pytest.mark.parametrize("name", PROJECTS)
@@ -42,7 +42,7 @@ def test_open_and_extend_published_alpha(tmp_path, name):
     tags = project.tags.copy()
     assert project.upgrade() == 0
     assert path.read_bytes() == original
-    ops.edit(str(path), ["dyn b1 ff"])
+    ops.edit(str(path), [f"dyn {project.score.parts[0].id}/b1 ff"])
     current = Project.open(path)
     assert current.version == project.version + 1
     assert current.tags == tags
@@ -65,7 +65,7 @@ def test_future_project_format_is_refused_without_writing(tmp_path):
     assert path.read_bytes() == original
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1"])
 def test_optional_entries(tmp_path, version):
     path = tmp_path / "score.clef"
     shutil.copyfile(FIXTURES / f"{version}-history.clef", path)
@@ -79,7 +79,7 @@ def test_optional_entries(tmp_path, version):
         assert mark in marks
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1"])
 def test_undo_and_redo_in_a_compacted_project(tmp_path, version):
     path = tmp_path / "score.clef"
     shutil.copyfile(FIXTURES / f"{version}-compacted.clef", path)
@@ -91,7 +91,7 @@ def test_undo_and_redo_in_a_compacted_project(tmp_path, version):
     assert "G5" in pitches()
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1"])
 def test_excerpt_ties(tmp_path, version):
     from_text = tmp_path / "text.clef"
     ops.import_file(str(FIXTURES / f"{version}-excerpt.cleft"), str(from_text))
@@ -110,3 +110,12 @@ def test_upgrade_can_be_repeated(tmp_path, name):
     ops.upgrade(str(path))
     assert path.read_bytes() == once
     assert events(Project.open(path)) == EXPECTED[name]
+
+
+def test_notation_since_0_2():
+    score = Project.open(FIXTURES / "0.2.0a1-notation.clef").score
+    trumpet, violin = score.parts
+    assert [trumpet.transposition_at(b.start) for b in score.bars] == [(2, 3)] * 2 + [(3, 5)] * 2
+    assert [score.key_of(violin, i).name for i in range(4)] == ["D", "G", "G", "D"]
+    assert [m for e in violin.events for m in e.marks] == ["fermata-short", "fermata-long"]
+    assert [c[2] for c in violin.clefs] == ["treble", "french"]
