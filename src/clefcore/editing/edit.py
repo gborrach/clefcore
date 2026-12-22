@@ -618,8 +618,8 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
     if remove:
         new = tuple(m for m in e.marks if m not in marks)
     else:
-        # one tremolo and one arpeggio sign at a time: a new one replaces the old
-        families = {m.rstrip("1234").split("-")[0] for m in marks if m.startswith(("tremolo", "arpeggio"))}
+        # one tremolo, one arpeggio sign and one fermata at a time: a new one replaces the old
+        families = {m.rstrip("1234").split("-")[0] for m in marks if m.startswith(("tremolo", "arpeggio", "fermata"))}
         kept = tuple(m for m in e.marks if m.rstrip("1234").split("-")[0] not in families or m in marks)
         new = ordered_marks(kept + tuple(m for m in marks if m not in kept))
     return _replace_event(score, part, e, replace(e, marks=new))

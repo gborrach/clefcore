@@ -18,12 +18,12 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from fractions import Fraction
 
-from ..score.model import Event, Score, main_at, tie_target
+from ..score.model import FERMATAS, Event, Score, main_at, tie_target
 from ..score.notation import notate
 from ..score.pitch import CLEFS, SHARP_ORDER, Pitch
 
 Q = Fraction
-ARTIC = {"staccato": "'", "staccatissimo": "`", "tenuto": "~", "accent": "^", "marcato": "^^", "fermata": ";",
+ARTIC = {"staccato": "'", "staccatissimo": "`", "tenuto": "~", "accent": "^", "marcato": "^^", **dict.fromkeys(FERMATAS, ";"),
          # ornaments with a whole-tone interval (the model does not keep the interval), breath, arpeggio
          "trill": "T", "mordent": "M", "upper-mordent": "W", "turn": "S", "inverted-turn": "$", "breath": ",",
          "arpeggio": ":", "arpeggio-up": ":", "arpeggio-down": ":"}
@@ -363,7 +363,7 @@ def _token(e: Event, tpq: int, tied_into: set, opens: int = 0, closes: int = 0) 
         return "(" * opens + " ".join(f"{dur}{_shown(h)}q" for h in e.heads) + ")" * closes
     dur = recip(Q(e.duration, tpq))
     if e.is_rest:
-        return dur + "r" + (";" if "fermata" in e.marks else "") + ("," if "breath" in e.marks else "") \
+        return dur + "r" + (";" if any(m in FERMATAS for m in e.marks) else "") + ("," if "breath" in e.marks else "") \
             + ("yy" if e.hidden else "")
     marks = "".join(ARTIC[m] for m in e.marks if m in ARTIC)
     out = []

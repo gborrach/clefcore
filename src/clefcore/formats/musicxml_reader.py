@@ -1091,8 +1091,9 @@ class _Reader:
         marks: list[str] = []
         for art in (e.findall("notations/articulations/*") if has_notations else []):
             marks += [m for m in ARTICULATIONS.get(art.tag, ()) if m not in marks]
-        if (e.find("notations/fermata") if has_notations else None) is not None:
-            marks.append("fermata")
+        fermata = e.find("notations/fermata") if has_notations else None
+        if fermata is not None:
+            marks.append({"angled": "fermata-short", "square": "fermata-long"}.get((fermata.text or "").strip(), "fermata"))
         if e.find("cue") is not None and rest is None:
             marks.append("cue")
         tremolo_lines: list[tuple[str, str]] = []

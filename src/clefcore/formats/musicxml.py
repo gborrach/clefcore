@@ -26,6 +26,8 @@ ORNAMENT = {"trill": "<trill-mark/>", "mordent": "<mordent/>", "upper-mordent": 
             "turn": "<turn/>", "inverted-turn": "<inverted-turn/>", "tremolo1": '<tremolo type="single">1</tremolo>',
             "tremolo2": '<tremolo type="single">2</tremolo>', "tremolo3": '<tremolo type="single">3</tremolo>',
             "tremolo4": '<tremolo type="single">4</tremolo>'}
+FERMATA = {"fermata": '<fermata type="upright"/>', "fermata-short": '<fermata type="upright">angled</fermata>',
+           "fermata-long": '<fermata type="upright">square</fermata>'}
 ARPEGGIO = {"arpeggio": "<arpeggiate/>", "arpeggio-up": '<arpeggiate direction="up"/>',
             "arpeggio-down": '<arpeggiate direction="down"/>'}
 MAX_DIVISIONS = 1_000_000
@@ -607,8 +609,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             arts = [f"<{ARTICULATION[m]}/>" for m in e.marks if m in ARTICULATION]
             if arts:
                 notations.append("<articulations>" + "".join(arts) + "</articulations>")
-            if "fermata" in e.marks:
-                notations.append('<fermata type="upright"/>')
+            notations += [FERMATA[m] for m in e.marks if m in FERMATA]
         if notations:
             x.append("<notations>" + "".join(notations) + "</notations>")
         if k == 0:

@@ -19,8 +19,12 @@
   `instruments`, `quantize` for `import_file` and `unfold` for `align` and `fit`.
 - MIDI export and the audio view play both attacks when two voices tie into the same note. They kept
   only one.
+- Fermatas slow the tempo in MIDI export and the audio view, as in MuseScore 4. The new marks
+  `ferm-short` and `ferm-long` are the angled and square signs, read from and written to MusicXML.
+  MIDI files of scores with fermatas change, and `--without-fermatas` gives the earlier tempo. Files
+  with the new marks need this version or a later one.
 - The import report lists what used to be dropped in silence: details of ornaments, glissando lines
-  and grace notes, fermata shapes, fermatas, segnos and codas on bar lines, keys that one part or
+  and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one part or
   staff has of its own, chords written across two staves and notes repeated in a chord. `--strict`
   refuses files with these.
 - MCP results that hold long lists inside other fields are cut at 50,000 characters too.

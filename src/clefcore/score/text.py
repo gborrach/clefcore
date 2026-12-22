@@ -11,7 +11,8 @@ from .pitch import MusicError
 
 Q = Fraction
 MARK_SHORT = {"staccato": "stacc", "staccatissimo": "staccatiss", "tenuto": "ten", "accent": "acc",
-              "marcato": "marc", "fermata": "ferm", "trill": "tr", "mordent": "mord", "upper-mordent": "prall",
+              "marcato": "marc", "fermata": "ferm", "fermata-short": "ferm-short", "fermata-long": "ferm-long",
+              "trill": "tr", "mordent": "mord", "upper-mordent": "prall",
               "inverted-turn": "invturn", "caesura": "caes", "arpeggio": "arp", "arpeggio-up": "arp-up",
               "arpeggio-down": "arp-down", "tremolo1": "trem1", "tremolo2": "trem2", "tremolo3": "trem3", "tremolo4": "trem4"}
 MARK_ALIASES = {**{short: m for m, short in MARK_SHORT.items()}, **{m: m for m in MARKS}}

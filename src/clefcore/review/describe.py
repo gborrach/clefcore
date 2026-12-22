@@ -35,7 +35,8 @@ REST = {"breve": "breve rest", "whole": "whole rest", "half": "half rest", "quar
 TUPLET = {(3, 2): "triplet", (5, 4): "quintuplet", (6, 4): "sextuplet", (7, 4): "septuplet", (2, 3): "duplet",
           (4, 3): "quadruplet", (9, 8): "nonuplet"}
 MARKS = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "tenuto", "accent": "accent",
-         "marcato": "marcato", "fermata": "fermata", "cue": "cue note, not played", "trill": "trill",
+         "marcato": "marcato", "fermata": "fermata", "fermata-short": "short fermata", "fermata-long": "long fermata",
+         "cue": "cue note, not played", "trill": "trill",
          "mordent": "mordent", "upper-mordent": "upper mordent", "turn": "turn", "inverted-turn": "inverted turn",
          "breath": "then a breath", "caesura": "then a caesura", "arpeggio": "arpeggiated",
          "arpeggio-up": "arpeggiated upwards", "arpeggio-down": "arpeggiated downwards",
