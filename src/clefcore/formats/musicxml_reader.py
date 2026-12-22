@@ -434,9 +434,6 @@ def _read_opus(path, root):
                 prelude = result is None and href == "prelude.musicxml" and doc.find("movement-number") is None
                 score, details = _read_score(doc, href)
                 offset = len(result.bars) if result else 0
-                for tag, bars in details.not_represented.items():
-                    for bar in bars:
-                        report.missing(tag, offset + bar)
                 report.notes.extend(f"{href}: {v}" for v in details.notes)
                 report.altered.extend(f"{href}: {v}" for v in details.altered)
                 if not prelude:
@@ -448,6 +445,10 @@ def _read_opus(path, root):
                     if not combined.valid:
                         raise MusicError(f"cannot join {href}: {combined.conflicts[0].detail}")
                     result = combined.score
+                first = score.bars[0].number
+                for tag, bars in details.not_represented.items():
+                    for bar in bars:                    # 0 is outside the bars, unless a pickup has it
+                        report.missing(tag, result.bars[offset + bar - first].number if bar >= first else 0)
     except (KeyError, ET.ParseError, zipfile.BadZipFile, StopIteration) as exc:
         raise MusicError(f"cannot read opus member: {exc}") from None
     meta = dict(result.meta)
@@ -494,7 +495,6 @@ class _Reader:
         parts_xml = root.findall("part")
         if not parts_xml or not parts_xml[0].findall("measure"):
             raise MusicError("the file has no parts or no measures")
-        self._report_unrepresented(parts_xml)
         meta = self._meta()
         score_parts = {sp.get("id"): sp for sp in root.iter("score-part")}
         groups_open: dict[str, tuple[str, ET.Element]] = {}
@@ -516,6 +516,7 @@ class _Reader:
                         groups.append((first, order[-1], g))
         # bars from the first part
         bars, meters, keys, _ = self._bars(parts_xml[0], self._reach(parts_xml))
+        self._report_unrepresented(parts_xml, bars[0].number)
         self.view = _ScoreView(bars, meters)
         parts: list[Part] = []
         tempos: list[Tempo] = []
@@ -593,14 +594,14 @@ class _Reader:
                 meta[kind] = " ".join((w.text or "").strip() for w in credit.findall("credit-words")).strip()
         return meta
 
-    def _report_unrepresented(self, parts_xml) -> None:
+    def _report_unrepresented(self, parts_xml, first_number: int) -> None:
         for e in self.root:
             if e.tag != "part":
                 for x in e.iter():
                     if not represented(x.tag) and x.tag != "part-list":
                         self.report.missing(x.tag, 0)
         for part in parts_xml:
-            for n, measure in enumerate(part.findall("measure")):
+            for n, measure in enumerate(part.findall("measure"), first_number):
                 for x in measure.iter():
                     tag = x.tag
                     if tag in ("display-step", "display-octave") or (tag == "notehead" and (x.text or "") == "normal"):
