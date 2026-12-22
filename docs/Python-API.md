@@ -44,15 +44,21 @@ history information. `view()` returns the score's information by kind. `restore(
 Export format is inferred from the output extension unless `fmt` is given.
 Rendering and performance analysis may require optional dependencies.
 
-`Project` covers the common operations. The others, such as undo, redo, merge, join and overlay,
-and the options that `export`, `align`, `fit` and `import_file` leave out here, are functions of
-`clefcore.interface.ops`. They take the project's path and return the same dictionaries.
+`Project` has every operation and option of the command line. `merge`, `join` and `overlay` work on
+several projects, given as `Project` objects or paths, and write a new one when `output` is set.
+Call them, `guide` and `instruments` on the class:
 
 ```python
-from clefcore.interface import ops
+from clefcore import Project
 
-ops.undo("song.clef")
-ops.export("song.clef", "first-bar.musicxml", bars="1-1")
+verse = Project.new("verse.clef", bars=2, parts="violin")
+chorus = Project.new("chorus.clef", bars=2, parts="violin")
+Project.join(verse, chorus, output="both.clef")
+
+both = Project.open("both.clef")
+both.edit(["dyn b1.1 p"])
+both.undo()
+both.export("first-bar.musicxml", bars="1-1")
 ```
 
 ## Information by kind
@@ -110,9 +116,15 @@ See [CLI](CLI.md) and [Files](Files.md).
 |---|---|
 | `new(path, author='user', **options)` | create a project file (.clef) with empty bars |
 | `open(path, author='user')` | open an existing project |
-| `import_file(source, path, author='user', strict=False)` | create a project by importing a score |
+| `import_file(source, path, author='user', strict=False, quantize='auto')` | create a project by importing a score |
+| `merge(base, a, b, output='', dry_run=False, strict=False, author='user', message='')` | merge two descendants of one score bar by bar, reporting conflicts |
+| `join(a, b, output='', dry_run=False, author='user', message='')` | join two independent scores end to end, the second following the first |
+| `overlay(a, b, output='', dry_run=False, align='downbeat', author='user', message='')` | overlay two independent scores as separate parts on one shared timeline |
+| `guide(topic='', topics=False)` | workflow and syntax for agents, or one command or topic |
+| `instruments()` | list instrument names for --parts and `add instrument` |
 | `info()` | inspect parts, bars, meters, keys and tempos |
 | `show(bars='', **options)` | read bars as text |
+| `summary(part='')` | range, note counts, empty bars and dynamics per part |
 | `find(pattern='', **options)` | find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `describe(bars='', **options)` | the score in full sentences, one paragraph a bar, for screen readers |
 | `view(kinds, bars='', **options)` | the score's information by kind, as JSON: text (notation), image (drawing), audio (sound) |
@@ -122,8 +134,8 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `unfold(dry_run=False, message='')` | write the repeats, voltas and jumps out in the order they are played |
 | `check()` | validate the score |
 | `repair(codes='', dry_run=False, message='')` | preview or apply targeted repairs for score diagnostics |
-| `align(performance='', parts='', version=None, match='')` | align a performance (MIDI; default: the stored one) with the score: notes paired, missing and extra, bar by bar, with tempo (the [align] extra) |
-| `fit(performance='', parts='', version=None)` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
+| `align(performance='', parts='', version=None, match='', unfold=False)` | align a performance (MIDI; default: the stored one) with the score: notes paired, missing and extra, bar by bar, with tempo (the [align] extra) |
+| `fit(performance='', parts='', version=None, unfold=False)` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
 | `performance(source='', clear=False)` | store or inspect a performance, or remove it with clear=True |
 | `reference(source='', clear=False)` | store or inspect a reference score, or remove it with clear=True |
 | `compare(reference='', version=None)` | differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
@@ -134,8 +146,14 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `log(limit=20)` | list versions, newest first |
 | `diff(a, b=None)` | bars and marks that differ between versions a and b (default: current) |
 | `restore(version)` | make an earlier version current (as a new version) |
+| `undo()` | go back one step (as a new version); repeat to go further back |
+| `redo()` | go forward again after undo |
+| `invert(to, output='', dry_run=False, message='')` | undo a batch from the scores: apply the inverse of the changes since a version |
 | `tag(name, version=None)` | name a version (default: the current one) |
 | `blame(bars='')` | the last version that changed each bar |
+| `compact(keep_last=20)` | merge old versions; keeps version 0, tagged versions and the last N |
+| `upgrade()` | rewrite the history of an older project in clefcore/2, keeping every version |
+| `flatten(out)` | write a new project with the current score as version 0, without the history |
 
 <!-- reference:end -->
 

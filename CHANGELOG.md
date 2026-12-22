@@ -14,6 +14,9 @@
   unchanged.
 - The MusicXML import report gives the right bar for elements it cannot represent. It named the bar
   before, except in scores with a pickup.
+- The Python `Project` class has every operation and option of the command line: `undo`, `redo`,
+  `merge`, `invert`, `join`, `overlay`, `summary`, `compact`, `upgrade`, `flatten`, `guide`,
+  `instruments`, `quantize` for `import_file` and `unfold` for `align` and `fit`.
 - The import report lists what used to be dropped in silence: details of ornaments, glissando lines
   and grace notes, fermata shapes, fermatas, segnos and codas on bar lines, keys that one part or
   staff has of its own, chords written across two staves and notes repeated in a chord. `--strict`
