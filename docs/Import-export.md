@@ -71,7 +71,8 @@ that are dropped from a sign that is read, such as `turn slash`, `inverted-morde
 microtonal systems, and the bars where one staff of a part has a key of its own. Bar lines, caesuras, breath
 marks and pedal signs of other kinds, tempo ranges, modes other than major and minor, and hidden or small notes
 are named too, and so is what a file plays without a sign: `sound dynamics without a sign`, `swing` and
-`note time-only`. A note with a triple sharp or flat keeps its sound and takes a simpler spelling.
+`note time-only`. So are signs that are there but not printed, such as `hidden tempo`, and what the file
+says about the work and has no field in the score, such as its rights. A note with a triple sharp or flat keeps its sound and takes a simpler spelling.
 
 Import keeps the [choices about the look](Model.md#choices-about-the-look) that differ from the usual one, and
 MusicXML export writes them: the direction of a stem, the side of dynamics, words, hairpins, slurs and signs,

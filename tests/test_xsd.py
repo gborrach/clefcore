@@ -5,6 +5,7 @@ No network: the schema's remote imports are pointed at the local copies.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -17,7 +18,8 @@ from clefcore.formats.musicxml import to_musicxml
 from clefcore.score.pitch import parse_key, parse_meter
 
 SCHEMA = Path(__file__).parent / "schema"
-pytestmark = pytest.mark.skipif(not (SCHEMA / "musicxml.xsd").is_file() or not shutil.which("xmllint"),
+NEEDED = os.environ.get("CLEFCORE_NEEDS_SCHEMA")         # a missing schema then fails instead of skipping
+pytestmark = pytest.mark.skipif(not NEEDED and (not (SCHEMA / "musicxml.xsd").is_file() or not shutil.which("xmllint")),
                                 reason="no MusicXML schema (run tools/fetch_musicxml_xsd.sh) or no xmllint")
 
 

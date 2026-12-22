@@ -43,6 +43,10 @@ commands, and how a notation program shows it, if one does.
    Every error a command can return has a case in `tests/test_exit_codes.py`. Add one with each new
    `ClefcoreError`: say what is wrong, where, and what to do instead.
 
+   What import does with each element, value and attribute of MusicXML is listed in
+   `tests/musicxml_coverage.tsv`. When you change it, change the row too: `tests/test_musicxml_coverage.py`
+   compares both with the schema, which `tools/fetch_musicxml_xsd.sh` downloads.
+
    Tests check behaviour, not speed. If your change touches performance, run the optional
    benchmarks too and give the numbers before and after:
 
