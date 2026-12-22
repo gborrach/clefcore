@@ -4,6 +4,8 @@ These diagnostics are named and repairable:
 - open-tie: a tie that does not reach the same pitch in the next chord; the repair drops the tie.
 - empty-voice: a voice that leaves a gap or an empty bar; the repair fills it with rests.
 - overlapping-mark: shorten a hairpin at the next hairpin in the same lane.
+- repeat-start: an end repeat with no start sign after an earlier repeat; the repair adds the sign
+  where the repeat goes back to, so that every program plays the same bars.
 - overlap: an event that runs past the next one; the repair trims it to end where the next begins.
 
 Repairs are optional and previewable: `find` lists each with the affected note and the proposed
@@ -17,6 +19,8 @@ from dataclasses import dataclass, replace
 from .change import broken_ties, change_events, fill_rests, untie
 from .model import Score, event_id, span_order
 from .notation import notate
+from .pitch import MusicError
+from .unfold import missing_starts
 from .validate import lane_name
 
 
@@ -24,7 +28,8 @@ OPEN_TIE = "open-tie"
 EMPTY_VOICE = "empty-voice"
 OVERLAP = "overlap"
 MARK = "overlapping-mark"
-CODES = (OPEN_TIE, EMPTY_VOICE, OVERLAP, MARK)
+REPEAT = "repeat-start"
+CODES = (OPEN_TIE, EMPTY_VOICE, OVERLAP, MARK, REPEAT)
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +94,10 @@ def apply(score: Score, codes: tuple[str, ...] | None = None) -> Score:
         spans = tuple(replace(span, end=changes[i]) if i in changes else span
                       for i, span in enumerate(part.spans))
         score = score.with_part(replace(part, spans=tuple(sorted(spans, key=span_order))))
+    starts = {p.first for p in plans if p.repair.code == REPEAT}
+    if starts:
+        score = score.derive(bars=tuple(replace(b, repeat_start=True) if i in starts else b
+                                        for i, b in enumerate(score.bars)))
     return score
 
 
@@ -98,7 +107,19 @@ def _plans(score: Score) -> list[_Plan]:
     out.extend(_empty_voice_plans(score))
     out.extend(_overlap_plans(score))
     out.extend(_mark_plans(score))
+    out.extend(_repeat_plans(score))
     return out
+
+
+def _repeat_plans(score: Score) -> list[_Plan]:
+    try:
+        found = missing_starts(score)
+    except MusicError:                                        # jumps with no place to go to
+        return []
+    return [_Plan(Repair(REPEAT, f"b{score.bars[end].number}",
+                         f"the repeat has no start sign and goes back to b{score.bars[start].number}",
+                         f"add a start sign at b{score.bars[start].number}"), first=start)
+            for start, end in found]
 
 
 def _open_tie_plans(score: Score) -> list[_Plan]:

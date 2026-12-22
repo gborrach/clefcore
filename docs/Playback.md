@@ -13,8 +13,8 @@ the written bars once. For other export formats, `--unfold` expands the music wi
 the project. The `unfold` edit changes the score itself.
 
 - a repeat plays its section as many times as its end bar line says (2 unless given); an end
-  repeat with no start repeat goes back to the bar after the previous end repeat, or to the
-  first bar;
+  repeat with no start repeat goes back to the bar after the previous end repeat or run of voltas,
+  or to the first bar of the movement;
 - on pass n, the volta that holds n is played; a bar line that closes a volta repeats while a
   later volta of the same run is still to come;
 - D.C. goes back to the first bar and D.S. to the segno, once; after the jump, repeats are not
@@ -22,6 +22,11 @@ the project. The `unfold` edit changes the score itself.
 - "al Fine" stops at the bar marked Fine (plain D.C. and D.S. too, when there is a Fine), and
   "al Coda" goes from To Coda to the coda;
 - ties and slurs that the new order cuts are left out.
+
+The usual reading of an end repeat with no start sign differs from MuseScore's, which goes back to the
+last start sign or to the first bar, however far it is. With end repeats at bars 2 and 4, clefcore
+plays 1 2 1 2 3 4 3 4 and MuseScore 1 2 1 2 3 4 1 2 3 4. `check` warns about these repeats, and
+`repair repeat-start` adds the missing sign, after which both play the same.
 
 `align --unfold` and `fit --unfold` compare a performance that plays the repeats with the score as
 it is played; each bar of the report names the `written_bar` it plays.
