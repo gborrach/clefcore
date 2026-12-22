@@ -30,7 +30,7 @@ def _tool(op: Operation) -> dict:
         name = p.mcp or p.arg
         if name == "-":
             continue
-        props[name] = SCHEMA_TYPES[p.kind]
+        props[name] = {**SCHEMA_TYPES[p.kind], "description": p.description}
         if p.required:
             required.append(name)
     return {"name": op.tool_name, "description": op.tool_summary or op.summary[:1].upper() + op.summary[1:] + ".",
@@ -90,7 +90,8 @@ class Server:
         if method == "initialize":
             result: Any = {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
                            "serverInfo": {"name": "clefcore", "version": __version__},
-                           "instructions": "Call guide first. One project per session: new or open."}
+                           "instructions": "Call guide first: with list for every tool and edit command, with topic "
+                                           "for the syntax of one. One project per session: new or open."}
         elif method == "ping":
             result = {}
         elif method == "tools/list":

@@ -160,7 +160,7 @@ def test_operations_table_drives_cli_and_mcp():
     names = {t["name"] for t in TOOLS}
     assert names == {op.tool_name for op in OPERATIONS if op.tool_name}
     sub = next(a for a in build_parser()._actions if a.__class__.__name__ == "_SubParsersAction")
-    assert set(sub.choices) == {op.name for op in OPERATIONS if op.cli} | {"mcp"}
+    assert set(sub.choices) == {op.name for op in OPERATIONS if op.cli} | {"mcp", "help"}
 
 
 def test_guide_documents_every_command():

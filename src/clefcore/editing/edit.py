@@ -451,6 +451,16 @@ def apply_command(score: Score, line: str) -> Score:
     raise MusicError("these lengths need a finer time grid than clefcore allows")
 
 
+def unknown_command(verb: str) -> str:
+    """The message for a command that does not exist, with the closest names and what to ask next."""
+    from difflib import get_close_matches
+    close = get_close_matches(verb.lower(), [*COMMANDS, "write", "append"], 3)
+    if close:
+        return (f"unknown command {verb!r}; did you mean {' or '.join(close)}? "
+                f"`clefcore guide {close[0]}` explains it")
+    return f"unknown command {verb!r}; `clefcore guide --list` lists every command"
+
+
 def _apply_command(score: Score, line: str) -> Score:
     line = line.strip()
     verb, _, rest = line.partition(" ")
@@ -485,7 +495,7 @@ def _apply_command(score: Score, line: str) -> Score:
     args = shlex.split(rest)
     handler = COMMANDS.get(verb)
     if handler is None:
-        raise MusicError(f"unknown command {verb!r}; commands: {', '.join(sorted(COMMANDS) + ['write', 'append'])}")
+        raise MusicError(unknown_command(verb))
     return handler(score, args)
 
 

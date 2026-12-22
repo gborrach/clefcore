@@ -1,0 +1,337 @@
+"""What each edit command accepts: its forms, options, accepted values and examples.
+
+`clefcore guide COMMAND` and the MCP `guide` tool show these entries. Lists of values come from
+the constants the commands check against. Tests require an entry for every command and every
+option in the code, and run every example.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..score.model import (BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS, META_FIELDS, NOTEHEADS,
+                           OCTAVE_LINES, REST_MARKS)
+from ..score.pitch import CLEFS
+from .cleftext import MARK_ALIASES
+
+Pairs = tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
+class Command:
+    """One edit command. `forms` and `options` pair the syntax with its meaning, `values` pairs a
+    placeholder of the forms with what it accepts."""
+    name: str
+    summary: str
+    forms: Pairs
+    examples: tuple[str, ...]
+    options: Pairs = ()
+    values: Pairs = ()
+
+
+ADDRESS = ("ADDRESS", "a beat, e.g. b3.1, b3.2+1/16, R/b3.1 or violin/b3.1; add :PITCH for one note of a chord")
+NOTE = ("ADDRESS", "a note, e.g. b3.1, L2/b3.1 or violin/b3.1; add :PITCH for one note of a chord, e.g. b3.1:E4")
+START_END = ("START, END", "beats, e.g. b1.1 and b2.3; END also takes the end of a bar, e.g. b4.end, for hairpins, "
+                           "pedal and tempo lines")
+RANGE = ("RANGE", "whole bars, e.g. b5, b5-b8, violin/b1-b4 or piano.R1/b1-b4")
+PLAIN_RANGE = ("RANGE", "whole bars of every part, e.g. b5 or b5-b8")
+BAR = ("bN", "a bar, e.g. b9")
+PART = ("ID", "a part id, as listed by `clefcore info`")
+INSTRUMENT = ("INSTRUMENT", "a name listed by `clefcore instruments`")
+LENGTH = ("LENGTH", "a note value in whole notes, e.g. 1/4, 1/8 or 1/4.")
+PITCH = ("PITCH", "a written pitch with its octave, e.g. C4, F#5, Bb3")
+VOICE = ("VOICE", "a staff and voice, e.g. R1, L2, 11 or violin.11")
+VERSE = ("--verse N", "the verse, 1 to 10 (default 1)")
+
+
+def _one_of(values) -> str:
+    return ", ".join(values)
+
+
+def _line(name: str, summary: str, *examples: str) -> Command:
+    return Command(name, summary, ((f"{name} START END", summary),), examples, values=(START_END,))
+
+
+_ALL = (
+    # ---- notes and rhythm ----
+    Command("write", "replace voices in one bar with bar text", (
+        ("write [--fill] bN | VOICE: ITEMS [| VOICE: ITEMS]", "write the voices named in that bar"),
+        ('write RANGE abc: "ABC"', "write one voice from ABC notation (the [import] extra)")),
+        ("write b5 | R1: 1 E5 1/2; 3 D5 1/2", "write --fill b5 | R1: 1 E5 1/4"),
+        options=(("--fill", "fill gaps with rests"),),
+        values=(BAR, VOICE, ("ITEMS", "BEAT NOTES LENGTH [MARKS], separated by `;`; see `clefcore guide bar-text`"))),
+    Command("append", "continue a voice across bar lines", (
+        ("append VOICE: ITEMS", "continue after the last note of the voice"),
+        ("append VOICE from ADDRESS: ITEMS", "start at a position that holds rests")),
+        ("append R1: E5 1/4; D5 1/4", "append R1 from b5.3: E5 1/4; D5 1/4"),
+        values=(VOICE, ADDRESS, ("ITEMS", "NOTES LENGTH [MARKS] without beats, separated by `;`"))),
+    Command("pitch", "change the pitch of one note", (("pitch ADDRESS:OLD NEW", "replace the note OLD with NEW"),),
+            ("pitch b1.1:E4 Eb4",), values=(ADDRESS, ("OLD, NEW", PITCH[1]))),
+    Command("add", "add a note to a chord, an instrument or a pickup bar", (
+        ("add note ADDRESS PITCH...", "add notes to the chord there; on a rest they become a note"),
+        ('add instrument INSTRUMENT [--id ID] [--name "NAME"]', "add a part filled with rests"),
+        ("add pickup LENGTH", "add an upbeat before bar 1")),
+        ("add note b1.1 G4", 'add instrument clarinet-bb --name "Clarinet"', "add pickup 1/4"),
+        options=(("--id ID", "the id of the new part"), ("--name NAME", "its printed name")),
+        values=(ADDRESS, PITCH, INSTRUMENT, LENGTH)),
+    Command("set", "change the length, voice or staff of a note", (
+        ("set length ADDRESS LENGTH", "later notes in the bar give way; the note stays within the bar"),
+        ("set voice ADDRESS N", "move the note to another voice of its staff"),
+        ("set staff ADDRESS STAFF", "move the note to another staff")),
+        ("set length b1.1 1/2", "set voice b1.1 2", "set staff R1/b3.3 L"),
+        values=(NOTE, LENGTH, ("N", "1 to 4; the target must be free there"), ("STAFF", "R, L or a staff number"))),
+    Command("delete", "delete notes or bars", (
+        ("delete ADDRESS[:PITCH]", "one note, or the whole chord, which becomes a rest"),
+        ("delete RANGE", "empty whole bars"),
+        ("delete bars bA-bB", "remove bars from every part")),
+        ("delete b1.1:E4", "delete b1-b2", "delete bars b3-b4"), values=(NOTE, RANGE)),
+    Command("tie", "tie notes to the same pitch in the next chord", (
+        ("tie ADDRESS[:PITCH]", "tie within the voice"),
+        ("tie ADDRESS[:PITCH] to VOICE", "tie into another staff or voice")),
+        ("tie b1.4:C5", "tie R1/b1.4:C5 to R2"), values=(NOTE, VOICE)),
+    Command("untie", "remove ties", (
+        ("untie ADDRESS[:PITCH] [--chain]", "remove the tie that starts at the note"),),
+        ("untie b1.4:C5", "untie b1.4:C5 --chain"),
+        options=(("--chain", "remove every tie of the connected chain"),), values=(NOTE,)),
+    Command("ottava", "draw an octave line", (
+        ("ottava START END LINE [--keep-written]", "from a note to the last note under the line"),),
+        ("ottava b1.1 b2.1 8va", "ottava b1.1 b2.1 8vb --keep-written"),
+        options=(("--keep-written", "keep the written pitches and shift what sounds, in every voice of the staff "
+                                    "(default: keep the sound)"),),
+        values=(START_END, ("LINE", _one_of(OCTAVE_LINES)))),
+    _line("glissando", "draw a glissando from a note to a later note of its voice", "glissando b1.1 b1.2"),
+    _line("gliss", "the short name of `glissando`", "gliss b1.1 b1.2"),
+    _line("trill", "draw a trill line over notes of one voice; `ornament ADDRESS trill` adds the sign",
+          "trill b1.1 b2.1"),
+    _line("rit", "slow down between two tempo marks", "rit b1.1 b2.4"),
+    _line("accel", "speed up between two tempo marks", "accel b1.1 b2.1"),
+    _line("rall", "slow down between two tempo marks, printed as rall.", "rall b1.1 b2.1"),
+    Command("ornament", "add an ornament to a note", (("ornament ADDRESS NAME", "add the sign"),),
+            ("ornament b1.1 trill",),
+            values=(NOTE, ("NAME", "trill, mordent, upper-mordent (or prall), turn, inverted-turn"))),
+    Command("arpeggio", "roll a chord", (("arpeggio ADDRESS [DIRECTION]", "add the sign to a chord"),),
+            ("arpeggio L/b1.1", "arpeggio L/b1.1 up"),
+            values=(NOTE, ("DIRECTION", "up or down (default: no direction)"))),
+    Command("tremolo", "add tremolo strokes", (
+        ("tremolo ADDRESS STROKES", "repeat one note"),
+        ("tremolo START END [STROKES]", "alternate between two notes of one voice")),
+        ("tremolo b1.1 3", "tremolo b1.1 b1.2 3"),
+        values=(NOTE, START_END, ("STROKES", "1 to 4 (default 3 for two notes)"))),
+    Command("beam", "beam notes together", (
+        ("beam START END", "override the meter's grouping within one bar and voice; it replaces beams it overlaps"),),
+        ("beam b3.1 b3.2",), values=(START_END,)),
+    Command("breath", "add a breath mark", (("breath ADDRESS", "after that note or rest"),), ("breath b1.4",),
+            values=(ADDRESS,)),
+    Command("caesura", "add a caesura", (("caesura ADDRESS", "after that note or rest"),), ("caesura b1.4",),
+            values=(ADDRESS,)),
+    Command("lv", "let a note ring", (("lv ADDRESS", "a tie into nothing"),), ("lv b1.1",), values=(NOTE,)),
+    Command("fingering", "set a finger number", (("fingering ADDRESS[:PITCH] FINGER", "set or remove it"),),
+            ("fingering b1.1:E4 2", "fingering b1.1 off"), values=(NOTE, ("FINGER", "0 to 5, or off"))),
+    Command("velocity", "set how loud a note is played", (
+        ("velocity ADDRESS[:PITCH] N", "override the dynamics for that note"),),
+        ("velocity b1.1:E4 100", "velocity b1.1 off"),
+        values=(NOTE, ("N", "1 to 127, or off to follow the dynamics"))),
+    Command("notehead", "change a notehead", (("notehead ADDRESS[:PITCH] SHAPE", "set or remove the shape"),),
+            ("notehead b1.1 diamond", "notehead b1.1 off"), values=(NOTE, ("SHAPE", _one_of(NOTEHEADS) + ", or off"))),
+    Command("regroup", "notate rhythms along the meter", (
+        ("regroup RANGE", "cut ties along the beats and join held notes; what sounds stays the same"),),
+        ("regroup b1-b4",), values=(RANGE,)),
+    Command("courtesy", "show an accidental that is already in force", (
+        ("courtesy ADDRESS[:PITCH] [KIND]", "add or remove it"),),
+        ("courtesy b1.1:E4", "courtesy b1.1:E4 editorial", "courtesy b1.1 off"),
+        values=(NOTE, ("KIND", "cautionary (in parentheses, default), editorial (in brackets) or off"))),
+    Command("grace", "add a grace note", (
+        ("grace ADDRESS PITCH [LENGTH] [KIND]", "before the note there, or after it"),),
+        ("grace b1.2 A5", "grace b1.2 G5 1/16 appoggiatura", "grace b1.2 E5 after"),
+        values=(NOTE, PITCH, ("LENGTH", "its printed value (default 1/8)"),
+                ("KIND", _one_of(GRACES) + " (default acciaccatura)"))),
+    Command("tuplet", "group notes as an explicit tuplet", (
+        ("tuplet A:N START END", "write the notes at their sounding length, then group first to last"),
+        ("tuplet A:N START END A:N START END ...", "the outer tuplet, then each tuplet inside it")),
+        ("tuplet 3:2 b4.1 b4.1+1/3",),
+        values=(START_END, ("A:N", "A notes in the time of N, e.g. 3:2 or 2:3"))),
+    Command("enharmonic", "respell notes", (
+        ("enharmonic ADDRESS[:PITCH]", "the other spelling; the whole tie chain follows"),
+        ("enharmonic RANGE SIDE", "respell a range")),
+        ("enharmonic b3.1", "enharmonic b1-b4 flats"), values=(NOTE, RANGE, ("SIDE", "flats or sharps"))),
+    Command("replace", "replace one pitch with another", (
+        ("replace OLD NEW [in RANGE]", "in the range, or in the whole score"),),
+        ("replace E4 Eb4 in b1-b4", "replace F# F"),
+        values=(RANGE, ("OLD, NEW", "both with an octave (B4 Bb4), or both without for every octave (B Bb)"))),
+    Command("transpose", "transpose bars", (("transpose RANGE DIRECTION INTERVAL", "move notes and chord symbols"),),
+            ("transpose b1-b4 up M2", "transpose piano/b1-b2 down P8"),
+            values=(RANGE, ("DIRECTION", "up or down"),
+                    ("INTERVAL", "P, M, m, A or d and a number, e.g. P4, m3; compound intervals are allowed"))),
+    Command("octave", "move bars by an octave", (
+        ("octave DIRECTION RANGE", "transpose by an octave"),
+        ("octave line START END LINE [--keep-written]", "the same as `ottava`")),
+        ("octave up R1/b1-b2", "octave line b1.1 b2.1 8va"),
+        options=(("--keep-written", "as for `ottava`"),),
+        values=(RANGE, ("DIRECTION", "up or down"), ("LINE", _one_of(OCTAVE_LINES)))),
+    # ---- voices and chords ----
+    Command("split", "move the lower notes of a chord to another voice", (
+        ("split chord ADDRESS [--voice N]", "the top note stays"),), ("split chord L/b1.1 --voice 2",),
+        options=(("--voice N", "the voice for the other notes, 1 to 4 (default: the next one)"),), values=(NOTE,)),
+    Command("swap", "exchange two voices of a staff", (
+        ("swap voices VOICE VOICE [in RANGE]", "in the range, or in the whole score"),),
+        ("swap voices R1 R2 in b1-b4",), values=(VOICE, PLAIN_RANGE)),
+    Command("join", "merge two voices with the same rhythm into chords", (
+        ("join voices VOICE VOICE [in RANGE]", "the second voice joins the first"),),
+        ("join voices R1 R2 in b5",), values=(VOICE, PLAIN_RANGE)),
+    # ---- copy and paste ----
+    Command("copy", "copy bars", (
+        ("copy RANGE", "to the project's clipboard"),
+        ("copy RANGE to bN", "over other bars")),
+        ("copy b1-b2", "copy b1-b2 to b7"), values=(RANGE, BAR)),
+    Command("cut", "move bars to the clipboard", (("cut RANGE", "leaves rests"),), ("cut b1-b2",), values=(RANGE,)),
+    Command("paste", "paste the clipboard", (
+        ("paste [ID/]bN [--octave DIRECTION]", "from that bar on; a transposing instrument keeps the sound"),),
+        ("paste b7", "paste b7 --octave up"),
+        options=(("--octave DIRECTION", "up or down: paste an octave higher or lower"),), values=(PART, BAR)),
+    # ---- marks and text ----
+    Command("dyn", "add a dynamic", (
+        ("dyn ADDRESS VALUE", "replaces the dynamic there, on that staff"),
+        ("dyn ADDRESS --text WORDS", "a dynamic in words; it does not change playback")),
+        ("dyn b1.1 p", "dyn piano.L/b3.1 sfz", 'dyn b1.1 --text "sotto voce"'),
+        options=(("--text WORDS", "words instead of a dynamic sign"),),
+        values=(ADDRESS, ("VALUE", _one_of(DYNAMICS)))),
+    _line("cresc", "draw a crescendo hairpin", "cresc b1.1 b2.3"),
+    _line("dim", "draw a diminuendo hairpin", "dim b3.1 b4.end"),
+    Command("mark", "add marks to a note", (("mark ADDRESS MARK...", "one or more marks"),),
+            ("mark b1.1:E4 stacc acc", "mark b1.4 ferm"),
+            values=(NOTE, ("MARK", _one_of(MARKS) + "; short names: "
+                           + ", ".join(f"{k} ({v})" for k, v in MARK_ALIASES.items() if k != v)
+                           + "; a rest takes only " + _one_of(REST_MARKS)))),
+    Command("unmark", "remove marks from a note", (("unmark ADDRESS MARK...", "one or more marks"),),
+            ("unmark b1.1 stacc",), values=(NOTE, ("MARK", "as for `mark`"))),
+    Command("slur", "slur notes", (
+        ("slur START END [from-grace] [to-grace]", "from the first to the last note, also across staves or voices"),),
+        ("slur R1/b1.1 b2.1", "slur R1/b1.1 L1/b2.1"),
+        options=(("from-grace", "start on the grace notes before START"),
+                 ("to-grace", "end on the grace notes before END")), values=(START_END,)),
+    Command("chord", "add a chord symbol", (("chord symbol ADDRESS SYMBOL", "above the staff"),),
+            ("chord symbol b1.1 Dm7", "chord symbol b2.3 Bb7/D", "chord symbol b3.1 N.C."),
+            values=(ADDRESS, ("SYMBOL", "ROOT[KIND][DEGREES][/BASS] or N.C.; KIND: m, 7, maj7, m7, dim, dim7, m7b5, "
+                              "aug, aug7, mMaj7, 6, m6, 9, maj9, m9, 11, maj11, m11, 13, maj13, m13, sus2, sus4, 5; "
+                              "DEGREES such as add9, b9, #11"))),
+    Command("figured-bass", "add figures below the staff", (("figured-bass ADDRESS FIGURE...", "top to bottom"),),
+            ("figured-bass b1.1 6 #4",),
+            values=(ADDRESS, ("FIGURE", "an interval above the bass, optionally prefixed with #, b or n"))),
+    _line("pedal", "draw a sustain pedal line", "pedal L/b1.1 b1.4"),
+    Command("text", "add words above a staff", (('text ADDRESS "WORDS"', "printed as written"),),
+            ('text b1.1 "dolce"',), values=(ADDRESS,)),
+    Command("lyrics", "put syllables on the notes of a voice", (
+        ('lyrics ADDRESS "TEXT" [--verse N]', "from the address on, one syllable a note"),),
+        ('lyrics R1/b1.1 "Sun- light on"', 'lyrics R1/b1.1 "la la" --verse 2'), options=(VERSE,),
+        values=(ADDRESS, ("TEXT", "words separated by spaces; `-` joins a syllable to the next, `_` extends the "
+                                  "previous one, `*` skips a note, `‿` joins two syllables"))),
+    Command("remove", "remove a mark or a structure", (
+        ("remove dyn ADDRESS [--text]", "a dynamic"),
+        ("remove KIND ADDRESS", "a mark that starts there"),
+        ("remove chord symbol ADDRESS", "a chord symbol"),
+        ("remove grace ADDRESS[:PITCH] [after]", "grace notes before the note, or after it"),
+        ("remove tuplet ADDRESS", "an explicit tuplet that starts there"),
+        ("remove lyrics ADDRESS [--verse N]", "syllables from there to the end of the voice"),
+        ("remove lyric ADDRESS [--verse N]", "one syllable"),
+        ("remove rehearsal bN", "a rehearsal mark"), ("remove movement bN", "a movement heading"),
+        ("remove repeat RANGE", "the repeat signs of those bars"), ("remove volta bN", "the ending that starts there"),
+        ("remove jump bN [KIND]", "jumps and markers of a bar"), ("remove group ID", "the group that starts with a part"),
+        ("remove instrument ID", "a part and its music")),
+        ("remove dyn b1.1", "remove slur R1/b1.1", "remove rehearsal b3", "remove lyrics R1/b1.1 --verse 1"),
+        options=(("--text", "with dyn: only a dynamic in words"), VERSE),
+        values=(ADDRESS, BAR, PART, ("KIND", "text, figured-bass, slur, cresc, dim, pedal, beam, gliss, trill, tremolo, "
+                                             "rit, accel, rall, " + _one_of(OCTAVE_LINES)
+                                     + "; for a jump: " + _one_of(MARKERS + JUMPS)))),
+    # ---- bars and structure ----
+    Command("insert", "insert empty bars", (
+        ("insert bars COUNT after bN", ""), ("insert bars COUNT before bN", ""), ("insert bars COUNT at end", "")),
+        ("insert bars 2 after b2", "insert bars 1 before b1", "insert bars 4 at end"), values=(BAR,)),
+    Command("meter", "change the meter from a bar on", (
+        ("meter bN METER [--keep-bars | --pad-bars]", "lays the bars out again up to the next meter change"),),
+        ("meter b1 2/4", "meter b1 5/4 --pad-bars"),
+        options=(("--keep-bars", "keep the length of every bar"),
+                 ("--pad-bars", "fill short bars with rests and keep the pickup")),
+        values=(BAR, ("METER", "e.g. 3/4, 6/8, C, C| or additive groups such as 3+2/8"))),
+    Command("key", "change the key from a bar on", (("key bN KEY", "for every part, at concert pitch"),),
+            ("key b1 D", "key b3 Bbm", "key b1 -3"),
+            values=(BAR, ("KEY", "a major key (D), a minor key (Bbm) or a number of sharps, negative for flats"))),
+    Command("clef", "change the clef of a staff", (("clef ADDRESS CLEF", "from that bar or beat on"),),
+            ("clef L/b3 treble", "clef R/b3.3 bass"),
+            values=(("ADDRESS", "a bar or beat, with a staff if the part has two, e.g. L/b5 or b3.3"),
+                    ("CLEF", _one_of(CLEFS)))),
+    Command("tempo", "add a tempo mark", (('tempo ADDRESS BPM [UNIT] ["TEXT"]', "replaces the mark there"),),
+            ("tempo b1 96", 'tempo b1 60 1/4. "Andante"', "tempo b2.3 100"),
+            values=(("ADDRESS", "a bar or beat, e.g. b1 or b2.3"), ("BPM", "beats a minute"),
+                    ("UNIT", "the note value that beats, in whole notes (default 1/4)"))),
+    Command("rehearsal", "add a rehearsal mark", (("rehearsal bN TEXT", "at the start of the bar"),),
+            ("rehearsal b3 A",), values=(BAR,)),
+    Command("barline", "set the line at the end of a bar", (("barline bN STYLE", ""),),
+            ("barline b2 double", "barline b8 final"), values=(BAR, ("STYLE", _one_of(BARLINES)))),
+    Command("bar", "set the length, number or layout of a bar", (
+        ("bar bN length LENGTH", "a short bar; what it cuts must be rests"),
+        ("bar bN count SWITCH", "count the bar in the printed numbers"),
+        ("bar bN system-break SWITCH", "start a system at the bar"),
+        ("bar bN page-break SWITCH", "start a page at the bar")),
+        ("bar b8 length 3/4", "bar b8 length full", "bar b8 count off", "bar b3 system-break on"),
+        values=(BAR, ("LENGTH", "in whole notes, at most a full bar, or full"), ("SWITCH", "on or off"))),
+    Command("repeat", "repeat bars", (("repeat RANGE [TIMES]", "start and end repeat signs"),),
+            ("repeat b1-b4", "repeat b1-b4 3"),
+            values=(PLAIN_RANGE, ("TIMES", "how often the section is played, 2 to 10 (default 2)"))),
+    Command("volta", "mark an ending", (("volta RANGE NUMBERS [--open]", "replaces endings it overlaps"),),
+            ("volta b3-b4 1", "volta b5 2 --open"),
+            options=(("--open", "leave the end of the bracket open"),),
+            values=(PLAIN_RANGE, ("NUMBERS", "the passes that play it, e.g. 1 or 1,2"))),
+    Command("jump", "add a jump or its target", (("jump bN KIND", ""),),
+            ("jump b1 segno", "jump b8 ds-al-coda"),
+            values=(BAR, ("KIND", f"at the start of the bar: {_one_of(MARKERS)}; at its end: {_one_of(JUMPS)}"))),
+    Command("movement", "start a movement", (('movement bN "TITLE"', "printed bar numbers restart there"),),
+            ('movement b5 "Adagio"',), values=(BAR,)),
+    Command("unfold", "write repeats and jumps out as played", (("unfold", "the whole score, bars numbered from 1"),),
+            ("unfold",)),
+    Command("meta", "set a text of the score", (('meta FIELD ["TEXT"]', "without TEXT the field is removed"),),
+            ('meta title "Waltz"', "meta composer"), values=(("FIELD", _one_of(META_FIELDS)),)),
+    # ---- instruments ----
+    Command("change", "change an instrument", (
+        ("change instrument ID INSTRUMENT", "the whole part; the sound stays"),
+        ("change instrument ID/bN INSTRUMENT", "from a bar on; the written notes stay"),
+        ("change instrument ID concert", "write a transposing part at concert pitch")),
+        ("change instrument violin viola", "change instrument violin/b3 clarinet-bb"),
+        values=(PART, BAR, INSTRUMENT)),
+    Command("move", "reorder instruments", (
+        ("move instrument ID before OTHER", ""), ("move instrument ID after OTHER", "")),
+        ("move instrument violin after piano",), values=(PART, ("OTHER", "another part id"))),
+    Command("duplicate", "copy an instrument and its music", (
+        ('duplicate instrument ID [--id NEW] [--name "NAME"]', "below the original"),),
+        ('duplicate instrument violin --id vl2 --name "Violin 2"',),
+        options=(("--id NEW", "the id of the copy"), ("--name NAME", "its printed name")), values=(PART,)),
+    Command("rename", "rename an instrument", (('rename instrument ID "NAME"', "the id stays the same"),),
+            ('rename instrument violin "Violin I"',), values=(PART,)),
+    Command("part", "older names for the instrument commands", (
+        ('part add INSTRUMENT [--id ID] [--name "NAME"]', "as `add instrument`"),
+        ("part remove ID", "as `remove instrument`"), ('part rename ID "NAME"', "as `rename instrument`")),
+        ("part add cello --id vc", 'part rename violin "Violin I"', "part remove violin"),
+        options=(("--id ID", "the id of the new part"), ("--name NAME", "its printed name")),
+        values=(PART, INSTRUMENT)),
+    Command("group", "join parts with a bracket", (
+        ('group FIRST LAST [SYMBOL] ["NAME"] [--no-barline]', "replaces a group that starts with FIRST"),),
+        ('group violin piano bracket "All"', "group violin piano brace --no-barline"),
+        options=(("--no-barline", "do not draw bar lines through the group"),),
+        values=(("FIRST, LAST", "part ids, top to bottom"), ("SYMBOL", _one_of(GROUP_SYMBOLS) + " (default bracket)"))),
+    # ---- composition aids ----
+    Command("augment", "double the lengths", (("augment RANGE [to bN]", "in place, or from another bar on"),),
+            ("augment b1-b2 to b5",), values=(RANGE, BAR)),
+    Command("diminish", "halve the lengths", (("diminish RANGE [to bN]", "in place, or from another bar on"),),
+            ("diminish b1-b2 to b7",), values=(RANGE, BAR)),
+    Command("invert", "mirror a melody in the key", (
+        ("invert RANGE [around PITCH]", "one axis for every voice (default: the first note)"),),
+        ("invert R1/b1-b2 around E4",), values=(RANGE, PITCH)),
+    Command("retrograde", "reverse bars in time", (("retrograde RANGE", "bars of one length"),),
+            ("retrograde R1/b1-b2",), values=(RANGE,)),
+)
+
+ENTRIES: dict[str, Command] = {c.name: c for c in _ALL}
+
+
+def details(name: str) -> str:
+    """The behaviour notes of the command table (catalog.py), without table escapes."""
+    from .catalog import ROWS
+    return "\n".join(text.replace("\\|", "|") for _, rows in ROWS for _, verbs, text in rows if name in verbs)

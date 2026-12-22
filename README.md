@@ -170,6 +170,7 @@ version. Open the exported MusicXML in a notation program to finish the engravin
 ## Command line
 
 Use `--json` on project commands for structured output and `clefcore guide` for the full command syntax.
+`clefcore guide --list` names every command and `clefcore guide slur` explains one.
 To check the waltz export, compare it with the original project. You can also import the file into a fresh project.
 
 ```bash
@@ -202,7 +203,7 @@ waltz.export("waltz.mid")
 }
 ```
 
-Start with `guide`, then use `new` or `open` to select a project. Tools return JSON using
+Start with `guide` (`list` names every command, `topic` explains one), then use `new` or `open` to select a project. Tools return JSON using
 the `clefcore/1` schema. Edit errors identify the failing command and suggest a correction.
 
 ## Optional extras

@@ -940,8 +940,12 @@ def instruments() -> dict:
                              "transposition_semitones": i.transposition[1]} for i in INSTRUMENTS.values()])
 
 
-def guide() -> dict:
+def guide(topic: str = "", topics: bool = False) -> dict:
+    """The whole guide; with `topics` a list of everything it explains; with `topic` one entry."""
     from importlib.resources import files
+    if topics or topic:
+        from .topics import explain, listing
+        return _ok(version=__version__, **(listing() if topics else explain(topic)))
 
     from ..editing.catalog import table
     text = files("clefcore.interface").joinpath("guide.md").read_text(encoding="utf-8")

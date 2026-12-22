@@ -25,7 +25,10 @@ PATH. The default author is `agent:mcp`.
 
 ## Workflow
 
-Initialize the connection, list tools, then call `guide` for syntax.
+Initialize the connection, list tools, then call `guide` for syntax. With `list` set to true it
+names every tool, edit command and chapter in one line each. With `topic`, such as `slur` or
+`export`, it returns the syntax, options, accepted values, defaults and examples of one of them,
+as text and as structured `entries`. Without arguments it returns the whole guide.
 `new`, `open` or `import` selects the project for the session. Paths refer
 to the server's filesystem. Subsequent project tools use that selection.
 Edits are saved to the project file. Use `write` for bar text and `edit`
@@ -64,7 +67,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 
 | Tool | Required | Optional |
 |---|---|---|
-| `guide` | — | — |
+| `guide` | — | `topic` (string), `list` (boolean) |
 | `new` | `path` (string) | `meter` (string), `key` (string), `bars` (integer), `parts` (string), `pickup` (string), `tempo` (string), `title` (string), `subtitle` (string), `composer` (string), `arranger` (string), `lyricist` (string) |
 | `open` | `path` (string) | — |
 | `import` | `source` (string), `path` (string) | `strict` (boolean), `quantize` (string) |
