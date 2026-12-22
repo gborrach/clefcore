@@ -4,6 +4,8 @@
 
 - MusicXML files ordered by measure (`score-timewise`) with more than one bar are read. Import refused
   them, saying that a part had 0 measures.
+- MusicXML import reads one measure at a time and counts in whole ticks. A large piano score takes about
+  a fifth less time and a little over half the memory at its peak. Scores and reports are the same.
 
 ## 0.2.0a1
 

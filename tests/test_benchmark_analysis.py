@@ -100,7 +100,7 @@ def test_import_allocations_separates_phases_and_stops_tracing(tmp_path):
     path = tmp_path / "score.musicxml"
     path.write_text(to_musicxml(analysis.stress_score(3)), encoding="utf-8")
     peaks = analysis.import_allocations(path)
-    assert set(peaks) == {"parse", "build", "validate"} and min(peaks.values()) > 0
+    assert set(peaks) == {"read", "validate"} and min(peaks.values()) > 0
     path.write_text("<unexpected/>", encoding="utf-8")
     with pytest.raises(ValueError):
         analysis.import_allocations(path)

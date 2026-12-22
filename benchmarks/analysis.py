@@ -215,8 +215,8 @@ def analyze(folder, bars, runs, kind, piano_bar, orchestra_bar, orchestra):
 
 
 def import_allocations(path):
-    """Trace partwise XML or MXL in isolation. Peaks include live earlier phases."""
-    from clefcore.formats.musicxml_reader import ImportReport, _Reader, load_root, _INDEXES
+    """Trace the import of MusicXML or MXL in isolation. The peak of the check includes the score."""
+    from clefcore.formats.musicxml_reader import read_musicxml
     from clefcore.score.validate import validate
 
     if tracemalloc.is_tracing():
@@ -224,19 +224,11 @@ def import_allocations(path):
     peaks = {}
     tracemalloc.start()
     try:
-        root = load_root(path)
-        if root.tag != "score-partwise":
-            raise ValueError("expected partwise MusicXML")
-        peaks["parse"] = tracemalloc.get_traced_memory()[1]
-        tracemalloc.reset_peak()
-        score = _Reader(root, ImportReport()).read()
-        peaks["build"] = tracemalloc.get_traced_memory()[1]
-        del root
-        _INDEXES.clear()
+        score, _ = read_musicxml(path)
+        peaks["read"] = tracemalloc.get_traced_memory()[1]
         tracemalloc.reset_peak()
         validate(score)
         peaks["validate"] = tracemalloc.get_traced_memory()[1]
     finally:
-        _INDEXES.clear()
         tracemalloc.stop()
     return {key: value / 1e6 for key, value in peaks.items()}

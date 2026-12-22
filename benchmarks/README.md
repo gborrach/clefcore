@@ -36,7 +36,7 @@ order with a prepared index, and export alternating 4/4 and 2/2 bars in C
 and G. Each sample starts from the same immutable score. These measurements
 are separate from the historical piano timings.
 
-For a partwise XML or MXL file, run this in an isolated interpreter at the
+For an XML or MXL file, run this in an isolated interpreter at the
 repository root with the package installed. Phase peaks in decimal MB
 include objects still live from earlier phases. Never add them together.
 
