@@ -8,6 +8,8 @@
   included, and `remove` accepts the id of a mark, a line or a tuplet.
 - MIDI and MusicXML export, MusicXML import and the start of every command are faster. Files are
   unchanged.
+- The MusicXML import report gives the right bar for elements it cannot represent. It named the bar
+  before, except in scores with a pickup.
 - MCP results that hold long lists inside other fields are cut at 50,000 characters too.
 
 ## 0.1.0a3
