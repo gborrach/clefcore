@@ -27,7 +27,6 @@ from fractions import Fraction
 from pathlib import Path
 
 from ..adapters.extras import MissingComponent
-from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Score, id_text, main_at, tie_target
 from ..score.pitch import MusicError, whole
 
@@ -106,7 +105,7 @@ def written_notes(score: Score, parts: list[str] | None = None) -> list[Written]
         if parts and part.id not in parts:
             continue
         index = main_at(part)
-        base_semis = INSTRUMENTS[part.instrument].transposition[1]
+        base_semis = part.transposition_at(0)[1]
         tied_into = set()
         for e in part.events:
             for h in e.heads:
@@ -117,7 +116,7 @@ def written_notes(score: Score, parts: list[str] | None = None) -> list[Written]
         for e in part.events:
             if not e.heads or "cue" in e.marks:
                 continue
-            semis = INSTRUMENTS[part.instrument_at(e.onset)].transposition[1] if part.changes else base_semis
+            semis = part.transposition_at(e.onset)[1] if part.changes or part.transpositions else base_semis
             for h in e.heads:
                 if h.id not in tied_into:
                     out.append(Written(id_text("n", h.id), part.id, score.quarters(e.onset), h.pitch.midi + semis, h.pitch.name))

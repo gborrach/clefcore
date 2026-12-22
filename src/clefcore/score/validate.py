@@ -120,16 +120,19 @@ def part_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...]]:
     cache = score.part_checks_
     found = cache.get(part.id)
     if found is not None and found[0] is part.events and found[1] is part.tuplets \
-            and found[2] == (part.staves, part.instrument, part.changes):
+            and found[2] == (part.staves, part.instrument, part.changes, part.transpositions):
         note_issues, order, onsets, graces = found[3:]
     else:
         note_issues, order, onsets, graces = _note_checks(score, part)
-        cache[part.id] = (part.events, part.tuplets, (part.staves, part.instrument, part.changes), note_issues, order, onsets, graces)
+        cache[part.id] = (part.events, part.tuplets, (part.staves, part.instrument, part.changes, part.transpositions), note_issues, order, onsets, graces)
     issues = list(note_issues)
     err = lambda where, msg: issues.append(Issue("error", where, msg))  # noqa: E731
     if any(not 0 <= i < len(score.bars) or k and not -7 <= k.fifths <= 7 for i, k in part.keys) \
             or any(a[0] >= b[0] for a, b in zip(part.keys, part.keys[1:])):
         err(part.id, "a key of one part needs a bar of the score, in order, and at most seven sharps or flats")
+    if any(not 0 <= at < score.end for at, _ in part.transpositions) \
+            or any(a[0] >= b[0] for a, b in zip(part.transpositions, part.transpositions[1:])):
+        err(part.id, "a transposition needs a position inside the score, in order")
     _mark_checks(score, part, onsets, graces, err)
     return issues, order
 
@@ -174,7 +177,7 @@ def _plain_bar_valid(tpq, length, instrument, events) -> bool:
 
 def _plain_lane_valid(score, part, voice, events) -> bool:
     """Reuse local checks across equal bars, falling back for complex or invalid lanes."""
-    if part.changes or type(score.tpq) is not int or score.tpq < 1:
+    if part.changes or part.transpositions or type(score.tpq) is not int or score.tpq < 1:
         return False
     instrument = INSTRUMENTS.get(part.instrument)
     by_bar = defaultdict(list)
@@ -334,7 +337,7 @@ def _note_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...], set,
                     other = " of the voice it names" if h.tie_staff or h.tie_voice else ""
                     err(where, f"the tie on {h.pitch.name} does not reach the same pitch in the next chord{other}")
                 if inst_at:
-                    sounding = h.pitch.midi + inst_at.transposition[1]
+                    sounding = h.pitch.midi + part.transposition_at(e.onset)[1]
                     if not inst_at.low <= sounding <= inst_at.high:
                         warn(where, f"{h.pitch.name} is outside the practical range of {inst_at.name} "
                                     f"({_range_text(inst_at.low, inst_at.high)})")

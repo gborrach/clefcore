@@ -82,7 +82,7 @@ def test_instruments_are_read_back_as_written(tmp_path):
     assert again.parts[0].instrument == "staff" and same_music(score, again)
 
 
-def test_an_unknown_transposition_keeps_the_notes_as_they_sound(tmp_path):
+def test_a_transposition_no_instrument_has_is_kept(tmp_path):
     xml = ('<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Trumpet in E'
            '</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions>'
            '<key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign>'
@@ -92,9 +92,9 @@ def test_an_unknown_transposition_keeps_the_notes_as_they_sound(tmp_path):
     path = tmp_path / "e.musicxml"
     path.write_text(xml, encoding="utf-8")
     score, report = read_musicxml(path)
-    assert score.parts[0].instrument == "staff"
-    assert score.parts[0].events[0].heads[0].pitch.name == "C5"
-    assert any("kept as they sound" in a for a in report.altered)
+    part = score.parts[0]
+    assert part.instrument == "trumpet-c" and part.transpositions == ((0, (2, 4)),)
+    assert part.events[0].heads[0].pitch.name == "Ab4" and report.lossless       # as written
 
 
 def test_voice_one_is_always_there(tmp_path):

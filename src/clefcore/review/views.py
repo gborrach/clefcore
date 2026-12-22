@@ -19,10 +19,9 @@ from ..editing.cleftext import _bare, address_text, tie_text
 from ..formats.midi import GM_PROGRAM, sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol
-from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
-from ..score.pitch import CLEFS, STEPS, MusicError, written_key
+from ..score.pitch import CLEFS, STEPS, MusicError, Pitch, written_key
 from ..score.text import format_beat, format_whole
 from ..score.unfold import unfold
 
@@ -76,17 +75,27 @@ def _overlaps(score: Score, lo: int, hi: int):
 def _sounding_name(score: Score, p: Part, e, pitch) -> str:
     """The name of the pitch heard, spelled at the interval of the instrument, or by the key where
     that spelling would need more than a double sharp or flat."""
-    steps, semitones = INSTRUMENTS[p.instrument_at(e.onset)].transposition
+    steps, semitones = p.transposition_at(e.onset)
     try:
         return pitch.transpose(steps, semitones).name
     except MusicError:
         return spell(pitch.midi + semitones, score.key_of(p, score.bar_of(e.onset))).name
 
 
+def transposition_rows(p: Part) -> list[tuple[int, str]]:
+    """(position, what a written C4 sounds) of a part at its start and where it changes; empty when
+    the part sounds as written throughout."""
+    rows: list[tuple[int, tuple[int, int]]] = []
+    for pos in sorted({0} | {pos for pos, _ in (*p.changes, *p.transpositions)}):
+        if not rows or rows[-1][1] != p.transposition_at(pos):
+            rows.append((pos, p.transposition_at(pos)))
+    return [(pos, Pitch("C", 0, 4).transpose(*t).name) for pos, t in rows] if any(t != (0, 0) for _, t in rows) else []
+
+
 def _printed_keys(score: Score, p: Part) -> list:
     """The (bar index, key) changes of a part as it is printed, for the instrument in effect."""
-    at = {i for i, _ in score.keys_of(p)} | {score.bar_of(pos) for pos, _ in p.changes}
-    return [(i, written_key(score.key_of(p, i), INSTRUMENTS[p.instrument_at(score.bars[i].start)].transposition)) for i in sorted(at)]
+    at = {i for i, _ in score.keys_of(p)} | {score.bar_of(pos) for pos, _ in (*p.changes, *p.transpositions)}
+    return [(i, written_key(score.key_of(p, i), p.transposition_at(score.bars[i].start))) for i in sorted(at)]
 
 
 def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> dict:
@@ -126,12 +135,14 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
         out["parts"].append({
             "id": p.id, "name": p.name, "instrument": p.instrument,
             **_given(instrument_changes=[{"address": at(1, pos), "instrument": name} for pos, name in p.changes],
+                     transposition=[{"address": at(1, pos), "written": "C4", "sounding": sounding}
+                                    for pos, sounding in transposition_rows(p)],
                      keys=_in_force(_printed_keys(score, p) if written else score.keys_of(p), lo, hi,
                                     lambda i, k: {"bar": number(i), "key": k.name}) if written or p.keys else []),
             "notes": notes, "rests": rests,
             "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at),
                             "value": d.value if written or d.kind != "chord" else
-                            transpose_symbol(d.value, *INSTRUMENTS[p.instrument_at(d.at)].transposition)}
+                            transpose_symbol(d.value, *p.transposition_at(d.at))}
                            for d in p.directions if inside(d.at, d.at + 1)],
             "spans": [{"id": id_text("s", s.id), "kind": s.kind,
                        "from": at(s.staff, s.start, s.voice if s.kind in NOTE_SPANS else None),
@@ -196,7 +207,7 @@ def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
             beams = _beam_groups(score, index, events, score.meter_at(index),
                                  [s for s in beam_spans if (s.staff, s.voice) == (staff, voice)
                                   and s.start < bar.end and s.end >= bar.start])
-            transposition = INSTRUMENTS[p.instrument_at(bar.start)].transposition
+            transposition = p.transposition_at(bar.start)
             accidentals = _AccidentalState(written_key(score.key_of(p, index), transposition))
             for e in events:
                 shape = _shape(score, e, tuplets.get(e.id))

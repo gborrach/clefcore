@@ -17,7 +17,6 @@ from bisect import bisect_right
 from collections import defaultdict
 from fractions import Fraction as Q
 
-from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Event, Head, Part, Score
 from ..score.notation import notate
 from ..score.pitch import STEPS, Pitch, written_key
@@ -175,7 +174,7 @@ class Ornaments:
                     if (other.pitch.step, other.pitch.octave) == (step, octave):
                         alter, latest = other.pitch.alter, x.onset
         if alter is None:
-            transposition = INSTRUMENTS[self.part.instrument_at(e.onset)].transposition
+            transposition = self.part.transposition_at(e.onset)
             alter = written_key(self.score.key_of(self.part, index), transposition).alter_of(step)
         distance = Pitch(step, alter, octave).midi - h.pitch.midi
         return distance if distance * steps > 0 else steps

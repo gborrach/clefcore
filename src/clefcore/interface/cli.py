@@ -130,7 +130,8 @@ def human(command: str, r: dict) -> str:
     if command == "info":
         lines = [f"version {r['version']}"] + [f"{k}: {v}" for k, v in r["meta"].items()]
         lines += [f"part {p['id']}: {p['name']} ({p['instrument']}, {p['staves']} "
-                  f"{'staves' if p['staves'] > 1 else 'staff'}; {', '.join(p['clefs'])}{'; its own keys: ' + ', '.join(p['keys']) if p.get('keys') else ''})" for p in r["parts"]]
+                  f"{'staves' if p['staves'] > 1 else 'staff'}; {', '.join(p['clefs'])}{'; its own keys: ' + ', '.join(p['keys']) if p.get('keys') else ''}"
+                  f"{'; transposition: ' + ', '.join(p['transposition']) if p.get('transposition') else ''})" for p in r["parts"]]
         b = r["bars"]
         lines.append(f"bars b{b['first']}-b{b['last']} ({b['count']}{', with a pickup' if b['pickup'] else ''})"
                      + (f"; not counted: {', '.join(b['not_counted'])}" if b["not_counted"] else ""))

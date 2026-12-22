@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath
 from .coverage import SIMPLIFIED, element_class, represented
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (TEMPO_LINES, from_quarters, span_order, tidy_keys, tie_target, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (TEMPO_LINES, from_quarters, span_order, tidy_keys, tidy_transpositions, tie_target, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import plain, ratio, split
@@ -158,21 +158,30 @@ def _own_keys(sounding, concert, keys) -> tuple:
 def _instrument(name: str, staves: int, transposition: tuple[int, int], clef: str,
                 declared: str = "") -> tuple[str, bool]:
     """(instrument key, guessed). An instrument clefcore declared in the file comes first, then a
-    name match with the same transposition and staves."""
+    name match with the same transposition and staves, then a name match alone: the part keeps the
+    transposition of the file as its own."""
     inst = INSTRUMENTS.get(declared)
-    if inst is not None and inst.transposition == transposition and inst.staves == staves:
+    if inst is not None and inst.staves == staves:
         return inst.key, False
-    low = name.lower()
-    candidates = []
+    low = name.lower().replace("♭", "b")
+    candidates, named = [], []
     for inst in INSTRUMENTS.values():
         if inst.key in ("staff", "grand-staff") or inst.key.endswith("-concert"):
             continue
         words = {inst.key.replace("-", " "), inst.name.lower().replace("♭", "b"), inst.key.split("-")[0]}
-        if any(w and w in low.replace("♭", "b") for w in words):
+        if any(w in low for w in words):
             candidates.append(inst)
+        # without the "in B♭": the longest name, then the one that comes last (a piccolo trumpet is a trumpet)
+        kinds = {inst.name.lower().split(" in ")[0], inst.key.split("-")[0]}
+        found = max(((len(w), low.rindex(w)) for w in kinds if w in low), default=None)
+        if found:
+            if inst.staves == staves:
+                named.append((-found[0], -found[1], inst.transposition != (0, 0), len(named), inst.key))
     for inst in sorted(candidates, key=lambda i: -len(i.name)):
         if inst.transposition == transposition and inst.staves == staves:
             return inst.key, False
+    if transposition != (0, 0) and named:
+        return min(named)[-1], False
     for inst in INSTRUMENTS.values():
         if transposition != (0, 0) and inst.transposition == transposition and inst.staves == staves:
             return inst.key, True
@@ -565,7 +574,7 @@ class _Reader:
                 first_keys = extra["keys"]
             for i, flags in extra["breaks"].items():
                 barflags[i].update(flags)
-            if concert_keys is None and INSTRUMENTS[part.instrument].transposition == (0, 0):
+            if concert_keys is None and part.transposition_at(0) == (0, 0):
                 concert_keys = extra["keys"]
         if concert_keys is None:                # every part transposes: the first part's keys, at concert pitch
             concert_keys = first_keys
@@ -998,17 +1007,6 @@ class _Reader:
                 change_objs.append((at, c_inst))
         notes_before = len(self.report.notes)
         events, slur_spans, beam_groups = self._events(notes, bars, staves, next_id, name)
-        own = INSTRUMENTS[inst].transposition
-        if own != base_transposition:            # written for another transposition: keep how the notes sound
-            steps, semis = base_transposition[0] - own[0], base_transposition[1] - own[1]
-            try:
-                events = [replace(ev, heads=tuple(replace(h, pitch=h.pitch.transpose(steps, semis)) for h in ev.heads))
-                          if ev.heads else ev for ev in events]
-                report.alter(f"part {name}: written for a transposition no instrument of clefcore has; "
-                             f"its notes are kept as they sound, written for {INSTRUMENTS[inst].name}")
-            except MusicError:
-                report.alter(f"part {name}: written for a transposition no instrument of clefcore has; "
-                             "its notes are kept as written")
         direction_objs = []
         for kind, staff, at, value in directions:
             direction_objs.append(Direction(_id(next_id, "d"), kind, min(staff, staves), at, value))
@@ -1020,7 +1018,9 @@ class _Reader:
         part = Part(pid, name, INSTRUMENTS[inst].abbreviation, inst, staves, tuple(dedup), sorted_events(events),
                     tuple(sorted(span_objs, key=span_order)),
                     tuple(sorted(direction_objs, key=lambda d: (d.at, d.staff, d.id))),
-                    changes=tuple(change_objs), repeats=tuple(sorted(measure_repeats)))
+                    changes=tuple(change_objs), repeats=tuple(sorted(measure_repeats)),
+                    transpositions=((Q(0), base_transposition), *changes_read))
+        part = tidy_transpositions(part)
         if self.tuplet_spans:
             from ..score.change import prune_tuplets
             wanted = tuple(Tuplet(_id(next_id, "t"), st, v, a, b, x, y)

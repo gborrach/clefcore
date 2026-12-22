@@ -13,7 +13,6 @@ from pathlib import Path
 
 from .. import __version__
 from ..score.harmony import figured_bass_xml, harmony_xml
-from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
@@ -210,8 +209,7 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
 
 
 def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool = True) -> list[str]:
-    inst = INSTRUMENTS.get(part.instrument)
-    transposition = inst.transposition if inst else (0, 0)
+    transposition = part.transposition_at(0)
     out: list[str] = []
     directions_by_bar = defaultdict(list)
     for direction in part.directions:
@@ -298,12 +296,12 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         if index == 0:
             attrs.append(f"<divisions>{div}</divisions>")
         changed = instruments.get(bar.start)
-        if changed:
-            transposition = INSTRUMENTS[changed].transposition
+        before, transposition = transposition, part.transposition_at(bar.start)
+        moved = changed or transposition != before
         wk = written_key(score.key_of(part, index), transposition)
         m = score.meter_at(index)
         short = bar.length < m.length * score.tpq
-        if index == 0 or index in key_changes or changed:
+        if index == 0 or index in key_changes or moved:
             attrs.append(f"<key><fifths>{wk.fifths}</fifths><mode>{wk.mode}</mode></key>")
         if index == 0 or index in meter_changes:
             symbol = f' symbol="{m.symbol}"' if m.symbol else ""
@@ -318,7 +316,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 attrs.append(t)
         else:
             attrs += [_clef(s, c) for at, s, c in part.clefs if at == bar.start and at > 0]
-            if changed:
+            if moved:
                 attrs.append(_transpose_element(transposition) or "<transpose><chromatic>0</chromatic></transpose>")
         for a, n in part.repeats:       # a measure-repeat sign: visual only, the music stays written out
             if index == a:

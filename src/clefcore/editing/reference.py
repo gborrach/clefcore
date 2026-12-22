@@ -300,6 +300,15 @@ _ALL = (
         ("change instrument ID concert", "write a transposing part at concert pitch")),
         ("change instrument violin viola", "change instrument violin/b3 clarinet-bb"),
         values=(PART, BAR, INSTRUMENT)),
+    Command("transposition", "say how a part sounds, where its instrument does not", (
+        ("transposition PART PITCH", "a written C sounds this pitch, as in Trumpet in Eb; what sounds stays"),
+        ("transposition PART up|down INTERVAL", "with the octave, e.g. down M9 for a horn in Bb basso"),
+        ("transposition PART sounding", "the part is written as it sounds"),
+        ("transposition PART off", "the transposition of the instrument again"),
+        ("transposition PART/bN ...", "any of these from a bar on; the written notes stay")),
+        ("transposition violin Bb", "transposition violin down M9", "transposition violin/b3 A"),
+        values=(PART, BAR, ("PITCH", "a step with # or b, no octave: the one nearest to the usual sound of the instrument"),
+                ("INTERVAL", "e.g. m3, P5, M9"))),
     Command("move", "reorder instruments", (
         ("move instrument ID before OTHER", ""), ("move instrument ID after OTHER", "")),
         ("move instrument violin after piano",), values=(PART, ("OTHER", "another part id"))),
