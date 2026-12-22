@@ -71,11 +71,14 @@ new version. `clefcore upgrade song.clef` rewrites the history of an older proje
 
 `clefcore view FILE text|image|audio BARS` answers as JSON, with the same note ids in each kind:
 
-- text: what is written, also when it is not printed. A trill is a mark on its note.
-- image: what is seen: places on the staff (0 is the bottom line), signs, words and lines.
+- text: what is written, also when it is not printed, at sounding pitch like audio. A trill is a mark on
+  its note. `--written-pitch` gives the pitches each player reads.
+- image: what is seen, at the pitch each player reads: places on the staff (0 is the bottom line), signs, words and lines.
 - audio: what is heard: a trill is many sounds with the id of the one written note and its `ornament`.
 
 Use it after an import or an edit to see what the project holds.
+
+Edit commands take the pitch the player reads: a horn in F that sounds D4 is changed with `A4`.
 
 To change one thing, name it by its id in an edit command. An id finds the right note even when a grace
 note has the pitch and beat of its main note, and it stays the same when bars are inserted before it.

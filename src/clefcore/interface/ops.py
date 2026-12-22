@@ -237,8 +237,9 @@ def describe(path: str, bars: str = "", part: str = "", version: int | None = No
 
 @_operation
 def view(path: str, kinds: str, bars: str = "", part: str = "", version: int | None = None,
-         as_written: bool = False, without_ornaments: bool = False, without_fermatas: bool = False) -> dict:
-    """The score's information of one kind or several: text, image, audio."""
+         as_written: bool = False, without_ornaments: bool = False, without_fermatas: bool = False,
+         written_pitch: bool = False) -> dict:
+    """The score's information of one kind or several: text, image, audio. Text is at sounding pitch, as audio, unless `written_pitch`."""
     from ..review.views import views
     project = _open(path)
     try:
@@ -247,7 +248,7 @@ def view(path: str, kinds: str, bars: str = "", part: str = "", version: int | N
         if bars:
             _, _, _, first, last = parse_range(bars)
         found = views(score, tuple(k.strip() for k in kinds.split(",")), first, last, part or None, as_written,
-                      not without_ornaments, not without_fermatas)
+                      not without_ornaments, not without_fermatas, written_pitch)
     except (ProjectError, MusicError) as exc:
         raise ClefcoreError(2, str(exc)) from None
     return _ok(version=project.version if version is None else version, **found)

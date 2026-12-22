@@ -112,11 +112,40 @@ def test_a_range_a_part_and_an_earlier_version(tmp_path):
     duo.edit(["delete violin/b3"])
     found = duo.view("text,audio", "b3", part="clarinet")
     assert [p["id"] for p in found["text"]["parts"]] == ["clarinet"]
-    assert [n["pitch"] for n in found["text"]["parts"][0]["notes"]] == ["F5"]
+    assert [n["pitch"] for n in found["text"]["parts"][0]["notes"]] == ["Eb5"]                 # sounding, as in audio
     assert [n["pitch"] for n in found["audio"]["parts"][0]["notes"]] == [75]                   # sounding E flat
     assert found["text"]["tempos"][0]["bpm"] == 90 and found["audio"]["tempos"][0]["quarters_per_minute"] == 90
     assert duo.view("text", "b3", part="violin")["text"]["parts"][0]["notes"] == []
     assert duo.view("text", "b3", part="violin", version=version)["text"]["parts"][0]["notes"][0]["pitch"] == "E5"
+
+
+def test_text_sounds_like_audio_and_image_shows_what_is_read(tmp_path):
+    trio = Project.new(tmp_path / "trio.clef", bars=2, parts="trumpet-d,horn,piano", key="D")
+    trio.write("b1 | trumpet.11: 1 C5 1 | horn.11: 1 A4 1 | piano.R1: 1 D5 1")
+    trio.edit(["chord symbol horn/b1.1 A7", "key horn/b2 F"])
+    found = trio.view("text,image,audio")
+    first = lambda kind, view=found: [p["notes"][0]["pitch"] for p in view[kind]["parts"]]  # noqa: E731
+    assert first("text") == ["D5", "D4", "D5"] and first("audio") == [74, 62, 74] and first("image") == ["C5", "A4", "D5"]
+    assert found["text"]["pitch"] == "sounding" and found["text"]["keys"] == [{"bar": 1, "key": "D"}]
+    assert found["text"]["parts"][1]["keys"] == [{"bar": 1, "key": "D"}, {"bar": 2, "key": "F"}]
+    assert found["text"]["parts"][1]["directions"][0]["value"] == "D7"
+    assert [p["keys"][0] for p in found["image"]["parts"]] == [{"bar": 1, "sharps": n} for n in (0, 3, 2)]
+
+    read = trio.view("text", written_pitch=True)
+    assert read["text"]["pitch"] == "written" and "keys" not in read["text"] and first("text", read) == ["C5", "A4", "D5"]
+    assert [p["keys"][0]["key"] for p in read["text"]["parts"]] == ["C", "A", "D"]
+    assert read["text"]["parts"][1]["keys"][1] == {"bar": 2, "key": "C"}
+    assert read["text"]["parts"][1]["directions"][0]["value"] == "A7"
+
+
+def test_a_change_of_instrument_changes_the_pitch_and_the_key_read(tmp_path):
+    solo = Project.new(tmp_path / "solo.clef", bars=2, parts="clarinet-bb", key="C")
+    solo.write("b1 | 11: 1 D5 1\nb2 | 11: 1 Eb5 1")
+    solo.edit(["change instrument clarinet/b2 clarinet-a"])
+    found = solo.view("text,image,audio")
+    part = {kind: found[kind]["parts"][0] for kind in ("text", "image", "audio")}
+    assert [n["pitch"] for n in part["text"]["notes"]] == ["C5", "C5"] and [n["pitch"] for n in part["audio"]["notes"]] == [72, 72]
+    assert part["image"]["keys"] == [{"bar": 1, "sharps": 2}, {"bar": 2, "flats": 3}]
 
 
 def test_a_view_changes_nothing_and_is_json(song, capsys):

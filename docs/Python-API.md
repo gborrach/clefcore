@@ -67,9 +67,21 @@ A project keeps one score. `view` computes from it the kinds of information you 
 
 | Kind | Holds |
 |---|---|
-| text | what is written, also when it is not printed: pitches and values, grace notes, rests, ties, marks, lyrics, dynamics, words, slurs, tuplets, keys, meters, tempos, repeats |
-| image | what is seen: note types and dots, places on the staff, accidentals, note heads, beams, signs, lyrics, words, slurs and other lines, clefs, key signatures as printed, bar lines, brackets, breaks |
+| text | what is written, also when it is not printed, at sounding pitch: pitches and values, grace notes, rests, ties, marks, lyrics, dynamics, words, slurs, tuplets, keys, meters, tempos, repeats |
+| image | what is seen, at the pitch each player reads: note types and dots, places on the staff, accidentals, note heads, beams, signs, lyrics, words, slurs and other lines, clefs, key signatures as printed, bar lines, brackets, breaks |
 | audio | what is heard: MIDI pitches, start and length in quarters and seconds, velocities, the notes of grace notes and ornaments, tempo, programs, pedal |
+
+A horn in F that plays the D above middle C, in a piece in D major, reads an A with three sharps:
+
+| | Pitch | Key |
+|---|---|---|
+| text | `D4` | `D` |
+| audio | 62 (D4) | |
+| image | `A4` | 3 sharps |
+
+`written_pitch=True` (`--written-pitch`) gives text the pitches, keys and chord symbols that each player
+reads. Edit commands and bar text always take these written pitches, so take a pitch to type from image
+or from text with this option.
 
 A trill on G4 is one note with the mark `trill` in text, the same note with the sign `trill` in image, and
 G4 A4 G4 A4… in audio, where each sound has the id of the written note and `"ornament": "trill"`. In image,

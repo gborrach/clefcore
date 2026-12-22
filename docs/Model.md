@@ -49,8 +49,8 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
   derived (C4 = 60, `Cqs4` = 60.5). Parts of transposing instruments hold written pitch; keys are
   concert keys, shown transposed for those parts. A part may have keys of its own from a bar on;
   its accidentals, ornaments, chords and written key signature then use them. These are concert
-  keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The text view has
-  the notes as written and the keys at concert pitch; the image view has each key signature as printed.
+  keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The text
+  view has notes and keys as they sound, and the image view as each player reads them.
 - **Ids** are integers from a counter kept in the score, so replaying the same edits gives the
   same ids. Files, `show --ids`, SVG and messages write them as a letter and at least six digits
   (`n000123`); the letter comes from the kind of object: `e` an event, `r` a rest, `n` a note
