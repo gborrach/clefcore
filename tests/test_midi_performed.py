@@ -205,3 +205,15 @@ def test_beats_follow_meter_changes_and_partial_range():
     score = apply_batch(score, ["meter b2 6/8", "meter b3 3/4"]).score
     q = score.tpq
     assert _beats(score, 3 * q, 9 * q) == [4 * q, Q(11, 2) * q, 7 * q, 8 * q]
+
+
+@pytest.mark.parametrize("tpq, score_tpq", [(480, 1), (480, 4), (480, 7), (480, 960), (3360, 28), (32640, 68)])
+def test_ticks_are_rounded_like_exact_fractions(tpq, score_tpq):
+    from fractions import Fraction
+
+    from clefcore.formats.midi import _to_ticks
+    tick = _to_ticks(tpq, score_tpq)
+    for t in range(200):
+        for d in (1, 2, 3, 4):
+            exact = round(Fraction(t, d) * Fraction(tpq, score_tpq))
+            assert tick(t, d) == tick(Fraction(t, d)) == exact
