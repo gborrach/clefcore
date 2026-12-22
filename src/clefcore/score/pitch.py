@@ -8,24 +8,37 @@ from functools import lru_cache
 
 STEPS = "CDEFGAB"
 BASE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-ACCIDENTALS = {"bb": -2, "b": -1, "n": 0, "": 0, "#": 1, "##": 2}
-ACC_TEXT = {-2: "bb", -1: "b", 0: "", 1: "#", 2: "##"}
-_PITCH = re.compile(r"^([A-G])(##|#|bb|b|n)?(-?\d)$")
+# qs, qf, tqs, tqf: a quarter sharp and flat, three quarters sharp and flat (the English names of LilyPond)
+ACCIDENTALS = {"bb": -2, "tqf": -1.5, "b": -1, "qf": -0.5, "n": 0, "": 0, "qs": 0.5, "#": 1, "tqs": 1.5, "##": 2}
+ACC_TEXT = {-2: "bb", -1.5: "tqf", -1: "b", -0.5: "qf", 0: "", 0.5: "qs", 1: "#", 1.5: "tqs", 2: "##"}
+ACC_PATTERN = "tqs|tqf|qs|qf|##|#|bb|b|n"
+_PITCH = re.compile(rf"^([A-G])({ACC_PATTERN})?(-?\d)$")
 
 
 class MusicError(ValueError):
     """Invalid musical input; the message names the problem and, when possible, a fix."""
 
 
+def whole(x: int | float) -> int | float:
+    """A number of semitones as an int, unless it holds a quarter tone."""
+    return int(x) if x == int(x) else x
+
+
 @dataclass(frozen=True, order=True, slots=True)
 class Pitch:
     step: str
-    alter: int
+    alter: int | float               # semitones: an int, or x.5 for a quarter tone, so equal sounds compare equal
     octave: int
-    midi: int = field(init=False, repr=False, compare=False)    # precomputed: read on every comparison
+    midi: int | float = field(init=False, repr=False, compare=False)    # precomputed: read on every comparison
 
     def __post_init__(self) -> None:
+        if type(self.alter) is float:
+            object.__setattr__(self, "alter", whole(self.alter))
         object.__setattr__(self, "midi", 12 * (self.octave + 1) + BASE[self.step] + self.alter)
+
+    @property
+    def quarter_tone(self) -> bool:
+        return type(self.alter) is float
 
     @property
     def name(self) -> str:
@@ -39,15 +52,15 @@ class Pitch:
         step, octave = STEPS[index % 7], index // 7
         alter = self.midi + semitones - (12 * (octave + 1) + BASE[step])
         if abs(alter) > 2:
-            raise MusicError(f"transposing {self.name} gives an alteration of {alter:+d}; use a different interval")
+            raise MusicError(f"transposing {self.name} gives an alteration of {alter:+g}; use a different interval")
         return Pitch(step, alter, octave)
 
 
 def parse_pitch(text: str) -> Pitch:
     m = _PITCH.match(text)
     if not m:
-        raise MusicError(f"bad pitch {text!r}: expected a step A-G, an optional accidental (#, ##, b, bb, n) "
-                         f"and an octave, e.g. C#4 or Bb3")
+        raise MusicError(f"bad pitch {text!r}: expected a step A-G, an optional accidental (#, ##, b, bb, n, "
+                         f"or qs, qf, tqs, tqf for quarter tones) and an octave, e.g. C#4 or Bb3")
     pitch = Pitch(m.group(1), ACCIDENTALS[m.group(2) or ""], int(m.group(3)))
     if not 0 <= pitch.midi <= 127:
         raise MusicError(f"pitch {text} is outside MIDI 0-127")

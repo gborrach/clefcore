@@ -31,6 +31,11 @@
   and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one staff
   has of its own, chords written across two staves and notes repeated in a chord. `--strict`
   refuses files with these.
+- Quarter tones: `Gqs4` is a quarter sharp, `Gqf4` a quarter flat, `Gtqs4` and `Gtqf4` three quarters.
+  MusicXML import and export keep them, where import rounded them to a semitone. MIDI export plays
+  them on a second channel of the part, tuned 50 cents up, and MIDI import reads held bends of a
+  quarter tone. Humdrum export refuses them. Projects with quarter tones need this version or a later
+  one. The import report names accidental signs of other microtonal systems.
 - One part can have a key of its own: `key violin/b3 F` sets it and `key violin/b9 off` goes back to
   the key of the other parts. MusicXML import and export and Humdrum export keep these keys. When
   the parts of a file differ, the score takes the key that most of them share. Earlier versions

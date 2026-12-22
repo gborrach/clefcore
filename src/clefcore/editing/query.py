@@ -7,11 +7,11 @@ from fractions import Fraction
 
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Event, Score
-from ..score.pitch import MusicError, Pitch, parse_pitch
+from ..score.pitch import ACC_PATTERN, MusicError, Pitch, parse_pitch
 from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, parse_range, parse_whole
 
 Q = Fraction
-_CLASS = re.compile(r"^[A-G](##|#|bb|b|n)?$")
+_CLASS = re.compile(rf"^[A-G]({ACC_PATTERN})?$")
 
 
 def _pitch_test(text: str):

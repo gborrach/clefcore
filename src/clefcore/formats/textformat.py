@@ -24,13 +24,13 @@ from functools import lru_cache
 
 from ..score.model import (NOTEHEADS, ordered_marks, Event, Head, Lyric, Part, Score, _f, _q, _t, document, from_dict,
                            id_number, id_text, needed_tpq, rescale, sorted_events)
-from ..score.pitch import MusicError, parse_pitch_cached
+from ..score.pitch import ACC_PATTERN, MusicError, parse_pitch_cached
 from ..score.text import GRACE_PREFIX, GRACE_TEXT, MARK_SHORT, decor_text, format_whole, parse_whole
 
 Q = Fraction
 FORMAT = "clefcore/2"
 SHORT_MARK = {v: k for k, v in MARK_SHORT.items()}
-_HEAD = re.compile(r"^([A-G](?:bb|b|##|#|x)?-?\d+)(\?\??)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1,3}))?"
+_HEAD = re.compile(rf"^([A-G](?:{ACC_PATTERN}|x)?-?\d+)(\?\??)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{{1,3}}))?"
                    r"(~(?:[RL1-9][1-4])?)?(?:@([a-z]\d+))?$")
 _COURTESY = {"": "", "cautionary": "?", "editorial": "??"}
 

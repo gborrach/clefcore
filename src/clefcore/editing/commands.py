@@ -13,7 +13,7 @@ from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _r
                    append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars)
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, to_dict
-from ..score.pitch import STEPS, MusicError, Pitch, parse_pitch
+from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, parse_pitch
 from .primitives import bar_range, change_events, fix_ties, fresh, lanes, map_chords, map_pitches, select, untie
 from .cleftext import Item, Lane, parse_address, parse_lane, parse_whole
 
@@ -505,7 +505,7 @@ def respell(p: Pitch, prefer: str | None = None) -> Pitch:
     if prefer == "sharps":
         best = [x for x in options + [p] if x.alter >= 0]
         return min(best, key=lambda x: (abs(x.alter), x.alter != 1)) if best else p
-    single = [x for x in options if abs(x.alter) <= max(1, abs(p.alter))]
+    single = [x for x in options if abs(x.alter) <= (1.5 if p.quarter_tone else max(1, abs(p.alter)))]
     if not single:
         raise MusicError(f"{p.name} has no other spelling without a double accidental; use `pitch` to choose one")
     return min(single, key=lambda x: (abs(x.alter), x.alter * p.alter > 0))
@@ -558,8 +558,8 @@ def cmd_replace(score: Score, args: list[str]) -> Score:
     _need(args, 2, "replace PITCH PITCH [in RANGE], e.g. replace B4 Bb4 in b1-b8, or replace B Bb (every octave)")
     old, new = args[0], args[1]
     rng = args[3] if len(args) > 3 and args[2] == "in" else args[2] if len(args) == 3 else None
-    octave_free = re.fullmatch(r"[A-G](##|#|bb|b|n)?", old) is not None
-    if octave_free != (re.fullmatch(r"[A-G](##|#|bb|b|n)?", new) is not None):
+    octave_free = re.fullmatch(rf"[A-G]({ACC_PATTERN})?", old) is not None
+    if octave_free != (re.fullmatch(rf"[A-G]({ACC_PATTERN})?", new) is not None):
         raise MusicError("give both pitches with an octave (B4 Bb4) or both without (B Bb)")
 
     def swap(p: Pitch) -> Pitch | None:

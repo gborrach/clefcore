@@ -38,7 +38,7 @@ BAR = ("bN", "a bar, e.g. b9")
 PART = ("ID", "a part id, as listed by `clefcore info`")
 INSTRUMENT = ("INSTRUMENT", "a name listed by `clefcore instruments`")
 LENGTH = ("LENGTH", "a note value in whole notes, e.g. 1/4, 1/8 or 1/4.")
-PITCH = ("PITCH", "a written pitch with its octave, e.g. C4, F#5, Bb3")
+PITCH = ("PITCH", "a written pitch with its octave, e.g. C4, F#5, Bb3, or Gqs4 for a quarter tone")
 VOICE = ("VOICE", "a staff and voice, e.g. R1, L2, 11 or violin.11")
 VERSE = ("--verse N", "the verse, 1 to 10 (default 1)")
 

@@ -100,6 +100,11 @@ def to_kern(score: Score) -> str:
     from ..score.pitch import MusicError
     if not score.parts:
         raise MusicError("the score has no parts to write")
+    for p in score.parts:
+        for e in p.events:
+            if any(h.pitch.quarter_tone for h in e.heads):
+                raise MusicError(f"Humdrum has no quarter tones, and {p.id} has one in b{score.bars[score.bar_of(e.onset)].number}; "
+                                 "export MusicXML, or change the pitch")
     tpq = score.tpq
     lanes = []      # (part index, staff, voice), left = lowest staff
     staff_number = {}
