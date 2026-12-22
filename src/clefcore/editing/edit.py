@@ -437,9 +437,9 @@ def _ids_to_addresses(score: Score, verb: str, args: list[str]) -> list[str]:
             part, e, head = _by_id(score, arg)
             address = address_text(score, part.id, e.staff, e.onset, e.voice, head.pitch.name if head else "")
             if e.grace:
-                if verb not in GRACE_VERBS and [verb, *args[:1]] != ["remove", "grace"]:
+                if verb not in GRACE_VERBS and [verb, *args[:1]] not in (["remove", "grace"], ["set", "length"]):
                     raise MusicError(f"{arg} is a grace note, which `{verb}` does not take; grace notes take "
-                                     f"{', '.join(GRACE_VERBS)}")
+                                     f"{', '.join(GRACE_VERBS)}, set length")
                 address += f"@{arg}"
             arg = address
         out.append(arg)

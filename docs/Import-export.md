@@ -61,7 +61,9 @@ clefcore export imported.clef score.mid
 
 Check the note F1 and the per-bar differences. A perfect note match alone cannot verify marks or layout.
 Simultaneous unisons in different voices or staves count as separate notes. MIDI import merges
-unisons that start and end together, so a comparison with MIDI counts those once.
+unisons that start and end together, so a comparison with MIDI counts those once. `compare` reads
+written notes: a MIDI file that plays trills or grace notes differs from the score that holds the signs.
+Export with `--without-ornaments` a MIDI file to compare, or to read back as notation.
 Inspect the import report for elements the score model cannot represent.
 Use `--strict` to refuse a lossy import. MIDI import defaults to
 `--quantize auto` to distinguish notated MIDI from a performance. Use

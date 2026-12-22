@@ -1,6 +1,6 @@
 """Native Standard MIDI File writer and reader.
 
-The writer plays the score as written: sounding pitch, one track per part, tempo, meter and key
+The writer plays the score as heard: sounding pitch, grace notes and ornaments (ornaments.py), one track per part, tempo, meter and key
 in the first track, lyrics as lyric events. Repeats, voltas and jumps are played out
 (score/unfold.py), unless the music is asked for once, as written.
 
@@ -20,6 +20,7 @@ from fractions import Fraction
 from math import gcd, lcm
 from pathlib import Path
 
+from .ornaments import Ornaments, has_ornaments
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Bar, Direction, Event, Head, Key, Lyric, Meter, Part, Score, Span, Tempo, from_quarters, make_part, sorted_events
 from ..score.pitch import MusicError, Pitch
@@ -188,10 +189,15 @@ def _velocity(loudness, level_at, e: Event, h: Head) -> int:
     return min(127, velocity + max((ARTICULATION_VELOCITY.get(m, 0) for m in e.marks), default=0))
 
 
+def _length(e: Event) -> Q | None:
+    """The part of its written length a staccato or staccatissimo note sounds for."""
+    return min((ARTICULATION_LENGTH[m] for m in e.marks if m in ARTICULATION_LENGTH), default=None)
+
+
 def _release(e: Event) -> tuple[int, int]:
     """Where a note (or the last note of a tie chain) stops sounding, as a numerator in ticks and a
     denominator: a staccato or staccatissimo on it shortens its written length."""
-    part = min((ARTICULATION_LENGTH[m] for m in e.marks if m in ARTICULATION_LENGTH), default=None)
+    part = _length(e)
     if part is None:
         return e.end, 1
     return e.onset * part.denominator + e.duration * part.numerator, part.denominator
@@ -215,15 +221,41 @@ def _beats(score: Score, start: int, stop: int) -> list:
     return out
 
 
-def sounding(score: Score, part: Part):
+def sounding(score: Score, part: Part, ornaments: bool = True):
     """The notes of a part as they sound: (start in ticks, end as a numerator in ticks and a
-    denominator, MIDI pitch, velocity, note heads). Tied notes sound as one, with all their heads.
-    Grace notes, cue notes and pitches outside MIDI's range are not played."""
+    denominator, MIDI pitch, velocity, note heads, ornament). Tied notes sound as one, with all their
+    heads. The notes heard for grace notes and ornament signs (ornaments.py) carry the written head
+    and the name of the ornament; without `ornaments`, grace notes are silent and signs change nothing.
+    Cue notes and pitches outside MIDI's range are not played."""
     loudness = {st: dynamic_points(score, part, st) for st in range(1, part.staves + 1)}
     level_at = {st: [at for at, _ in levels] for st, (levels, _) in loudness.items()}
     played = sorted((e for e in part.events if e.heads and not e.grace and "cue" not in e.marks), key=lambda e: e.onset)
     tied_from: dict[tuple[int, int, int], tuple] = {}   # (staff, voice, MIDI pitch) -> (first event, last event, heads)
     base = INSTRUMENTS[part.instrument].transposition[1]
+    extra = Ornaments(score, part, tempo_points(score)) if ornaments and has_ornaments(part) else None
+
+    def sound(first: Event, last: Event, pitch: int, heads):
+        velocity = _velocity(loudness, level_at, first, heads[0])
+        start = first.onset + extra.delay.get(first.id, 0)
+        end = last.end - extra.cut.get(last.id, 0)
+        part_held = _length(last)
+        name, notes = extra.play(first, heads[0], start, end, 1 if part_held is None else part_held)
+        if notes is None:
+            begin = start if first is last else last.onset
+            notes = [(start, end if part_held is None else begin + (end - begin) * part_held, 0)]
+        grace = extra.joined.get((first.id, heads[0].pitch.midi))
+        if grace:                                       # a grace note tied to the note starts it
+            heads, notes = (grace[0], *heads), [(grace[1], *notes[0][1:]), *notes[1:]]
+        for begin, stop, semis in notes:
+            if 0 <= pitch + semis <= 127:
+                yield _whole(begin), (stop.numerator, stop.denominator), pitch + semis, velocity, heads, name
+
+    if extra is not None:
+        for e, h, start, end in extra.graces:
+            pitch = h.pitch.midi + INSTRUMENTS[part.instrument_at(e.onset)].transposition[1]
+            if 0 <= pitch <= 127:
+                yield (_whole(start), (end.numerator, end.denominator), pitch, _velocity(loudness, level_at, e, h), (h,),
+                       e.grace if e.grace != "after" else "grace-after")
     for e in played:
         semis = INSTRUMENTS[part.instrument_at(e.onset)].transposition[1] if part.changes else base
         for h in e.heads:
@@ -235,15 +267,27 @@ def sounding(score: Score, part: Part):
             if h.tie:
                 tied_from[(*h.tie_lane(e), pitch)] = (first, e, heads)
                 continue
-            yield first.onset, _release(e), pitch, _velocity(loudness, level_at, first, heads[0]), heads
+            if extra is None:
+                yield first.onset, _release(e), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""
+            else:
+                yield from sound(first, e, pitch, heads)
     for first, last, heads in tied_from.values():       # a tie still open at the end sounds its last note
         pitch = heads[0].pitch.midi + INSTRUMENTS[part.instrument_at(first.onset)].transposition[1]
-        yield first.onset, _release(last), pitch, _velocity(loudness, level_at, first, heads[0]), heads
+        if extra is None:
+            yield first.onset, _release(last), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""
+        else:
+            yield from sound(first, last, pitch, heads)
 
 
-def to_midi(score: Score, unfold: bool = True) -> bytes:
+def _whole(x):
+    """An int where a time falls on a tick."""
+    return x if type(x) is int else x.numerator if x.denominator == 1 else x
+
+
+def to_midi(score: Score, unfold: bool = True, ornaments: bool = True) -> bytes:
     """The score as a Standard MIDI File. Repeats, voltas and jumps are played as a performer
-    plays them (score/unfold.py); with unfold=False, the music once, as written."""
+    plays them (score/unfold.py); with unfold=False, the music once, as written. Without `ornaments`,
+    grace notes and ornament signs are not played."""
     if unfold:
         from ..score.unfold import unfold as unfolded
         score, _ = unfolded(score)
@@ -271,7 +315,7 @@ def to_midi(score: Score, unfold: bool = True) -> bytes:
         for e in part.events:
             if e.lyrics and not e.grace and "cue" not in e.marks:
                 ev.append((tick(e.onset), 2, _meta(0x05, e.lyrics[0].text.encode("utf-8"))))
-        for start, end, pitch, velocity, _ in sounding(score, part):
+        for start, end, pitch, velocity, _, _ in sounding(score, part, ornaments):
             ev.append((tick(start), 4, bytes([0x90 | ch, pitch, velocity])))
             ev.append((tick(*end), 3, bytes([0x80 | ch, pitch, 0])))
         for x in part.spans:                 # the sustain pedal: down at its start, up at its end
@@ -283,8 +327,8 @@ def to_midi(score: Score, unfold: bool = True) -> bytes:
     return header + b"".join(tracks)
 
 
-def write_midi(score: Score, path: str | Path, unfold: bool = True) -> None:
-    data = to_midi(score, unfold)
+def write_midi(score: Score, path: str | Path, unfold: bool = True, ornaments: bool = True) -> None:
+    data = to_midi(score, unfold, ornaments)
     path = Path(path)
     fd, tmp = tempfile.mkstemp(dir=path.parent if str(path.parent) else ".", prefix=".clefcore-", suffix=".tmp")
     try:

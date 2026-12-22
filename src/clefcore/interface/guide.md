@@ -69,18 +69,23 @@ new version. `clefcore upgrade song.clef` rewrites the history of an older proje
 
 ## See and change one thing
 
-`clefcore view FILE text|image|audio BARS` gives the notation, the drawing or the sound of the notes as
-JSON, with the same note ids in each. Use it after an import or an edit to see what the project holds.
+`clefcore view FILE text|image|audio BARS` answers as JSON, with the same note ids in each kind:
+
+- text: what is written, also when it is not printed. A trill is a mark on its note.
+- image: what is seen: places on the staff (0 is the bottom line), signs, words and lines.
+- audio: what is heard: a trill is many sounds with the id of the one written note and its `ornament`.
+
+Use it after an import or an edit to see what the project holds.
 
 To change one thing, name it by its id in an edit command. An id finds the right note even when a grace
 note has the pitch and beat of its main note, and it stays the same when bars are inserted before it.
 
 | To change | Seen in | Command |
 |---|---|---|
-| pitch | text, audio | `pitch n000012 Eb4` |
-| length | text, image, audio | `set length n000012 1/2` |
-| articulation, ornament, fermata | text | `mark n000012 stacc`, `unmark n000012 stacc` |
-| tie | text, audio | `tie n000012`, `untie n000012` |
+| pitch | text, image, audio | `pitch n000012 Eb4` |
+| length, also of a grace note | text, image, audio | `set length n000012 1/2` |
+| articulation, ornament, fermata | text, image, audio | `mark n000012 stacc`, `unmark n000012 stacc` |
+| tie | text, image, audio | `tie n000012`, `untie n000012` |
 | note head, fingering, courtesy accidental | image | `notehead n000012 diamond`, `fingering n000012 2`, `courtesy n000012` |
 | beam | image | `beam n000012 n000016` |
 | velocity of one note | audio | `velocity n000012 90`, `velocity n000012 off` |
@@ -110,7 +115,7 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
     Grace notes: `g` (acciaccatura) or `G`
     (appoggiatura) before the pitch, with length `0` or their written value: `gD5 1/16`; they come
     before the note at the same beat. `a` marks a grace note written after the principal note
-    at that beat, as in `1 C5 1/2; 1 aD5 1/16`. MIDI export skips grace and cue notes.
+    at that beat, as in `1 C5 1/2; 1 aD5 1/16`. MIDI export skips cue notes.
   - LENGTH in whole notes: `1` whole, `1/2` half, `1/4` quarter, `1/8`, `1/16`, `1/32`; dots
     `1/4.` and `1/4..`. Triplets: `1/12` is a triplet eighth, `1/6` a triplet quarter,
     `1/24` a triplet sixteenth; quintuplet sixteenths are `1/20`. A tuplet group must be complete. Other

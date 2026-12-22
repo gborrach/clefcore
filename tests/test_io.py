@@ -351,9 +351,11 @@ def test_midi_pitch_spelling_selects_sharps_or_flats_by_key_signature():
 def test_compare_finds_seeded_errors(tmp_path):
     from clefcore.formats.midi import to_midi
     ref = tmp_path / "ref.mid"
-    ref.write_bytes(to_midi(piece()))
     path = str(tmp_path / "a.clef")
     Project.create(path, piece())
+    ref.write_bytes(to_midi(piece()))
+    assert not ops.compare(path, str(ref))["same"]                 # it holds the notes of the ornaments
+    ref.write_bytes(to_midi(piece(), ornaments=False))
     same = ops.compare(path, str(ref))
     assert same["same"] and same["note_f1"] == 1.0
     ops.edit(path, ["pitch b1.1:D5 E5", "delete b1.3:C5"])

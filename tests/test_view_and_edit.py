@@ -46,8 +46,8 @@ def rows(song):
 
 
 @pytest.mark.parametrize("command, changed, field, value", [
-    ("pitch {} A5", {"text", "audio"}, ("text", "pitch"), "A5"),
-    ("mark {} stacc", {"text", "audio"}, ("text", "marks"), ["staccato"]),
+    ("pitch {} A5", {"text", "image", "audio"}, ("text", "pitch"), "A5"),
+    ("mark {} stacc", {"text", "image", "audio"}, ("text", "marks"), ["staccato"]),
     ("notehead {} diamond", {"image"}, ("image", "notehead"), "diamond"),
     ("fingering {} 3", {"image"}, ("image", "fingering"), "3"),
     ("courtesy {}", {"image"}, ("image", "courtesy"), "cautionary"),
@@ -73,6 +73,17 @@ def test_a_grace_note_on_the_pitch_of_its_main_note(song, command, field, value)
     after = rows(song)["text"]
     assert after[grace["id"]][0][field] == value
     assert after[main["id"]][0] == main
+
+
+def test_the_written_value_of_a_grace_note_changes_how_long_it_sounds(song):
+    grace, main = note(song, "G5", 1, grace=True)["id"], note(song, "G5", 1)["id"]
+    song.edit([f"remove grace piano.R1/b1.3", "grace piano.R1/b1.3 A5 1/8 appoggiatura"])
+    grace = note(song, "A5", 1, grace=True)["id"]
+    for value, length in (("1/8", "1/2"), ("1/16", "1/4"), ("1/64", "1/16")):
+        song.edit([f"set length {grace} {value}"])
+        after = rows(song)
+        assert after["text"][grace][0]["value"] == value and after["audio"][grace][0]["length"] == length
+        assert note(song, "G5", 1)["value"] == "1/2" and main in after["audio"]
 
 
 def test_a_grace_note_is_deleted_alone_with_its_slur(song):
@@ -114,7 +125,8 @@ def test_addresses_in_a_view_are_the_ones_commands_take(song):
 @pytest.mark.parametrize("command, message", [
     ("pitch n999999 C5", "no note n999999; `clefcore view FILE text`"),
     ("remove s999999", "no mark s999999"),
-    ("set length {grace} 1/4", "is a grace note, which `set` does not take; grace notes take pitch, mark"),
+    ("set voice {grace} 2", "is a grace note, which `set` does not take; grace notes take pitch, mark"),
+    ("set length {grace} 5/16", "a grace note cannot be written as 5/16"),
     ("slur {grace} {main}", "is a grace note, which `slur` does not take"),
     ("notehead piano.R1/b1.3+1/4:A5 x", "no note with A5"),
 ])

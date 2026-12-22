@@ -163,6 +163,8 @@ version. Open the exported MusicXML in a notation program to finish the engravin
 | Expression | Dynamics, hairpins, ornaments, articulations, pedal, fingering and lyrics |
 | Structure | Pickups, meter and key changes, repeats, voltas, jumps, system and page breaks |
 | Editing | Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
+| Views | What is written, seen and heard, as JSON with shared note ids that edit commands accept |
+| Playback | Repeats, dynamics, tempo lines, grace notes, trills, mordents, turns, tremolos and arpeggios in MIDI |
 | History | Diff, blame, tags, restore, undo, redo and merge |
 | Combining | Join scores end to end or overlay them as separate parts |
 | Verification | Validate edits and compare notes and durations against a reference, bar by bar |

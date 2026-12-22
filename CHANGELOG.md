@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-- `view` returns the score's information by kind: `text` (notation), `image` (drawing) and `audio`
-  (sound), for any bars, part and version. Note ids connect the three.
+- `view` returns the score's information by kind: `text` (what is written), `image` (what is seen) and
+  `audio` (what is heard), for any bars, part and version. Note ids connect the three.
+- MIDI export and the audio view play grace notes, trills, mordents, turns, tremolos and arpeggios,
+  close to MuseScore 4. `--without-ornaments` gives the earlier MIDI files, which `compare` and
+  reading MIDI back as notation need. `Project.export` in Python takes the options of `export`.
+- `set length` changes the written value of a grace note, named by its id.
 - Edit commands accept the ids of notes, chords and rests in place of addresses, grace notes
   included, and `remove` accepts the id of a mark, a line or a tuplet.
 - MIDI and MusicXML export, MusicXML import and the start of every command are faster. Files are

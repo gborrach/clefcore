@@ -50,9 +50,34 @@ none follows the part's other staves (a dynamic written for the right hand then 
 `sf`, `sfz`, `sffz`, `fz`, `rf` and `rfz` accent the notes where they stand, and the dynamic goes
 on after them; `fp`, `sfp` and `sfpp` play their notes loud and set the soft dynamic that follows.
 
+## Grace notes and ornaments
+
+A score holds the sign, never the notes it stands for. MIDI export and `view FILE audio` compute those
+notes, close to what MuseScore 4 plays. `--without-ornaments` leaves grace notes out and plays the
+signs as plain notes.
+
+| Written | Heard |
+|---|---|
+| appoggiatura | on the beat, for its written value, at most half of its note (two thirds of a note longer than an eighth in a compound meter such as 6/8) |
+| acciaccatura, or several grace notes before | on the beat, at most a 64th each and half of the note in all |
+| grace notes after | at the end of the note, with the limits of an appoggiatura |
+| `trill`, or a trill line | the note and the one above in turn, starting on the written note |
+| `mordent`, `upper-mordent` | the note, the one below or above, then the note held |
+| `turn`, `inverted-turn` | above, note, below (or the reverse), then the note held |
+| `tremolo` | the note repeated, or two notes in turn, as fast as its strokes and flags say |
+| `arpeggio` | the notes of the chord one after the other, 60 ms apart at most |
+
+The note above or below follows the key and the accidentals before it in the bar. Trills, mordents and
+turns play 32nd notes from 108 quarters a minute, 16ths from 200, and faster notes below 108. A short
+note divides its length among them.
+
+`set length n000012 1/16` changes the written value of a grace note, and so how long it sounds.
+Glissandos, accidentals on ornaments and the sound attributes of MusicXML (`steal-time-following`,
+`start-note`) do not change playback. Samples and nuances of a performer are outside clefcore.
+
 ## MIDI events
 
-MIDI export skips cue and grace notes. Pedal spans emit sustain controller CC64, with 127 at the start and 0 at the end. Use `unfold` to materialize the playback order in the score.
+MIDI export skips cue notes. Pedal spans emit sustain controller CC64, with 127 at the start and 0 at the end. Use `unfold` to materialize the playback order in the score.
 
 ## Velocity and articulations
 
