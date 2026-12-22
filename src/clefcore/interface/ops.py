@@ -423,7 +423,7 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
 def unfold(path: str, dry_run: bool = False, author: str = "user", message: str = "") -> dict:
     """Write the repeats, voltas and jumps out in the order they are played, as a new version.
     Bars are numbered from 1 as played and notes get new ids."""
-    from ..editing.unfold import unfold as unfold_score
+    from ..score.unfold import unfold as unfold_score
     project = _open(path)
     before = project.score
     try:
@@ -543,7 +543,7 @@ def export(path: str, out: str, fmt: str = "", parts: str = "", each: bool = Fal
         except MusicError as exc:
             raise ClefcoreError(2, str(exc)) from None
     if unfold:
-        from ..editing.unfold import unfold as unfolded
+        from ..score.unfold import unfold as unfolded
         try:
             score, _ = unfolded(score)
         except MusicError as exc:
@@ -765,7 +765,7 @@ def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = 
     """Join two independent scores end to end: the second follows the first as one continuous piece.
     Reports the proposed part mapping, the join location and any key, meter or tempo change at the
     boundary, and writes a new project only when the join is valid. Both inputs are left unchanged."""
-    from ..editing.join import JoinError, join as do_join
+    from ..score.join import JoinError, join as do_join
     a_score = _open(a).score
     b_score = _open(b).score
     try:
@@ -883,7 +883,7 @@ def _performance_op(path: str, performance: str, parts: str, version: int | None
             score.part(name)
         order = None
         if unfold:                                # a performance that plays the repeats
-            from ..editing.unfold import unfold as unfolded
+            from ..score.unfold import unfold as unfolded
             written = score
             score, order = unfolded(score)
         played, given = _played(project, performance)

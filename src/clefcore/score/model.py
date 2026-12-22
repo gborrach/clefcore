@@ -637,7 +637,7 @@ def new_score(meter: Meter, key: Key, bars: int = 1, instruments: tuple[str, ...
         parts += (make_part(parts, inst),)
     score = Score(tuple(sorted((k, v) for k, v in (meta or {}).items() if v)), parts, tuple(layout),
                   ((0, meter),), ((0, key),), tpq=tpq)
-    from ..editing.edit import fill_rests  # local import: edit depends on model
+    from .change import fill_rests           # imported here: change depends on model
     for p in score.parts:
         for staff in range(1, p.staves + 1):
             score = fill_rests(score, p.id, staff, 1, 0, len(score.bars) - 1)

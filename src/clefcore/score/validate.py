@@ -340,11 +340,11 @@ def _note_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...], set,
                 if e.grace:
                     continue
                 if e.onset < t:
-                    from ..editing.cleftext import format_beat
+                    from .text import format_beat
                     beat = format_beat(score, bi, e.onset - bar.start)
                     err(where, f"the {'rest' if e.is_rest else 'note'} at beat {beat} overlaps the note before it")
                 elif e.onset > t:
-                    from ..editing.cleftext import format_beat
+                    from .text import format_beat
                     err(where, f"the voice has a gap at beat {format_beat(score, bi, t - bar.start)}; "
                                "fill it with rests (or use --fill)")
                 t = max(t, e.end)

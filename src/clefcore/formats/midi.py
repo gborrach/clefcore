@@ -2,7 +2,7 @@
 
 The writer plays the score as written: sounding pitch, one track per part, tempo, meter and key
 in the first track, lyrics as lyric events. Repeats, voltas and jumps are played out
-(editing/unfold.py), unless the music is asked for once, as written.
+(score/unfold.py), unless the music is asked for once, as written.
 
 The reader takes MIDI that a notation program exported, already on a rhythmic grid: times are
 read exactly as fractions of a quarter note, and only rough note ends are repaired. A
@@ -217,9 +217,9 @@ def _beats(score: Score, start: int, stop: int) -> list:
 
 def to_midi(score: Score, unfold: bool = True) -> bytes:
     """The score as a Standard MIDI File. Repeats, voltas and jumps are played as a performer
-    plays them (editing/unfold.py); with unfold=False, the music once, as written."""
+    plays them (score/unfold.py); with unfold=False, the music once, as written."""
     if unfold:
-        from ..editing.unfold import unfold as unfolded
+        from ..score.unfold import unfold as unfolded
         score, _ = unfolded(score)
     tpq = _ticks_per_quarter(score)
     tick = _to_ticks(tpq, score.tpq)

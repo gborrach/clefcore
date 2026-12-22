@@ -5,7 +5,7 @@ from importlib import import_module
 import pytest
 
 from clefcore.editing.edit import apply_batch
-from clefcore.editing.join import join
+from clefcore.score.join import join
 from clefcore.editing.overlay import overlay
 from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter, parse_pitch

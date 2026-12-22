@@ -223,7 +223,7 @@ def prepare(what, monkeypatch):
             raise exc
         return run
 
-    from clefcore.editing import join
+    from clefcore.score import join
     from clefcore.score.validate import Issue
     if what.startswith("without "):
         name = what.split()[1]

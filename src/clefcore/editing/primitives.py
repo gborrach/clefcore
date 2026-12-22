@@ -1,19 +1,19 @@
 """Shared primitives of the edit commands.
 
 Commands are written from these small functions instead of repeating loops over events: select
-what a range names, rebuild a part once for a set of changes, map pitches, copy events with new
-ids, and keep ties consistent. Each primitive rebuilds a part at most once per call.
+what a range names, map pitches and copy events with new ids. Those that rebuild a part or keep ties
+consistent are in score/change.py and can be imported from here. Each primitive rebuilds a part at
+most once per call.
 """
 from __future__ import annotations
 
-from bisect import bisect_left
-from collections import defaultdict
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Callable, Iterable
 
-from ..score.model import Event, Key, Part, Score, sorted_events
-from ..score.notation import chain, explicit, nesting
+from ..score.change import (broken_ties, change_events, fix_ties, prune_tuplets, set_events, splice_lane,  # noqa: F401
+                            untie, untie_into)
+from ..score.model import Event, Key, Part, Score
 from ..score.pitch import MusicError, Pitch
 from .cleftext import parse_range
 
@@ -68,73 +68,7 @@ def select(score: Score, text: str | None) -> Selection:
     return Selection(found, i, j, score.bars[i].start, score.bars[j].end, pid, staff, voice)
 
 
-# ---- rebuilding parts --------------------------------------------------------------------------
-
-def set_events(score: Score, part: Part, events: Iterable[Event]) -> Score:
-    """A part with these events, sorted, and the explicit tuplets that still fit them."""
-    return score.with_part(prune_tuplets(replace(part, events=sorted_events(events)), score.tpq))
-
-
-def prune_tuplets(part: Part, tpq: int) -> Part:
-    """Drop explicit tuplets whose notes were rewritten: a tuplet stays while it still starts on an
-    event, ends where one ends, and every event inside fits its ratio, times that of its outer
-    tuplet when nested. Dropping an outer tuplet can leave its inner ones unfit: repeat."""
-    if not part.tuplets:
-        return part
-    keep = list(part.tuplets)
-    while True:
-        lanes = defaultdict(list)
-        for t in keep:
-            lanes[(t.staff, t.voice)].append(t)
-        parents = {}
-        for key, ts in lanes.items():
-            parent, problem = nesting(ts)
-            parents.update(parent if not problem else {t.id: None for t in ts})
-        kept = []
-        for t in keep:
-            members = [e for e in part.lane(t.staff, t.voice) if not e.grace
-                       and t.start <= e.onset < t.end]
-            inner = [x for x in keep if parents.get(x.id) is t]
-
-            def fits(e):
-                deepest = next((x for x in inner if x.start <= e.onset < x.end), t)
-                return not e.whole_bar and explicit(Fraction(e.duration, tpq), *chain(deepest, parents)) is not None
-            if len(members) >= 2 and members[0].onset == t.start and max(e.end for e in members) == t.end and \
-                    all(fits(e) for e in members):
-                kept.append(t)
-        if len(kept) == len(keep):
-            break
-        keep = kept
-    return replace(part, tuplets=tuple(keep)) if len(keep) != len(part.tuplets) else part
-
-
-def splice_lane(score: Score, part: Part, staff: int, voice: int, start: Q, end: Q,
-                new: Iterable[Event]) -> Score:
-    """Replace the events of one lane with start <= onset < end by new ones, without sorting the
-    part again: the lane's events in that span are one run of the sorted events."""
-    new = sorted_events(new)
-    if any(not (start <= e.onset < end) or (e.staff, e.voice) != (staff, voice) for e in new):
-        keep = [e for e in part.events if not (e.staff == staff and e.voice == voice and start <= e.onset < end)]
-        return set_events(score, part, keep + list(new))
-    events = part.events
-    key = lambda e: (e.staff, e.voice, e.onset)  # noqa: E731
-    i = bisect_left(events, (staff, voice, start), key=key)
-    j = bisect_left(events, (staff, voice, end), key=key, lo=i)
-    return score.with_part(prune_tuplets(replace(part, events=events[:i] + new + events[j:]), score.tpq))
-
-
-def change_events(score: Score, pid: str, changes: dict[str, Event | None], added: Iterable[Event] = ()) -> Score:
-    """Replace events by id (None removes them) and add new ones, rebuilding the part once."""
-    part = score.part(pid)
-    events = []
-    for e in part.events:
-        if e.id in changes:
-            if changes[e.id] is not None:
-                events.append(changes[e.id])
-        else:
-            events.append(e)
-    return set_events(score, part, events + list(added))
-
+# ---- copies -------------------------------------------------------------------------------------
 
 def fresh(score: Score, e: Event, **changes) -> tuple[Score, Event]:
     """A copy of an event with new ids for it and its heads (in that order), and the given field
@@ -143,48 +77,6 @@ def fresh(score: Score, e: Event, **changes) -> tuple[Score, Event]:
     heads = changes.pop("heads", e.heads)
     score, hids = score.new_ids("n", len(heads))
     return score, replace(e, id=eid, heads=tuple(replace(h, id=x) for h, x in zip(heads, hids)), **changes)
-
-
-# ---- ties --------------------------------------------------------------------------------------
-
-def untie(score: Score, pid: str, ties: Iterable[tuple[str, Pitch]]) -> Score:
-    """Clear the ties of (event id, pitch) pairs, rebuilding the part once."""
-    wanted: dict[str, set] = {}
-    for eid, pitch in ties:
-        wanted.setdefault(eid, set()).add(pitch)
-    if not wanted:
-        return score
-    part = score.part(pid)
-    changes = {e.id: replace(e, heads=tuple(replace(h, tie=False, tie_staff=0, tie_voice=0) if h.pitch in wanted[e.id] else h
-                                            for h in e.heads))
-               for e in part.events if e.id in wanted}
-    return change_events(score, pid, changes)
-
-
-def untie_into(score: Score, pid: str, e: Event, pitch: Pitch) -> Score:
-    """Clear a tie on the chord before `e` that points at a pitch `e` no longer has."""
-    part = score.part(pid)
-    prev = ((x.id, h.pitch) for x in part.events if x.end == e.onset and x.grace != "after"
-            for h in x.heads if h.tie and h.pitch.midi == pitch.midi and h.tie_lane(x) == (e.staff, e.voice))
-    return untie(score, pid, prev)
-
-
-def broken_ties(part: Part, end: int | None = None) -> list[tuple[str, Pitch]]:
-    """(event id, pitch) of ties that do not reach the same pitch in the next chord of their voice
-    (or of the staff and voice they name)."""
-    from ..score.model import main_at, tie_target
-    index = main_at(part)
-    return [(a.id, h.pitch) for a in part.events if not a.grace for h in a.heads
-            if h.tie and tie_target(index, a, h) is None and not (h.tie_open and a.end == end)]
-
-
-def fix_ties(score: Score) -> Score:
-    """Drop every tie that no longer reaches the same pitch (after a range edit cut through it)."""
-    for p in score.parts:
-        broken = broken_ties(p, score.end)
-        if broken:
-            score = untie(score, p.id, broken)
-    return score
 
 
 # ---- pitch maps --------------------------------------------------------------------------------

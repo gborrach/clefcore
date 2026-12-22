@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, replace
 
+from .change import broken_ties, change_events, fill_rests, untie
 from .model import Score, event_id, span_order
 from .notation import notate
 from .validate import lane_name
@@ -59,9 +60,6 @@ def apply(score: Score, codes: tuple[str, ...] | None = None) -> Score:
     plans = [p for p in _plans(score) if codes is None or p.repair.code in codes]
     if not plans:
         return score
-    from ..editing.edit import fill_rests
-    from ..editing.primitives import broken_ties, change_events, untie
-
     # open ties: drop every tie that does not reach, once per part
     for pid in dict.fromkeys(p.pid for p in plans if p.repair.code == OPEN_TIE):
         broken = broken_ties(score.part(pid), score.end)
@@ -104,7 +102,6 @@ def _plans(score: Score) -> list[_Plan]:
 
 
 def _open_tie_plans(score: Score) -> list[_Plan]:
-    from ..editing.primitives import broken_ties
     out = []
     for p in score.parts:
         for eid, pitch in broken_ties(p, score.end):

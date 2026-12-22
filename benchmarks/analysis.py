@@ -104,7 +104,7 @@ def phase(name, path, xml_path, lines):
         return lambda: apply_batch(score, [command]).score
     if name in ("merge", "diff", "join", "overlay"):
         from clefcore.editing.merge import three_way, diff
-        from clefcore.editing.join import join
+        from clefcore.score.join import join
         from clefcore.editing.overlay import overlay
         base = Project.open(path).score
         a = apply_batch(base, ["dyn b1 p"]).score
