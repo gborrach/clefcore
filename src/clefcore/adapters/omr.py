@@ -46,8 +46,9 @@ def find_audiveris() -> str:
     for place in AUDIVERIS_APPS:
         if Path(place).is_file():
             return place
-    raise MissingComponent("reading a PDF or an image needs Audiveris (audiveris.com, version 5.4 or later), on "
-                           "PATH as audiveris or named by CLEFCORE_AUDIVERIS")
+    raise MissingComponent("reading a PDF or an image needs Audiveris 5.4 or later "
+                           "(https://github.com/Audiveris/audiveris/releases), on PATH as audiveris or named by "
+                           "CLEFCORE_AUDIVERIS")
 
 
 def recognise(path: str | Path, timeout: int = 1800) -> tuple[bytes, dict]:

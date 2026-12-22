@@ -34,6 +34,18 @@ def test_without_audiveris(tmp_path, monkeypatch):
         assert exc.value.code == 4 and "CLEFCORE_AUDIVERIS" in exc.value.message
 
 
+def test_the_missing_component_error_names_the_official_download(monkeypatch):
+    from clefcore.adapters import omr
+    from clefcore.adapters.extras import MissingComponent
+    monkeypatch.delenv("CLEFCORE_AUDIVERIS", raising=False)
+    monkeypatch.setattr(omr.shutil, "which", lambda name: None)
+    monkeypatch.setattr(omr, "AUDIVERIS_APPS", ())
+    with pytest.raises(MissingComponent) as exc:
+        omr.find_audiveris()
+    assert "https://github.com/Audiveris/audiveris/releases" in str(exc.value)
+    assert "audiveris.com" not in str(exc.value)
+
+
 def test_a_scan_read_back(tmp_path):
     from clefcore.adapters.extras import MissingComponent
     from clefcore.adapters.omr import find_audiveris
