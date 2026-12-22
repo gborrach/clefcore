@@ -73,6 +73,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `info` | `file` | parts, bars, meters, keys and tempos |
 | `show` | `file` `[bars]` `--part` `--ids` `--marks` `--at` `--concert` | print bars as cleftext (the format `write` reads) |
 | `describe` | `file` `[bars]` `--part` `--at` `--concert` | the score in full sentences, one paragraph a bar, for screen readers |
+| `view` | `file` `kind` `[bars]` `--part` `--at` `--as-written` | the score's information by kind, as JSON: text (notation), image (drawing), audio (sound) |
 | `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--author` | replace voices in bars with cleftext lines (one bar per line) |
 | `append` | `file` `lane` `text...` `--from` `--dry-run` `--message` `-m` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--file` `--author` | apply edit commands as one atomic batch |

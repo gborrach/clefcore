@@ -1,0 +1,255 @@
+"""The information of a score by kind, computed from the one score a project keeps:
+
+- text: the notation, what is written (close to MusicXML);
+- image: how it is drawn (engraving; positions on the page need a drawing engine, see render.py);
+- audio: how it sounds (close to MIDI, with the calculations of its export).
+
+A note head has the same id in every view and in the MusicXML and SVG files clefcore writes. Times
+are in quarters from the start of the music, as exact text ("4", "1/3"); `value` is a written length
+in whole notes, as in cleftext ("1/8.").
+"""
+from __future__ import annotations
+
+from bisect import bisect_right
+from fractions import Fraction
+
+from ..editing.cleftext import _bare, address_text
+from ..formats.midi import GM_PROGRAM, sounding, tempo_points
+from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
+from ..score.instruments import TABLE as INSTRUMENTS
+from ..score.model import OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank
+from ..score.notation import explicit, lane_groups, notate_ticks, plain
+from ..score.pitch import MusicError, written_key
+from ..score.text import format_beat, format_whole
+from ..score.unfold import unfold
+
+KINDS = ("text", "image", "audio")
+
+
+def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: int | None = None,
+          part: str | None = None, as_written: bool = False) -> dict:
+    """{kind: its view} for bars first..last (numbers; default all) and one part or all of them."""
+    for kind in kinds:
+        if kind not in KINDS:
+            raise MusicError(f"no kind of information {kind!r}; use {', '.join(KINDS)}, or several joined by commas")
+    lo = 0 if first is None else score.bar_index(first)
+    hi = len(score.bars) - 1 if last is None else score.bar_index(last)
+    parts = [score.part(part)] if part else list(score.parts)
+    make = {"text": _text, "image": _image, "audio": lambda *a: _audio(*a, as_written)}
+    return {kind: make[kind](score, parts, lo, hi) for kind in dict.fromkeys(kinds)}
+
+
+def _quarters(score: Score, ticks) -> str:
+    return str(Fraction(ticks, score.tpq))
+
+
+def _in_bars(score: Score, part: Part, lo: int, hi: int):
+    """(bar index, event) of a part in bars lo..hi, voice by voice in each bar."""
+    by_bar = score.bar_events(part.id)
+    for index in range(lo, hi + 1):
+        for e in sorted(by_bar[index], key=lambda e: (e.staff, e.voice, e.onset, lane_rank(e), e.id)):
+            yield index, e
+
+
+def _place(score: Score, index: int, e) -> dict:
+    """Where an event is: bar, printed beat, staff and voice."""
+    return {"bar": score.bars[index].number, "beat": format_beat(score, index, e.onset - score.bars[index].start),
+            "staff": e.staff, "voice": e.voice}
+
+
+def _given(**fields) -> dict:
+    """The fields that say something: empty ones are left out."""
+    return {k: v for k, v in fields.items() if v not in ("", None, False, 0, [], ())}
+
+
+def _overlaps(score: Score, lo: int, hi: int):
+    start, end = score.bars[lo].start, score.bars[hi].end
+    return lambda a, b: a < end and (b > start or a == b == start)
+
+
+# ---- text --------------------------------------------------------------------------------------
+
+def _text(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
+    bars, inside = score.bars, _overlaps(score, lo, hi)
+    number = lambda i: bars[i].number  # noqa: E731
+    out = {
+        "meta": dict(score.meta),
+        "bars": [{"bar": b.number, "start": _quarters(score, b.start), "length": _quarters(score, b.length),
+                  **_given(repeat_start=b.repeat_start, repeat_end=b.repeat_end)} for b in bars[lo:hi + 1]],
+        "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text}),
+        "keys": _in_force(score.keys, lo, hi, lambda i, k: {"bar": number(i), "key": k.name}),
+        "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
+                    "unit": format_whole(t.unit), **_given(text=t.text)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
+        "rehearsal": [{"bar": number(i), "text": text} for i, text in score.rehearsal if lo <= i <= hi],
+        "voltas": [{"first": number(v.first), "last": number(v.last), "numbers": list(v.numbers)}
+                   for v in score.voltas if v.first <= hi and v.last >= lo],
+        "jumps": [{"bar": number(j.bar), "kind": j.kind} for j in score.jumps if lo <= j.bar <= hi],
+        "movements": [{"bar": number(m.first), "title": m.title} for m in score.movements if lo <= m.first <= hi],
+        "parts": [],
+    }
+    for p in parts:
+        notes, rests = [], []
+        for index, e in _in_bars(score, p, lo, hi):
+            place = {**_place(score, index, e), "start": _quarters(score, e.onset),
+                     "value": format_whole(score.quarters(e.display if e.grace else e.duration))}
+            if not e.heads:
+                rests.append({"id": event_id(e), **place, **_given(whole_bar=e.whole_bar, marks=list(e.marks))})
+                continue
+            lyrics = [{"verse": x.verse, "text": x.text, "syllabic": x.syllabic, **_given(extend=x.extend)}
+                      for x in e.lyrics]
+            for k, h in enumerate(e.heads):
+                notes.append({"id": id_text("n", h.id), "event": event_id(e), **place, "pitch": h.pitch.name,
+                              **_given(tie=h.tie, grace=e.grace, marks=list(e.marks), lyrics=lyrics if not k else [])})
+        at = lambda staff, pos: _bare(address_text(score, p.id, staff, pos))  # noqa: E731, B023
+        out["parts"].append({
+            "id": p.id, "name": p.name, "instrument": p.instrument, "notes": notes, "rests": rests,
+            "directions": [{"id": id_text("d", d.id), "kind": d.kind, "at": at(d.staff, d.at), "staff": d.staff,
+                            "value": d.value} for d in p.directions if inside(d.at, d.at + 1)],
+            "spans": [{"id": id_text("s", s.id), "kind": s.kind, "from": at(s.staff, s.start),
+                       "to": at(s.end_lane[0], s.end), "staff": s.staff, "voice": s.voice, **_given(text=s.text)}
+                      for s in p.spans if s.kind not in (*OCTAVE_LINES, "beam") and inside(s.start, s.end)],
+            "tuplets": [{"id": id_text("t", t.id), "from": at(t.staff, t.start), "to": at(t.staff, t.end),
+                         "staff": t.staff, "voice": t.voice, "ratio": f"{t.actual}:{t.normal}"}
+                        for t in p.tuplets if inside(t.start, t.end)],
+        })
+    return out
+
+
+def _from(items, start, end, at) -> list:
+    """The items from the one in force at `start` up to `end`, in order."""
+    items = sorted(items, key=at)
+    before = [x for x in items if at(x) <= start]
+    return before[-1:] + [x for x in items if start < at(x) < end]
+
+
+def _in_force(changes, lo: int, hi: int, row) -> list[dict]:
+    """The value in force at bar index lo, then the changes up to hi."""
+    before = [(i, x) for i, x in changes if i <= lo]
+    return [row(lo, before[-1][1])] * bool(before) + [row(i, x) for i, x in changes if lo < i <= hi]
+
+
+# ---- image -------------------------------------------------------------------------------------
+
+def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
+    bars, printed = score.bars, score.printed_numbers()
+    out = {
+        "bars": [{"bar": b.number, "printed_number": printed[lo + k], "barline": b.barline,
+                  **_given(system_break=b.system_break, page_break=b.page_break)} for k, b in enumerate(bars[lo:hi + 1])],
+        "groups": [{"first": g.first, "last": g.last, "symbol": g.symbol, "barline": g.barline, **_given(name=g.name)}
+                   for g in score.groups],
+        "parts": [],
+    }
+    inside = _overlaps(score, lo, hi)
+    for p in parts:
+        notes, rests = [], []
+        beam_spans = [s for s in p.spans if s.kind == "beam"]
+        lanes: dict[tuple[int, int, int], list] = {}
+        for index, e in _in_bars(score, p, lo, hi):
+            lanes.setdefault((index, e.staff, e.voice), []).append(e)
+        for (index, staff, voice), events in lanes.items():
+            bar = bars[index]
+            tuplets, _ = lane_groups(events, [t for t in p.tuplets if (t.staff, t.voice) == (staff, voice)
+                                              and bar.start <= t.start < bar.end], score.tpq)
+            beams = _beam_groups(score, index, events, score.meter_at(index),
+                                 [s for s in beam_spans if (s.staff, s.voice) == (staff, voice)
+                                  and s.start < bar.end and s.end >= bar.start])
+            transposition = INSTRUMENTS[p.instrument_at(bar.start)].transposition
+            accidentals = _AccidentalState(written_key(score.key_at(index), transposition))
+            for e in events:
+                shape = _shape(score, e, tuplets.get(e.id))
+                place = {**_place(score, index, e), **shape}
+                if not e.heads:
+                    rests.append({"id": event_id(e), **place, **_given(hidden=e.hidden)})
+                for k, h in enumerate(e.heads):
+                    needed = accidentals.show(h.pitch)
+                    notes.append({"id": id_text("n", h.id), **place, **_given(
+                        beam=beams.get(e.id) if not k else "", small=bool(e.grace) or "cue" in e.marks,
+                        accidental=ACCIDENTAL_NAMES[h.pitch.alter] if h.courtesy else needed, courtesy=h.courtesy,
+                        notehead=h.notehead, fingering=h.fingering)})
+        at = lambda staff, pos: _bare(address_text(score, p.id, staff, pos))  # noqa: E731, B023
+        start = bars[lo].start
+        out["parts"].append({
+            "id": p.id, "label": p.name, "abbreviation": p.abbreviation, "staves": p.staves,
+            "clefs": [{"at": at(s, start), "staff": s, "clef": p.clef_at(s, start)} for s in range(1, p.staves + 1)]
+            + [{"at": at(s, pos), "staff": s, "clef": clef} for pos, s, clef in p.clefs if start < pos < bars[hi].end],
+            "notes": notes, "rests": rests,
+            "octave_lines": [{"id": id_text("s", s.id), "kind": s.kind, "staff": s.staff, "from": at(s.staff, s.start),
+                              "to": at(s.staff, s.end)} for s in p.spans if s.kind in OCTAVE_LINES and inside(s.start, s.end)],
+            "measure_repeats": [{"bar": bars[i].number, "bars": n} for i, n in p.repeats if i <= hi and i + n > lo],
+        })
+    return out
+
+
+def _shape(score: Score, e, tuplet) -> dict:
+    """The note value drawn: its type and dots, and its tuplet's ratio."""
+    if e.whole_bar:
+        return {"type": "whole", "whole_bar": True}
+    if e.grace:
+        value = plain(score.quarters(e.display))
+    else:
+        value = explicit(score.quarters(e.duration), *tuplet[:2]) if tuplet else None
+        value = value or notate_ticks(e.duration, score.tpq)
+    if value is None:
+        return {}
+    return {"type": value.type, **_given(dots=value.dots, tuplet=f"{value.actual}:{value.normal}" if value.tuplet else "")}
+
+
+# ---- audio -------------------------------------------------------------------------------------
+
+def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool) -> dict:
+    """As played, with repeats, voltas and jumps, unless as_written. `bar` is always the written bar;
+    a note played twice appears twice, with the same id."""
+    sources: dict[int, int] = {}
+    played, order = (score, list(range(len(score.bars)))) if as_written else unfold(score, sources)
+    clock = _seconds(played)
+    chosen = [k for k, i in enumerate(order) if lo <= i <= hi]
+    if not chosen:
+        return {"played": not as_written, "tempos": [], "parts": []}
+    keep = set(chosen)
+    points = tempo_points(played)
+    if len(chosen) < len(order):
+        first, last = played.bars[chosen[0]], played.bars[chosen[-1]]
+        points = _from(points, first.start, last.end, lambda x: x[0])
+    out = {"played": not as_written,
+           "tempos": [{"start": str(Fraction(at) / played.tpq), "seconds": clock(at), "quarters_per_minute": round(float(v), 3)}
+                      for at, v in points],
+           "parts": []}
+    for p in parts:
+        part = played.part(p.id)
+        notes = []
+        for start, (end, per), pitch, velocity, heads in sounding(played, part):
+            index = played.bar_of(start)
+            if index not in keep:
+                continue
+            ids = [id_text("n", sources.get(h.id, h.id)) for h in heads]
+            begins, ends = clock(start), clock(Fraction(end, per))
+            notes.append((start, pitch, {
+                "id": ids[0], **_given(tied=ids[1:]), "bar": score.bars[order[index]].number,
+                "start": _quarters(played, start), "length": _quarters(played, Fraction(end, per) - start),
+                "seconds": begins, "duration": round(ends - begins, 6), "pitch": pitch, "velocity": velocity}))
+        out["parts"].append({
+            "id": p.id, "program": GM_PROGRAM.get(p.instrument.removesuffix("-concert"), 0),
+            "notes": [row for _, _, row in sorted(notes, key=lambda x: x[:2])],
+            **_given(programs=[{"start": _quarters(played, at), "program": GM_PROGRAM.get(name.removesuffix("-concert"), 0)}
+                               for at, name in part.changes]),
+            "pedal": [{"start": _quarters(played, s.start), "end": _quarters(played, s.end), "seconds": clock(s.start),
+                       "duration": round(clock(s.end) - clock(s.start), 6)}
+                      for s in part.spans if s.kind == "pedal" and played.bar_of(s.start) in keep],
+        })
+    return out
+
+
+def _seconds(score: Score):
+    """A function from a position in ticks to seconds from the start, following the tempo as played."""
+    points = [(float(at), 60 / float(v) / score.tpq) for at, v in tempo_points(score)]
+    if points[0][0] > 0:
+        points.insert(0, (0.0, 60 / 120 / score.tpq))        # before the first mark: 120, as MIDI players do
+    elapsed = [0.0]
+    for (a, rate), (b, _) in zip(points, points[1:]):
+        elapsed.append(elapsed[-1] + (b - a) * rate)
+    starts = [at for at, _ in points]
+
+    def at(ticks) -> float:
+        k = max(0, bisect_right(starts, float(ticks)) - 1)
+        return round(elapsed[k] + (float(ticks) - starts[k]) * points[k][1], 6)
+    return at

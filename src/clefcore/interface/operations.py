@@ -125,6 +125,15 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("concert", "bool", "sounding pitch instead of written pitch", False),
     ), tool_summary="The score in full sentences (notes, values, beats, dynamics, slurs, lyrics, repeats), for "
                     "screen readers and spoken review."),
+    Operation("view", "the score's information by kind, as JSON: text (notation), image (drawing), audio (sound)", ops.view, (
+        Param("kinds", help="text, image or audio, or several joined by commas; note ids are the same in each",
+              required=True, positional=True, cli="kind", mcp="kind"),
+        Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
+        PART, AT,
+        Param("as_written", "bool", "audio: the music once, as written, without playing the repeats", False),
+    ), tool_summary="The score's information of one kind or several. text: written pitches, lengths, marks, lyrics, "
+                    "dynamics. image: note values, accidentals, beams, clefs, breaks. audio: sounding pitches, times in "
+                    "seconds, velocities, tempo, pedal. Note ids are the same in each. Name bars to keep it short."),
     Operation("write", "replace voices in bars with cleftext lines (one bar per line)", ops.write, (
         Param("text", "text", "bar lines, or - (or nothing) to read standard input", required=True, positional=True,
               mcp_help="cleftext, one line per bar, e.g. b1 | R1: 1 C5 1/2; 3 D5 1/2"),
@@ -327,6 +336,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "info": ('clefcore info song.clef',),
     "show": ('clefcore show song.clef b5-b8 --marks', 'clefcore show song.clef --part violin --at 3',),
     "describe": ('clefcore describe song.clef b1-b4',),
+    "view": ('clefcore view song.clef audio b1-b4', 'clefcore view song.clef text,image b5 --part violin',),
     "write": ("clefcore write song.clef 'b1 | R1: 1 C5 1/2; 3 D5 1/2' --fill",),
     "append": ("clefcore append song.clef R1 'E5 1/4; D5 1/4' --from b5.1",),
     "edit": ("clefcore edit song.clef 'dyn b1.1 p' 'key b1 D' --dry-run", 'clefcore edit song.clef --file commands.txt',),
@@ -362,7 +372,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
 }
 
 # what an operation does to files, for the hints MCP clients use when they ask for permission
-READS = {"guide", "open", "info", "show", "describe", "fit", "compare", "check", "log", "diff", "find", "summary",
+READS = {"guide", "open", "info", "show", "describe", "view", "fit", "compare", "check", "log", "diff", "find", "summary",
          "blame", "instruments"}
 REPLACES = {"performance", "reference", "align", "render", "proof", "export", "tag", "compact", "upgrade"}
 OPERATIONS = tuple(replace(op, examples=op.examples or EXAMPLES.get(op.name, ()),

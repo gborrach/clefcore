@@ -50,33 +50,59 @@ def for_mcp_error(data: dict, op: Operation) -> dict:
     return out
 
 
+def _size(value) -> int:
+    return len(json.dumps(value, ensure_ascii=False))
+
+
+def _longest(value) -> tuple:
+    """The path of the text or list to cut: the longest one, looking inside an object, and inside a
+    list when one of its items holds most of it (the notes of the only part, not the parts)."""
+    if isinstance(value, dict):
+        keys = [k for k, v in value.items() if isinstance(v, (str, list, dict)) and k != "truncated"]
+        key = max(keys, key=lambda k: _size(value[k]), default=None)
+        return () if key is None else (key, *_longest(value[key]))
+    if isinstance(value, list) and value:
+        k = max(range(len(value)), key=lambda k: _size(value[k]))
+        inner = _longest(value[k]) if isinstance(value[k], dict) and 2 * _size(value[k]) > _size(value) else ()
+        return (k, *inner) if inner else ()
+    return ()
+
+
+def _replaced(value, path: tuple, new):
+    """A copy of nested objects and lists with the value at a path changed."""
+    if not path:
+        return new
+    out = value.copy()
+    out[path[0]] = _replaced(value[path[0]], path[1:], new)
+    return out
+
+
 def shorten(data: dict, op: Operation) -> dict:
     """A result over LIMIT with its longest text or list cut after a whole line or item, saying so."""
     out, cut = data, []
-    while len(json.dumps(out, ensure_ascii=False)) > LIMIT:
-        sizes = {k: len(json.dumps(v, ensure_ascii=False)) for k, v in out.items()
-                 if isinstance(v, (str, list)) and k != "truncated"}
-        key = max(sizes, key=sizes.__getitem__, default=None)
-        if key is None or sizes[key] < 1000 or key in {c["field"] for c in cut}:
+    while (total := _size(out)) > LIMIT:
+        path = _longest(out)
+        value = out
+        for step in path:
+            value = value[step]
+        field, size = ".".join(map(str, path)), _size(value)
+        if not isinstance(value, (str, list)) or size < 1000 or field in {c["field"] for c in cut}:
             break
-        value = out[key]
         items = value.splitlines() if isinstance(value, str) else value
-        room = LIMIT - 600 - (len(json.dumps(out, ensure_ascii=False)) - sizes[key])
-        room, kept = max(room, LIMIT // 4), 0
+        room, kept = max(LIMIT - 600 - (total - size), LIMIT // 8), 0
         for item in items:
-            room -= len(json.dumps(item, ensure_ascii=False)) + 2
+            room -= _size(item) + 2
             if room < 0:
                 break
             kept += 1
         names = {p.mcp or p.arg for p in op.params}
         narrow = next((n for n in ("bars", "range", "limit", "parts", "part") if n in names), "")
-        cut.append({"field": key, "kept": kept, "of": len(items), "unit": "lines" if isinstance(value, str) else "items"})
+        cut.append({"field": field, "kept": kept, "of": len(items), "unit": "lines" if isinstance(value, str) else "items"})
         hint = f"ask for less with `{narrow}`" if narrow else "`export` writes the whole score to a file"
+        out = _replaced(out, path, "\n".join(items[:kept]) if isinstance(value, str) else items[:kept])
         head = {k: out[k] for k in ("schema", "ok") if k in out}
-        rest = {k: v for k, v in out.items() if k not in head}
-        rest[key] = "\n".join(items[:kept]) if isinstance(value, str) else items[:kept]
-        out = {**head, **rest, "truncated": {"fields": cut, "hint": f"the result was too long; {hint}"}}
-        out = {**head, "truncated": out.pop("truncated"), **{k: v for k, v in out.items() if k not in head}}
+        out = {**head, "truncated": {"fields": cut, "hint": f"the result was too long; {hint}"},
+               **{k: v for k, v in out.items() if k not in head and k != "truncated"}}
     return out
 
 

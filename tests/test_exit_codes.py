@@ -50,6 +50,8 @@ CASES = [
     ("show a.clef --part viola", INPUT, "no part 'viola'; parts: violin, piano"),
     ("show a.clef --at 99", INPUT, "no version 99; versions are 0-"),
     ("describe a.clef b99", INPUT, "no bar 99"),
+    ("view a.clef sound", INPUT, "no kind of information 'sound'; use text, image, audio"),
+    ("view a.clef text b99", INPUT, "no bar 99"),
     ("write a.clef ''", INPUT, "give bar lines, e.g."),
     ("write a.clef 'b1 | violin.11: 1 H5 1'", INPUT, "bad notes 'H5'"),
     ("write a.clef 'b1 | violin.11: 1 C5 1/4 loud'", INPUT, "unknown mark 'loud': use stacc"),

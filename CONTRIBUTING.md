@@ -86,14 +86,18 @@ The package is under `src/clefcore`.
 
 | Subpackage | Contents |
 |---|---|
-| `score` | the model, pitches and keys, notated durations, chord symbols, instruments, validation |
+| `score` | the model, pitches and keys, notated durations, chord symbols, instruments, validation, how lengths and beats are written, unfolding and joining |
 | `editing` | the edit commands, the bar text, regrouping, queries, the command catalogue |
 | `formats` | MusicXML writer and reader, MIDI and quantisation, `**kern`, clefcore/2 |
 | `history` | the project file, JSON patches |
-| `review` | comparison with a reference, descriptive text, rendering and proofs |
+| `review` | comparison with a reference, descriptive text, information by kind, rendering and proofs |
 | `performance` | alignment with a performance, match files |
 | `adapters` | OMR through Audiveris, import through music21 |
 | `interface` | the shared operations, the CLI, the MCP server, the Python facade, the guide |
+
+The packages form layers, from the lowest: `score`; `formats`; `adapters`; `editing`, `history` and
+`performance`; `review`; `interface`. Each one imports only from the layers below it.
+`tests/test_package_boundaries.py` checks this.
 
 ## Commit messages and titles
 

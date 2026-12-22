@@ -44,6 +44,9 @@ class Project:
     def describe(self, bars: str = "", **options) -> dict:
         return ops.describe(self.path, bars, **options)
 
+    def view(self, kinds: str, bars: str = "", **options) -> dict:
+        return ops.view(self.path, kinds, bars, **options)
+
     def write(self, text: str, fill: bool = False, dry_run: bool = False, message: str = "") -> dict:
         return ops.write(self.path, text, fill, dry_run, self.author, message)
 

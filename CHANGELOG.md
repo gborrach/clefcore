@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `view` returns the score's information by kind: `text` (notation), `image` (drawing) and `audio`
+  (sound), for any bars, part and version. Note ids connect the three.
+- MIDI and MusicXML export, MusicXML import and the start of every command are faster. Files are
+  unchanged.
+- MCP results that hold long lists inside other fields are cut at 50,000 characters too.
+
 ## 0.1.0a3
 
 ### Protect projects
