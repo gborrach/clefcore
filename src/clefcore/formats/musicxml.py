@@ -291,7 +291,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             other_spans.append(span)
     printed_numbers = score.printed_numbers()
     instruments = dict(part.changes)
-    key_changes = {i for i, _ in score.keys}
+    key_changes = {i for i, _ in score.keys_of(part)}
     meter_changes = {i for i, _ in score.meters}
     for index, bar in enumerate(score.bars):
         attrs = []
@@ -300,7 +300,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         changed = instruments.get(bar.start)
         if changed:
             transposition = INSTRUMENTS[changed].transposition
-        wk = written_key(score.key_at(index), transposition)
+        wk = written_key(score.key_of(part, index), transposition)
         m = score.meter_at(index)
         short = bar.length < m.length * score.tpq
         if index == 0 or index in key_changes or changed:

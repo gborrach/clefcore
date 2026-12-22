@@ -62,7 +62,7 @@ def abc_events(score: Score, pid: str, staff: int, voice: int, first: int, last:
     the unit length is an eighth unless the ABC says otherwise (L:)."""
     music21 = _music21()
     meter = score.meter_at(first)
-    key = score.key_at(first)
+    key = score.key_of(score.part(pid), first)
     header = f"X:1\nM:{meter.numerator}/{meter.denominator}\n"
     if "L:" not in body:
         header += "L:1/8\n"

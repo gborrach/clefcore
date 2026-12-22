@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from .model import (Event, Part, Score, main_at, same_grid, sorted_events, span_order, tie_target)
+from .model import (Event, Part, Score, main_at, same_grid, sorted_events, span_order, tidy_keys, tie_target)
 
 
 class JoinError(Exception):
@@ -87,6 +87,7 @@ def _shift_part(part: Part, offset: int, index_shift: int, id_shift: int) -> Par
         clefs=tuple((a + offset, s, c) for a, s, c in part.clefs),
         changes=tuple((a + offset, i) for a, i in part.changes),
         repeats=tuple((k + index_shift, n) for k, n in part.repeats),
+        keys=tuple((k + index_shift, key) for k, key in part.keys),
     )
 
 
@@ -107,6 +108,7 @@ def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: in
     for first in a.parts:
         events, spans, directions, tuplets = list(first.events), list(first.spans), list(first.directions), list(first.tuplets)
         clefs, changes, repeats = list(first.clefs), list(first.changes), list(first.repeats)
+        keys = [*first.keys, (index_shift, None)]     # its own key ends with the first score
         for second in b.parts:
             if mapping.get(second.id) != first.id:
                 continue
@@ -120,11 +122,12 @@ def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: in
                 changes.append((offset, second.instrument))
             changes += list(moved.changes)
             repeats += list(moved.repeats)
+            keys += moved.keys
         parts.append(replace(first, events=sorted_events(events), spans=tuple(sorted(spans, key=span_order)),
                               directions=tuple(sorted(directions, key=lambda d: (d.at, d.staff, d.id))),
                               tuplets=tuple(sorted(tuplets, key=lambda t: (t.start, t.staff, t.voice))),
                               clefs=_dedupe_clefs(clefs), changes=tuple(sorted(changes)),
-                              repeats=tuple(sorted(repeats))))
+                              repeats=tuple(sorted(repeats)), keys=tidy_keys(keys)))
     for second in b.parts:                            # parts new in the second score, added at the join
         if mapping.get(second.id) is None:
             parts.append(_shift_part(second, offset, index_shift, id_shift))

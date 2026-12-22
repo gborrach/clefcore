@@ -259,7 +259,9 @@ def info(path: str) -> dict:
     s = project.score
     return _ok(version=project.version, meta=dict(s.meta),
                parts=[{"id": p.id, "name": p.name, "instrument": p.instrument, "staves": p.staves,
-                       "clefs": [f"staff {st} {c}" for _, st, c in p.clefs]} for p in s.parts],
+                       "clefs": [f"staff {st} {c}" for _, st, c in p.clefs],
+                       **({"keys": [f"b{s.bars[i].number} {k.name if k else 'off'}" for i, k in p.keys]} if p.keys else {})}
+                      for p in s.parts],
                bars={"count": len(s.bars), "first": s.bars[0].number, "last": s.bars[-1].number,
                      "pickup": s.has_pickup, "not_counted": [f"b{b.number}" for b in s.bars if not b.counted]},
                meters=[f"b{s.bars[i].number} {m.text}" for i, m in s.meters],
@@ -416,13 +418,15 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
                  for b, r in zip(score.bars, ref.bars))
     meta = dict(ref.meta)
     meta.update(dict(score.meta))
-    new = _replace(score, keys=ref.keys, meters=ref.meters, tempos=ref.tempos, rehearsal=ref.rehearsal, bars=bars,
+    own_keys = {p.id: p.keys for p in ref.parts}
+    parts = tuple(_replace(p, keys=own_keys.get(p.id, p.keys)) for p in score.parts)
+    new = _replace(score, parts=parts, keys=ref.keys, meters=ref.meters, tempos=ref.tempos, rehearsal=ref.rehearsal, bars=bars,
                    voltas=ref.voltas, jumps=ref.jumps, groups=groups, meta=tuple(sorted(meta.items())))
     issues = validate(new)
     bad = [str(i) for i in issues if i.level == "error"]
     if bad:
         raise ClefcoreError(1, "the structure of the reference does not fit this score", errors=bad[:20])
-    changes = [name for name, a, b in (("keys", score.keys, new.keys), ("meters", score.meters, new.meters),
+    changes = [name for name, a, b in (("keys", (score.keys, [p.keys for p in score.parts]), (new.keys, [p.keys for p in new.parts])), ("meters", score.meters, new.meters),
                                        ("tempo marks", score.tempos, new.tempos),
                                        ("rehearsal marks", score.rehearsal, new.rehearsal),
                                        ("bar lines and repeats", score.bars, new.bars), ("voltas", score.voltas, new.voltas),

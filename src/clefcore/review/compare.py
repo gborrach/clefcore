@@ -150,6 +150,10 @@ def compare(score: Score, ref: Score, spelled: bool = True) -> dict:
         if a != b:
             structure.append(f"{label}s differ: score {', '.join(f'b{n} {t}' for n, t in a)}; "
                              f"reference {', '.join(f'b{n} {t}' for n, t in b)}")
+    for p, q in zip(score.parts, ref.parts):
+        a, b = ([f"b{s.bars[i].number} {k.name if k else 'off'}" for i, k in x.keys] for s, x in ((score, p), (ref, q)))
+        if a != b:
+            structure.append(f"keys of {p.id} alone differ: score {', '.join(a) or 'none'}; reference {', '.join(b) or 'none'}")
     if len(score.parts) != len(ref.parts):
         structure.append(f"the score has {len(score.parts)} parts, the reference {len(ref.parts)}")
     bars = []

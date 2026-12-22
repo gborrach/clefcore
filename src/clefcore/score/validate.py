@@ -127,6 +127,9 @@ def part_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...]]:
         cache[part.id] = (part.events, part.tuplets, (part.staves, part.instrument, part.changes), note_issues, order, onsets, graces)
     issues = list(note_issues)
     err = lambda where, msg: issues.append(Issue("error", where, msg))  # noqa: E731
+    if any(not 0 <= i < len(score.bars) or k and not -7 <= k.fifths <= 7 for i, k in part.keys) \
+            or any(a[0] >= b[0] for a, b in zip(part.keys, part.keys[1:])):
+        err(part.id, "a key of one part needs a bar of the score, in order, and at most seven sharps or flats")
     _mark_checks(score, part, onsets, graces, err)
     return issues, order
 

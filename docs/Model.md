@@ -46,7 +46,10 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
   (`performance/perform.py`).
 - **Pitch** is `(step, alter, octave)` with explicit spelling (`alter` from -2 to 2); the MIDI
   number is derived (C4 = 60). Parts of transposing instruments hold written pitch; keys are
-  concert keys, shown transposed for those parts.
+  concert keys, shown transposed for those parts. A part may have keys of its own from a bar on;
+  its accidentals, ornaments, chords and written key signature then use them. These are concert
+  keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The text view has
+  the notes as written and the keys at concert pitch; the image view has each key signature as printed.
 - **Ids** are integers from a counter kept in the score, so replaying the same edits gives the
   same ids. Files, `show --ids`, SVG and messages write them as a letter and at least six digits
   (`n000123`); the letter comes from the kind of object: `e` an event, `r` a rest, `n` a note
@@ -59,7 +62,7 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
 |---|---|
 | `Score` | metadata (title, subtitle, composer, arranger, lyricist), parts, bars, meters and keys at bar indices, tempos, rehearsal marks, part groups, voltas, segno, coda and jumps, the id counter |
 | `Bar` | number (the address `bN`), start, actual length (a pickup is shorter), bar line (`regular`, `double`, `final`), repeat start, repeat end (times played), printed numbering, independent system and page breaks |
-| `Part` | id, name, abbreviation, instrument (a key of `score/instruments.py`), one or two staves, clef changes, events, spans, directions, explicit tuplets, measure-repeat signs (visual only; the music stays written out) |
+| `Part` | id, name, abbreviation, instrument (a key of `score/instruments.py`), one or two staves, clef changes, events, spans, directions, explicit tuplets, measure-repeat signs (visual only; the music stays written out), keys of that part alone |
 | `Event` | staff, voice (1–4), onset, duration (0 for a grace note), written grace length (`display`), heads (none for a rest), marks, grace type (`acciaccatura` or `appoggiatura` before the note at the same onset, `after` after it), whole-bar and hidden flags, lyrics |
 | `Head` | pitch, tie (also into another staff or voice), cautionary or editorial accidental, notehead (`diamond`, `cross`, `x`, `slash`, `triangle`, `circle-x`, `paren`), finger (0–5), velocity (1–127; 0 when the dynamics decide) |
 | `Span` | from a position to a position of a staff: slur (also across staves and voices, and from or to grace notes), crescendo and diminuendo hairpins, pedal, octave lines (`8va`, `8vb`, `15ma`, `15mb`), `rit`, `accel` and `rall` lines, glissando and trill line (note to note in one voice) |

@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import zipfile
 import xml.etree.ElementTree as ET
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import lru_cache
@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath
 from .coverage import SIMPLIFIED, element_class, represented
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (TEMPO_LINES, from_quarters, span_order, tie_target, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (TEMPO_LINES, from_quarters, span_order, tidy_keys, tie_target, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import plain, ratio, split
@@ -137,6 +137,22 @@ def _clef_name(sign: str, line: int, octave: int) -> str | None:
         if spec == (sign, line, octave):
             return name
     return None
+
+
+def _own_keys(sounding, concert, keys) -> tuple:
+    """The keys a part has of its own, where they differ from the score's. Keys are compared as they
+    sound, in fifths from 0 to 11, so a transposing part differs only when the music does; a part
+    with no key written has none of its own."""
+    if not sounding:
+        return ()
+    # the first key of a bar counts
+    mine, written = dict(reversed(sounding)), dict(reversed(concert))
+    theirs = {i: k.fifths % 12 for i, k in reversed(keys)}
+    a, b, key, own = 0, 0, Key(0), []
+    for i in sorted(mine.keys() | theirs.keys()):
+        a, b, key = mine.get(i, a), theirs.get(i, b), written.get(i, key)
+        own.append((i, key if a != b else None))
+    return tidy_keys(own)
 
 
 def _instrument(name: str, staves: int, transposition: tuple[int, int], clef: str,
@@ -527,7 +543,7 @@ class _Reader:
         next_id = [1]
         ids_by_xml: dict[str, str] = {}
         concert_keys = None
-        sounding_keys: list[tuple[str, list[tuple[int, int]]]] = []
+        part_keys: list[tuple[list, list]] = []       # for each part: its keys as they sound, and at concert pitch
         for k, part_xml in enumerate(parts_xml):
             pid_xml = part_xml.get("id", f"P{k + 1}")
             sp = score_parts.get(pid_xml)
@@ -542,7 +558,7 @@ class _Reader:
                 part = replace(part, abbreviation=_text(sp, "part-abbreviation"))
             ids_by_xml[pid_xml] = part.id
             parts.append(part)
-            sounding_keys.append((name, extra["sounding-keys"]))
+            part_keys.append((extra["sounding-keys"], extra["keys"]))
             if k == 0:
                 tempos, rehearsal, jumps, voltas, barflags = (extra["tempos"], extra["rehearsal"], extra["jumps"],
                                                               extra["voltas"], extra["barflags"])
@@ -554,16 +570,22 @@ class _Reader:
         if concert_keys is None:                # every part transposes: the first part's keys, at concert pitch
             concert_keys = first_keys
             report.notes.append("every part transposes; keys are read from the first part")
+        # where the parts differ, the score has the keys that most of them share
+        shared = Counter(tuple(sounding) for sounding, _ in part_keys if sounding)
+        chosen = next((tuple(sounding) for sounding, keys in part_keys if keys is concert_keys), ())
+        if shared and shared[chosen] < max(shared.values()):
+            concert_keys = next(keys for sounding, keys in part_keys if shared[tuple(sounding)] == max(shared.values()))
         one_a_bar = []
+        for i in sorted({i for _, own in part_keys for (i, _), (j, _) in zip(own, own[1:]) if i == j}):
+            report.alter(f"a key change inside bar {bars[i].number} is dropped")
         for i, k in concert_keys:               # one key a bar: the one at its start
             if one_a_bar and one_a_bar[-1][0] == i:
-                report.alter(f"a key change inside bar {bars[i].number} is dropped")
                 continue
             if not one_a_bar or one_a_bar[-1][1] != k:
                 one_a_bar.append((i, k))
         concert_keys = one_a_bar
-        for name, own in sounding_keys:
-            self._report_own_keys(name, own, concert_keys, bars)
+        parts = [replace(p, keys=own) if (own := _own_keys(*keys, concert_keys)) else p
+                 for p, keys in zip(parts, part_keys)]
         new_bars = tuple(replace(b, **barflags.get(i, {})) for i, b in enumerate(bars))
         score_groups = []
         for first, last, g in groups:
@@ -584,23 +606,6 @@ class _Reader:
         return from_quarters(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
                                    tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps)))
-
-    def _report_own_keys(self, name: str, own, keys, bars) -> None:
-        """Report where a part has another key than the score, which holds one for all the parts. Keys
-        are compared as they sound, in fifths from 0 to 11, so a transposing part differs only when
-        the music does; a part with no key written has none of its own."""
-        if not own:
-            return
-        mine, theirs = dict(reversed(own)), {i: k.fifths % 12 for i, k in reversed(keys)}   # the first of a bar counts
-        a = b = 0
-        found = []
-        for i in sorted(mine.keys() | theirs.keys()):
-            a, b = mine.get(i, a), theirs.get(i, b)
-            if a != b:
-                self.report.missing("key of one part", bars[i].number)
-                found.append(str(bars[i].number))
-        if found:
-            self.report.notes.append(f"part {name}: its own key from bar {', '.join(found)} is replaced by the score's")
 
     def _meta(self) -> dict[str, str]:
         root = self.root

@@ -28,9 +28,13 @@
   first bar of its movement, and a section that follows first and second endings is repeated when only
   its end is marked.
 - The import report lists what used to be dropped in silence: details of ornaments, glissando lines
-  and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one part or
-  staff has of its own, chords written across two staves and notes repeated in a chord. `--strict`
+  and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one staff
+  has of its own, chords written across two staves and notes repeated in a chord. `--strict`
   refuses files with these.
+- One part can have a key of its own: `key violin/b3 F` sets it and `key violin/b9 off` goes back to
+  the key of the other parts. MusicXML import and export and Humdrum export keep these keys. When
+  the parts of a file differ, the score takes the key that most of them share. Earlier versions
+  read these projects without the keys of single parts.
 - Instrument changes within a part, measure-repeat signs and movement headings follow their bars when
   bars are inserted or deleted, a pickup is added or the meter changes. They stayed at their old
   place, so an instrument change could transpose the wrong notes. In empty bars, clef changes follow a

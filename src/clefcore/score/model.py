@@ -234,6 +234,7 @@ class Part:
     tuplets: tuple[Tuplet, ...] = ()
     changes: tuple[tuple[int, str], ...] = ()   # (position in ticks, instrument), sorted: an instrument change within the part
     repeats: tuple[tuple[int, int], ...] = ()   # (bar index, number of bars) of a measure-repeat sign, sorted: a visual repeat, the music stays written out
+    keys: tuple[tuple[int, Key | None], ...] = ()   # (bar index, concert key), sorted: a key of this part alone from that bar on; None follows the score's keys again
     _lanes: dict | None = field(default=None, init=False, repr=False, compare=False)   # built on first use
 
     def lane(self, staff: int, voice: int) -> tuple[Event, ...]:
@@ -279,6 +280,11 @@ class Part:
             return self.instrument
         i = bisect_right(self.changes, pos, key=lambda row: row[0])
         return self.changes[i - 1][1] if i else self.instrument
+
+    def own_key(self, index: int) -> Key | None:
+        """The key this part alone has in a bar, or None when it follows the score's."""
+        i = bisect_right(self.keys, index, key=lambda row: row[0])
+        return self.keys[i - 1][1] if i else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -456,6 +462,18 @@ class Score:
             if i <= index:
                 current = k
         return current
+
+    def key_of(self, part: Part, index: int) -> Key:
+        """The concert key of a part in a bar: its own when it has one, else the score's."""
+        return (part.own_key(index) if part.keys else None) or self.key_at(index)
+
+    def keys_of(self, part: Part) -> tuple[tuple[int, Key], ...]:
+        """The (bar index, concert key) changes of a part: the score's, and its own where it has them."""
+        if not part.keys:
+            return self.keys
+        own = {i for i, _ in part.keys}
+        at = own | {i for i, _ in self.keys if part.own_key(i) is None}
+        return tuple((i, self.key_of(part, i)) for i in sorted(at))
 
     # Indexes, built on first use. A Score is immutable, so they never go stale: a change makes a
     # new Score, and derive() passes on only the indexes the change cannot affect.
@@ -880,6 +898,7 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
                          "actual": t.actual, "normal": t.normal} for t in p.tuplets]} if p.tuplets else {}),
         **({"changes": [{"at": _t(a, tpq), "instrument": i} for a, i in p.changes]} if p.changes else {}),
         **({"repeats": [{"bar": i, "bars": n} for i, n in p.repeats]} if p.repeats else {}),
+        **({"keys": [{"bar": i, **({"fifths": k.fifths, "mode": k.mode} if k else {})} for i, k in p.keys]} if p.keys else {}),
     }
 
 
@@ -951,7 +970,9 @@ def from_dict(d: dict) -> Score:
                        tuple(Tuplet(id_number(t["id"]), t["staff"], t["voice"], _f(t["start"]), _f(t["end"]), t["actual"],
                                     t["normal"]) for t in p.get("tuplets", [])),
                         tuple((_f(c["at"]), c["instrument"]) for c in p.get("changes", [])),
-                        tuple((r["bar"], r["bars"]) for r in p.get("repeats", []))) for p in d["parts"])
+                        tuple((r["bar"], r["bars"]) for r in p.get("repeats", [])),
+                       tuple((k["bar"], Key(k["fifths"], k["mode"]) if "fifths" in k else None)
+                             for k in p.get("keys", []))) for p in d["parts"])
     return Score(
         tuple(sorted(d["meta"].items())), parts,
         tuple(Bar(b["number"], _f(b["start"]), _f(b["length"]), b.get("barline", "regular"),
@@ -1049,6 +1070,16 @@ def only_parts(score: "Score", parts) -> "Score":
     return replace(score, parts=kept, groups=tuple(g for g in score.groups if g.first in ids and g.last in ids))
 
 
+def tidy_keys(keys) -> tuple[tuple[int, Key | None], ...]:
+    """The keys of one part in order, the last one given for a bar counting, without the ones that
+    change nothing."""
+    out: list[tuple[int, Key | None]] = []
+    for i, key in sorted(dict(keys).items()):
+        if key != (out[-1][1] if out else None):
+            out.append((i, key))
+    return tuple(out)
+
+
 def _excerpt_changes(changes, first: int, last: int):
     """The (bar index, value) changes inside bars first..last, re-indexed from 0, with the value
     in force at the first kept bar prepended when a change there does not already say it."""
@@ -1109,7 +1140,8 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
                    tuplets=tuple(replace(t, start=t.start - start, end=t.end - start)
                                  for t in part.tuplets if start <= t.start < end),
                    repeats=tuple((max(a, first) - first, min(a + n, last + 1) - max(a, first))
-                                 for a, n in part.repeats if a <= last and a + n > first))
+                                 for a, n in part.repeats if a <= last and a + n > first),
+                   keys=tidy_keys(_excerpt_changes(part.keys, first, last)))
 
 
 def excerpt(score: Score, first: int, last: int, ties: bool = False) -> Score:
