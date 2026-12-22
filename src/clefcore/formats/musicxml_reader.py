@@ -100,8 +100,10 @@ def timewise_to_partwise(root: ET.Element) -> ET.Element:
     parts: dict[str, ET.Element] = {}
     for measure in root.findall("measure"):
         for part in measure.findall("part"):
-            target = parts.setdefault(part.get("id"), ET.SubElement(out, "part", {"id": part.get("id")}))
-            m = ET.SubElement(target, "measure", measure.attrib)
+            xml_id = part.get("id")
+            if xml_id not in parts:
+                parts[xml_id] = ET.SubElement(out, "part", {"id": xml_id})
+            m = ET.SubElement(parts[xml_id], "measure", measure.attrib)
             m.extend(list(part))
     return out
 
