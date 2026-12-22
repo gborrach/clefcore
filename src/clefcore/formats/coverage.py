@@ -2,7 +2,8 @@
 
 Elements in "read" are read into the score; layout and meta elements are skipped without loss of
 music; containers only hold other elements. Known elements the score cannot hold are "other";
-those and unknown elements are reported as "not represented".
+those and unknown elements are reported as "not represented", and so are the details that
+SIMPLIFIED finds in elements that are read.
 """
 from __future__ import annotations
 
@@ -46,6 +47,33 @@ _put("meta", """encoder encoding encoding-date encoding-description ensemble ide
  virtual-instrument virtual-library virtual-name volume work-number""")
 _put("container", """(chord) articulations attributes direction direction-type dynamics measure-style notations ornaments sound
  staff-details technical""")
+
+
+# attributes of elements that are read, which the score cannot hold; "no" means the plain sign
+_TRILL = ("start-note", "trill-step", "two-note-turn", "accelerate", "beats", "second-beat", "last-beat")
+_MORDENT = ("long", "approach", "departure", *_TRILL)
+_DETAILS = {"trill-mark": _TRILL, "wavy-line": _TRILL, "turn": ("slash", *_TRILL), "inverted-turn": ("slash", *_TRILL),
+            "mordent": _MORDENT, "inverted-mordent": _MORDENT, "grace": ("steal-time-following", "make-time")}
+
+
+def _simplified(e) -> list[str]:
+    """What is dropped from an element that is read, or read in a simpler form."""
+    tag = e.tag
+    if tag == "fermata":
+        shape = (e.text or "").strip()
+        return [f"fermata {shape}"] if shape not in ("", "normal") else []
+    if tag == "glissando":                         # the score holds one kind of line, the wavy one
+        line = e.get("line-type", "wavy")
+        return [f"glissando line-type {line}"] if line != "wavy" and e.get("type") == "start" else []
+    if tag == "barline":
+        return [f"{x.tag} on a bar line" for x in e if x.tag in ("fermata", "segno", "coda")]
+    if tag == "attributes":
+        fifths = {k.findtext("fifths") for k in e.findall("key") if k.get("number")}
+        return ["key of one staff"] if len(fifths) > 1 else []
+    return [f"{tag} {name}" for name in _DETAILS[tag] if e.get(name, "no") != "no"]
+
+
+SIMPLIFIED = {tag: _simplified for tag in ("fermata", "glissando", "barline", "attributes", *_DETAILS)}
 
 
 def element_class(tag: str) -> str:

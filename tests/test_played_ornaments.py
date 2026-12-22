@@ -37,6 +37,23 @@ def test_grace_notes(tmp_path, bar, expected):
     assert times(heard(tmp_path, bar)) == expected
 
 
+@pytest.mark.parametrize("graces, main, start", [
+    *(([(kind, "1/16")] * n, "1/2", F(n, 16)) for kind in "gG" for n in (2, 3, 4, 6, 8)),
+    ([("G", "1/16")] * 3, "1/4", F(3, 16)), ([("G", "1/16")] * 3, "1/8", F(3, 16)),
+    ([("g", "1/16")] * 4, "1/16", F(1, 8)),                                                   # at most half of the note
+    ([("G", "1/8"), ("G", "1/16"), ("G", "1/16")], "1/2", F(3, 16)), ([("G", "1/8")] * 2, "1/2", F(1, 8)),
+])
+def test_groups_of_grace_notes(tmp_path, graces, main, start):
+    names = ["E5", "F5", "G5", "A5", "B5", "C6", "D6", "E6"]
+    bar = "; ".join(f"1 {kind}{names[k]} {value}" for k, (kind, value) in enumerate(graces))
+    rows = heard(tmp_path, f"{bar}; 1 C4 {main}", tempo="60")
+    assert len(rows) == len(graces) + 1
+    assert [a for a, b, p, _ in rows if p == 60] == [start] and rows[-1][0] + rows[-1][1] == 4 * F(main)
+    assert all(a[0] + a[1] == b[0] for a, b in zip(rows, rows[1:]))                           # one after the other
+    total = sum(F(value) for _, value in graces)
+    assert [b for _, b, _, _ in rows[:-1]] == [start * F(value) / total for _, value in graces]
+
+
 def test_an_appoggiatura_takes_two_thirds_in_a_compound_meter(tmp_path):
     assert times(heard(tmp_path, "1 GG5 1/2; 1 C5 1/4.", meter="6/8")) == [("0", "1", 79), ("1", "1/2", 72)]
 

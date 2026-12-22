@@ -14,6 +14,10 @@
   unchanged.
 - The MusicXML import report gives the right bar for elements it cannot represent. It named the bar
   before, except in scores with a pickup.
+- The import report lists what used to be dropped in silence: details of ornaments, glissando lines
+  and grace notes, fermata shapes, fermatas, segnos and codas on bar lines, keys that one part or
+  staff has of its own, chords written across two staves and notes repeated in a chord. `--strict`
+  refuses files with these.
 - MCP results that hold long lists inside other fields are cut at 50,000 characters too.
 
 ## 0.1.0a3
