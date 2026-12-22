@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from ..score.model import Bar, Part, Score, same_grid
-from .join import Conflict, complete, _shift_part
+from ..score.join import Conflict, complete, _shift_part
 
 
 class OverlayError(Exception):

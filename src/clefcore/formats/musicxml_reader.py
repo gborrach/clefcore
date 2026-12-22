@@ -404,7 +404,7 @@ def read_musicxml(path: str | Path) -> tuple[Score, ImportReport]:
 
 def _read_opus(path, root):
     """Read score members only from the same package, in manifest order."""
-    from ..editing.join import join
+    from ..score.join import join
     from ..score.model import Movement
 
     if not zipfile.is_zipfile(path) or not root.findall("score"):
@@ -988,10 +988,10 @@ class _Reader:
                     tuple(sorted(direction_objs, key=lambda d: (d.at, d.staff, d.id))),
                     changes=tuple(change_objs), repeats=tuple(sorted(measure_repeats)))
         if self.tuplet_spans:
-            from ..editing.edit import _prune_tuplets
+            from ..score.change import prune_tuplets
             wanted = tuple(Tuplet(_id(next_id, "t"), st, v, a, b, x, y)
                            for st, v, a, b, x, y in sorted(self.tuplet_spans, key=lambda t: (t[2], t[0], t[1])))
-            part = _prune_tuplets(replace(part, tuplets=wanted), 1)     # times in quarters here
+            part = prune_tuplets(replace(part, tuplets=wanted), 1)     # times in quarters here
             if len(part.tuplets) < len(wanted):
                 self.report.notes.append(f"part {name}: {len(wanted) - len(part.tuplets)} tuplet ratios that do not "
                                          "fit the notes after repairs are shown as plain values")
@@ -1531,7 +1531,7 @@ class _Reader:
 
 def _fill(events: list[Event], view: "_ScoreView", staves: int, next_id, report: ImportReport,
           name: str, voice_map: dict[int, dict[str, int]] | None = None, tuplets=(), beams=None) -> list[Event]:
-    from ..editing.edit import _rest_pieces  # the same rest grouping as edits
+    from ..score.change import rest_pieces  # the same rest grouping as edits
     bars = view.bars
     lanes: dict[tuple[int, int], list[Event]] = defaultdict(list)
     for e in events:
@@ -1589,7 +1589,7 @@ def _fill(events: list[Event], view: "_ScoreView", staves: int, next_id, report:
                                 and ratio(t - bar.start) == (1, 1) and ratio(stop - t) == (1, 1)):
                             pieces = split(stop - t)
                         else:
-                            pieces = _rest_pieces(view, index, t, stop, inside)
+                            pieces = rest_pieces(view, index, t, stop, inside)
                     except (ValueError, MusicError):
                         report.alter(f"part {name}: a gap in bar {bar.number} cannot be filled with rests")
                         pieces = []

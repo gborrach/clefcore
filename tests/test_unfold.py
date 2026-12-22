@@ -6,7 +6,7 @@ import pytest
 
 from clefcore.editing.cleftext import show
 from clefcore.editing.edit import EditError, apply_batch
-from clefcore.editing.unfold import playing_order, unfold
+from clefcore.score.unfold import playing_order, unfold
 from clefcore.formats.midi import parse_smf, to_midi
 from clefcore.interface import ops
 from clefcore.score.model import new_score

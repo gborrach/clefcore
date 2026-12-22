@@ -22,10 +22,10 @@ from dataclasses import replace
 from fractions import Fraction
 from functools import lru_cache
 
-from ..editing.cleftext import GRACE_PREFIX, GRACE_TEXT, MARK_SHORT, decor_text
 from ..score.model import (NOTEHEADS, ordered_marks, Event, Head, Lyric, Part, Score, _f, _q, _t, document, from_dict,
                            id_number, id_text, needed_tpq, rescale, sorted_events)
 from ..score.pitch import MusicError, parse_pitch_cached
+from ..score.text import GRACE_PREFIX, GRACE_TEXT, MARK_SHORT, decor_text, format_whole, parse_whole
 
 Q = Fraction
 FORMAT = "clefcore/2"
@@ -39,13 +39,11 @@ _COURTESY = {"": "", "cautionary": "?", "editorial": "??"}
 
 @lru_cache(maxsize=4096)
 def _whole(q: Q) -> str:
-    from ..editing.cleftext import format_whole
     return format_whole(q)
 
 
 @lru_cache(maxsize=4096)
 def _parse_whole(text: str) -> Q:
-    from ..editing.cleftext import parse_whole
     return parse_whole(text)
 
 

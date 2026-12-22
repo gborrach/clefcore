@@ -1,0 +1,245 @@
+"""Repeats, voltas and jumps played out: the order in which the bars sound, and the score written
+that way (for MIDI, alignment with a performance, or as an edit).
+
+Conventions, as MuseScore and music21 play them:
+- a repeat plays its section as many times as its end bar line says (2 unless given);
+- on pass n of a section, the volta that holds n is played and the others are skipped; a bar line
+  that closes a volta repeats while a later volta of the group is still to come;
+- D.C. goes back to the first bar and D.S. to the segno, once; after that jump repeats are not
+  taken again and only the last volta of each group is played;
+- "al Fine" stops at the bar marked Fine, and plain D.C. and D.S. do too when there is a Fine;
+  "al Coda" goes from the bar marked To Coda to the coda. Fine and To Coda count only after the
+  jump.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+
+from .model import NOTE_SPANS, Bar, Event, Head, Part, Score, Span, Volta, sorted_events, span_order
+from .pitch import MusicError
+
+
+def playing_order(score: Score) -> list[int]:
+    """The bar indices in the order they are played."""
+    return _playing_order(score)[0]
+
+
+def _playing_order(score: Score) -> tuple[list[int], list[int]]:
+    """The bar indices in the order they are played, and for each the pass of its section: the
+    first time a section plays is pass 1, the second pass 2, and so on. A bar after a repeat or a
+    jump starts a fresh count at 1."""
+    bars = score.bars
+    n = len(bars)
+    voltas = sorted(score.voltas, key=lambda v: v.first)
+    volta_at = {}
+    for v in voltas:
+        for i in range(v.first, v.last + 1):
+            volta_at[i] = v
+    later = {v.first: [w for w in voltas if w.first > v.last and _same_group(voltas, v, w)] for v in voltas}
+    markers = {j.kind: j.bar for j in score.jumps if j.kind in ("segno", "coda")}
+    ends = {}                                     # bar index -> jump kinds at its end
+    for j in score.jumps:
+        if j.kind not in ("segno", "coda"):
+            ends.setdefault(j.bar, set()).add(j.kind)
+    has_fine = any("fine" in k for k in ends.values())
+    order: list[int] = []
+    passes_out: list[int] = []
+    i, start, passes, jumped, mode = 0, 0, 1, False, ""
+    # Pair explicitly marked repeats in written order. A skipped first
+    # ending may have contained the closing repeat, so playback state alone
+    # cannot distinguish a subsequent section from an inner repeat.
+    pending = []
+    closes = {}
+    for index, bar in enumerate(bars):
+        if bar.repeat_start:
+            pending.append(index)
+        if bar.repeat_end and pending:
+            closes[pending.pop()] = index
+    enclosing = []
+    active = False
+    limit = 64 * max(n, 1)
+    while i < n:
+        if len(order) > limit:
+            raise MusicError("the repeats and jumps do not come to an end")
+        v = volta_at.get(i)
+        if v is not None and i == v.first:
+            wanted = (not later[v.first]) if jumped else passes in v.numbers
+            if not wanted:
+                i = v.last + 1
+                continue
+        if bars[i].repeat_start and (i != start or not active):
+            if active and closes.get(start, -1) > i:
+                enclosing.append((start, passes))
+            start, passes, active = i, 1, True
+        order.append(i)
+        passes_out.append(passes)
+        kinds = ends.get(i, set())
+        if jumped and "fine" in kinds and mode == "fine":
+            break
+        if jumped and "tocoda" in kinds and mode == "coda":
+            if "coda" not in markers:
+                raise MusicError(f"To Coda at bar {bars[i].number} has no coda to go to")
+            i = markers["coda"]
+            mode = ""
+            continue
+        times = bars[i].repeat_end
+        if v is not None and times and later[v.first]:
+            times = max(times, max(v.numbers) + 1)
+        if times and not jumped and passes < times:
+            passes += 1
+            i = start
+            continue
+        if times:
+            if enclosing:
+                start, passes = enclosing.pop()
+                active = True
+            else:
+                start, passes, active = i + 1, 1, False
+        jump = next((k for k in kinds if k.startswith(("dc", "ds"))), None)
+        if jump and not jumped:
+            jumped = True
+            mode = "coda" if jump.endswith("coda") else "fine" if jump.endswith("fine") or has_fine else ""
+            if jump.startswith("ds"):
+                if "segno" not in markers:
+                    raise MusicError(f"D.S. at bar {bars[i].number} has no segno to go back to")
+                i = markers["segno"]
+            else:
+                i = 0
+            start, passes, active = i, 1, False
+            enclosing.clear()
+            continue
+        i += 1
+    return order, passes_out
+
+
+def _same_group(voltas: list[Volta], v: Volta, w: Volta) -> bool:
+    """Whether w follows v in one run of endings (each starts where the previous one ends)."""
+    k = voltas.index(v)
+    for a, b in zip(voltas[k:], voltas[k + 1:]):
+        if b.first != a.last + 1:
+            return False
+        if b is w:
+            return True
+    return False
+
+
+def unfold(score: Score) -> tuple[Score, list[int]]:
+    """The score with its repeats, voltas and jumps written out, and for each of its bars the
+    index of the bar it comes from. Notes get new ids; a tie or a span that the new order cuts
+    is left out. Each pass sings the verse that matches it: the first pass the first verse, the
+    second pass the second, and so on, falling back to the last verse at or before the pass when
+    a verse is missing."""
+    order, passes_out = _playing_order(score)
+    if order == list(range(len(score.bars))) and not score.voltas and not score.jumps \
+            and not any(b.repeat_start or b.repeat_end for b in score.bars):
+        return score, order
+    from .change import fix_ties
+    bars, starts, t = [], [], 0
+    for k, i in enumerate(order):
+        b = score.bars[i]
+        last = k == len(order) - 1
+        bars.append(Bar(k + 1, t, b.length, "final" if last else b.barline if b.barline == "double" else "regular",
+                        False, 0, True, b.system_break, b.page_break))
+        starts.append(t)
+        t += b.length
+    segments = []                                  # runs of bars played one after the other
+    for k, i in enumerate(order):
+        if segments and order[k - 1] == i - 1:
+            segments[-1][1] = k
+        else:
+            segments.append([k, k])
+    meters, keys, rehearsal = [], [], []
+    for k, i in enumerate(order):
+        m, key = score.meter_at(i), score.key_at(i)
+        if not meters or meters[-1][1] != m:
+            meters.append((k, m))
+        if not keys or keys[-1][1] != key:
+            keys.append((k, key))
+        rehearsal += [(k, text) for j, text in score.rehearsal if j == i]
+    shift = [starts[k] - score.bars[i].start for k, i in enumerate(order)]
+    tempos = []
+    for k, i in enumerate(order):
+        b = score.bars[i]
+        tempos += [replace(x, at=x.at + shift[k]) for x in score.tempos if b.start <= x.at < b.end]
+    counter = [score.next_id]
+
+    def new_id() -> int:
+        counter[0] += 1
+        return counter[0] - 1
+
+    parts = []
+    for p in score.parts:
+        by_bar = score.bar_events(p.id)
+        events: list[Event] = []
+        changes = []
+        clefs: list[tuple[int, int, str]] = []
+        for k, i in enumerate(order):
+            b = score.bars[i]
+            if p.changes:
+                inst = p.instrument_at(b.start)
+                if inst != (changes[-1][1] if changes else p.instrument):
+                    changes.append((starts[k], inst))
+                changes.extend((at + shift[k], name) for at, name in p.changes if b.start < at < b.end)
+            cut = k + 1 == len(order) or order[k + 1] != i + 1
+            for e in by_bar[i]:
+                eid = new_id()
+                heads = tuple(Head(new_id(), *_head_rest(h)) for h in e.heads)
+                # A matching pitch after a jump need not be the original
+                # destination. Only retain ties that follow the written order.
+                if cut and e.end == b.end and any(h.tie for h in heads):
+                    heads = tuple(replace(h, tie=False, tie_staff=0, tie_voice=0) for h in heads)
+                events.append(replace(e, id=eid, onset=e.onset + shift[k], heads=heads,
+                                      lyrics=_verse_for_pass(e, passes_out[k])))
+            for s in range(1, p.staves + 1):
+                clef = p.clef_at(s, b.start)                  # the clef in force where the bar starts
+                if k == 0 or _clef_before(p, clefs, s) != clef:
+                    clefs.append((starts[k], s, clef))
+            clefs += [(a + shift[k], s, c) for a, s, c in p.clefs if b.start < a < b.end]
+        spans, directions, tuplets = [], [], []
+        for first, last in segments:
+            lo, hi = score.bars[order[first]].start, score.bars[order[last]].end
+            d = shift[first]
+            for x in p.spans:
+                if lo <= x.start < hi and x.end <= hi and not (x.end == hi and x.kind in NOTE_SPANS):
+                    spans.append(replace(x, id=new_id(), start=x.start + d, end=x.end + d))
+            for x in p.directions:
+                if lo <= x.at < hi:
+                    directions.append(replace(x, id=new_id(), at=x.at + d))
+            for x in p.tuplets:
+                if lo <= x.start < hi and x.end <= hi:
+                    tuplets.append(replace(x, id=new_id(), start=x.start + d, end=x.end + d))
+        parts.append(Part(p.id, p.name, p.abbreviation, p.instrument, p.staves, tuple(clefs), sorted_events(events),
+                          tuple(sorted(spans, key=span_order)),
+                          tuple(sorted(directions, key=lambda x: (x.at, x.staff, x.id))),
+                          tuple(sorted(tuplets, key=lambda x: (x.start, x.staff, x.voice))), changes=tuple(changes)))
+    out = Score(score.meta, tuple(parts), tuple(bars), tuple(meters), tuple(keys),
+                tuple(sorted(tempos, key=lambda x: x.at)), tuple(rehearsal), counter[0], score.groups, (), (),
+                score.tpq)
+    return fix_ties(out), order
+
+
+def _verse_for_pass(e: Event, pass_n: int) -> tuple:
+    """The lyric this pass sings: the verse matching the pass, or the last verse at or before it
+    when that verse is missing. A note with no verse at or before the pass keeps no lyric, so a
+    melisma line and its syllable boundaries stay with the verse that was chosen."""
+    if not e.lyrics:
+        return ()
+    chosen = next((x for x in e.lyrics if x.verse == pass_n), None)
+    if chosen is None:
+        earlier = [x for x in e.lyrics if x.verse <= pass_n]
+        chosen = max(earlier, key=lambda x: x.verse) if earlier else None
+    return (chosen,) if chosen is not None else ()
+
+
+def _head_rest(h: Head) -> tuple:
+    """A head's fields after its id."""
+    return (h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open)
+
+
+def _clef_before(part: Part, clefs: list, staff: int):
+    """The clef in force on a staff at the end of what is written so far."""
+    found = None
+    for _, s, c in clefs:
+        if s == staff:
+            found = c
+    return found

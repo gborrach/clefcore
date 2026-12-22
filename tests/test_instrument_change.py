@@ -163,7 +163,7 @@ def test_return_to_violin_and_equal_transpositions_survive():
 
 
 def test_repeat_restarts_the_instrument_in_effect():
-    from clefcore.editing.unfold import unfold
+    from clefcore.score.unfold import unfold
     score, _ = unfold(apply_batch(piece(), ["repeat b1-b2"]).score)
     assert [score.parts[0].instrument_at(b.start) for b in score.bars] == ["violin", "clarinet-bb"] * 2
 

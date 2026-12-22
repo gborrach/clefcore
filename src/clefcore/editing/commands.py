@@ -960,7 +960,7 @@ def cmd_regroup(score: Score, args: list[str]) -> Score:
 
 def cmd_unfold(score: Score, args: list[str]) -> Score:
     """unfold: write the repeats, voltas and jumps out, in the order they are played (unfold.py)."""
-    from .unfold import unfold
+    from ..score.unfold import unfold
     if args:
         raise MusicError("unfold takes no arguments: it writes out the whole score as it is played")
     score, _ = unfold(score)

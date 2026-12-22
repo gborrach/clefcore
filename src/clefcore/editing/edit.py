@@ -11,11 +11,12 @@ from bisect import bisect_right
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
+from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_tuplets, rest_pieces,
+                            set_events as _set_events, splice_lane)
 from ..score.harmony import parse_figures, parse_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events
-from ..score.notation import chain, depth, explicit, nesting, plain, split, unit
-from .primitives import change_events, splice_lane, prune_tuplets as _prune_tuplets, set_events as _set_events
+from ..score.notation import chain, depth, explicit, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, beat_offset, parse_address, parse_item, parse_lane,
                      parse_line, parse_range, parse_whole, split_items, unknown_mark)
@@ -180,94 +181,6 @@ def extend_bars(score: Score, count: int) -> Score:
     return score
 
 
-def fill_rests(score: Score, pid: str, staff: int, voice: int, first: int, last: int, hidden: bool = False) -> Score:
-    """Fill the gaps of a voice with rests in bars first..last (indices). An empty bar of voice 1
-    gets a whole-bar rest; other voices are filled only in bars where they have events."""
-    part = score.part(pid)
-    events = list(part.events)
-    new = []
-    for index in range(first, last + 1):
-        bar = score.bars[index]
-        lane = [e for e in part.window(staff, voice, bar.start, bar.end) if not e.grace]
-        if not lane:
-            if voice == 1:
-                new.append(("r", bar.start, bar.length, True))
-            continue
-        t = bar.start
-        for e in lane + [None]:
-            stop = e.onset if e else bar.end
-            if stop > t:
-                for d in _rest_pieces(score, index, t, stop, lane):
-                    new.append(("r", t, d, False))
-                    t += d
-            if e:
-                t = max(t, e.end)
-    if not new:
-        return score
-    score, ids = score.new_ids("r", len(new))
-    events += [Event(i, staff, voice, at, d, whole_bar=whole, hidden=hidden) for i, (_, at, d, whole) in zip(ids, new)]
-    return _set_events(score, score.part(pid), events)
-
-
-def _rest_pieces(score: Score, index: int, start: int, stop: int, lane=()) -> list[int]:
-    """Rests aligned to the meter: each rest is the longest value that fits and starts on a
-    multiple of itself (dotted beat rests in compound meters). Times in the score's units (ticks;
-    quarters for the importer's view of a score not yet built)."""
-    from .cleftext import bar_shift
-
-    meter = score.meter_at(index)
-    shift = bar_shift(score, index) - score.bars[index].start
-    # In a cross-staff tuplet the missing member can be a single rest.
-    # Do not consume a binary prefix and round away the residual fraction.
-    gap = stop - start
-    if (gap > 0 and _odd(score, gap) and (start + shift) % gap == 0 and _ok(score.quarters(gap))
-            and any(e.duration == gap and (e.onset == stop or e.end == start) for e in lane)):
-        return [gap]
-    values = [Q(4, 2 ** k) for k in range(8)]
-    if meter.denominator >= 8 and meter.numerator % 3 == 0 and meter.numerator > 3:
-        values.append(meter.beat * 3)
-    candidates = sorted((x for x in (_units(score, c) for c in values if c <= meter.length) if x is not None),
-                        reverse=True)        # a value finer than the grid cannot fill a gap of whole ticks
-    out, t = [], start
-    if _odd(score, start + shift):
-        # the gap starts inside a tuplet: complete the group to a plain total first
-        bounds = [e.onset for e in lane] + [e.end for e in lane]
-        group = max((b for b in bounds if b <= start and not _odd(score, b + shift)), default=score.bars[index].start)
-        so_far = start - group
-        for k in range(-5, 4):
-            total = _units(score, Q(2) ** k)
-            if total is None:
-                continue
-            rest = total - so_far
-            if total >= so_far and 0 < rest <= stop - start and _ok(score.quarters(rest)):
-                out.append(rest)
-                t = start + rest
-                break
-    while t < stop:
-        printed = t + shift
-        piece = next((c for c in candidates if c <= stop - t and printed % c == 0), None)
-        if piece is None:
-            out += [score.ticks(v) for v in split(score.quarters(stop - t))]
-            break
-        out.append(piece)
-        t += piece
-    return out
-
-
-def _units(score, quarters):
-    """A length in quarters in the score's units, or None if the grid is too coarse for it."""
-    try:
-        return score.ticks(quarters)
-    except Resolution:
-        return None
-
-
-def _odd(score, x) -> bool:
-    """A time that falls inside a tuplet: its quarters have an odd factor below."""
-    from ..score.notation import odd_part
-    return odd_part(score.quarters(x).denominator) != 1
-
-
 def _events_at(score: Score, a: Address, need_notes: bool = True) -> list[tuple[Part, Event]]:
     pos = position(score, a)
     parts = [score.part(a.part)] if a.part or len(score.parts) == 1 else list(score.parts)
@@ -427,7 +340,6 @@ def append(score: Score, lane: Lane, items: list[Item], start: Address | None = 
 
 
 def _ok(d: Q) -> bool:
-    from ..score.notation import notate
     return notate(d) is not None
 
 
@@ -979,7 +891,7 @@ def _pad_bars(score: Score, first: int, stop: int, full: int) -> Score:
             events.append(replace(e, onset=onset, heads=heads))
             at = onset + e.duration
             if i not in pieces:
-                pieces[i] = _rest_pieces(layout, i, at, bars[i].end)
+                pieces[i] = rest_pieces(layout, i, at, bars[i].end)
             hidden = _lane_rests_hidden(part, e.staff, e.voice, score.bars[i].start, e.end)
             for duration in pieces[i]:
                 events.append(Event(next_id, e.staff, e.voice, at, duration, hidden=hidden))

@@ -102,5 +102,5 @@ def abc_events(score: Score, pid: str, staff: int, voice: int, first: int, last:
                            heads=tuple(replace(h, id=x) for h, x in zip(e.heads, hids))))
     part = score.part(pid)
     score = score.with_part(replace(part, events=sorted_events(keep + new)))
-    from ..editing.edit import fill_rests
+    from ..score.change import fill_rests
     return fill_rests(score, pid, staff, voice, first, last)

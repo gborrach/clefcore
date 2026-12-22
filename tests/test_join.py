@@ -5,14 +5,14 @@ import pytest
 
 from clefcore.interface import ops
 from clefcore.editing.edit import apply_command
-from clefcore.editing.join import JoinError, join
+from clefcore.score.join import JoinError, join
 from clefcore.history.project import Project
 from clefcore.score.model import Head, new_score
 from clefcore.score.pitch import parse_key, parse_meter, parse_pitch
 
 
 def test_unshifted_part_is_reused():
-    from clefcore.editing.join import _shift_part
+    from clefcore.score.join import _shift_part
     part = _score().parts[0]
     assert _shift_part(part, 0, 0, 0) is part
     assert _shift_part(part, 0, 0, 1) != part

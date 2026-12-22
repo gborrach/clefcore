@@ -184,7 +184,7 @@ def test_additive_meter_keeps_the_next_downbeat(tmp_path):
 
 
 def test_trill_termination_stays_inside_repeat(tmp_path):
-    from clefcore.editing.unfold import unfold
+    from clefcore.score.unfold import unfold
 
     def grace(step, attrs=""):
         return (f'<note><grace{attrs}/><pitch><step>{step}</step><octave>5</octave></pitch>'

@@ -16,7 +16,7 @@ Alignment is deterministic, with no inference:
    notes left over were not played (missing); played notes left over are extra.
 
 Repeats are aligned as written: a performance that plays them shows their second pass as extra
-notes, unless align and fit unfold the score first (editing/unfold.py).
+notes, unless align and fit unfold the score first (score/unfold.py).
 """
 from __future__ import annotations
 
