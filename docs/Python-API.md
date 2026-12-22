@@ -61,9 +61,13 @@ A project keeps one score. `view` computes from it the kinds of information you 
 
 | Kind | Holds |
 |---|---|
-| text | the notation: written pitches and values, rests, ties, marks, lyrics, dynamics, words, slurs, tuplets, keys, meters, tempos, repeats |
-| image | how it is drawn: note types and dots, accidentals, note heads, beams, fingering, clefs, hidden rests, bar lines, brackets, line and page breaks |
-| audio | how it sounds: MIDI pitches, start and length in quarters and seconds, velocities, tempo, programs, pedal |
+| text | what is written, also when it is not printed: pitches and values, grace notes, rests, ties, marks, lyrics, dynamics, words, slurs, tuplets, keys, meters, tempos, repeats |
+| image | what is seen: note types and dots, places on the staff, accidentals, note heads, beams, signs, lyrics, words, slurs and other lines, clefs, key signatures as printed, bar lines, brackets, breaks |
+| audio | what is heard: MIDI pitches, start and length in quarters and seconds, velocities, the notes of grace notes and ornaments, tempo, programs, pedal |
+
+A trill on G4 is one note with the mark `trill` in text, the same note with the sign `trill` in image, and
+G4 A4 G4 A4… in audio, where each sound has the id of the written note and `"ornament": "trill"`. In image,
+`staff_position` is 0 on the bottom line, 1 in the space above it, and 8 on the top line.
 
 ```python
 from clefcore import Project
@@ -79,8 +83,8 @@ song.edit([f"pitch {first} A4", f"velocity {first} 90"])
 
 A note has the same `id` in every kind, and in the MusicXML and SVG files Clefcore writes. Tied notes
 sound as one: `audio` gives the first id and the others in `tied`. Repeats are played, so a note can
-appear twice, unless `as_written=True`. Grace notes and cue notes are not in `audio`, as in MIDI
-export. `start` and `length` are in quarters, and `value` is a note value as in [bar text](Bar-text.md).
+appear twice, unless `as_written=True`. Cue notes are not in `audio`, as in MIDI export, and
+`without_ornaments=True` leaves out what [grace notes and ornaments](Playback.md#grace-notes-and-ornaments) add. `start` and `length` are in quarters, and `value` is a note value as in [bar text](Bar-text.md).
 Positions on the page are in the SVG that `render` draws.
 
 After an import or an edit, `view` shows what the project holds, and an id from it names what to
@@ -124,7 +128,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `reference(source='', clear=False)` | store or inspect a reference score, or remove it with clear=True |
 | `compare(reference='', version=None)` | differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
 | `apply_structure(reference='', dry_run=False)` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
-| `export(out, fmt='')` | write the score to a file, inferring the format unless fmt is set |
+| `export(out, fmt='', **options)` | write the score to a file, inferring the format unless fmt is set |
 | `render(out, bars='', parts='', version=None)` | draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids |
 | `proof(out, parts='', version=None, engine='verovio')` | the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra) |
 | `log(limit=20)` | list versions, newest first |

@@ -263,6 +263,12 @@ def cmd_set(score: Score, args: list[str]) -> Score:
     what, address, value = args[0], args[1], args[2]
     part, e = _one(score, address, notes=what != "length")
     if what == "length":
+        if e.grace:                       # its written value; it takes no time in the bar
+            from ..score.notation import plain
+            length = parse_whole(value)
+            if length <= 0 or plain(length) is None:
+                raise MusicError(f"a grace note cannot be written as {value}")
+            return change_events(score, part.id, {e.id: replace(e, display=score.ticks(length))})
         return set_length(score, part, e, parse_whole(value))
     if what == "voice":
         if not value.isdigit() or not 1 <= int(value) <= 4:

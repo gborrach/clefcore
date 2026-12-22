@@ -1,0 +1,181 @@
+"""The notes heard for a grace note or an ornament sign, close to what MuseScore 4 plays.
+
+The score holds only what is written: a grace note with its value, or a sign on a note. This module
+computes when each note starts and ends, from the written values, the key, the accidentals in the bar
+and the tempo. Times are in ticks, exact.
+
+- Grace notes last their written value. One appoggiatura, or grace notes after a note, take at most half
+  of it (two thirds of a note longer than an eighth in a compound meter); an acciaccatura or several
+  notes before take at most a 64th each. Those before start on the beat and delay the note.
+- A trill starts on the written note and alternates with the note above. Mordents and turns play their
+  notes, then hold the written one. All are faster in ticks at slow tempos.
+- A tremolo repeats the note, or alternates two; an arpeggio starts the notes of a chord one by one.
+"""
+from __future__ import annotations
+
+from bisect import bisect_right
+from collections import defaultdict
+from fractions import Fraction as Q
+
+from ..score.instruments import TABLE as INSTRUMENTS
+from ..score.model import Event, Head, Part, Score
+from ..score.notation import notate
+from ..score.pitch import STEPS, Pitch, written_key
+
+# the notes before the written one: steps above it (1), below it (-1) or itself (0)
+TURNS = {"mordent": (0, -1), "upper-mordent": (0, 1), "turn": (1, 0, -1), "inverted-turn": (-1, 0, 1)}
+SIGNS = {"trill", *TURNS, "tremolo1", "tremolo2", "tremolo3", "tremolo4", "arpeggio", "arpeggio-up", "arpeggio-down"}
+LINES = ("trill", "tremolo")
+FLAGS = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4, "128th": 5, "256th": 6}
+MODERATO, PRESTISSIMO = 108, 200               # quarters a minute where ornaments change speed
+ROLL = Q(60, 1000)                             # seconds between two notes of an arpeggio, at most
+
+
+def has_ornaments(part: Part) -> bool:
+    return any(e.grace or (e.marks and not SIGNS.isdisjoint(e.marks)) for e in part.events) or \
+        any(s.kind in LINES for s in part.spans)
+
+
+class Ornaments:
+    """The ornaments of one part. `tempo` is the list of (position, quarters a minute) as played."""
+
+    def __init__(self, score: Score, part: Part, tempo):
+        self.score, self.part, self.tempo, self.tpq = score, part, tempo, score.tpq
+        self.tempo_at = [at for at, _ in tempo]
+        before, after, mains = defaultdict(list), defaultdict(list), {}
+        for e in part.events:
+            key = e.staff, e.voice, e.onset
+            if not e.grace:
+                mains[key] = e
+            elif e.heads and "cue" not in e.marks:
+                (after if e.grace == "after" else before)[key].append(e)
+        self.graces: list[tuple[Event, Head, Q, Q]] = []       # played on their own: (event, head, start, end)
+        self.delay: dict[int, Q] = {}                          # event id -> how much later it starts
+        self.cut: dict[int, Q] = {}                            # event id -> how much earlier it ends
+        self.joined: dict[tuple[int, int], tuple[Head, Q]] = {}   # (event id, MIDI pitch) -> the grace note tied to it
+        for key in before.keys() | after.keys():
+            main = mains.get(key)
+            if main is not None and "cue" not in main.marks:
+                self._place(main, before.get(key, ()), after.get(key, ()))
+        self.trilled = {(e.staff, e.voice, e.onset) for s in part.spans if s.kind == "trill"
+                        for e in part.events if (e.staff, e.voice) == (s.staff, s.voice) and s.start <= e.onset <= s.end}
+        self.pairs: dict[int, tuple[int, int, int, Q]] = {}    # event id -> (0 first or 1 second, start, end, step)
+        for s in part.spans:
+            if s.kind == "tremolo":
+                a, b = mains.get((s.staff, s.voice, s.start)), mains.get((*s.end_lane, s.end))
+                if a is not None and b is not None and a is not b:
+                    step = self._stroke(2 * a.duration, int(s.text or 3))        # each is written at twice its length
+                    self.pairs[a.id], self.pairs[b.id] = (0, a.onset, b.end, step), (1, a.onset, b.end, step)
+
+    # ---- grace notes ----
+    def _place(self, main: Event, before, after) -> None:
+        length = Q(main.duration)
+        taken, values = self._share(main, length, before)
+        start = Q(main.onset)
+        pitches = {h.pitch.midi for h in main.heads}
+        for e, value in zip(before, values):
+            for h in e.heads:
+                if h.tie and h.pitch.midi in pitches:
+                    self.joined[main.id, h.pitch.midi] = h, start
+                else:
+                    self.graces.append((e, h, start, start + value))
+            start += value
+        if taken:
+            self.delay[main.id] = taken
+        taken, values = self._share(main, length - taken, after)
+        start = main.end - taken
+        if taken:
+            self.cut[main.id] = taken
+        for e, value in zip(after, values):
+            self.graces += [(e, h, start, start + value) for h in e.heads]
+            start += value
+
+    def _share(self, main: Event, length: Q, group) -> tuple[Q, list[Q]]:
+        """The time a group of grace notes takes, and how long each lasts."""
+        if not group:
+            return Q(0), []
+        written = [Q(e.display or self.tpq // 2) for e in group]
+        if group[0].grace == "after" or (len(group) == 1 and group[0].grace == "appoggiatura"):
+            meter = self.score.meter_at(self.score.bar_of(main.onset))
+            compound = meter.numerator % 3 == 0 and meter.numerator > 3
+            most = length * (Q(2, 3) if compound and 2 * length > self.tpq else Q(1, 2))
+        else:
+            most = min(Q(len(group) * self.tpq, 16), length / 2)
+        total = sum(written)
+        taken = min(total, most)
+        return taken, [w * taken / total for w in written]
+
+    # ---- signs ----
+    def play(self, first: Event, head: Head, start, end, length: Q):
+        """(name of the ornament, [(start, end, semitones from the note)]) of a note that sounds from start to
+        end; ("", None) for a plain one. `length` is the part of each sound that is held (a staccato)."""
+        signs = [m for m in first.marks if m in SIGNS]
+        name = ""
+        roll = next((m for m in signs if m.startswith("arpeggio")), "")
+        if roll and len(first.heads) > 1:
+            name, order = "arpeggio", sorted({h.pitch.midi for h in first.heads}, reverse=roll == "arpeggio-down")
+            step = min(ROLL * self._tempo(first.onset) / 60 * self.tpq, Q(end - start) / len(order))
+            start += order.index(head.pitch.midi) * step
+        if first.id in self.pairs:
+            turn, begin, stop, step = self.pairs[first.id]
+            count = max(2, round(Q(stop - begin) / step))
+            step = Q(stop - begin) / count
+            return "tremolo", [(begin + k * step, begin + (k + length) * step, 0) for k in range(turn, count, 2)]
+        whole = Q(end - start)
+        strokes = next((int(m[-1]) for m in signs if m.startswith("tremolo")), 0)
+        if strokes:
+            count = max(1, round(whole / self._stroke(first.duration, strokes)))
+            return "tremolo", self._row(start, whole / count, (0,) * count, length)
+        if "trill" in signs or (first.staff, first.voice, first.onset) in self.trilled:
+            pairs = int(whole / self._speed(first.onset, Q(self.tpq, 20)) / 2)
+            if pairs:
+                up = self._neighbour(first, head, 1)
+                return "trill", self._row(start, whole / (2 * pairs), (0, up) * pairs, length)
+        turn = next((m for m in signs if m in TURNS), "")
+        if turn and whole > Q(self.tpq, 16):
+            steps = TURNS[turn]
+            step = min(self._speed(first.onset, Q(self.tpq, 16)), whole / (len(steps) + 1))
+            played = self._row(start, step, [self._neighbour(first, head, x) if x else 0 for x in steps], length)
+            held = start + len(steps) * step
+            return turn, [*played, (held, held + (end - held) * length, 0)]
+        if name:
+            return name, [(start, start + whole * length, 0)]
+        return "", None
+
+    @staticmethod
+    def _row(start, step, offsets, length) -> list[tuple]:
+        return [(start + k * step, start + (k + length) * step, x) for k, x in enumerate(offsets)]
+
+    def _tempo(self, at) -> Q:
+        k = bisect_right(self.tempo_at, at)
+        return self.tempo[k - 1][1] if k else Q(120)         # before the first mark, as MIDI players do
+
+    def _speed(self, at, slow: Q) -> Q:
+        """How long each note of an ornament lasts: `slow`, a 32nd or a 16th as the tempo grows."""
+        tempo = self._tempo(at)
+        return slow if tempo < MODERATO else Q(self.tpq, 8) if tempo < PRESTISSIMO else Q(self.tpq, 4)
+
+    def _stroke(self, duration: int, strokes: int) -> Q:
+        """How long one stroke of a tremolo lasts, from the flags or beams of the written note."""
+        value = notate(Q(duration, self.tpq))
+        if value is None:
+            return Q(self.tpq, 2 ** strokes)
+        return Q(self.tpq, 2 ** (strokes + FLAGS.get(value.type, 0))) * value.normal / value.actual
+
+    def _neighbour(self, e: Event, h: Head, steps: int) -> int:
+        """Semitones from a note to the next step above or below, as the key and the bar alter it."""
+        at = STEPS.index(h.pitch.step) + 7 * h.pitch.octave + steps
+        step, octave = STEPS[at % 7], at // 7
+        index = self.score.bar_of(e.onset)
+        alter = None
+        latest = -1
+        for x in self.score.bar_events(self.part.id)[index]:
+            if x.staff == e.staff and latest <= x.onset <= e.onset:
+                for other in x.heads:
+                    if (other.pitch.step, other.pitch.octave) == (step, octave):
+                        alter, latest = other.pitch.alter, x.onset
+        if alter is None:
+            transposition = INSTRUMENTS[self.part.instrument_at(e.onset)].transposition
+            alter = written_key(self.score.key_at(index), transposition).alter_of(step)
+        distance = Pitch(step, alter, octave).midi - h.pitch.midi
+        return distance if distance * steps > 0 else steps

@@ -83,8 +83,8 @@ class Project:
     def apply_structure(self, reference: str = "", dry_run: bool = False) -> dict:
         return ops.apply_structure(self.path, reference, dry_run, self.author)
 
-    def export(self, out: str, fmt: str = "") -> dict:
-        return ops.export(self.path, out, fmt)
+    def export(self, out: str, fmt: str = "", **options) -> dict:
+        return ops.export(self.path, out, fmt, **options)
 
     def render(self, out: str, bars: str = "", parts: str = "", version: int | None = None) -> dict:
         return ops.render(self.path, out, bars, parts, version)

@@ -50,8 +50,33 @@ def test_image_holds_what_is_drawn(song):
     assert [n["tuplet"] for n in part["notes"] if "tuplet" in n] == ["3:2", "3:2"]
     assert [c["clef"] for c in part["clefs"]] == ["treble", "bass"]
     assert part["octave_lines"][0]["kind"] == "8va"
-    assert "pitch" not in drawn
+    assert (drawn["pitch"], drawn["staff_position"]) == ("F5", 1)            # an octave below its sound, under 8va
 
+
+def test_image_shows_what_is_seen_and_text_what_is_hidden(tmp_path):
+    song = Project.new(tmp_path / "seen.clef", bars=2, parts="clarinet-bb", key="Eb", tempo="72")
+    song.write("b1 | 11: 1 gA4 1/8; 1 G4 1/2 tr; 3 E4 1/4 stacc; 4 F4 1/4")
+    song.edit(['tempo b1 72 1/4 "Adagio"', "dyn b1.1 p", "slur 11/b1.1 b1.4", "cresc b1.1 b1.4", 'text b1.3 "dolce"',
+               'lyrics 11/b1.1 "O- ra"', "rehearsal b1 A", "repeat b1-b2", "volta b2 1", 'meta title "Aria"'])
+    image = song.view("image", "b1")["image"]
+    part = image["parts"][0]
+    assert image["heading"] == {"title": "Aria"} and image["tempos"][0]["text"] == "Adagio"
+    assert image["above"] == [{"bar": 1, "rehearsal": "A"}] and image["bars"][0]["repeat_start"]
+    assert part["keys"] == [{"bar": 1, "flats": 1}]                          # as printed for a B flat clarinet
+    grace, trill = part["notes"][:2]
+    assert (grace["small"], grace["slash"], grace["type"]) == (True, True, "eighth")
+    assert (trill["pitch"], trill["staff_position"], trill["signs"], trill["lyrics"][0]["text"]) == ("G4", 2, ["trill"], "O-")
+    assert {x["value"] for x in part["words_and_signs"]} == {"p", "dolce"}
+    assert {x["kind"] for x in part["lines"]} == {"slur", "cresc"}
+    assert song.view("image", "b2")["image"]["voltas"][0]["text"] == "1."
+
+
+@pytest.mark.parametrize("clef, pitch, place", [("treble", "E4", 0), ("treble", "F5", 8), ("treble", "C4", -2), ("bass", "G2", 0),
+                                                ("alto", "C4", 4), ("tenor", "C4", 6), ("treble8vb", "E3", 0)])
+def test_the_place_of_a_note_on_the_staff(tmp_path, clef, pitch, place):
+    song = Project.new(tmp_path / "a.clef", bars=1, parts="viola")
+    song.edit([f"clef b1 {clef}", f"write b1 | 11: 1 {pitch} 1"])
+    assert song.view("image")["image"]["parts"][0]["notes"][0]["staff_position"] == place
 
 def test_audio_plays_repeats_ties_articulations_and_tempo(song):
     audio = song.view("audio")["audio"]

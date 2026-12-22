@@ -131,9 +131,11 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
         PART, AT,
         Param("as_written", "bool", "audio: the music once, as written, without playing the repeats", False),
-    ), tool_summary="The score's information of one kind or several. text: written pitches, lengths, marks, lyrics, "
-                    "dynamics. image: note values, accidentals, beams, clefs, breaks. audio: sounding pitches, times in "
-                    "seconds, velocities, tempo, pedal. Note ids are the same in each. Name bars to keep it short."),
+        Param("without_ornaments", "bool", "audio: leave out grace notes and play ornament signs as plain notes", False),
+    ), tool_summary="The score's information of one kind or several. text: what is written, hidden rests included. "
+                    "image: what is seen: note values, places on the staff, accidentals, beams, signs, words, breaks. "
+                    "audio: what is heard: pitches, times in seconds, velocities, the notes of grace notes and "
+                    "ornaments, tempo, pedal. Note ids are the same in each. Name bars to keep it short."),
     Operation("write", "replace voices in bars with cleftext lines (one bar per line)", ops.write, (
         Param("text", "text", "bar lines, or - (or nothing) to read standard input", required=True, positional=True,
               mcp_help="cleftext, one line per bar, e.g. b1 | R1: 1 C5 1/2; 3 D5 1/2"),
@@ -233,6 +235,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("unfold", "bool", "write the repeats, voltas and jumps out as they are played (MIDI does by default)",
               False),
         Param("as_written", "bool", "MIDI: the music once, as written, without playing the repeats", False),
+        Param("without_ornaments", "bool", "MIDI: leave out grace notes and play ornament signs as plain notes", False),
         Param("bars", help="a bar range like 5-8: export only those bars as an excerpt (default the whole score)",
               default=""),
         Param("ties", "bool", "with --bars: keep ties across the excerpt's edges open instead of cutting them",

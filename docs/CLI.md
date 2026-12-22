@@ -73,7 +73,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `info` | `file` | parts, bars, meters, keys and tempos |
 | `show` | `file` `[bars]` `--part` `--ids` `--marks` `--at` `--concert` | print bars as cleftext (the format `write` reads) |
 | `describe` | `file` `[bars]` `--part` `--at` `--concert` | the score in full sentences, one paragraph a bar, for screen readers |
-| `view` | `file` `kind` `[bars]` `--part` `--at` `--as-written` | the score's information by kind, as JSON: text (notation), image (drawing), audio (sound) |
+| `view` | `file` `kind` `[bars]` `--part` `--at` `--as-written` `--without-ornaments` | the score's information by kind, as JSON: text (notation), image (drawing), audio (sound) |
 | `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--author` | replace voices in bars with cleftext lines (one bar per line) |
 | `append` | `file` `lane` `text...` `--from` `--dry-run` `--message` `-m` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--file` `--author` | apply edit commands as one atomic batch |
@@ -88,7 +88,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `repair` | `file` `[codes]` `--dry-run` `--message` `-m` `--author` | preview or apply targeted repairs for score diagnostics |
 | `render` | `file` `out` `--bars` `--parts` `--at` | draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids |
 | `proof` | `file` `out` `--parts` `--at` `--engine` | the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra) |
-| `export` | `file` `out` `--format` `--parts` `--each` `--unfold` `--as-written` `--bars` `--ties` | export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei (by extension or --format) |
+| `export` | `file` `out` `--format` `--parts` `--each` `--unfold` `--as-written` `--without-ornaments` `--bars` `--ties` | export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei (by extension or --format) |
 | `log` | `file` `--limit` | list versions, newest first |
 | `diff` | `file` `a` `[b]` | bars and marks that differ between versions a and b (default: current) |
 | `restore` | `file` `n` `--author` | make an earlier version current (as a new version) |
