@@ -135,7 +135,7 @@ class Server:
                 except ops.ClefcoreError as exc:
                     data, is_error = for_mcp_error(exc.to_dict(), BY_TOOL[name]), True
                 except Exception as exc:  # a server must survive a failing call
-                    data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": f"internal error: {exc}",
+                    data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": f"internal error: {type(exc).__name__}: {exc}",
                                       "exit_code": 3}, True
             result = {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}], "isError": is_error}
         else:

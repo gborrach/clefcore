@@ -1,11 +1,14 @@
 """One semantics for the Python API, the CLI and the MCP server.
 
 Every operation returns a JSON-ready dict with "schema": "clefcore/1"; failures raise ClefcoreError with
-an exit code: 1 invalid score, 2 bad input, 4 missing component, 5 conflict, 6 file error.
+an exit code: 1 invalid score, 2 bad input, 3 internal failure, 4 missing component, 5 conflict, 6 file error.
 """
 from __future__ import annotations
 
-
+import functools
+import inspect
+import os
+from collections.abc import Iterable
 from pathlib import Path
 
 from .. import __version__
@@ -27,6 +30,15 @@ class ClefcoreError(Exception):
         super().__init__(message)
         self.code, self.message, self.details = code, message, details
 
+    def __str__(self) -> str:
+        """The message with the command that failed and the suggestion, as a traceback shows it."""
+        lines = [self.message]
+        if self.details.get("command"):
+            lines.append(f"command {self.details.get('command_index') or 1}: {self.details['command']}")
+        if self.details.get("suggestion"):
+            lines.append(f"suggestion: {self.details['suggestion']}")
+        return "\n  ".join(lines)
+
     def to_dict(self) -> dict:
         return {"schema": SCHEMA, "ok": False, "error": self.message, "exit_code": self.code, **self.details}
 
@@ -35,7 +47,73 @@ def _open(path: str) -> Project:
     try:
         return Project.open(path)
     except ProjectError as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
+
+
+def _file_error(exc: Exception) -> str:
+    """What went wrong with a file, named as the caller named it and not as a temporary file."""
+    if not isinstance(exc, OSError) or not exc.filename:
+        return str(exc)
+    path = Path(os.fsdecode(exc.filename))
+    folder = path.parent
+    if path.name.startswith(".clefcore-"):                  # a file is written beside its destination first
+        path = folder
+        if not folder.is_dir():
+            return f"cannot write there: the folder {folder} does not exist"
+        if isinstance(exc, PermissionError):
+            return f"cannot write in the folder {folder}: permission denied"
+        return f"cannot write in the folder {folder}: {exc.strerror}"
+    if isinstance(exc, FileNotFoundError):
+        return f"no file {path}" if folder.is_dir() else f"cannot use {path}: the folder {folder} does not exist"
+    if path.is_dir():
+        return f"{path} is a folder, not a file"
+    return f"cannot use {path}: {exc.strerror}"
+
+
+def _checked(name: str, kind: str, value):
+    """An argument as its annotation says, or a ClefcoreError that names it."""
+    def wrong(expected: str) -> ClefcoreError:
+        return ClefcoreError(2, f"{name} must be {expected}, not {type(value).__name__} {value!r:.60}")
+    if kind == "str":
+        if isinstance(value, os.PathLike):
+            value = os.fspath(value)
+        if not isinstance(value, str):
+            raise wrong("a string")
+    elif kind in ("int", "int | None"):
+        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+            value = int(value)
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise wrong("a whole number")
+    elif kind == "int | str" and (not isinstance(value, (int, str)) or isinstance(value, bool)):
+        raise wrong("a version number or a tag")
+    elif kind == "bool" and not isinstance(value, int):
+        raise wrong("True or False")
+    elif kind == "list[str]":
+        items = list(value) if isinstance(value, Iterable) and not isinstance(value, str) else [None]
+        if not all(isinstance(x, str) for x in items):
+            raise wrong("a list of strings, one command each")
+        value = items
+    return value
+
+
+def _operation(fn):
+    """An operation whose arguments are checked before it runs."""
+    signature = inspect.signature(fn)
+
+    @functools.wraps(fn)
+    def run(*args, **kwargs):
+        try:
+            bound = signature.bind(*args, **kwargs)
+        except TypeError:
+            return fn(*args, **kwargs)                      # Python names the function and a close argument
+        for name, value in bound.arguments.items():
+            p = signature.parameters[name]
+            if value is None and p.default is not p.empty:
+                bound.arguments[name] = p.default           # None asks for the default
+            else:
+                bound.arguments[name] = _checked(name, str(p.annotation), value)
+        return fn(*bound.args, **bound.kwargs)
+    return run
 
 
 def _protect(*files: str) -> None:
@@ -52,6 +130,7 @@ def _ok(**data) -> dict:
     return {"schema": SCHEMA, "ok": True, **data}
 
 
+@_operation
 def new(path: str, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str = "piano", pickup: str = "",
         title: str = "", composer: str = "", subtitle: str = "", arranger: str = "", lyricist: str = "",
         tempo: str = "", author: str = "user") -> dict:
@@ -67,11 +146,12 @@ def new(path: str, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str
     try:
         project = Project.create(path, score, author)
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=str(path), version=project.version, parts=[p.id for p in score.parts],
                bars=len(score.bars), show=show(score))
 
 
+@_operation
 def import_file(source: str, path: str, strict: bool = False, author: str = "user", quantize: str = "auto") -> dict:
     """Create a project from MusicXML, MXL, MIDI, a .cleft text file (clefcore/2, lossless, ids kept),
     or a PDF or image of printed music (through an installed Audiveris);
@@ -108,12 +188,13 @@ def import_file(source: str, path: str, strict: bool = False, author: str = "use
     try:
         project = Project.create(path, score, author, f"import {Path(source).name}")
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=str(path), version=project.version, parts=[p.id for p in score.parts], bars=len(score.bars),
                lossless=report.lossless, report=report.to_dict(),
                warnings=[str(i) for i in issues if i.level == "warning"][:50])
 
 
+@_operation
 def show_text(path: str, bars: str = "", part: str = "", ids: bool = False, marks: bool = False,
               version: int | None = None, concert: bool = False) -> dict:
     project = _open(path)
@@ -136,6 +217,7 @@ def show_text(path: str, bars: str = "", part: str = "", ids: bool = False, mark
                **({"marks": marks_text} if marks else {}))
 
 
+@_operation
 def describe(path: str, bars: str = "", part: str = "", version: int | None = None, concert: bool = False) -> dict:
     """The score in full sentences, one paragraph a bar, for screen readers."""
     from ..review.describe import describe as describe_text
@@ -154,6 +236,7 @@ def describe(path: str, bars: str = "", part: str = "", version: int | None = No
     return _ok(version=project.version if version is None else version, text=text)
 
 
+@_operation
 def info(path: str) -> dict:
     project = _open(path)
     s = project.score
@@ -168,6 +251,7 @@ def info(path: str) -> dict:
                        + (f" {t.text}" if t.text else "") for t in s.tempos])
 
 
+@_operation
 def write(path: str, text: str, fill: bool = False, dry_run: bool = False, author: str = "user",
           message: str = "") -> dict:
     lines = score_bars(text)
@@ -177,6 +261,7 @@ def write(path: str, text: str, fill: bool = False, dry_run: bool = False, autho
     return edit(path, [prefix + line for line in lines], dry_run, author, message)
 
 
+@_operation
 def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = False, author: str = "user",
            message: str = "") -> dict:
     items = " ".join(score_bars(text))
@@ -185,6 +270,7 @@ def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = Fal
     return edit(path, [f"append {lane}{' from ' + start if start else ''}: {items}"], dry_run, author, message)
 
 
+@_operation
 def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "user", message: str = "") -> dict:
     commands = [c.strip() for c in commands if c.strip() and not c.strip().startswith("#")]
     if not commands:
@@ -199,7 +285,9 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
         details = {"command_index": exc.index, "command": exc.command}
         if exc.suggestion:
             details["suggestion"] = exc.suggestion
-        raise ClefcoreError(2 if exc.index else 1, str(exc), **details) from None
+        if exc.problems:
+            details["errors"] = exc.problems[:20]
+        raise ClefcoreError(1 if exc.invalid else 2, str(exc), **details) from None
     data = {"changed": result.changed, "bars": result.bars, "warnings": [str(w) for w in result.warnings]}
     clip_changed = result.clipboard != project.clipboard
     if clip_changed and not dry_run:
@@ -209,7 +297,7 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
             try:
                 project.save()
             except (ProjectError, OSError) as exc:
-                raise ClefcoreError(6, str(exc)) from None
+                raise ClefcoreError(6, _file_error(exc)) from None
             return _ok(version=project.version, note="copied to the clipboard", **data)
         return _ok(version=project.version, note="the commands changed nothing", **data)
     if dry_run:
@@ -219,7 +307,7 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
     try:
         n = project.commit(result.score, author, msg, [c for c in commands if c.strip()], result.bars)
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=n, **data)
 
 
@@ -234,6 +322,7 @@ def _reference(project: Project, reference: str):
     return (*stored, project.reference["name"])
 
 
+@_operation
 def reference(path: str, source: str = "", clear: bool = False) -> dict:
     """Store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), show the
     stored one, or remove it. compare and apply-structure use it when they are given no file."""
@@ -255,7 +344,7 @@ def reference(path: str, source: str = "", clear: bool = False) -> dict:
     except (MusicError, ProjectError, ValueError) as exc:
         raise ClefcoreError(2, str(exc)) from None
     except OSError as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     r = project.reference
     if not r:
         return _ok(version=project.version, reference=None)
@@ -264,6 +353,7 @@ def reference(path: str, source: str = "", clear: bool = False) -> dict:
                                                    "parts": [p.id for p in ref.parts]})
 
 
+@_operation
 def compare(path: str, reference: str = "", version: int | None = None) -> dict:
     """Differences from a reference: MusicXML, MXL, notated MIDI or another project; without a
     file, the reference stored in the project."""
@@ -282,6 +372,7 @@ def compare(path: str, reference: str = "", version: int | None = None) -> dict:
     return _ok(version=project.version if version is None else version, **result)
 
 
+@_operation
 def apply_structure(path: str, reference: str = "", dry_run: bool = False, author: str = "user") -> dict:
     """Copy keys, tempo marks, rehearsal marks, repeats, voltas, jumps, part groups and missing score
     text from a reference with the same bars. Meters are copied only where bar lengths agree."""
@@ -325,10 +416,11 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
     try:
         n = project.commit(new, author, f"apply structure from {name}", [f"# apply-structure {name}"], [])
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=n, changed=changes)
 
 
+@_operation
 def unfold(path: str, dry_run: bool = False, author: str = "user", message: str = "") -> dict:
     """Write the repeats, voltas and jumps out in the order they are played, as a new version.
     Bars are numbered from 1 as played and notes get new ids."""
@@ -350,10 +442,11 @@ def unfold(path: str, dry_run: bool = False, author: str = "user", message: str 
     try:
         n = project.commit(score, author, msg, ["# unfold"], touched_bars(before, score))
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=n, changed=True, bars=len(score.bars))
 
 
+@_operation
 def check(path: str) -> dict:
     project = _open(path)
     issues = validate(project.score)
@@ -364,6 +457,7 @@ def check(path: str) -> dict:
     return _ok(version=project.version, valid=True, warnings=[str(i) for i in issues])
 
 
+@_operation
 def repair(path: str, codes: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
     """Preview or apply targeted repairs for score diagnostics: empty voices, open ties and
     overlapping events or hairpins. Each repair names the problem and the proposed change; only the selected ones are
@@ -393,7 +487,7 @@ def repair(path: str, codes: str = "", dry_run: bool = False, author: str = "use
     try:
         n = project.commit(new, author, msg, ["# repair"], touched_bars(before, new))
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=n, changed=True, repairs=shown)
 
 
@@ -415,6 +509,7 @@ def _parse_bars(text: str) -> tuple[int, int]:
     return n, n
 
 
+@_operation
 def export(path: str, out: str, fmt: str = "", parts: str = "", each: bool = False, unfold: bool = False,
            as_written: bool = False, bars: str = "", ties: bool = False) -> dict:
     """Export the score, or the parts named (part extraction); with `each`, one file a part,
@@ -486,7 +581,7 @@ def export(path: str, out: str, fmt: str = "", parts: str = "", each: bool = Fal
     except MusicError as exc:
         raise ClefcoreError(3, str(exc)) from None
     except OSError as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=project.version, file=str(out), format=fmt)
 
 
@@ -525,10 +620,11 @@ def _drawing(path: str, out: str, version: int | None, draw, pdf: bool = False) 
     except (ProjectError, MusicError) as exc:
         raise ClefcoreError(2, str(exc)) from None
     except OSError as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=project.version if version is None else version, files=files)
 
 
+@_operation
 def render(path: str, out: str, bars: str = "", parts: str = "", version: int | None = None) -> dict:
     """SVG or PNG of bars (at most 64 at a time) through Verovio: OUT, or OUT-1, OUT-2... for
     several pages. In SVG, note heads keep their ids."""
@@ -542,6 +638,7 @@ def render(path: str, out: str, bars: str = "", parts: str = "", version: int | 
     return _drawing(path, out, version, draw)
 
 
+@_operation
 def proof(path: str, out: str, parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
     """The whole score as A4 pages: one PDF, or one PNG or SVG a page, to read what was written.
     engine musescore engraves it with an installed MuseScore instead of Verovio."""
@@ -563,12 +660,13 @@ def proof(path: str, out: str, parts: str = "", version: int | None = None, engi
         except (ProjectError, MusicError) as exc:
             raise ClefcoreError(2, str(exc)) from None
         except OSError as exc:
-            raise ClefcoreError(6, str(exc)) from None
+            raise ClefcoreError(6, _file_error(exc)) from None
         return _ok(version=project.version if version is None else version, files=files)
     return _drawing(path, out, version, lambda score: proof_svg(score, [p for p in parts.split(",") if p] or None),
                     pdf=True)
 
 
+@_operation
 def log(path: str, limit: int = 20) -> dict:
     project = _open(path)
     if limit < 0:
@@ -578,6 +676,7 @@ def log(path: str, limit: int = 20) -> dict:
                                                   for r in reversed(rows)])
 
 
+@_operation
 def diff(path: str, a: int, b: int | None = None) -> dict:
     project = _open(path)
     try:
@@ -594,6 +693,7 @@ def diff(path: str, a: int, b: int | None = None) -> dict:
                marks_removed=sorted(ma - mb))
 
 
+@_operation
 def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, strict: bool = False,
           author: str = "user", message: str = "") -> dict:
     """Merge two descendants of one score bar by bar. A bar only one side changed takes that side; a
@@ -620,10 +720,11 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
     try:
         project = Project.create(output, result.score, author, message or "merge")
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=output, version=project.version, clean=result.clean, conflicts=conflicts, bars=bars)
 
 
+@_operation
 def invert(path: str, to: int, output: str = "", dry_run: bool = False, author: str = "user",
            message: str = "") -> dict:
     """Undo a batch from the scores alone: apply the inverse of the changes since version TO, as a new
@@ -650,15 +751,16 @@ def invert(path: str, to: int, output: str = "", dry_run: bool = False, author: 
         try:
             new = Project.create(output, reverted, author, msg)
         except (ProjectError, OSError) as exc:
-            raise ClefcoreError(6, str(exc)) from None
+            raise ClefcoreError(6, _file_error(exc)) from None
         return _ok(file=output, version=new.version, to=to, bars=bars)
     try:
         n = project.commit(reverted, author, msg, [f"# revert to {to}"], bars)
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=n, to=to, bars=bars)
 
 
+@_operation
 def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
     """Join two independent scores end to end: the second follows the first as one continuous piece.
     Reports the proposed part mapping, the join location and any key, meter or tempo change at the
@@ -684,11 +786,12 @@ def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = 
     try:
         project = Project.create(output, result.score, author, message or f"join {Path(b).name}")
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=output, version=project.version, valid=True, join_bar=result.join_bar, mapping=mapping,
                changes=list(result.changes), bars=len(result.score.bars))
 
 
+@_operation
 def overlay(a: str, b: str, output: str = "", dry_run: bool = False, align: str = "downbeat",
             author: str = "user", message: str = "") -> dict:
     """Overlay two independent scores as separate parts on one shared timeline: an ensemble score.
@@ -717,11 +820,12 @@ def overlay(a: str, b: str, output: str = "", dry_run: bool = False, align: str 
     try:
         project = Project.create(output, result.score, author, message or f"overlay {Path(b).name}")
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=output, version=project.version, valid=True, bars=result.bars, notes=list(result.notes),
                instrumentation=instrumentation)
 
 
+@_operation
 def tag(path: str, name: str, version: int | None = None) -> dict:
     project = _open(path)
     try:
@@ -731,6 +835,7 @@ def tag(path: str, name: str, version: int | None = None) -> dict:
     return _ok(version=project.version, tag=name, tagged=n, tags=project.tags)
 
 
+@_operation
 def blame(path: str, bars: str = "") -> dict:
     project = _open(path)
     rows = project.blame()
@@ -746,12 +851,13 @@ def blame(path: str, bars: str = "") -> dict:
                                               for n in numbers])
 
 
+@_operation
 def compact(path: str, keep_last: int = 20) -> dict:
     project = _open(path)
     try:
         merged = project.compact(keep_last)
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6 if isinstance(exc, OSError) else 2, str(exc)) from None
+        raise ClefcoreError(6 if isinstance(exc, OSError) else 2, _file_error(exc)) from None
     return _ok(version=project.version, merged=merged, versions=[r["n"] for r in project.index])
 
 
@@ -788,14 +894,15 @@ def _performance_op(path: str, performance: str, parts: str, version: int | None
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except FileNotFoundError as exc:
-        raise ClefcoreError(6, f"no file {exc.filename or performance}") from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     except (ProjectError, MusicError, ValueError) as exc:
         raise ClefcoreError(2, str(exc)) from None
     except OSError as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=project.version if version is None else version, **result)
 
 
+@_operation
 def align(path: str, performance: str = "", parts: str = "", version: int | None = None, match: str = "",
           unfold: bool = False) -> dict:
     """Align a performance (MIDI or match file, or the stored one) with the score: notes paired,
@@ -829,6 +936,7 @@ def align(path: str, performance: str = "", parts: str = "", version: int | None
     return _performance_op(path, performance, parts, version, run, unfold)
 
 
+@_operation
 def fit(path: str, performance: str = "", parts: str = "", version: int | None = None, unfold: bool = False) -> dict:
     """How well each bar's written rhythm explains the performance (the [align] extra); with
     `unfold`, as for align."""
@@ -837,6 +945,7 @@ def fit(path: str, performance: str = "", parts: str = "", version: int | None =
                            lambda score, played, names, _: bar_fit(score, played, names), unfold)
 
 
+@_operation
 def performance(path: str, source: str = "", clear: bool = False) -> dict:
     """Store a performance (MIDI) in the project, show the stored one, or remove it. align and fit
     use it when they are given no file."""
@@ -858,7 +967,7 @@ def performance(path: str, source: str = "", clear: bool = False) -> dict:
     except (MusicError, ProjectError, ValueError) as exc:
         raise ClefcoreError(2, str(exc)) from None
     except OSError as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     p = project.performance
     if not p:
         return _ok(version=project.version, performance=None)
@@ -867,26 +976,29 @@ def performance(path: str, source: str = "", clear: bool = False) -> dict:
                                                      "seconds": round(max((n[1] for n in notes), default=0), 3)})
 
 
+@_operation
 def upgrade(path: str) -> dict:
     """Rewrite a project's history in clefcore/2, keeping every version."""
     project = _open(path)
     try:
         old = project.upgrade()
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6 if isinstance(exc, OSError) else 2, str(exc)) from None
+        raise ClefcoreError(6 if isinstance(exc, OSError) else 2, _file_error(exc)) from None
     return _ok(version=project.version, upgraded_chunks=old)
 
 
+@_operation
 def flatten(path: str, out: str, author: str = "user") -> dict:
     """A new project whose version 0 is the current score, without the history."""
     project = _open(path)
     try:
         copy = Project.create(out, project.score, author, f"clean copy of {Path(path).name} version {project.version}")
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=out, version=copy.version, from_version=project.version)
 
 
+@_operation
 def restore(path: str, n: int | str, author: str = "user") -> dict:
     project = _open(path)
     try:
@@ -900,6 +1012,7 @@ def restore(path: str, n: int | str, author: str = "user") -> dict:
     return _ok(version=v, restored=n)
 
 
+@_operation
 def undo(path: str, author: str = "user") -> dict:
     """Go back one step, as a new version; repeated undos keep going back."""
     project = _open(path)
@@ -909,6 +1022,7 @@ def undo(path: str, author: str = "user") -> dict:
     return _step(project, *target, author, "undo")
 
 
+@_operation
 def redo(path: str, author: str = "user") -> dict:
     """Go forward again after `undo`, while nothing else changed since."""
     project = _open(path)
@@ -928,10 +1042,11 @@ def _step(project, to: int, top: int, author: str, verb: str) -> dict:
         n = project.commit(score, author, f"{verb} (back to the state of version {to})", [f"# {verb}"],
                            touched_bars(project.score, score), {"undo": {"to": to, "top": top}})
     except (ProjectError, OSError) as exc:
-        raise ClefcoreError(6, str(exc)) from None
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=n, state_of=to)
 
 
+@_operation
 def find(path: str, pattern: str = "", pitch: str = "", mark: str = "", lyrics: str = "",
          out_of_range: bool = False, where: str = "", text: str = "", bpm: str | int | float = "",
          tempo: str = "") -> dict:
@@ -944,6 +1059,7 @@ def find(path: str, pattern: str = "", pitch: str = "", mark: str = "", lyrics: 
     return _ok(version=project.version, found=hits, count=len(hits))
 
 
+@_operation
 def summary(path: str, part: str = "") -> dict:
     from ..editing.query import summary as query
     project = _open(path)
@@ -953,11 +1069,13 @@ def summary(path: str, part: str = "") -> dict:
         raise ClefcoreError(2, str(exc)) from None
 
 
+@_operation
 def instruments() -> dict:
     return _ok(instruments=[{"key": i.key, "name": i.name, "staves": i.staves, "clefs": list(i.clefs),
                              "transposition_semitones": i.transposition[1]} for i in INSTRUMENTS.values()])
 
 
+@_operation
 def guide(topic: str = "", topics: bool = False) -> dict:
     """The whole guide; with `topics` a list of everything it explains; with `topic` one entry."""
     from importlib.resources import files

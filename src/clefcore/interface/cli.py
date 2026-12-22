@@ -114,7 +114,7 @@ def _read_commands(args, words: list[str]) -> list[str]:
             with open(args.command_file, encoding="utf-8") as f:
                 text = f.read()
         except OSError as exc:
-            raise ops.ClefcoreError(6, str(exc)) from None
+            raise ops.ClefcoreError(6, ops._file_error(exc)) from None
     elif words and words != ["-"]:
         text = "\n".join(words)
     else:
@@ -265,12 +265,11 @@ def _fail(exc: ops.ClefcoreError, as_json: bool) -> int:
     if as_json:
         print(json.dumps(exc.to_dict(), ensure_ascii=False))
         return exc.code
-    print(f"error: {exc.message}", file=sys.stderr)
-    for k in ("command", "suggestion"):
-        if exc.details.get(k):
-            print(f"  {k}: {exc.details[k]}", file=sys.stderr)
+    print(f"error: {exc}", file=sys.stderr)
     for e in exc.details.get("errors", []):
         print(f"  {e}", file=sys.stderr)
+    for c in exc.details.get("conflicts", []):
+        print(f"  bar {c['bar']}: {c['detail']}" if "bar" in c else f"  {c['kind']}: {c['detail']}", file=sys.stderr)
     return exc.code
 
 
@@ -298,7 +297,15 @@ def main(argv: list[str] | None = None) -> int:
     elif argv and not argv[0].startswith("-") and not (argv[0] == "mcp" or argv[0] in BY_NAME and BY_NAME[argv[0]].cli):
         from .topics import unknown_command
         return _fail(unknown_command(argv[0]), "--json" in argv)
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        if exc.code and "--json" in argv:                 # argparse has explained it on standard error
+            name = argv[0] if argv[0] in BY_NAME else ""
+            print(json.dumps(ops.ClefcoreError(
+                2, "the command line is not valid; standard error says why",
+                suggestion=f"run `clefcore guide {name}`" if name else "run `clefcore guide --list`").to_dict()))
+        raise
     if args.command is None:
         parser.print_help()
         return 0
@@ -309,6 +316,11 @@ def main(argv: list[str] | None = None) -> int:
         result = run(args)
     except ops.ClefcoreError as exc:
         return _fail(exc, args.json)
+    except Exception as exc:                              # a defect of clefcore, not of the input
+        import traceback
+        traceback.print_exc()
+        return _fail(ops.ClefcoreError(3, f"internal error: {type(exc).__name__}: {exc}",
+                                       suggestion="report it with the command and the lines above"), args.json)
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
     else:

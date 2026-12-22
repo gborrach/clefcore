@@ -159,6 +159,10 @@ def format_beat(score: Score, index: int, offset: int) -> str:
 
 # ---- items and blocks -----------------------------------------------------------------------
 
+def unknown_mark(name: str) -> str:
+    return f"unknown mark {name!r}: use {', '.join(dict.fromkeys(MARK_SHORT.get(m, m) for m in MARKS))}"
+
+
 def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
     tokens = text.split()
     beat = None
@@ -167,13 +171,16 @@ def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
             raise MusicError(f"item {text!r} needs a beat first, e.g. `1 C4 1/4` or `2+1/8 r 1/8`")
         m = _BEAT.match(tokens.pop(0))
         beat = (int(m.group(1)), Q(m.group(2)) if m.group(2) else Q(0))
+    elif len(tokens) > 2 and _BEAT.match(tokens[0]):
+        raise MusicError(f"item {text!r} starts with a beat, which `append` does not take: "
+                         f"write `{' '.join(tokens[1:])}`")
     if len(tokens) < 2:
         raise MusicError(f"item {text!r} needs a content and a length, e.g. `C4 1/4`, `r 1/8` or `D4+F4 1/2`")
     content, length, marks = tokens[0], tokens[1], tokens[2:]
     try:
         marks_t = ordered_marks(MARK_ALIASES[m] for m in marks)
     except KeyError as exc:
-        raise MusicError(f"unknown mark {exc.args[0]!r}: use {', '.join(MARK_SHORT.values())}") from None
+        raise MusicError(unknown_mark(exc.args[0])) from None
     grace = ""
     if content in ("r", "R"):
         rest, whole = True, content == "R"

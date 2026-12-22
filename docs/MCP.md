@@ -62,6 +62,9 @@ list them as `enum` in the schema.
 
 ## Results and errors
 
+A failed `edit` or `write` changes nothing. Its error gives `command_index`, counted from 1, and
+`command`: the one that failed, or that made the result break a rule of the score.
+
 A result longer than 50,000 characters is cut after a whole line or item. The field `truncated`
 then says which field was cut, how much was kept and which argument asks for less, such as `bars`.
 
