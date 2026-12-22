@@ -36,7 +36,7 @@ def test_pad_stops_at_meter_change_and_moves_following_marks(tmp_path):
     assert all(e.whole_bar for e in p.lane(2, 1))
     assert edit(padded, "meter b1 3/4 --pad-bars") == padded
     path = tmp_path / "pad.musicxml"
-    path.write_text(to_musicxml(padded))
+    path.write_text(to_musicxml(padded), encoding="utf-8")
     again, _ = read_musicxml(path)
     assert [again.quarters(b.length) for b in again.bars] == [3, 3, 4]
     assert {x.kind: again.quarters(x.end) for x in again.parts[0].spans} == {"cresc": 2, "slur": 3}

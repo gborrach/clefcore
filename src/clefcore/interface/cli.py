@@ -274,7 +274,16 @@ def _fail(exc: ops.ClefcoreError, as_json: bool) -> int:
     return exc.code
 
 
+def _utf8_pipes() -> None:
+    """Read and write UTF-8 through pipes and redirected files, as in every other file; a terminal
+    keeps its own encoding."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and not stream.isatty() and stream.encoding.lower() != "utf-8":
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_pipes()
     parser = build_parser()
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["help"]:                       # help X: the options of X, or an edit command's syntax

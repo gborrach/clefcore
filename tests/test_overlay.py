@@ -211,7 +211,7 @@ def test_the_ensemble_exports_to_musicxml_and_back(tmp_path):
     ops.overlay(a, b, output=out)
     mx = str(tmp_path / "duo.musicxml")
     ops.export(out, mx, fmt="musicxml")
-    xml = open(mx).read()
+    xml = open(mx, encoding="utf-8").read()
     assert "<step>C</step>" in xml and "<step>E</step>" in xml and "<step>G</step>" in xml
     back = str(tmp_path / "round.clef")
     ops.import_file(mx, back)

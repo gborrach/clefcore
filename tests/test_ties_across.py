@@ -55,7 +55,7 @@ def test_sounding_length_follows_the_tie_into_the_other_voice(tmp_path):
 def test_musicxml_and_kern_keep_it(tmp_path):
     s = piece()
     path = tmp_path / "t.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert not errors(validate(again)) and "C5~R2" in show(again, 1, 1)
     assert not any("tie" in n for n in report.notes)
@@ -80,7 +80,7 @@ def test_slurs_from_grace_notes():
     import tempfile, pathlib
     with tempfile.TemporaryDirectory() as d:
         path = pathlib.Path(d) / "g.musicxml"
-        path.write_text(xml)
+        path.write_text(xml, encoding="utf-8")
         again, report = read_musicxml(path)
     assert "slur 11/b1.1 b1.1 from-grace" in show_marks(again)
     assert "(8ddq" in to_kern(s)
@@ -94,7 +94,7 @@ def test_slurs_to_grace_notes():
     import tempfile, pathlib
     with tempfile.TemporaryDirectory() as d:
         path = pathlib.Path(d) / "g.musicxml"
-        path.write_text(to_musicxml(s))
+        path.write_text(to_musicxml(s), encoding="utf-8")
         again, report = read_musicxml(path)
     assert show_marks(again) == show_marks(s) and report.lossless
     assert "8eeq)" in to_kern(s)
@@ -105,7 +105,7 @@ def test_explicit_tie_stop_in_other_voice_wins_over_same_pitch(tmp_path):
     s = apply_batch(s, ["write b1 | R1: 1 C5~R2 1 | L1: 1 C3 1",
                         "write b2 | R1: 1 C5 1 | R2: 1 C5 1 | L1: 1 C3 1"]).score
     path = tmp_path / "tie.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     imported, _ = read_musicxml(path)
     assert "C5~R2" in show(imported, 1, 1)
     # Deleting the receiving pitch must also clear the cross-voice tie.
@@ -119,7 +119,7 @@ def test_overlapping_slurs_do_not_reuse_active_musicxml_numbers(tmp_path):
     slurs = [f"slur b1.{beat} b3.{beat}" for beat in range(1, 5)] + [f"slur b2.{beat} b4.{beat}" for beat in range(1, 5)]
     s = apply_batch(s, writes + slurs).score
     path = tmp_path / "slurs.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless and len(again.parts[0].spans) == 8
     assert {(x.start, x.end) for x in again.parts[0].spans} == {(x.start, x.end) for x in s.parts[0].spans}
@@ -131,7 +131,7 @@ def test_slur_numbers_are_distinct_when_staff_order_crosses_time_order(tmp_path)
                         "write b2 | R1: 1 D5 1/2; 3 E5 1/4; 4 F5 1/4 | L1: 1 D3 1/4; 2 E3 1/4; 3 F3 1/2",
                         "slur L1/b1.1 L1/b2.2", "slur R1/b2.3 R1/b2.4"]).score
     path = tmp_path / "lane-order.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless
     assert {(x.staff, x.start, x.end) for x in again.parts[0].spans} == {(x.staff, x.start, x.end) for x in s.parts[0].spans}
@@ -152,7 +152,7 @@ def test_enharmonic_tie_needs_an_explicit_stop_on_import(tmp_path):
                         "write b2 | L1: 1 Bb3~ 1/2; 3 Bb3 1/2"]).score
     path = tmp_path / "spelling.musicxml"
     xml = to_musicxml(s)
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless and "A#3~L1" in show(again, 1, 1)
     assert "Bb3" in show(again, 2, 2)
@@ -163,7 +163,7 @@ def test_enharmonic_tie_needs_an_explicit_stop_on_import(tmp_path):
     for command in ["untie L1/b2.1:Bb3 --chain", "delete L1/b2.1"]:
         edited = apply_batch(again, [command]).score
         assert "A#3~" not in show(edited, 1, 1)
-    path.write_text(xml.replace('<tie type="stop"/>', '', 1).replace('<tied type="stop"/>', '', 1))
+    path.write_text(xml.replace('<tie type="stop"/>', '', 1).replace('<tied type="stop"/>', '', 1), encoding="utf-8")
     missing, report = read_musicxml(path)
     assert "A#3~" not in show(missing, 1, 1) and report.altered
 
@@ -209,7 +209,7 @@ def test_a_moved_cross_staff_tie_round_trips(tmp_path):
     s = apply_batch(tied_pair(), ["set staff R1/b1.2 L"]).score
     assert from_dict(to_dict(s)) == s
     path = tmp_path / "move.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert not errors(validate(again)) and report.lossless
     assert "2 C5~R1 1/4" in show(again)

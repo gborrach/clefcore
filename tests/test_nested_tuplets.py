@@ -65,7 +65,7 @@ def test_a_three_level_bar_round_trips_through_musicxml(tmp_path):
     assert xml.count('<tuplet type="start" number="3" bracket="yes">') == 1
     assert xml.count("<actual-notes>27</actual-notes><normal-notes>8</normal-notes>") == 2
     path = tmp_path / "deep.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless and show(again) == show(s) and show_marks(again) == show_marks(s)
 
@@ -100,7 +100,7 @@ def test_a_nested_bar_round_trips_through_musicxml(tmp_path):
     assert xml.count("<actual-notes>9</actual-notes><normal-notes>4</normal-notes>") == 6
     assert xml.count('<tuplet type="start" number="2" bracket="yes">') == 2
     path = tmp_path / "n.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless and show(again) == show(s) and show_marks(again) == show_marks(s)
 
@@ -127,7 +127,7 @@ def test_finale_numbering_is_read_by_time_not_by_number(tmp_path):
            '</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
            + notes + rest + "</measure></part></score-partwise>")
     path = tmp_path / "finale.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     s, report = read_musicxml(path)
     assert not errors(validate(s)) and report.lossless
     assert sorted((s.quarters(t.start), s.quarters(t.end), t.actual, t.normal) for t in s.parts[0].tuplets) == [

@@ -24,7 +24,7 @@ TAIL = "</part></score-partwise>"
 
 def read(tmp_path, measures: str, name="a.musicxml"):
     path = tmp_path / name
-    path.write_text(HEAD + measures + TAIL)
+    path.write_text(HEAD + measures + TAIL, encoding="utf-8")
     return read_musicxml(path)
 
 
@@ -76,7 +76,7 @@ def test_a_pickup_rest_is_written_with_its_value(tmp_path):
     pickup = xml[xml.index('<measure number="0"'):xml.index("</measure>")]
     assert '<rest measure="yes"/>' not in pickup and "<type>quarter</type>" in pickup
     path = tmp_path / "p.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     again, _ = read_musicxml(path)
     assert [b.length for b in again.bars] == [b.length for b in s.bars] and show(again) == show(s)
 
@@ -128,14 +128,14 @@ def test_chord_symbols(tmp_path):
     with pytest.raises(MusicError):
         apply_batch(s, ["chord symbol b1.1 H7"])
     path = tmp_path / "c.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless and show_marks(again) == marks
     # an added degree is read into the symbol: Dm7 with an added ninth becomes Dm7add9
-    xml = path.read_text().replace('<kind text="m7">minor-seventh</kind>',
+    xml = path.read_text(encoding="utf-8").replace('<kind text="m7">minor-seventh</kind>',
                                    '<kind text="m7">minor-seventh</kind><degree><degree-value>9</degree-value>'
                                    '<degree-alter>0</degree-alter><degree-type>add</degree-type></degree>')
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless and "chord symbol R/b1.3 Dm7add9" in show_marks(again)
 
@@ -147,7 +147,7 @@ def test_a_slur_can_end_in_another_staff_or_voice(tmp_path):
     (slur,) = s.parts[0].spans
     assert slur.end_lane == (2, 1) and "slur R1/b1.1 L1/b1.3" in show_marks(s)
     path = tmp_path / "s.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless and show_marks(again) == show_marks(s)
     # rewriting the bar of its last note drops the slur instead of refusing the batch
@@ -209,7 +209,7 @@ def test_a_slur_from_the_lower_staff_up_survives_a_round_trip(tmp_path):
     # the writer lists staff 1 first, so this slur's stop comes before its start in the file
     s = apply_batch(piano_bar(), ["slur L1/b1.1 R1/b1.3"]).score
     path = tmp_path / "up.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert show_marks(again) == show_marks(s) == "slur L1/b1.1 R1/b1.3" and report.lossless
 
@@ -268,14 +268,14 @@ def test_brass_transposition_preserves_written_and_sounding_pitch(tmp_path, name
         <octave-change>{octave}</octave-change></transpose></attributes>
         <note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration></note></measure>""" + TAIL
     path = tmp_path / "written.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     s, report = read_musicxml(path)
     assert not report.altered and s.parts[0].instrument == key
     assert s.parts[0].events[0].heads[0].pitch.name == "D5"
     assert sounding_notes(s, 0)[0][1] == 74 + semitones + 12 * octave
     text = to_musicxml(s)
     assert "<fifths>0</fifths>" in text
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     restored, _ = read_musicxml(path)
     assert sounding_notes(restored, 0) == sounding_notes(s, 0)
     assert to_midi(s) == to_midi(restored)
@@ -289,7 +289,7 @@ def test_absolute_onsets_across_pickup_and_irregular_measure(tmp_path):
     )
     score, _ = read(tmp_path, measures)
     path = tmp_path / "roundtrip.musicxml"
-    path.write_text(to_musicxml(score))
+    path.write_text(to_musicxml(score), encoding="utf-8")
     restored, _ = read_musicxml(path)
     for result in (score, restored):
         assert [result.quarters(b.start) for b in result.bars] == [0, 1, 3]
@@ -305,7 +305,7 @@ def test_shorter_chord_member_keeps_its_own_sounding_duration(tmp_path):
                   for e in score.parts[0].events for h in e.heads) == [("C5", 4), ("E5", 2)]
     assert report.lossless
     path = tmp_path / "roundtrip.musicxml"
-    path.write_text(to_musicxml(score))
+    path.write_text(to_musicxml(score), encoding="utf-8")
     restored, _ = read_musicxml(path)
     assert sounding_notes(restored, 0) == sounding_notes(score, 0)
 

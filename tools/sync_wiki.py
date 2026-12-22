@@ -28,7 +28,7 @@ REFERENCE = re.compile(r'\]\(([^)]+)\)|(?:src|href)="([^"]+)"')
 
 
 def git(*args: str, cwd: Path) -> str:
-    done = subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+    done = subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, encoding="utf-8")
     return done.stdout.strip()
 
 
@@ -85,7 +85,7 @@ def verify(wiki: Path) -> list[str]:
 
 
 def clone(url: str, dest: Path) -> None:
-    done = subprocess.run(["git", "clone", url, str(dest)], capture_output=True, text=True)
+    done = subprocess.run(["git", "clone", url, str(dest)], capture_output=True, text=True, encoding="utf-8")
     if done.returncode:
         raise SystemExit(f"cannot clone the wiki at {url}:\n  {done.stderr.strip()}\n"
                          "Create the first wiki page once in the repository's wiki tab, "

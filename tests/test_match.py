@@ -39,7 +39,7 @@ def test_bad_match_names(tmp_path):
     path = _piece(tmp_path, bars=2)
     with pytest.raises(ops.ClefcoreError):
         ops.align(path, str(tmp_path / "x.mid"), match=str(tmp_path / "out.txt"))
-    (tmp_path / "bad.match").write_text("not a match file\n")
+    (tmp_path / "bad.match").write_text("not a match file\n", encoding="utf-8")
     with pytest.raises(ops.ClefcoreError) as exc:
         ops.align(path, str(tmp_path / "bad.match"))
     assert exc.value.code == 2
@@ -51,7 +51,7 @@ def test_partitura_is_imported_without_network(tmp_path):
     import sys
     fake = tmp_path / "fake"
     fake.mkdir()
-    (fake / "fluidsynth.py").write_text("class Synth:\n    pass\n")   # as if pyfluidsynth were installed
+    (fake / "fluidsynth.py").write_text("class Synth:\n    pass\n", encoding="utf-8")   # as if pyfluidsynth were installed
     code = ("import socket\n"
             "def refuse(*a, **k):\n    raise AssertionError('network used')\n"
             "socket.socket.connect = refuse\nsocket.socket.connect_ex = refuse\n"
@@ -60,7 +60,7 @@ def test_partitura_is_imported_without_network(tmp_path):
     import os
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(fake)] + sys.path))
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=120,
-                          cwd=str(tmp_path))
+                          cwd=str(tmp_path), encoding="utf-8")
     assert done.stdout.strip().endswith("ok"), done.stderr[-500:]
 
 

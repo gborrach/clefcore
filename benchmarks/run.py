@@ -106,7 +106,7 @@ def scenario(name: str, folder: Path, bars: int, kind: str, runs: int) -> dict:
     out["export MusicXML"] = best(lambda: to_musicxml(score), runs)
     out["export MIDI"] = best(lambda: to_midi(score), runs)
     xml_path = folder / f"{name}.musicxml"
-    xml_path.write_text(xml)
+    xml_path.write_text(xml, encoding="utf-8")
     out["import MusicXML"] = best(lambda: read_musicxml(xml_path), 1)
     gc.collect()
     tracemalloc.start()
@@ -155,7 +155,7 @@ def main() -> int:
         output = json.dumps(results, indent=2)
         print(output)
         if a.json:
-            Path(a.json).write_text(output)
+            Path(a.json).write_text(output, encoding="utf-8")
         return 0
     results = {}
     with tempfile.TemporaryDirectory() as d:
@@ -170,9 +170,9 @@ def main() -> int:
     for r in rows:
         print(f"{r:<28}" + "".join(f"{results[n].get(r, ''):>20}" for n in names))
     if a.json:
-        Path(a.json).write_text(json.dumps(results, indent=1))
+        Path(a.json).write_text(json.dumps(results, indent=1), encoding="utf-8")
     if a.check:
-        targets = json.loads((Path(__file__).parent / "targets.json").read_text())
+        targets = json.loads((Path(__file__).parent / "targets.json").read_text(encoding="utf-8"))
         missed = [f"{s} {k}: {results[s][k]} > {v}" for s, row in targets.items() if s in results
                   for k, v in row.items() if results[s].get(k, 0) > v]
         print("\n" + ("\n".join(missed) if missed else "all targets met"))

@@ -44,7 +44,7 @@ def test_a_bar_left_out_of_the_count(tmp_path):
     xml = to_musicxml(s)
     assert '<measure number="3" implicit="yes"' in xml and '<measure number="4" text="3"' in xml
     path = tmp_path / "count.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     again, _ = read_musicxml(path)
     assert same_music(s, again)
     assert same_music(s, from_dict(to_dict(s))) and same_music(s, loads(dumps(to_document(s))))

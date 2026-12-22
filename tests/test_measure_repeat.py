@@ -33,7 +33,7 @@ def _with_repeat(s, repeats):
 
 def _export(tmp_path, s):
     out = tmp_path / "t.musicxml"
-    out.write_text(to_musicxml(s))
+    out.write_text(to_musicxml(s), encoding="utf-8")
     return out
 
 
@@ -106,7 +106,7 @@ _STOP = '<measure-style><measure-repeat type="stop"/></measure-style>'
 def test_an_empty_start_text_takes_its_span_from_the_stop(tmp_path):
     xml = _raw(_measure(1, _START.format("")) + _measure(2) + _measure(3, _STOP))
     path = tmp_path / "t.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     s, report = read_musicxml(path)
     assert report.lossless
     assert s.parts[0].repeats == ((0, 2),)
@@ -115,7 +115,7 @@ def test_an_empty_start_text_takes_its_span_from_the_stop(tmp_path):
 def test_a_stop_truncates_a_longer_declared_span(tmp_path):
     xml = _raw(_measure(1, _START.format("4")) + _measure(2) + _measure(3, _STOP))
     path = tmp_path / "t.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     s, _ = read_musicxml(path)
     assert s.parts[0].repeats == ((0, 2),)
 
@@ -123,7 +123,7 @@ def test_a_stop_truncates_a_longer_declared_span(tmp_path):
 def test_a_start_with_no_stop_runs_to_the_end_of_the_part(tmp_path):
     xml = _raw(_measure(1, _START.format("")) + _measure(2) + _measure(3) + _measure(4))
     path = tmp_path / "t.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     s, _ = read_musicxml(path)
     assert s.parts[0].repeats == ((0, 4),)
 

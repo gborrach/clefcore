@@ -151,7 +151,7 @@ def musescore_proof(score: Score, out: str, parts: list[str] | None = None, time
         try:
             resolution = ["-r", "254"] if target.suffix == ".png" else []   # A4 about 2,100 pixels across
             done = subprocess.run([program, *resolution, "-o", str(target), str(source)], capture_output=True, text=True,
-                                  timeout=timeout, env=env, stdin=subprocess.DEVNULL)
+                                  timeout=timeout, env=env, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
         except subprocess.TimeoutExpired:
             raise MusicError(f"MuseScore did not finish in {timeout} s") from None
     if target.suffix == ".pdf":

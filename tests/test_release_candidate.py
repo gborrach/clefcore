@@ -56,7 +56,7 @@ def test_stage_download_checks_names_and_digests(tmp_path, monkeypatch, defect):
 def test_release_action_pins_and_permissions():
     from pathlib import Path
     import re
-    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text()
+    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text(encoding="utf-8")
     actions = re.findall(r"uses: (\S+)", workflow)
     assert actions and all(re.fullmatch(r"[\w/-]+@[0-9a-f]{40}", action) for action in actions)
     assert workflow.count("persist-credentials: false") == workflow.count("uses: actions/checkout@")

@@ -37,7 +37,7 @@ def check(schema: Path, xml: str, tmp_path: Path) -> None:
     path = tmp_path / "score.musicxml"
     path.write_text(xml, encoding="utf-8")
     r = subprocess.run(["xmllint", "--nonet", "--noout", "--schema", str(schema), str(path)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr[-2000:]
 
 

@@ -75,7 +75,7 @@ def test_a_simple_meter_writes_no_groups_key():
 
 def _export(tmp_path, s):
     out = tmp_path / "t.musicxml"
-    out.write_text(to_musicxml(s))
+    out.write_text(to_musicxml(s), encoding="utf-8")
     return out
 
 

@@ -30,18 +30,18 @@ def test_render_draws_the_bars_asked_with_their_ids(tmp_path):
     path = _project(tmp_path)
     r = ops.render(path, str(tmp_path / "x.svg"), bars="b2-b2")
     assert r["files"] == [str(tmp_path / "x.svg")]
-    svg = (tmp_path / "x.svg").read_text()
+    svg = (tmp_path / "x.svg").read_text(encoding="utf-8")
     assert svg.startswith("<svg") or "<svg" in svg[:200]
     assert set(re.findall(r'id="(n\d{6})"', svg)) == _heads(path, (2, 2))       # the pickup shifts nothing
     whole = ops.render(path, str(tmp_path / "all.svg"))
-    drawn = set().union(*(re.findall(r'id="(n\d{6})"', open(f).read()) for f in whole["files"]))
+    drawn = set().union(*(re.findall(r'id="(n\d{6})"', open(f, encoding="utf-8").read()) for f in whole["files"]))
     assert drawn == _heads(path, (0, 3))
 
 
 def test_render_selects_parts_and_refuses_too_much(tmp_path):
     path = _project(tmp_path)
     ops.render(path, str(tmp_path / "v.svg"), bars="b2-b2", parts="violin")
-    svg = (tmp_path / "v.svg").read_text()
+    svg = (tmp_path / "v.svg").read_text(encoding="utf-8")
     assert set(re.findall(r'id="(n\d{6})"', svg)) == _heads(path, (2, 2)) - _piano_heads(path)
     for kwargs, words in [({"bars": "b3-b1"}, "comes before"), ({"parts": "flute"}, "no part")]:
         with pytest.raises(ops.ClefcoreError) as exc:
@@ -66,7 +66,7 @@ def _piano_heads(path):
 def test_mei_export(tmp_path):
     path = _project(tmp_path, pickup=False)
     r = ops.export(path, str(tmp_path / "s.mei"))
-    text = (tmp_path / "s.mei").read_text()
+    text = (tmp_path / "s.mei").read_text(encoding="utf-8")
     assert r["format"] == "mei" and "<mei" in text and 'pname="c"' in text and "<staffDef" in text
 
 

@@ -54,7 +54,7 @@ def test_a_cleft_file_exports_and_imports_losslessly(tmp_path):
 def _xml(tmp_path):
     from clefcore.formats.musicxml import to_musicxml
     out = tmp_path / "s.musicxml"
-    out.write_text(to_musicxml(_rich()))
+    out.write_text(to_musicxml(_rich()), encoding="utf-8")
     return out
 
 

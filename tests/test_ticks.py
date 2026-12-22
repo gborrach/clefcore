@@ -73,7 +73,7 @@ def test_imported_scores_hold_only_ints_and_share_equal_times(tmp_path):
     s = apply_batch(_score(bars=4), ["write b1 | R1: 1 C5 1/12; 1+1/12 D5 1/12; 1+1/6 E5 1/12; 2 F5 3/4",
                                      "write b2 | R1: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2"]).score
     path = tmp_path / "s.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     for _ in range(2):                                    # twice: values left from one read stay ints
         back, _ = read_musicxml(path)
         assert not check_ticks(back) and not errors(validate(back))
