@@ -87,3 +87,10 @@ for _source in tuple(TABLE.values()):
         _key = _source.key + "-concert"
         TABLE[_key] = Instrument(_key, _source.name + " (concert pitch)", _source.abbreviation,
                                  _source.staves, _source.clefs, (0, 0), _source.low, _source.high)
+
+
+def transposed_name(name: str, transposition: tuple[int, int]) -> str:
+    """The printed name of an instrument built for another pitch: Trumpet in E♭."""
+    from .pitch import Pitch
+    sounds = Pitch("C", 0, 4).transpose(*transposition).name[:-1]
+    return f"{name.split(' in ')[0]} in {sounds.replace('b', '♭').replace('#', '♯')}"

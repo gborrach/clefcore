@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..score.harmony import figured_bass_xml, harmony_xml
+from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import (TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
@@ -193,9 +194,10 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
                            f"<group-barline>{'yes' if g.barline else 'no'}</group-barline></part-group>")
         out.append(f'<score-part id="{p.id}"><part-name>{escape(p.name)}</part-name>'
                    f"<part-abbreviation>{escape(p.abbreviation)}</part-abbreviation>"
-                   f'<score-instrument id="{p.id}-I1"><instrument-name>{escape(p.name)}</instrument-name>'
-                   f"<virtual-instrument><virtual-library>clefcore</virtual-library><virtual-name>{p.instrument}"
-                   "</virtual-name></virtual-instrument></score-instrument></score-part>")
+                   + "".join(f'<score-instrument id="{xid}"><instrument-name>{escape(name)}</instrument-name>'
+                             f"<virtual-instrument><virtual-library>clefcore</virtual-library><virtual-name>{p.instrument if xid == p.id + '-I1' else key}"
+                             "</virtual-name></virtual-instrument></score-instrument>"
+                             for (key, _), (xid, name) in _instruments(p).items()) + "</score-part>")
         for g in reversed(score.groups):
             if g.last == p.id:
                 out.append(f'<part-group type="stop" number="{numbers[id(g)]}"/>')
@@ -206,6 +208,20 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
         out.append("</part>")
     out.append("</score-partwise>")
     return "\n".join(out) + "\n"
+
+
+def _instruments(part: Part) -> dict[tuple[str, tuple[int, int]], tuple[str, str]]:
+    """{(instrument, transposition): (XML id, name)} of a part, in the order they are first played. A
+    reader follows a change within the part only when each one is declared."""
+    out = {(part.instrument_at(0), part.transposition_at(0)): (f"{part.id}-I1", part.name)}
+    for at in sorted({at for at, _ in (*part.changes, *part.transpositions)}):
+        now = part.instrument_at(at), part.transposition_at(at)
+        if now not in out:
+            name = INSTRUMENTS[now[0]].name
+            if now[1] != INSTRUMENTS[now[0]].transposition:
+                name = transposed_name(name, now[1])
+            out[now] = f"{part.id}-I{len(out) + 1}", name
+    return out
 
 
 def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool = True) -> list[str]:
@@ -289,6 +305,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             other_spans.append(span)
     printed_numbers = score.printed_numbers()
     instruments = dict(part.changes)
+    played = _instruments(part)
     key_changes = {i for i, _ in score.keys_of(part)}
     meter_changes = {i for i, _ in score.meters}
     for index, bar in enumerate(score.bars):
@@ -333,9 +350,10 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             out.append(f'<print{flags}/>')
         if attrs:
             out.append("<attributes>" + "".join(attrs) + "</attributes>")
-        if changed:
-            out.append(f'<sound><instrument-change id="{part.id}-I1"><virtual-instrument>'
-                       f'<virtual-library>clefcore</virtual-library><virtual-name>{changed}</virtual-name>'
+        if moved:
+            now = part.instrument_at(bar.start)
+            out.append(f'<sound><instrument-change id="{played[now, transposition][0]}"><virtual-instrument>'
+                       f'<virtual-library>clefcore</virtual-library><virtual-name>{now}</virtual-name>'
                        '</virtual-instrument></instrument-change></sound>')
         volta_start = next((v for v in score.voltas if v.first == index), None)
         volta_end = next((v for v in score.voltas if v.last == index), None)
@@ -463,7 +481,8 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     # readers draw a whole-bar rest as a full bar: in a short bar write its value
                     e = replace(e, whole_bar=False)
                 out += _note_xml(e, score.tpq, mvoice, part.staves > 1, dur, tuplet_of.get(e.id), beams.get(e.id), ids,
-                                 starts.get(e.id, []), tied_into, accidentals, lines.get(e.id, []))
+                                 starts.get(e.id, []), tied_into, accidentals, lines.get(e.id, []),
+                                 played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "")
                 cursor = max(cursor, e.end)
             if host:
                 cursor = flush(cursor, staff, None)
@@ -528,7 +547,7 @@ def _tuplet_xml(role: str, number: int, t, value) -> str:
 
 
 def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, beam, ids: bool, slurs, tied_into,
-              accidentals, lines=()) -> list[str]:
+              accidentals, lines=(), instrument: str = "") -> list[str]:
     out = []
     if e.grace:
         n = plain(Q(e.display, tpq))
@@ -565,6 +584,8 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             x.append('<tie type="stop"/>')
         if h is not None and h.tie and not cue:
             x.append('<tie type="start"/>')
+        if instrument:
+            x.append(f'<instrument id="{instrument}"/>')
         x.append(f"<voice>{voice}</voice>")
         if type_:
             x.append((f'<type size="cue">{type_}</type>' if cue else f"<type>{type_}</type>") + "<dot/>" * dots)
