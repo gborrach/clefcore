@@ -161,6 +161,10 @@ PyPI account with repository owner `gborrach`, repository `clefcore`, workflow
 authentication for both accounts. GitHub Actions obtains short-lived
 credentials through OIDC.
 
+After publishing a version, generate its compatibility fixtures with
+`tools/make_compatibility_fixtures.py` from the tagged source and add them to
+`tests/fixtures/compatibility`. Never regenerate the fixtures of an earlier version.
+
 After a successful staging run, record the tag, commit and SHA-256 digests in
 the release record. Confirm the full release checks before approving production.
 The promotion checks the archives against the tagged checkout, so changes to

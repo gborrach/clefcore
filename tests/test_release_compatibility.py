@@ -1,8 +1,9 @@
-"""Read immutable projects produced by the published alpha."""
-import shutil
-from pathlib import Path
-import zipfile
+"""Read immutable projects produced by the published alphas."""
 import json
+import shutil
+import sys
+import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -11,23 +12,41 @@ from clefcore.interface import ops
 from clefcore.score.model import canonical
 
 FIXTURES = Path(__file__).parent / "fixtures" / "compatibility"
+sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
+
+from make_compatibility_fixtures import events  # noqa: E402
+
+PROJECTS = sorted(p.name for p in FIXTURES.glob("*.clef"))
+EXPECTED = {name: notes for path in FIXTURES.glob("*-events.json")
+            for name, notes in json.loads(path.read_text(encoding="utf-8")).items()}
 
 
-@pytest.mark.parametrize("name", ["simple", "history"])
+def test_every_published_version_has_fixtures():
+    assert sorted(EXPECTED) == PROJECTS
+    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2"}
+
+
+@pytest.mark.parametrize("name", PROJECTS)
+def test_notes_and_ids_of_every_version_are_unchanged(name):
+    assert events(Project.open(FIXTURES / name)) == EXPECTED[name]
+
+
+@pytest.mark.parametrize("name", PROJECTS)
 def test_open_and_extend_published_alpha(tmp_path, name):
     path = tmp_path / "score.clef"
-    shutil.copyfile(FIXTURES / f"0.1.0a1-{name}.clef", path)
+    shutil.copyfile(FIXTURES / name, path)
     original = path.read_bytes()
     project = Project.open(path)
-    states = [canonical(project.state(i)) for i in range(project.version + 1)]
+    kept = [record["n"] for record in project.index]
+    states = [canonical(project.state(i)) for i in kept]
     tags = project.tags.copy()
     assert project.upgrade() == 0
     assert path.read_bytes() == original
-    ops.edit(str(path), ["dyn b1 p"])
+    ops.edit(str(path), ["dyn b1 ff"])
     current = Project.open(path)
     assert current.version == project.version + 1
     assert current.tags == tags
-    assert [canonical(current.state(i)) for i in range(project.version + 1)] == states
+    assert [canonical(current.state(i)) for i in kept] == states
 
 
 def test_future_project_format_is_refused_without_writing(tmp_path):
@@ -44,3 +63,47 @@ def test_future_project_format_is_refused_without_writing(tmp_path):
     with pytest.raises(ProjectError, match="clefcore-project/999"):
         Project.open(path)
     assert path.read_bytes() == original
+
+
+def test_optional_entries_of_the_second_alpha(tmp_path):
+    path = tmp_path / "score.clef"
+    shutil.copyfile(FIXTURES / "0.1.0a2-history.clef", path)
+    assert ops.reference(str(path))["reference"]["name"] == "reference.mid"
+    assert ops.performance(str(path))["performance"]["name"] == "reference.mid"
+    assert ops.compare(str(path))["reference"] == "reference.mid"
+    ops.edit(str(path), ["paste b3"])                      # the stored clipboard
+    assert Project.open(path).state(3).parts[0].events[-1].heads
+    marks = str(ops.show_text(str(path), marks=True)["marks"])
+    for mark in ("dyn R/b1.1 p", "slur R1/b2.1 b2.3", "lyrics", "repeat b1-b2"):
+        assert mark in marks
+
+
+def test_undo_and_redo_in_a_compacted_project_of_the_second_alpha(tmp_path):
+    path = tmp_path / "score.clef"
+    shutil.copyfile(FIXTURES / "0.1.0a2-compacted.clef", path)
+    pitches = lambda: ops.show_text(str(path))["text"]  # noqa: E731
+    for note in ("G5", "D5"):
+        ops.undo(str(path))
+        assert note in pitches()
+    ops.redo(str(path))
+    assert "G5" in pitches()
+
+
+def test_excerpt_ties_of_the_second_alpha(tmp_path):
+    from_text = tmp_path / "text.clef"
+    ops.import_file(str(FIXTURES / "0.1.0a2-excerpt.cleft"), str(from_text))
+    scores = [Project.open(p).score for p in (from_text, FIXTURES / "0.1.0a2-excerpt.clef")]
+    assert canonical(scores[0]) == canonical(scores[1])
+    head = scores[0].parts[0].events[0].heads[0]
+    assert head.tie_stop and head.tie_open
+
+
+@pytest.mark.parametrize("name", PROJECTS)
+def test_upgrade_can_be_repeated(tmp_path, name):
+    path = tmp_path / "score.clef"
+    shutil.copyfile(FIXTURES / name, path)
+    ops.upgrade(str(path))
+    once = path.read_bytes()
+    ops.upgrade(str(path))
+    assert path.read_bytes() == once
+    assert events(Project.open(path)) == EXPECTED[name]
