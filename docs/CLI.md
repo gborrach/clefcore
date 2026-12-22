@@ -104,6 +104,8 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 
 <!-- reference:end -->
 
+After compaction, undo and redo move to the adjacent retained version. Compaction preserves the active undo target and redo endpoint.
+
 <!-- pages -->
 
 ---

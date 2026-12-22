@@ -885,24 +885,22 @@ def restore(path: str, n: int | str, author: str = "user") -> dict:
 def undo(path: str, author: str = "user") -> dict:
     """Go back one step, as a new version; repeated undos keep going back."""
     project = _open(path)
-    last = project.index[-1]
-    mark = last.get("undo")
-    to, top = (mark["to"] - 1, mark["top"]) if mark else (project.version - 1, project.version)
-    return _step(project, to, top, author, "undo")
+    target = project.history_target("undo")
+    if target is None:
+        raise ClefcoreError(2, "nothing to undo: this is the first retained version")
+    return _step(project, *target, author, "undo")
 
 
 def redo(path: str, author: str = "user") -> dict:
     """Go forward again after `undo`, while nothing else changed since."""
     project = _open(path)
-    mark = project.index[-1].get("undo")
-    if not mark or mark["to"] >= mark["top"]:
+    target = project.history_target("redo")
+    if target is None:
         raise ClefcoreError(2, "nothing to redo: redo follows undo, before any other change")
-    return _step(project, mark["to"] + 1, mark["top"], author, "redo")
+    return _step(project, *target, author, "redo")
 
 
 def _step(project, to: int, top: int, author: str, verb: str) -> dict:
-    if to < 0:
-        raise ClefcoreError(2, "nothing to undo: this is the first version")
     try:
         score = project.state(to)
     except ProjectError as exc:

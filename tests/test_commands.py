@@ -569,3 +569,23 @@ def test_change_instrument_within_a_part_changes_the_sounding_pitch():
     sounding = {w.onset: w.pitch for w in written_notes(s)}
     assert sounding[Q(0)] == 72          # C5 written, violin: sounds C5
     assert sounding[Q(4)] == 75          # F5 written, clarinet-bb: sounds D5 (75)
+
+
+
+def test_undo_redo_skip_compacted_versions(tmp_path):
+    path = str(tmp_path / "compacted.clef")
+    ops.new(path, bars=1, parts="violin")
+    for title in ("One", "Two", "Three", "Four"):
+        ops.edit(path, [f"meta title {title}"])
+    ops.tag(path, "middle", 2)
+    assert ops.compact(path, keep_last=0)["versions"] == [0, 2, 4]
+    assert ops.undo(path)["state_of"] == 2
+    assert ops.undo(path)["state_of"] == 0
+    assert ops.redo(path)["state_of"] == 2
+    # Compaction while undo is active retains the current target and redo endpoint.
+    kept = ops.compact(path, keep_last=0)["versions"]
+    assert 2 in kept and 4 in kept
+    assert ops.redo(path)["state_of"] == 4
+    assert ops.info(path)["meta"]["title"] == "Four"
+    with pytest.raises(ops.ClefcoreError, match="nothing to redo"):
+        ops.redo(path)

@@ -49,7 +49,8 @@ Every command accepts `--json`. A batch of edits applies completely or not at al
 names the command, the reason and a suggestion. `clefcore log`, `clefcore diff A [B]`, `clefcore blame` and
 `clefcore restore N` give the history; `clefcore tag NAME` names a version (restore it by name). Undo a bad
 step with `clefcore restore`. `clefcore flatten song.clef clean.clef` writes a copy without the history;
-`clefcore compact song.clef --keep-last 20` merges old versions (tagged ones stay).
+`clefcore compact song.clef --keep-last 20` merges old versions (tagged ones stay). Undo and redo
+step between the retained versions; compaction also keeps the active undo target and redo endpoint.
 
 ## Bar text (cleftext)
 
