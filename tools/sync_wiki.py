@@ -8,7 +8,8 @@ the synced wiki is verified to resolve before anything is pushed.
     python tools/sync_wiki.py [--dry-run | --check]
 
 The wiki must exist: create its first page once in the repository's wiki tab. Pushing
-needs write access to the repository.
+needs write access to the repository. Commits use the name and email configured for this
+repository.
 """
 from __future__ import annotations
 
@@ -42,6 +43,12 @@ def parse_remote(url: str) -> tuple[str, str]:
 
 def wiki_remote(url: str) -> str:
     return re.sub(r"(?:\.git)?/?$", "", url) + ".wiki.git"
+
+
+def use_identity(source: Path, wiki: Path) -> None:
+    """Commit to the wiki as the author configured for this repository, not the global one."""
+    for key in ("user.name", "user.email"):
+        git("config", key, git("config", key, cwd=source), cwd=wiki)
 
 
 def default_branch() -> str:
@@ -123,6 +130,7 @@ def main() -> None:
         if args.dry_run:
             print(f"the wiki would change (from {sha}):\n{status}")
             return
+        use_identity(ROOT, wiki)
         git("add", "-A", cwd=wiki)
         git("commit", "-m", f"docs: mirror reference pages from {sha}", cwd=wiki)
         git("push", cwd=wiki)
