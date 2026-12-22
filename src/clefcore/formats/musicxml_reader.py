@@ -16,7 +16,7 @@ from functools import lru_cache
 from math import gcd
 from pathlib import Path, PurePosixPath
 
-from .coverage import element_class, represented
+from .coverage import SIMPLIFIED, element_class, represented
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (TEMPO_LINES, from_quarters, span_order, tie_target, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
@@ -527,6 +527,7 @@ class _Reader:
         next_id = [1]
         ids_by_xml: dict[str, str] = {}
         concert_keys = None
+        sounding_keys: list[tuple[str, list[tuple[int, int]]]] = []
         for k, part_xml in enumerate(parts_xml):
             pid_xml = part_xml.get("id", f"P{k + 1}")
             sp = score_parts.get(pid_xml)
@@ -541,6 +542,7 @@ class _Reader:
                 part = replace(part, abbreviation=_text(sp, "part-abbreviation"))
             ids_by_xml[pid_xml] = part.id
             parts.append(part)
+            sounding_keys.append((name, extra["sounding-keys"]))
             if k == 0:
                 tempos, rehearsal, jumps, voltas, barflags = (extra["tempos"], extra["rehearsal"], extra["jumps"],
                                                               extra["voltas"], extra["barflags"])
@@ -560,6 +562,8 @@ class _Reader:
             if not one_a_bar or one_a_bar[-1][1] != k:
                 one_a_bar.append((i, k))
         concert_keys = one_a_bar
+        for name, own in sounding_keys:
+            self._report_own_keys(name, own, concert_keys, bars)
         new_bars = tuple(replace(b, **barflags.get(i, {})) for i, b in enumerate(bars))
         score_groups = []
         for first, last, g in groups:
@@ -580,6 +584,23 @@ class _Reader:
         return from_quarters(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
                                    tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps)))
+
+    def _report_own_keys(self, name: str, own, keys, bars) -> None:
+        """Report where a part has another key than the score, which holds one for all the parts. Keys
+        are compared as they sound, in fifths from 0 to 11, so a transposing part differs only when
+        the music does; a part with no key written has none of its own."""
+        if not own:
+            return
+        mine, theirs = dict(reversed(own)), {i: k.fifths % 12 for i, k in reversed(keys)}   # the first of a bar counts
+        a = b = 0
+        found = []
+        for i in sorted(mine.keys() | theirs.keys()):
+            a, b = mine.get(i, a), theirs.get(i, b)
+            if a != b:
+                self.report.missing("key of one part", bars[i].number)
+                found.append(str(bars[i].number))
+        if found:
+            self.report.notes.append(f"part {name}: its own key from bar {', '.join(found)} is replaced by the score's")
 
     def _meta(self) -> dict[str, str]:
         root = self.root
@@ -606,7 +627,10 @@ class _Reader:
                     tag = x.tag
                     if tag in ("display-step", "display-octave") or (tag == "notehead" and (x.text or "") == "normal"):
                         continue  # the position of a rest, or a normal notehead: layout
-                    if not represented(tag):
+                    if tag in SIMPLIFIED:
+                        for detail in SIMPLIFIED[tag](x):
+                            self.report.missing(detail, n)
+                    elif not represented(tag):
                         self.report.missing(tag if element_class(tag) != "unknown" else f"{tag} (unknown)", n)
 
     # ---- bars: lengths, numbers, meters and keys from the first part ----
@@ -1001,9 +1025,10 @@ class _Reader:
         if bad:
             part = _snap(part, bars, bad, next_id, self.report, name)
         part = _slurs_on_notes(part, bars, self.report)
+        sounding_keys = [(index, key.fifths % 12) for index, key in keys]
         if base_transposition != (0, 0) or changes_read:
             # Convert written keys with the transposition active at each change.
-            concert = []
+            concert, sounding_keys = [], []
             tr = base_transposition
             j = 0
             for index, key in keys or [(0, Key(0))]:
@@ -1011,9 +1036,12 @@ class _Reader:
                     tr = changes_read[j][1]
                     j += 1
                 concert.append((index, written_key(key, (-tr[0], -tr[1]))))
+                if keys:
+                    sounding_keys.append((index, (key.fifths + 7 * tr[1]) % 12))
             keys = concert
         extra = {"breaks": breaks, "tempos": tempos, "rehearsal": rehearsal, "jumps": jumps, "voltas": sorted(voltas, key=lambda v: v.first),
-                 "barflags": barflags, "keys": keys or [(0, Key(0))], "transposition": transposition}
+                 "barflags": barflags, "keys": keys or [(0, Key(0))],
+                 "sounding-keys": sounding_keys, "transposition": transposition}
         return part, extra
 
     def _note(self, e, divisions, bar: Bar, t: Q, last_onset: Q) -> _Note | None:
@@ -1410,6 +1438,8 @@ class _Reader:
                         del open_tuplets[key]
             absorbed = n.chord and current is not None and n.pitch is not None and (
                 (current.heads and not n.grace) or (n.grace and current.grace))
+            if absorbed and staff != current.staff:
+                report.missing("chord across staves", _bar_number(bars, n.onset))      # it stays on its first note's staff
             if absorbed and n.slurs:                              # a slur on any note of a chord belongs to it
                 slur_marks += [(current.onset, typ, number, current.staff, current.voice, bool(current.grace))
                                for typ, number in sorted(n.slurs, key=lambda x: x[0] != "stop")]
@@ -1429,6 +1459,8 @@ class _Reader:
                                       marks=ordered_marks(current.marks + n.marks))
                     _put_back(by_lane[(current.staff, current.voice)], current, updated)
                     current = updated
+                else:
+                    report.missing("note repeated in a chord", _bar_number(bars, n.onset))
                 continue
             if n.grace and n.chord and current is not None and current.grace and n.pitch is not None:
                 head = Head(_id(next_id, "n"), n.pitch, n.tie, courtesy=n.courtesy, notehead=n.notehead,

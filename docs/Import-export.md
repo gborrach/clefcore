@@ -64,7 +64,9 @@ Simultaneous unisons in different voices or staves count as separate notes. MIDI
 unisons that start and end together, so a comparison with MIDI counts those once. `compare` reads
 written notes: a MIDI file that plays trills or grace notes differs from the score that holds the signs.
 Export with `--without-ornaments` a MIDI file to compare, or to read back as notation.
-Inspect the import report for elements the score model cannot represent.
+Inspect the import report for elements the score model cannot represent. It also names the details
+that are dropped from a sign that is read, such as `turn slash`, `inverted-mordent long` or
+`glissando line-type dashed`, and the bars where one part or staff has a key of its own.
 Use `--strict` to refuse a lossy import. MIDI import defaults to
 `--quantize auto` to distinguish notated MIDI from a performance. Use
 `off` to disable performance quantization or a grid such as `1/16` to quantize a performance.

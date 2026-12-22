@@ -195,7 +195,7 @@ def test_trill_termination_stays_inside_repeat(tmp_path):
     for supplied, expected in [("", [3, 3, 1]), (' steal-time-following="10"', [1, 1, 3])]:
         music = attrs(1) + trill + grace("C", supplied) + grace("D") + repeat
         score, report = read(tmp_path, music, note("E", 4))
-        assert report.lossless
+        assert report.not_represented == ({"grace steal-time-following": [1]} if supplied else {}) and not report.altered
         expanded, order = unfold(score)
         assert order == [0, 0, 1]
         assert [len(events) for events in expanded.bar_events(expanded.parts[0].id)] == expected
