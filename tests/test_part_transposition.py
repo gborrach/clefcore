@@ -156,3 +156,25 @@ def test_info_and_views_tell_how_the_part_sounds(tmp_path):
     text, image = (views(s, (k,))[k]["parts"][0] for k in ("text", "image"))
     assert text["notes"][0]["pitch"] == "C5" and image["notes"][0]["pitch"] == "A4" and image["keys"] == [{"bar": 1, "sharps": 3}]
     assert text["transposition"] == [{"address": "b1.1", "written": "C4", "sounding": "Eb4"}]
+
+
+@pytest.mark.parametrize("command, second", [
+    ("change instrument clarinet/b3 clarinet-a", ("clarinet-a", "Clarinet in A")),
+    ("transposition clarinet/b3 A", ("clarinet-bb", "Clarinet in A")),
+])
+def test_musicxml_declares_each_instrument_of_a_part(tmp_path, command, second):
+    s = part("clarinet-bb", *NOTES, command, "change instrument clarinet/b4 clarinet-bb")
+    xml = to_musicxml(s)
+    assert xml.count("<score-instrument ") == 2 and f"<instrument-name>{second[1]}</instrument-name>" in xml
+    names = [line.split('"')[1] for line in xml.split("<instrument id=")[1:]]
+    assert names == [f"clarinet-I{k}" for k in (1, 1, 2, 1)]                  # one bar each
+    assert xml.count('<instrument-change id="clarinet-I2">') == xml.count('<instrument-change id="clarinet-I1">') == 1
+    path = tmp_path / "a.musicxml"
+    path.write_text(xml, encoding="utf-8")
+    back, report = read_musicxml(path)
+    assert report.lossless and heard(back) == heard(s) == [70, 69]
+    assert [back.parts[0].instrument_at(b.start) for b in back.bars] == [s.parts[0].instrument_at(b.start) for b in s.bars]
+
+
+def test_one_instrument_needs_no_name_on_its_notes():
+    assert "<instrument " not in to_musicxml(part("trumpet-c", *NOTES, "transposition trumpet Eb"))

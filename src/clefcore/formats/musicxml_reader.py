@@ -630,6 +630,8 @@ class _Reader:
         return meta
 
     def _report_unrepresented(self, parts_xml, first_number: int) -> None:
+        # clefcore's own files name the instrument of each note: read with the changes of instrument
+        ours = any((x.text or "") == "clefcore" for x in self.root.iter("virtual-library"))
         for e in self.root:
             if e.tag != "part":
                 for x in e.iter():
@@ -641,6 +643,8 @@ class _Reader:
                     tag = x.tag
                     if tag in ("display-step", "display-octave") or (tag == "notehead" and (x.text or "") == "normal"):
                         continue  # the position of a rest, or a normal notehead: layout
+                    if ours and tag in ("instrument", "instrument-change"):
+                        continue
                     if tag in SIMPLIFIED:
                         for detail in SIMPLIFIED[tag](x):
                             self.report.missing(detail, n)

@@ -11,7 +11,7 @@ from fractions import Fraction
 from . import edit as _edit
 from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
                    append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars)
-from ..score.instruments import TABLE as INSTRUMENTS
+from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_transpositions, to_dict
 from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, parse_interval, parse_pitch
 from ..score.harmony import transpose_symbol
@@ -638,12 +638,6 @@ def keep_sound(old: Part, new: Part) -> Part:
     directions = tuple(replace(d, value=transpose_symbol(d.value, *interval(d.at)))
                        if d.kind == "chord" and interval(d.at) != (0, 0) else d for d in old.directions)
     return replace(new, events=events, directions=directions)
-
-
-def transposed_name(name: str, transposition: tuple[int, int]) -> str:
-    """The printed name of an instrument built for another pitch: Trumpet in E♭."""
-    sounds = Pitch("C", 0, 4).transpose(*transposition).name[:-1]
-    return f"{name.split(' in ')[0]} in {sounds.replace('b', '♭').replace('#', '♯')}"
 
 
 def cmd_transposition(score: Score, args: list[str]) -> Score:

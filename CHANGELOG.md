@@ -50,6 +50,8 @@
   the key of the other parts. MusicXML import and export and Humdrum export keep these keys. When
   the parts of a file differ, the score takes the key that most of them share. Earlier versions
   read these projects without the keys of single parts.
+- MusicXML export declares every instrument of a part and names it on each note, so that other programs
+  follow a change within the part. MuseScore ignored the change and played the wrong transposition.
 - Instrument changes within a part, measure-repeat signs and movement headings follow their bars when
   bars are inserted or deleted, a pickup is added or the meter changes. They stayed at their old
   place, so an instrument change could transpose the wrong notes. In empty bars, clef changes follow a
