@@ -18,7 +18,7 @@ from ..score.notation import chain, depth, explicit, nesting, plain, split, unit
 from .primitives import change_events, splice_lane, prune_tuplets as _prune_tuplets, set_events as _set_events
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, beat_offset, parse_address, parse_item, parse_lane,
-                     parse_line, parse_range, parse_whole, split_items)
+                     parse_line, parse_range, parse_whole, split_items, unknown_mark)
 from ..score.validate import Issue, errors, validate
 
 Q = Fraction
@@ -26,9 +26,14 @@ MAX_BARS = 10000
 
 
 class EditError(MusicError):
-    def __init__(self, message: str, index: int | None = None, command: str = "", suggestion: str = ""):
+    """Command `index` (from 1) failed; with `invalid`, every command ran but the result breaks a rule of
+    the score, `index` is the command that broke it when one did, and `problems` lists them all."""
+
+    def __init__(self, message: str, index: int | None = None, command: str = "", suggestion: str = "",
+                 invalid: bool = False, problems: list[str] | None = None):
         super().__init__(message)
         self.index, self.command, self.suggestion = index, command, suggestion
+        self.invalid, self.problems = invalid, problems or []
 
 
 @dataclass
@@ -647,7 +652,7 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
     try:
         marks = [MARK_ALIASES[m] for m in args[1:]]
     except KeyError as exc:
-        raise MusicError(f"unknown mark {exc.args[0]!r}") from None
+        raise MusicError(unknown_mark(exc.args[0])) from None
     (part, e), = _events_at(score, a, need_notes=False)
     if e.is_rest and any(m not in REST_MARKS for m in marks):
         raise MusicError("a rest takes only a fermata, a breath mark or a caesura")
@@ -1159,7 +1164,8 @@ def cmd_tempo(score: Score, args: list[str]) -> Score:
     try:
         bpm = Q(args[1])
     except ValueError:
-        raise MusicError(f"bad tempo {args[1]!r}") from None
+        raise MusicError(f"bad tempo {args[1]!r}: give the beats a minute, then a beat and a text if you want them, "
+                         'e.g. tempo b1 96 or tempo b1 96 1/4. "Andante"') from None
     unit, text = Q(1), ""
     rest = args[2:]
     if rest and re.fullmatch(r"\d+(/\d+)?\.{0,2}", rest[0]):
@@ -1830,6 +1836,7 @@ STRUCTURE_REMOVERS = {
 SUGGESTIONS = {
     "does not fill the bar": "write the missing beats, add rests, or repeat the write with --fill",
     "has a gap": "repeat the write with --fill, or add rests",
+    "overlaps the note before it": "start it where the previous note ends, shorten that note, or write another voice",
     "crosses the bar line": "use append, which ties across bar lines",
     "incomplete": "complete the tuplet: three 1/12 make a beat of triplet eighths",
     "cannot be written as one note": "split it into two tied notes, e.g. C4~ 1/4; C4 1/16",
@@ -1847,16 +1854,36 @@ def apply_batch(score: Score, commands: list[str], clipboard: dict | None = None
         CLIPBOARD.reset(token)
 
 
+def _step(score: Score, line: str) -> Score:
+    score = apply_command(score, line)
+    pruned = tuple(_prune_slurs(_prune_tuplets(p, score.tpq)) for p in score.parts)
+    return score.derive(parts=pruned) if any(a is not b for a, b in zip(pruned, score.parts)) else score
+
+
+def _culprit(score: Score, lines: list[str], issue: Issue) -> int | None:
+    """The command (from 1) after which the issue is there: the batch runs again and is searched by halves."""
+    states = [score]
+    for line in lines:
+        states.append(_step(states[-1], line))
+
+    def broken(k: int) -> bool:
+        return any((i.where, i.message) == (issue.where, issue.message) for i in errors(validate(states[k])))
+    low, high = 0, len(lines)
+    if broken(low):
+        return None                                      # it was there before the batch
+    while high - low > 1:
+        middle = (low + high) // 2
+        low, high = (low, middle) if broken(middle) else (middle, high)
+    return high
+
+
 def _apply_batch(score: Score, commands: list[str]) -> BatchResult:
     from .commands import CLIPBOARD
-    before = score
+    before, clipboard = score, CLIPBOARD.get()
     records = []
     for k, line in enumerate(c for c in commands if c.strip() and not c.strip().startswith("#")):
         try:
-            score = apply_command(score, line)
-            pruned = tuple(_prune_slurs(_prune_tuplets(p, score.tpq)) for p in score.parts)
-            if any(a is not b for a, b in zip(pruned, score.parts)):
-                score = score.derive(parts=pruned)
+            score = _step(score, line)
         except EditError:
             raise
         except Exception as exc:
@@ -1870,8 +1897,13 @@ def _apply_batch(score: Score, commands: list[str]) -> BatchResult:
     bad = errors(issues)
     if bad:
         first = bad[0]
+        lines = [r["command"] for r in records]
+        CLIPBOARD.set(clipboard)
+        index = _culprit(before, lines, first)
         raise EditError(f"the result is not valid: {first.where}: {first.message}"
-                        + (f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""), None, "", _suggest(first.message))
+                        + (f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""), index,
+                        lines[index - 1] if index else "", _suggest(first.message), True,
+                        [f"{i.where}: {i.message}" for i in bad] if len(bad) > 1 else [])
     # a batch that needed finer ticks rescaled the score: compare at its resolution
     seen = before if before.tpq == score.tpq else rescale(before, score.tpq // before.tpq)
     changed = not same_music(seen, score)

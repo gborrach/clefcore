@@ -298,6 +298,13 @@ def _read_var(data: bytes, i: int) -> tuple[int, int]:
 
 def parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tuple]]]:
     """(ticks per quarter, tracks, meta events (tick, kind, values)) of a Standard MIDI File."""
+    try:
+        return _parse_smf(data)
+    except (struct.error, IndexError):
+        raise MusicError("damaged MIDI file: it ends before its last event, or an event is incomplete") from None
+
+
+def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tuple]]]:
     if data[:4] != b"MThd":
         raise MusicError("not a Standard MIDI File")
     length, fmt, ntracks, division = struct.unpack(">IHHH", data[4:14])

@@ -40,6 +40,9 @@ commands, and how a notation program shows it, if one does.
    PYTHONPATH=src python -m pytest -q
    ```
 
+   Every error a command can return has a case in `tests/test_exit_codes.py`. Add one with each new
+   `ClefcoreError`: say what is wrong, where, and what to do instead.
+
    Tests check behaviour, not speed. If your change touches performance, run the optional
    benchmarks too and give the numbers before and after:
 

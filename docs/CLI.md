@@ -40,8 +40,9 @@ annotate a version. Set `--author` on editing commands or use
 
 Add `--json` to a project command for a JSON response with `schema` and `ok`.
 Successful responses contain operation-specific fields. Failures contain
-`error` and `exit_code`, with additional details when available. Argument
-parser errors are reported by argparse.
+`error` and `exit_code`. A failed batch adds `command_index` and `command`, the command that failed
+or that made the result invalid, and `suggestion` or `errors` when they help. When the command line
+itself is not valid, standard error explains it and the exit code is 2.
 
 ## Exit codes
 
@@ -50,7 +51,7 @@ parser errors are reported by argparse.
 | 0 | Success |
 | 1 | Invalid score |
 | 2 | Bad input |
-| 3 | Build or internal failure |
+| 3 | The output cannot be built, or an internal error |
 | 4 | Missing optional component |
 | 5 | Conflict |
 | 6 | File error |

@@ -227,7 +227,8 @@ class Project:
             return int(ref)
         if self.tags and ref in self.tags:
             return self.tags[ref]
-        raise ProjectError(f"no version or tag {ref!r}")
+        raise ProjectError(f"no version or tag {ref!r}; versions are 0-{self.version}, "
+                           + (f"tags are {', '.join(sorted(self.tags))}" if self.tags else "and there are no tags"))
 
     def tag(self, name: str, n: int | None = None) -> int:
         if not name or name.isdigit() or len(name) > 64 or any(c.isspace() for c in name):

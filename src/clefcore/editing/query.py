@@ -172,5 +172,5 @@ def summary(score: Score, pid: str = "") -> list[dict]:
             "dynamics": sorted({d.value for d in part.directions if d.kind == "dynamic"}),
         })
     if pid and not out:
-        raise MusicError(f"no part {pid}")
+        raise MusicError(f"no part {pid!r}; parts: {', '.join(p.id for p in score.parts)}")
     return out

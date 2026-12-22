@@ -13,8 +13,7 @@ the project as needed. The constructors return a Project. Instance methods retur
 Run this script in an empty directory with clefcore installed.
 
 ```python
-from clefcore import Project
-from clefcore.interface.ops import ClefcoreError
+from clefcore import ClefcoreError, Project
 
 try:
     song = Project.new("song.clef", bars=2, parts="piano", author="user")
@@ -59,8 +58,9 @@ ops.export("song.clef", "first-bar.musicxml", bars="1-1")
 ## Errors
 
 Operations raise `ClefcoreError` on reported failures. Its `code` is the
-corresponding CLI exit code, `message` describes the failure, and
-`to_dict()` returns the JSON error response. Codes are 1 for invalid scores,
+corresponding CLI exit code, `message` describes the failure, `details` names the command of a
+batch that caused it, and `to_dict()` returns the JSON error response. The text of the exception
+holds the message, the command and the suggestion. An argument of the wrong type is bad input. Codes are 1 for invalid scores,
 2 for bad input, 3 for internal failure, 4 for missing components, 5 for
 conflicts and 6 for file errors.
 
