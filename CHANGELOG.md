@@ -31,6 +31,10 @@
   and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one part or
   staff has of its own, chords written across two staves and notes repeated in a chord. `--strict`
   refuses files with these.
+- Instrument changes within a part, measure-repeat signs and movement headings follow their bars when
+  bars are inserted or deleted, a pickup is added or the meter changes. They stayed at their old
+  place, so an instrument change could transpose the wrong notes. In empty bars, clef changes follow a
+  new meter too, and an excerpt starts with the instrument in effect. A meter that would put an instrument change or a movement inside a bar is refused.
 - MCP results that hold long lists inside other fields are cut at 50,000 characters too.
 
 ## 0.1.0a3

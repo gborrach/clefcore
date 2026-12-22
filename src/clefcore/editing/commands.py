@@ -10,7 +10,7 @@ from fractions import Fraction
 
 from . import edit as _edit
 from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
-                   append, cmd_part, cmd_transpose, extend_bars, fill_rests)
+                   append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_bar_repeats)
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, to_dict
 from ..score.pitch import STEPS, MusicError, Pitch, parse_pitch
@@ -712,7 +712,8 @@ def add_pickup(score: Score, args: list[str]) -> Score:
     for p in score.parts:
         clefs = tuple((0, s, c) if (s, c) in clefs0[p.id] and at == length else (at, s, c) for at, s, c in p.clefs)
         clefs = tuple(sorted(set(clefs), key=lambda x: (x[0], x[1])))
-        parts.append(replace(p, clefs=tuple(x for x in clefs if not (x[0] == length and (x[1], x[2]) in clefs0[p.id]))))
+        parts.append(replace(p, clefs=tuple(x for x in clefs if not (x[0] == length and (x[1], x[2]) in clefs0[p.id])),
+                             changes=tuple((0 if at == length else at, name) for at, name in p.changes)))
     tempos = tuple(replace(t, at=0) if t.at == length and tempo0 else t for t in score.tempos)
     up = lambda items: tuple((i + 1 if i > 0 else 0, v) for i, v in items)  # noqa: E731
     bars = (Bar(0, 0, length),) + tuple(replace(b, start=b.start + length) for b in score.bars)
@@ -721,6 +722,7 @@ def add_pickup(score: Score, args: list[str]) -> Score:
                     voltas=tuple(replace(v, first=v.first + 1, last=v.last + 1) for v in score.voltas),
                     jumps=tuple(replace(x, bar=x.bar + 1) for x in score.jumps),
                     movements=tuple(replace(m, first=m.first + 1 if m.first > 0 else 0) for m in score.movements))
+    score = move_bar_repeats(score, lambda k: k + 1)
     for p in score.parts:
         for s in range(1, p.staves + 1):
             score = fill_rests(score, p.id, s, 1, 0, 0)
