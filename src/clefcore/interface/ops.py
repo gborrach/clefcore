@@ -16,7 +16,6 @@ from ..editing.edit import EditError, apply_batch, apply_command
 from ..adapters.extras import MissingComponent
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
-from ..formats.musicxml import write_musicxml
 from ..score.pitch import MusicError, parse_key, parse_meter
 from ..history.project import Project, ProjectError, is_project
 from ..editing.cleftext import _bare, address_text, format_whole, parse_range, parse_whole, show, show_marks
@@ -575,6 +574,7 @@ def export(path: str, out: str, fmt: str = "", parts: str = "", each: bool = Fal
             from ..formats.musicxml import write_mxl
             write_mxl(score, out)
         else:
+            from ..formats.musicxml import write_musicxml
             write_musicxml(score, out)
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None

@@ -10,7 +10,6 @@ from dataclasses import replace
 from fractions import Fraction
 from math import gcd
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 from .. import __version__
 from ..score.harmony import figured_bass_xml, harmony_xml
@@ -31,6 +30,12 @@ ARPEGGIO = {"arpeggio": "<arpeggiate/>", "arpeggio-up": '<arpeggiate direction="
             "arpeggio-down": '<arpeggiate direction="down"/>'}
 MAX_DIVISIONS = 1_000_000
 BEFORE = ("acciaccatura", "appoggiatura")     # grace notes before their note
+
+
+def escape(text: str) -> str:
+    """Text for XML content. The standard library's version loads the network modules with it, which
+    would slow every command down."""
+    return text.replace("&", "&amp;").replace(">", "&gt;").replace("<", "&lt;")
 
 
 def _transpose_element(transposition: tuple[int, int]) -> str:
