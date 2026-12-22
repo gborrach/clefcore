@@ -654,14 +654,14 @@ def rescale(score: Score, factor: int, convert: bool = False) -> Score:
     memo: dict = {}
 
     def k(x) -> int:                                # x * factor as an int, exact or refused
+        if type(x) is not int:                      # a Fraction: dividing is faster than finding it in memo
+            y, rest = divmod(x.numerator * factor, x.denominator)
+            if rest:
+                raise MusicError(f"the time {x} is not a whole number of ticks at the new resolution")
+            return tick(y)                          # equal times share one int object
         found = memo.get(x)
         if found is None:
-            y = x * factor
-            if type(y) is not int:
-                if y.denominator != 1:
-                    raise MusicError(f"the time {x} is not a whole number of ticks at the new resolution")
-                y = y.numerator
-            found = memo[x] = tick(y)               # equal times share one int object
+            found = memo[x] = tick(x * factor)
         return found
 
     def event(e: Event) -> Event:                   # positional: much faster than replace()

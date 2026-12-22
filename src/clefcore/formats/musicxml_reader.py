@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from functools import lru_cache
 from math import gcd
 from pathlib import Path, PurePosixPath
 
@@ -125,7 +126,10 @@ def _meter(time: ET.Element) -> Meter:
 
 def _text(e: ET.Element | None, path: str, default: str = "") -> str:
     x = e.find(path) if e is not None else None
-    return " ".join(x.text.split()) if x is not None and x.text and x.text.strip() else default
+    if x is None or not x.text:
+        return default
+    words = x.text.split()
+    return words[0] if len(words) == 1 else " ".join(words) or default
 
 
 def _clef_name(sign: str, line: int, octave: int) -> str | None:
@@ -334,6 +338,13 @@ def _notated(e, length: Q | None = None) -> Q | None:
     return value * tm[1] / tm[0] if tm else value
 
 
+@lru_cache(maxsize=256)
+def _dotted(name: str, dots: int) -> Q | None:
+    """The length of a <type> with dots, one shared Fraction for each."""
+    value = TYPES.get(name)
+    return value if value is None or not dots else value * (2 - Q(1, 2 ** dots))
+
+
 def _duration(e, divisions: int) -> tuple[int, Q]:
     """(raw divisions, length in quarters). Some exporters round a length that their divisions
     cannot hold (85/256 for a third of a quarter), and files converted from those keep the error
@@ -341,6 +352,10 @@ def _duration(e, divisions: int) -> tuple[int, Q]:
     dots and tuplet spell, that value is the length meant: a dot or a tuplet changes a length by a
     fifth or more, so the two cannot be confused."""
     raw = int(_text(e, "duration", "0") or 0)
+    if e.find("time-modification") is None:        # most notes: the length is the one spelled
+        value = _dotted(_text(e, "type"), len(e.findall("dot")))
+        if value is not None and value.numerator * divisions == raw * value.denominator:
+            return raw, value
     length = Q(raw, divisions)
     spelled = _notated(e, length)
     if spelled is not None and spelled != length and abs(spelled - length) < max(Q(1, divisions), spelled / 64):
@@ -711,8 +726,11 @@ class _Reader:
                 t = clock.move(-int(_text(e, "duration", "0")))
             elif e.tag == "forward":
                 t = clock.move(int(_text(e, "duration", "0")))
-            longest = max(longest, t)
-            if not padding:
+            if t > longest:
+                if not padding and typed is longest:
+                    typed = t
+                longest = t
+            if not padding and typed is not longest:
                 typed = max(typed, t)
         return typed if longest > nominal and typed >= nominal else longest
 
@@ -1009,9 +1027,7 @@ class _Reader:
             raw, duration = cached if cached is not None else _duration(e, divisions)
             if duration.numerator * divisions != raw * duration.denominator:
                 self.rounded += 1
-        onset = bar.start + (last_onset - bar.start if chord else t)
-        if chord:
-            onset = last_onset
+        onset = last_onset if chord else bar.start + t
         if grace is None and e.get("print-object") == "no" and e.find("type") is None and e.find("rest") is None:
             self.playback += 1               # Finale writes the notes of a trill this way, for playback
             self.unusual = True
@@ -1125,7 +1141,8 @@ class _Reader:
             "acciaccatura" if grace.get("slash") == "yes" else "appoggiatura"
         return _Note(staff, voice, onset, duration, pitch, tie, kind, display, tuple(marks),
                      rest is not None and (rest.get("measure") == "yes"), chord, tuple(lyrics), slurs,
-                     _tmod(e, Q(int(_text(e, "duration", "0") or 0), divisions) if grace is None else None),
+                     _tmod(e, Q(int(_text(e, "duration", "0") or 0), divisions) if grace is None else None)
+                     if e.find("time-modification") is not None else None,
                      *_brackets((e.findall("notations/tuplet") if has_notations else [])),
                      untyped=grace is None and e.find("type") is None and not (rest is not None and rest.get("measure") == "yes"),
                      courtesy=_courtesy(e.find("accidental")), notehead=notehead, fingering=fingering,
@@ -1827,6 +1844,10 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
     for e in events:
         if e.grace or e.whole_bar:
             out.append(e)
+            continue
+        i = _bar_of(bars, e.onset)
+        if i is not None and e.end <= bars[i].end and notate(e.duration) is not None:
+            out.append(e)                # most notes: written as they are
             continue
         pieces: list[tuple[Q, Q]] = []
         t, end = e.onset, e.end
