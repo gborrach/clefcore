@@ -28,7 +28,7 @@ _DECOR = re.compile(r"^([^?/^=~]+)(\?\??)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1
 _BEAT = re.compile(r"^(\d+)(?:\+(\d+/\d+|\d+))?$")
 _ADDRESS = re.compile(
     r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<bar>\d+)(?:\.(?P<beat>\d+|end)(?:\+(?P<frac>\d+/\d+|\d+))?)?"
-    r"(?::(?P<pitch>[A-G](?:##|#|bb|b|n)?-?\d))?$")
+    r"(?::(?P<pitch>[A-G](?:##|#|bb|b|n)?-?\d))?(?:@(?P<id>[ner]\d+))?$")
 _RANGE = re.compile(r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<a>\d+)(?:-b?(?P<b>\d+))?$")
 
 
@@ -67,6 +67,7 @@ class Address:
     frac: Q
     pitch: Pitch | None
     end: bool = False
+    id: int = 0                      # of a grace note or its chord, which a position alone cannot name
 
 
 # ---- small parsers --------------------------------------------------------------------------
@@ -204,7 +205,8 @@ def parse_address(text: str) -> Address:
     beat = m.group("beat")
     return Address(lane, part, int(m.group("bar")), int(beat) if beat and beat != "end" else None,
                    Q(m.group("frac")) if m.group("frac") else Q(0),
-                   parse_pitch(m.group("pitch")) if m.group("pitch") else None, beat == "end")
+                   parse_pitch(m.group("pitch")) if m.group("pitch") else None, beat == "end",
+                   int(m.group("id")[1:]) if m.group("id") else 0)
 
 
 def parse_range(text: str) -> tuple[str | None, int | None, int | None, int, int]:

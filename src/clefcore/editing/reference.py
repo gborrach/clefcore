@@ -235,7 +235,8 @@ _ALL = (
         ("remove rehearsal bN", "a rehearsal mark"), ("remove movement bN", "a movement heading"),
         ("remove repeat RANGE", "the repeat signs of those bars"), ("remove volta bN", "the ending that starts there"),
         ("remove jump bN [KIND]", "jumps and markers of a bar"), ("remove group ID", "the group that starts with a part"),
-        ("remove instrument ID", "a part and its music")),
+        ("remove instrument ID", "a part and its music"),
+        ("remove MARK_ID", "the one mark, line or tuplet with that id in `clefcore view`, e.g. s000025")),
         ("remove dyn b1.1", "remove slur R1/b1.1", "remove rehearsal b3", "remove lyrics R1/b1.1 --verse 1"),
         options=(("--text", "with dyn: only a dynamic in words"), VERSE),
         values=(ADDRESS, BAR, PART, ("KIND", "text, figured-bass, slur, cresc, dim, pedal, beam, gliss, trill, tremolo, "

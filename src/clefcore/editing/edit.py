@@ -18,7 +18,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events
 from ..score.notation import chain, depth, explicit, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
-from .cleftext import (Address, Item, Lane, MARK_ALIASES, beat_offset, parse_address, parse_item, parse_lane,
+from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_item, parse_lane,
                      parse_line, parse_range, parse_whole, split_items, unknown_mark)
 from ..score.validate import Issue, errors, validate
 
@@ -184,6 +184,8 @@ def extend_bars(score: Score, count: int) -> Score:
 def _events_at(score: Score, a: Address, need_notes: bool = True) -> list[tuple[Part, Event]]:
     pos = position(score, a)
     parts = [score.part(a.part)] if a.part or len(score.parts) == 1 else list(score.parts)
+    if a.id:
+        return [next((p, e) for p in parts for e in p.events if e.id == a.id or any(h.id == a.id for h in e.heads))]
     found = []
     for p in parts:
         groups = score.ready_bar_events(p.id)
@@ -203,6 +205,10 @@ def _events_at(score: Score, a: Address, need_notes: bool = True) -> list[tuple[
             found.append((p, e))
     if not found:
         what = f" with {a.pitch.name}" if a.pitch else ""
+        if a.pitch and any(e.grace and e.onset == pos and a.pitch in [h.pitch for h in e.heads]
+                           for p in parts for e in p.events):
+            raise MusicError(f"{a.pitch.name} at that position is a grace note; name it by its id, which "
+                             "`clefcore view FILE text` lists")
         raise MusicError(f"no {'note' if need_notes else 'event'}{what} at that position; `clefcore show` lists bar {a.bar}")
     if len(found) > 1:
         lanes = ", ".join(f"{p.id} staff {e.staff} voice {e.voice}" for p, e in found)
@@ -413,7 +419,46 @@ def _apply_command(score: Score, line: str) -> Score:
     handler = COMMANDS.get(verb)
     if handler is None:
         raise MusicError(unknown_command(verb))
+    args = _ids_to_addresses(score, verb, args)
     return handler(score, args)
+
+
+_NOTE_ID = re.compile(r"^[ner]\d{6,}$")
+_TEXT_VERBS = {"text", "lyrics", "meta", "rehearsal", "movement"}       # their later arguments are words
+# what can be said of one grace note; other commands need the note it belongs to
+GRACE_VERBS = ("pitch", "mark", "unmark", "notehead", "fingering", "courtesy", "velocity", "delete")
+
+
+def _ids_to_addresses(score: Score, verb: str, args: list[str]) -> list[str]:
+    """The arguments with every note, chord or rest named by its id (n000012, e000011, r000013) as an address."""
+    out = []
+    for k, arg in enumerate(args):
+        if _NOTE_ID.match(arg) and not (k and verb in _TEXT_VERBS):
+            part, e, head = _by_id(score, arg)
+            address = address_text(score, part.id, e.staff, e.onset, e.voice, head.pitch.name if head else "")
+            if e.grace:
+                if verb not in GRACE_VERBS and [verb, *args[:1]] != ["remove", "grace"]:
+                    raise MusicError(f"{arg} is a grace note, which `{verb}` does not take; grace notes take "
+                                     f"{', '.join(GRACE_VERBS)}")
+                address += f"@{arg}"
+            arg = address
+        out.append(arg)
+    return out
+
+
+def _by_id(score: Score, text: str) -> tuple[Part, Event, Head | None]:
+    """The event an id names, or that holds the note head it names."""
+    number = int(text[1:])
+    for part in score.parts:
+        for e in part.events:
+            if text[0] == "n":
+                head = next((h for h in e.heads if h.id == number), None)
+                if head:
+                    return part, e, head
+            elif e.id == number and e.is_rest == (text[0] == "r"):
+                return part, e, None
+    raise MusicError(f"no {'rest' if text[0] == 'r' else 'note'} {text}; `clefcore view FILE text` and "
+                     "`clefcore show --ids` list the ids")
 
 
 def _need(args: list[str], n: int, usage: str) -> None:
@@ -701,7 +746,8 @@ def cmd_pitch(score: Score, args: list[str]) -> Score:
                          key=lambda h: h.pitch.midi))
     if new == a.pitch:
         return score
-    return _untie_into(_replace_event(score, part, e, replace(e, heads=heads)), part.id, e, a.pitch)
+    score = _replace_event(score, part, e, replace(e, heads=heads))
+    return score if e.grace else _untie_into(score, part.id, e, a.pitch)      # ties reach the main note
 
 
 def _untie_into(score: Score, pid: str, e: Event, pitch) -> Score:
@@ -714,6 +760,10 @@ def cmd_delete(score: Score, args: list[str]) -> Score:
     _need(args, 1, "delete ADDRESS[:PITCH] (a note of a chord, or the whole chord, becomes a rest)")
     a = parse_address(args[0])
     (part, e), = _events_at(score, a)
+    if e.grace:
+        heads = tuple(h for h in e.heads if a.pitch and h.pitch != a.pitch)
+        score = _replace_event(score, part, e, replace(e, heads=heads) if heads else None)
+        return score if heads or e.grace == "after" else _without_grace_slurs(score, part.id, e)
     if a.pitch and len(e.heads) > 1:
         new = replace(e, heads=tuple(h for h in e.heads if h.pitch != a.pitch))
     else:
@@ -1436,8 +1486,21 @@ def cmd_delete_dispatch(score: Score, args: list[str]) -> Score:
     return cmd_delete(score, args)
 
 
+def _remove_by_id(score: Score, text: str) -> Score:
+    """Remove a direction (d000024), a span (s000025) or an explicit tuplet (t000026)."""
+    field = {"d": "directions", "s": "spans", "t": "tuplets"}[text[0]]
+    for part in score.parts:
+        keep = tuple(x for x in getattr(part, field) if x.id != int(text[1:]))
+        if len(keep) != len(getattr(part, field)):
+            return score.with_part(replace(part, **{field: keep}))
+    raise MusicError(f"no mark {text}; `clefcore view FILE text,image` lists the ids")
+
+
 def cmd_remove(score: Score, args: list[str]) -> Score:
-    """Remove dynamics, text or spans at an address: `remove dyn b1.1`, `remove slur b1.1`."""
+    """Remove dynamics, text or spans at an address, `remove dyn b1.1`, `remove slur b1.1`, or the one
+    an id names, `remove s000025`."""
+    if len(args) == 1 and re.match(r"^[dst]\d{6,}$", args[0]):
+        return _remove_by_id(score, args[0])
     _need(args, 2, "remove dyn|text|chord symbol|figured-bass|slur|cresc|dim|pedal|grace|lyrics|lyric|rehearsal|group|repeat|volta|jump|movement ...")
     if args[0] in STRUCTURE_REMOVERS:
         return STRUCTURE_REMOVERS[args[0]](score, args[1:])
@@ -1601,8 +1664,9 @@ def remove_grace(score: Score, args: list[str]) -> Score:
         raise MusicError("usage: remove grace ADDRESS[:PITCH] [after]")
     after = len(args) == 2
     a = parse_address(args[0])
+    if a.id:
+        return cmd_delete(score, args)
     (part, e), = _events_at(score, replace(a, pitch=None))
-    key = e.staff, e.voice, e.onset
     changes = {}
     remaining = False
     for x in part.lane(e.staff, e.voice):
@@ -1614,12 +1678,18 @@ def remove_grace(score: Score, args: list[str]) -> Score:
         remaining |= bool(heads)
     if not changes:
         raise MusicError(f"no grace note {'after' if after else 'before'} the note at {args[0]}")
-    if not after and not remaining:
-        spans = tuple(s for s in part.spans
-                      if not (s.from_grace and (s.staff, s.voice, s.start) == key)
-                      and not (s.to_grace and (*s.end_lane, s.end) == key))
-        score = score.with_part(replace(part, spans=spans))
-    return change_events(score, part.id, changes)
+    score = change_events(score, part.id, changes)
+    return score if after or remaining else _without_grace_slurs(score, part.id, e)
+
+
+def _without_grace_slurs(score: Score, pid: str, e: Event) -> Score:
+    """Drop the slurs that start or end on the grace notes before a position, once none is left there."""
+    part, key = score.part(pid), (e.staff, e.voice, e.onset)
+    if any(x.grace and x.grace != "after" and x.onset == e.onset for x in part.lane(e.staff, e.voice)):
+        return score
+    spans = tuple(s for s in part.spans if not (s.from_grace and (s.staff, s.voice, s.start) == key)
+                  and not (s.to_grace and (*s.end_lane, s.end) == key))
+    return score.with_part(replace(part, spans=spans)) if len(spans) != len(part.spans) else score
 
 
 def remove_lyric(score: Score, args: list[str]) -> Score:
