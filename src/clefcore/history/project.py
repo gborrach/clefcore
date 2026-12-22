@@ -248,6 +248,18 @@ class Project:
         raise ProjectError(f"version {n} was merged by `clefcore compact`; kept versions: "
                            f"{', '.join(map(str, kept[:20]))}{' …' if len(kept) > 20 else ''}")
 
+    def history_target(self, direction: str) -> tuple[int, int] | None:
+        """The adjacent retained version and original redo endpoint."""
+        mark = self.index[-1].get("undo")
+        target, top = (mark["to"], mark["top"]) if mark else (self.version, self.version)
+        if direction == "undo":
+            previous = max((r["n"] for r in self.index if r["n"] < target), default=None)
+            return (previous, top) if previous is not None else None
+        if direction == "redo" and mark:
+            following = min((r["n"] for r in self.index if target < r["n"] <= top), default=None)
+            return (following, top) if following is not None else None
+        return None
+
     def compact(self, keep_last: int = 20) -> int:
         """Merge old versions: keep version 0, tagged versions, the current one and the last
         `keep_last`. Merged versions add their bars and commands to the next kept version. Returns
@@ -256,6 +268,9 @@ class Project:
             raise ProjectError("keep-last is 0 or more")
         keep = {self.index[0]["n"], self.version, *(self.tags or {}).values(),
                 *(r["n"] for r in self.index[-keep_last:] if keep_last)}
+        mark = self.index[-1].get("undo")
+        if mark:
+            keep.update((mark["to"], mark["top"]))
         merged_records, pending = [], []
         for r in self.index:
             if r["n"] not in keep:
