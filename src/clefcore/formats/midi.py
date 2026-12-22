@@ -224,13 +224,14 @@ def _beats(score: Score, start: int, stop: int) -> list:
 def sounding(score: Score, part: Part, ornaments: bool = True):
     """The notes of a part as they sound: (start in ticks, end as a numerator in ticks and a
     denominator, MIDI pitch, velocity, note heads, ornament). Tied notes sound as one, with all their
-    heads. The notes heard for grace notes and ornament signs (ornaments.py) carry the written head
+    heads; when two voices tie into one note, each starts a sound that lasts to its end. The notes heard for grace notes and ornament signs (ornaments.py) carry the written head
     and the name of the ornament; without `ornaments`, grace notes are silent and signs change nothing.
     Cue notes and pitches outside MIDI's range are not played."""
     loudness = {st: dynamic_points(score, part, st) for st in range(1, part.staves + 1)}
     level_at = {st: [at for at, _ in levels] for st, (levels, _) in loudness.items()}
     played = sorted((e for e in part.events if e.heads and not e.grace and "cue" not in e.marks), key=lambda e: e.onset)
-    tied_from: dict[tuple[int, int, int], tuple] = {}   # (staff, voice, MIDI pitch) -> (first event, last event, heads)
+    # (staff, voice, MIDI pitch) -> [(first event, last event, heads)]: two voices may tie into one note
+    tied_from: dict[tuple[int, int, int], list[tuple]] = {}
     base = INSTRUMENTS[part.instrument].transposition[1]
     extra = Ornaments(score, part, tempo_points(score)) if ornaments and has_ornaments(part) else None
 
@@ -262,16 +263,17 @@ def sounding(score: Score, part: Part, ornaments: bool = True):
             pitch = h.pitch.midi + semis
             if not 0 <= pitch <= 127:
                 continue
-            chain = tied_from.pop((e.staff, e.voice, pitch), None)
-            first, heads = (chain[0], (*chain[2], h)) if chain else (e, (h,))
+            chains = tied_from.pop((e.staff, e.voice, pitch), None)
+            started = [(first, e, (*heads, h)) for first, _, heads in chains] if chains else [(e, e, (h,))]
             if h.tie:
-                tied_from[(*h.tie_lane(e), pitch)] = (first, e, heads)
+                tied_from.setdefault((*h.tie_lane(e), pitch), []).extend(started)
                 continue
-            if extra is None:
-                yield first.onset, _release(e), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""
-            else:
-                yield from sound(first, e, pitch, heads)
-    for first, last, heads in tied_from.values():       # a tie still open at the end sounds its last note
+            for first, _, heads in started:
+                if extra is None:
+                    yield first.onset, _release(e), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""
+                else:
+                    yield from sound(first, e, pitch, heads)
+    for first, last, heads in (chain for chains in tied_from.values() for chain in chains):       # a tie still open at the end sounds its last note
         pitch = heads[0].pitch.midi + INSTRUMENTS[part.instrument_at(first.onset)].transposition[1]
         if extra is None:
             yield first.onset, _release(last), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""

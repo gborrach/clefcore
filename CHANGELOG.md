@@ -17,6 +17,8 @@
 - The Python `Project` class has every operation and option of the command line: `undo`, `redo`,
   `merge`, `invert`, `join`, `overlay`, `summary`, `compact`, `upgrade`, `flatten`, `guide`,
   `instruments`, `quantize` for `import_file` and `unfold` for `align` and `fit`.
+- MIDI export and the audio view play both attacks when two voices tie into the same note. They kept
+  only one.
 - The import report lists what used to be dropped in silence: details of ornaments, glissando lines
   and grace notes, fermata shapes, fermatas, segnos and codas on bar lines, keys that one part or
   staff has of its own, chords written across two staves and notes repeated in a chord. `--strict`
