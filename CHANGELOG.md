@@ -1,46 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0a1
 
-- `view` returns the score's information by kind: `text` (what is written), `image` (what is seen) and
-  `audio` (what is heard), for any bars, part and version. Note ids connect the three. `text` is at
-  sounding pitch, like `audio`, and `--written-pitch` gives what each player reads, like `image`.
-- MIDI export and the audio view play grace notes, trills, mordents, turns, tremolos and arpeggios,
-  close to MuseScore 4. `--without-ornaments` gives the earlier MIDI files, which `compare` and
-  reading MIDI back as notation need. `Project.export` in Python takes the options of `export`.
-- `set length` changes the written value of a grace note, named by its id.
-- Edit commands accept the ids of notes, chords and rests in place of addresses, grace notes
-  included, and `remove` accepts the id of a mark, a line or a tuplet.
-- MIDI and MusicXML export, MusicXML import and the start of every command are faster. Files are
-  unchanged.
-- The MusicXML import report gives the right bar for elements it cannot represent. It named the bar
-  before, except in scores with a pickup.
-- The Python `Project` class has every operation and option of the command line: `undo`, `redo`,
-  `merge`, `invert`, `join`, `overlay`, `summary`, `compact`, `upgrade`, `flatten`, `guide`,
-  `instruments`, `quantize` for `import_file` and `unfold` for `align` and `fit`.
-- MIDI export and the audio view play both attacks when two voices tie into the same note. They kept
-  only one.
-- Fermatas slow the tempo in MIDI export and the audio view, as in MuseScore 4. The new marks
-  `ferm-short` and `ferm-long` are the angled and square signs, read from and written to MusicXML.
-  MIDI files of scores with fermatas change, and `--without-fermatas` gives the earlier tempo. Files
-  with the new marks need this version or a later one.
-- `check` warns about an end repeat with no start sign after an earlier repeat, which programs play in
-  different ways, and `repair repeat-start` adds the sign. A repeat no longer goes back before the
-  first bar of its movement, and a section that follows first and second endings is repeated when only
-  its end is marked.
-- The import report lists what used to be dropped in silence: details of ornaments, glissando lines
-  and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one staff
-  has of its own, chords written across two staves and notes repeated in a chord. `--strict`
-  refuses files with these.
-- A part can have a transposition of its own: `transposition trumpet Eb` for a trumpet in E♭,
-  `transposition horn/b9 E` from a bar on. MusicXML import keeps any transposition and reads the part as
-  the instrument it names. It read a horn in E♭ as an alto saxophone, and changed the written notes of a
-  trumpet in E. `info` and the text view tell how a transposing part sounds. `change instrument` moves
-  chord symbols with the notes. Projects with such parts need this version or a later one.
-- More clefs: `bass8va`, treble and bass clefs two octaves higher or lower (`treble15ma`, `treble15mb`,
-  `bass15ma`, `bass15mb`), the French violin clef (`french`), the baritone C clef (`baritone-c`) and the
-  subbass clef (`subbass`). MusicXML import replaced them with plain clefs. Projects with these clefs
-  need this version or a later one.
+### Notation
+
 - Quarter tones: `Gqs4` is a quarter sharp, `Gqf4` a quarter flat, `Gtqs4` and `Gtqf4` three quarters.
   MusicXML import and export keep them, where import rounded them to a semitone. MIDI export plays
   them on a second channel of the part, tuned 50 cents up, and MIDI import reads held bends of a
@@ -50,14 +13,65 @@
   the key of the other parts. MusicXML import and export and Humdrum export keep these keys. When
   the parts of a file differ, the score takes the key that most of them share. Earlier versions
   read these projects without the keys of single parts.
-- MusicXML export declares every instrument of a part and names it on each note, so that other programs
-  follow a change within the part. MuseScore ignored the change and played the wrong transposition.
+- A part can have a transposition of its own: `transposition trumpet Eb` for a trumpet in E♭,
+  `transposition horn/b9 E` from a bar on. MusicXML import keeps any transposition and reads the part as
+  the instrument it names. It read a horn in E♭ as an alto saxophone, and changed the written notes of a
+  trumpet in E. `info` and the text view tell how a transposing part sounds. `change instrument` moves
+  chord symbols with the notes. Projects with such parts need this version or a later one.
+- More clefs: `bass8va`, treble and bass clefs two octaves higher or lower (`treble15ma`, `treble15mb`,
+  `bass15ma`, `bass15mb`), the French violin clef (`french`), the baritone C clef (`baritone-c`) and the
+  subbass clef (`subbass`). MusicXML import replaced them with plain clefs. Projects with these clefs
+  need this version or a later one.
+- `set length` changes the written value of a grace note, named by its id.
+
+### Views and playback
+
+- `view` returns the score's information by kind: `text` (what is written), `image` (what is seen) and
+  `audio` (what is heard), for any bars, part and version. Note ids connect the three. `text` is at
+  sounding pitch, like `audio`, and `--written-pitch` gives what each player reads, like `image`.
+- MIDI export and the audio view play grace notes, trills, mordents, turns, tremolos and arpeggios.
+  `--without-ornaments` gives the earlier MIDI files, which `compare` and
+  reading MIDI back as notation need. `Project.export` in Python takes the options of `export`.
+- Fermatas slow the tempo in MIDI export and the audio view. The new marks
+  `ferm-short` and `ferm-long` are the angled and square signs, read from and written to MusicXML.
+  MIDI files of scores with fermatas change, and `--without-fermatas` gives the earlier tempo. Files
+  with the new marks need this version or a later one.
+- MIDI export and the audio view play both attacks when two voices tie into the same note. They kept
+  only one.
+
+### Editing and Python
+
+- Edit commands accept the ids of notes, chords and rests in place of addresses, grace notes
+  included, and `remove` accepts the id of a mark, a line or a tuplet.
+- `check` warns about an end repeat with no start sign after an earlier repeat, and
+  `repair repeat-start` adds the sign. A repeat no longer goes back before the
+  first bar of its movement, and a section that follows first and second endings is repeated when only
+  its end is marked.
+- The Python `Project` class has every operation and option of the command line: `undo`, `redo`,
+  `merge`, `invert`, `join`, `overlay`, `summary`, `compact`, `upgrade`, `flatten`, `guide`,
+  `instruments`, `quantize` for `import_file` and `unfold` for `align` and `fit`.
+
+### Import and export
+
+- The import report lists what used to be dropped in silence: details of ornaments, glissando lines
+  and grace notes, rare fermata shapes, fermatas, segnos and codas on bar lines, keys that one staff
+  has of its own, chords written across two staves and notes repeated in a chord. `--strict`
+  refuses files with these.
+- The MusicXML import report gives the right bar for elements it cannot represent. It named the bar
+  before, except in scores with a pickup.
+- MusicXML export declares every instrument of a part and names it on each note, so that a
+  change within the part keeps its transposition when the file is opened elsewhere.
+
+### Fixes and speed
+
 - Instrument changes within a part, measure-repeat signs and movement headings follow their bars when
   bars are inserted or deleted, a pickup is added or the meter changes. They stayed at their old
   place, so an instrument change could transpose the wrong notes. In empty bars, clef changes follow a
   new meter too, and an excerpt starts with the instrument in effect. A meter that would put an
   instrument change or a movement inside a bar is refused.
 - MCP results that hold long lists inside other fields are cut at 50,000 characters too.
+- MIDI and MusicXML export, MusicXML import and the start of every command are faster. Files are
+  unchanged.
 
 ## 0.1.0a3
 
