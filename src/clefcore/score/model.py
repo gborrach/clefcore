@@ -676,12 +676,13 @@ def new_score(meter: Meter, key: Key, bars: int = 1, instruments: tuple[str, ...
     return score
 
 
-def rescale(score: Score, factor: int, convert: bool = False) -> Score:
+def rescale(score: Score, factor: int, convert: bool = False, divisor: int = 1) -> Score:
     """The same score with `factor` times more ticks per quarter: every time multiplied, exactly.
-    With `convert`, also when factor is 1: times given as Fractions become ints."""
+    With `convert`, also when factor is 1: times given as Fractions become ints.
+    `divisor` divides every time after that, which must be exact (from_grid checks it)."""
     if factor == 1 and not convert:
         return score
-    if score.tpq * factor > MAX_TPQ:
+    if score.tpq * factor // divisor > MAX_TPQ:
         raise MusicError("these lengths need a finer time grid than clefcore allows")
     memo: dict = {}
 
@@ -693,7 +694,7 @@ def rescale(score: Score, factor: int, convert: bool = False) -> Score:
             return tick(y)                          # equal times share one int object
         found = memo.get(x)
         if found is None:
-            found = memo[x] = tick(x * factor)
+            found = memo[x] = tick(x * factor // divisor)
         return found
 
     def event(e: Event) -> Event:                   # positional: much faster than replace()
@@ -709,7 +710,7 @@ def rescale(score: Score, factor: int, convert: bool = False) -> Score:
                           transpositions=tuple((k(a), t) for a, t in p.transpositions))
                   for p in score.parts)
     return replace(score, parts=parts, bars=tuple(replace(b, start=k(b.start), length=k(b.length)) for b in score.bars),
-                   tempos=tuple(replace(t, at=k(t.at)) for t in score.tempos), tpq=score.tpq * factor)
+                   tempos=tuple(replace(t, at=k(t.at)) for t in score.tempos), tpq=score.tpq * factor // divisor)
 
 
 def same_grid(a: Score, b: Score) -> tuple[Score, Score]:
@@ -734,6 +735,28 @@ def from_quarters(score: Score) -> Score:
     times += [m.beat for _, m in score.meters]      # a beat of every meter is whole ticks
     tpq = needed_tpq(1, times)
     out = rescale(replace(score, tpq=1), tpq, convert=True)
+    bad = check_ticks(out)
+    if bad:
+        raise MusicError(f"times that are not whole ticks after conversion: {', '.join(bad[:3])}")
+    return out
+
+
+def from_grid(score: Score) -> Score:
+    """A score built in whole ticks of a fine grid, at the coarsest resolution that holds its times."""
+    times = {b.start for b in score.bars} | {b.length for b in score.bars} | {t.at for t in score.tempos}
+    for p in score.parts:
+        times.update(a for a, _, _ in p.clefs)
+        times.update(e.onset for e in p.events)
+        times.update(e.duration for e in p.events)
+        times.update(e.display for e in p.events if e.display is not None)
+        times.update(x for s in p.spans for x in (s.start, s.end))
+        times.update(d.at for d in p.directions)
+        times.update(x for t in p.tuplets for x in (t.start, t.end))
+        times.update(a for a, _ in p.changes)
+        times.update(a for a, _ in p.transpositions)
+    step = gcd(score.tpq, *times)
+    tpq = needed_tpq(score.tpq // step, [m.beat for _, m in score.meters])      # a beat of every meter is whole ticks
+    out = rescale(score, tpq, convert=True, divisor=score.tpq)
     bad = check_ticks(out)
     if bad:
         raise MusicError(f"times that are not whole ticks after conversion: {', '.join(bad[:3])}")

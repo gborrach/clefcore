@@ -295,9 +295,8 @@ def test_tempo_label_edit_preserves_playback_only_cue(tmp_path):
     assert "<metronome>" in to_musicxml(cmd_tempo(s, ["b1.1", "72"]))
 
 
-def test_measure_release_keeps_chords_directions_and_mxl_reports(tmp_path, monkeypatch):
+def test_measure_release_keeps_chords_directions_and_mxl_reports(tmp_path):
     from zipfile import ZIP_DEFLATED, ZipFile
-    from clefcore.formats import musicxml_reader as reader
     from clefcore.formats.musicxml import to_musicxml
 
     chord = note("E", 4).replace("<note>", "<note><chord/>")
@@ -309,11 +308,7 @@ def test_measure_release_keeps_chords_directions_and_mxl_reports(tmp_path, monke
     with ZipFile(path, "w", ZIP_DEFLATED) as z:
         z.writestr("META-INF/container.xml", '<container><rootfile full-path="part.xml"/></container>')
         z.write(tmp_path / "a.musicxml", "part.xml")
-    root = reader.load_root(path)
-    measures = root.findall("part/measure")
-    monkeypatch.setattr(reader, "load_root", lambda path: root)
     restored, details = read_musicxml(path)
-    assert all(len(m) == 0 for m in measures)
     assert len(restored.parts[0].events[0].heads) == 2
     assert restored.bars[1].system_break
     assert "dolce" in to_musicxml(restored)

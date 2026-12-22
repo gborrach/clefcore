@@ -305,4 +305,4 @@ def test_mxl_limits_uncompressed_xml_members(tmp_path, monkeypatch, large):
     monkeypatch.setattr(reader, "MAX_BYTES", 1024)
     assert path.stat().st_size < reader.MAX_BYTES
     with pytest.raises(MusicError, match="size limit"):
-        reader.load_root(path)
+        reader.read_musicxml(path)
