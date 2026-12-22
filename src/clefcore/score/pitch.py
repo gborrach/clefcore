@@ -200,6 +200,9 @@ CLEFS = {  # name -> (sign, line, octave change)
     "treble": ("G", 2, 0), "treble8vb": ("G", 2, -1), "treble8va": ("G", 2, 1),
     "bass": ("F", 4, 0), "bass8vb": ("F", 4, -1), "alto": ("C", 3, 0), "tenor": ("C", 4, 0),
     "soprano": ("C", 1, 0), "mezzo": ("C", 2, 0), "baritone": ("F", 3, 0),
+    "bass8va": ("F", 4, 1), "treble15ma": ("G", 2, 2), "treble15mb": ("G", 2, -2),
+    "bass15ma": ("F", 4, 2), "bass15mb": ("F", 4, -2),
+    "french": ("G", 1, 0), "baritone-c": ("C", 5, 0), "subbass": ("F", 5, 0),
 }
 
 

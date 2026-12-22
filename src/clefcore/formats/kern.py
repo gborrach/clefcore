@@ -59,7 +59,7 @@ def _key(fifths: int) -> str:
 
 def _clef(name: str) -> str:
     sign, line, octave = CLEFS[name]
-    return f"*clef{sign}{'v' if octave < 0 else '^' if octave > 0 else ''}{line}"
+    return f"*clef{sign}{'v' * -octave or '^' * octave}{line}"
 
 
 REFERENCE = (("title", "OTL"), ("subtitle", "OMD"), ("composer", "COM"), ("lyricist", "LYR"),

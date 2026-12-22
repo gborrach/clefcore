@@ -833,11 +833,15 @@ class _Reader:
                             keys.append((index, k))
                     for c in e.findall("clef"):
                         number = int(c.get("number", "1"))
-                        clef = _clef_name(_text(c, "sign", "G"), int(_text(c, "line", "2") or 2),
-                                          int(_text(c, "clef-octave-change", "0") or 0))
+                        sign, octaves = _text(c, "sign", "G"), int(_text(c, "clef-octave-change", "0") or 0)
+                        line = int(_text(c, "line") or {"F": 4, "C": 3}.get(sign, 2))
+                        clef = _clef_name(sign, line, octaves)
                         if clef is None:
-                            report.missing(f"clef {_text(c, 'sign')}{_text(c, 'line')}", bar.number)
-                            clef = "bass" if _text(c, "sign") == "F" else "treble"
+                            unknown = f"clef {sign}{_text(c, 'line')}"
+                            if octaves:
+                                unknown += f" {abs(octaves)} octave{'s' if abs(octaves) > 1 else ''} {'up' if octaves > 0 else 'down'}"
+                            report.missing(unknown, bar.number)
+                            clef = _clef_name(sign, line, 0) or ("bass" if sign == "F" else "treble")
                         clefs.append((bar.start + t, number, clef))
                     for ms in e.findall("measure-style"):     # a measure-repeat sign: a visual repeat, the music stays written out
                         mr = ms.find("measure-repeat")
