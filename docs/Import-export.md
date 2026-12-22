@@ -7,7 +7,7 @@
 Create a project with `clefcore import SOURCE PROJECT`. MusicXML, compressed
 MusicXML (MXL), MIDI and cleftext (`.cleft`) are handled by the core.
 Other notation formats use the optional music21 import adapter. Printed
-scores in supported image or PDF formats require an installed Audiveris.
+scores in supported image or PDF formats require an installed Audiveris 5.4 or later.
 
 The MusicXML reader limits the input file, the uncompressed MXL container
 and the root XML document to 32 MiB each. For multi-movement MXL files,
@@ -22,7 +22,8 @@ including the original spelling of recognized dashed tempo lines such as `ritard
 
 | Format | Read | Write | What to expect |
 |---|---|---|---|
-| MusicXML | Core, including compressed MXL | Core, uncompressed XML | Exchange notation with an editor. Review the import report. |
+| MusicXML | Core | Core | Exchange notation with an editor. Review the import report. |
+| MXL | Core | Core | Compressed MusicXML. Keeps the boundaries between movements. |
 | MIDI | Core | Core | Performance and timing. Spelling, slurs and page layout cannot be recovered reliably. |
 | `.cleft` | Core | Core | Preserve the score and IDs without project history. |
 | Humdrum `**kern` | `[import]` | Core | Use `.krn` or `.kern` for export. |
@@ -71,7 +72,7 @@ Use `--strict` to refuse a lossy import. MIDI import defaults to
 `export`, `render`, `proof` and `align --match` replace an existing file of the same name, but
 never a project: a name ending in `.clef`, or a file that holds a project, is refused.
 
-Export supports MusicXML, MIDI, kern, MEI and cleft. Use `--format` to
+Export supports MusicXML, MXL, MIDI, kern, MEI and cleft. Use `--format` to
 select the format explicitly when needed. `--parts` selects comma-separated
 part IDs and `--each` writes a file per part. `--unfold` writes repeat and
 jump order out. MIDI unfolds by default; `--as-written` plays the score
@@ -100,13 +101,6 @@ IDs. `proof` produces A4 pages in PDF, SVG or PNG. Multiple SVG or PNG pages
 receive numbered filenames. Install the `render` extra for Verovio rendering.
 `proof --engine musescore` requires an installed MuseScore 4.
 
-<!-- pages -->
-
----
-
-← [MCP](MCP.md) · [Documentation](Home.md) · [Model](Model.md) →
-
-
 ## Multiple movements in compressed MusicXML
 
 Export to `.mxl` to keep movement boundaries. Each movement has its own file
@@ -114,3 +108,9 @@ and local numbering. Bars preceding the first heading travel in a separate
 unnumbered prelude. Import reads the archive in manifest order and restores
 global bar addresses. Only score files inside the archive are supported.
 Missing members, external links, nested opuses and ambiguous joins are refused.
+
+<!-- pages -->
+
+---
+
+← [MCP](MCP.md) · [Documentation](Home.md) · [Model](Model.md) →

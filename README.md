@@ -163,9 +163,10 @@ version. Open the exported MusicXML in a notation program to finish the engravin
 | Expression | Dynamics, hairpins, ornaments, articulations, pedal, fingering and lyrics |
 | Structure | Pickups, meter and key changes, repeats, voltas, jumps, system and page breaks |
 | Editing | Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
-| History | Diff, blame, tags, restore, undo and redo |
+| History | Diff, blame, tags, restore, undo, redo and merge |
+| Combining | Join scores end to end or overlay them as separate parts |
 | Verification | Validate edits and compare notes and durations against a reference, bar by bar |
-| Formats | MusicXML, MXL import, MIDI, Humdrum `**kern` export and lossless `.cleft` text |
+| Formats | MusicXML and MXL, MIDI, Humdrum `**kern` export and lossless `.cleft` text |
 
 ## Command line
 
@@ -203,8 +204,9 @@ waltz.export("waltz.mid")
 }
 ```
 
-Start with `guide` (`list` names every command, `topic` explains one), then use `new` or `open` to select a project. Tools return JSON using
-the `clefcore/1` schema. Edit errors identify the failing command and suggest a correction.
+Start with `guide`: `list` names every tool and edit command, and `topic` explains one. Then use
+`new`, `open` or `import` to select a project. Tools return JSON using the `clefcore/1` schema. Edit
+errors identify the failing command and suggest a correction.
 
 ## Optional extras
 
@@ -218,8 +220,8 @@ Replace `[render]` in the [installation command](#install) with the extra you ne
 | `[match]` | Read and write performance alignment files with partitura |
 
 Two integrations use locally installed applications. MuseScore 4 can engrave a PDF with
-`clefcore proof waltz.clef proof.pdf --engine musescore`. Audiveris 5 can read scanned
-music with `clefcore import scan.pdf scan.clef`.
+`clefcore proof waltz.clef proof.pdf --engine musescore`. Audiveris 5.4 or later
+can read scanned music with `clefcore import scan.pdf scan.clef`.
 
 ## Documentation
 

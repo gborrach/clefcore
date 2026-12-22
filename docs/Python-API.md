@@ -45,6 +45,17 @@ history information. `restore()` creates a version from an earlier state.
 Export format is inferred from the output extension unless `fmt` is given.
 Rendering and performance analysis may require optional dependencies.
 
+`Project` covers the common operations. The others, such as undo, redo, merge, join and overlay,
+and the options that `export`, `align`, `fit` and `import_file` leave out here, are functions of
+`clefcore.interface.ops`. They take the project's path and return the same dictionaries.
+
+```python
+from clefcore.interface import ops
+
+ops.undo("song.clef")
+ops.export("song.clef", "first-bar.musicxml", bars="1-1")
+```
+
 ## Errors
 
 Operations raise `ClefcoreError` on reported failures. Its `code` is the

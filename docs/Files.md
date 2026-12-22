@@ -77,17 +77,15 @@ An item is written as `clefcore write` reads it, plus:
   `"ids": "event-last"`;
 - `!whole` (a note that fills its bar), `!hidden`, and `!lyric:VERSE:SYLLABIC[:extend]:"text"`.
 
+Explicit ties at imported excerpt boundaries are retained in project history.
+The optional head properties `tie_stop` and `tie_open` record incoming and
+outgoing endpoints. Cleftext history items use `!tie-stop:N` and
+`!tie-open:N`, where N is the one-based head position in the chord.
+An outgoing endpoint without a destination is valid only at the score end.
+
 Spans, directions, tuplets, clefs and bar layout flags stay in the JSON structure. clefcore/1 and clefcore/2 convert into
 each other exactly. `clefcore export song.clef song.cleft` writes a `.cleft` file, and
 `clefcore import song.cleft new.clef` reads it back identically.
-
-Related: [Model](Model.md), [Bar text](Bar-text.md).
-
-<!-- pages -->
-
----
-
-← [Playback](Playback.md) · [Documentation](Home.md) · [Performance](Performance.md) →
 
 ## Compatibility
 
@@ -112,8 +110,10 @@ A change that needs any other migration gets a new format number and an explicit
 lists each removal or rename with its replacement. Where both can coexist, the old name keeps
 working for at least one published version.
 
-Explicit ties at imported excerpt boundaries are retained in project history.
-The optional head properties `tie_stop` and `tie_open` record incoming and
-outgoing endpoints. Cleftext history items use `!tie-stop:N` and
-`!tie-open:N`, where N is the one-based head position in the chord.
-An outgoing endpoint without a destination is valid only at the score end.
+Related: [Model](Model.md), [Bar text](Bar-text.md).
+
+<!-- pages -->
+
+---
+
+← [Playback](Playback.md) · [Documentation](Home.md) · [Performance](Performance.md) →
