@@ -31,7 +31,7 @@ def test_a_clef_places_notes_and_reaches_the_files(clef, tmp_path):
     pitch, kern = BOTTOM[clef]
     s = new_score(parse_meter("4/4"), parse_key("C"), 1, ("staff",))
     s = apply_batch(s, [f"clef b1 {clef}", f"write b1 | 11: 1 {pitch} 1"]).score
-    part = views(s, ("image",))["image"]["parts"][0]
+    part = views(s, ("graphics",))["graphics"]["parts"][0]
     assert part["clefs"][0]["clef"] == clef and part["notes"][0]["staff_position"] == 0
     assert WORDS[clef].lower() in describe(s).lower()
     assert f"*clef{kern}" in to_kern(s).splitlines()

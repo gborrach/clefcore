@@ -78,7 +78,12 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | tremolo | `tremolo b3.1 3` on one note (1 to 4 strokes); `tremolo b3.1 b4.1 3` a two-note tremolo joining two notes of one voice (strokes default to 3); in a bar: `trem1` to `trem4` |
 | beam | `beam b3.1 b3.4` (beam those notes together, overriding the meter's grouping; it stays within one bar and one voice, and replaces any beam it overlaps) |
 | breath mark, caesura | `breath b4.4`, `caesura b8.4` (after that note or rest); in a bar: `breath`, `caes` |
-| let ring | `lv b2.1` (a tie into nothing); in a bar: `lv` |
+| let ring | `lv b2.1` (a tie into nothing; also `let-ring b2.1`); in a bar: `lv` |
+| stem | `stem b3.1 up` (up, down, none, double); it stays when the pitch changes; `stem b3.1 auto`: as the drawing program decides |
+| side of a sign or line | `place b3.1 stacc below`, `place dyn b1.1 above`, `place slur b1.1 below`, `place d000024 above`; `auto`: the usual side |
+| kind of line | `line slur b1.1 dashed` (solid, dashed, dotted, wavy; slurs, hairpins, glissandos), `line slur b1.1 auto` |
+| colour | `color b3.1 #C00000`, `color b3.1:E5 #C00000`, `color dyn b1.1 #0000C0`, `color b3.1 auto` |
+| tuplet bracket | `bracket b4.1 no` (the tuplet of the note there; yes, no, auto) |
 | fingering | `fingering b3.1:C5 2`, `fingering b3.1 off`; in a bar: `C5^2` |
 | velocity of a note | `velocity b3.1:E5 100` (1 to 127, as in MIDI; it overrides the dynamics), `velocity b3.1 off` (every note there); in a bar: `E5=100`, `C4+E4=90+G4` |
 | notehead | `notehead b3.1 diamond` (diamond, cross, x, slash, triangle, circle-x, paren), `notehead b3.1 off`; in a bar: `C5/diamond` |

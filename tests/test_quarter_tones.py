@@ -147,8 +147,8 @@ def test_ornaments_and_performances(tmp_path):
 
 
 def test_views_and_words():
-    v = views(solo(BAR), ("text", "image", "audio"))
-    first = [v[k]["parts"][0]["notes"][0] for k in ("text", "image", "audio")]
+    v = views(solo(BAR), ("text", "graphics", "audio"))
+    first = [v[k]["parts"][0]["notes"][0] for k in ("text", "graphics", "audio")]
     assert [x["pitch"] for x in first] == ["Gqs4", "Gqs4", 67.5] and first[1]["accidental"] == "quarter-sharp"
     assert "G quarter sharp 4" in describe(solo(BAR)) and "G three-quarter flat 4" in describe(solo(BAR))
 

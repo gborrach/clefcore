@@ -68,7 +68,7 @@ A project keeps one score. `view` computes from it the kinds of information you 
 | Kind | Holds |
 |---|---|
 | text | what is written, also when it is not printed, at sounding pitch: pitches and values, grace notes, rests, ties, marks, lyrics, dynamics, words, slurs, tuplets, keys, meters, tempos, repeats |
-| image | what is seen, at the pitch each player reads: note types and dots, places on the staff, accidentals, note heads, beams, signs, lyrics, words, slurs and other lines, clefs, key signatures as printed, bar lines, brackets, breaks |
+| graphics | what is seen, at the pitch each player reads: note types and dots, places on the staff, accidentals, note heads, beams, signs, lyrics, words, slurs and other lines, clefs, key signatures as printed, bar lines, brackets, breaks, and the choices made for stems, sides, lines and colours |
 | audio | what is heard: MIDI pitches, start and length in quarters and seconds, velocities, the notes of grace notes and ornaments, tempo, pedal, the program of each part (1 to 128), and its volume and pan when they are given |
 
 A horn in F that plays the D above middle C, in a piece in D major, reads an A with three sharps:
@@ -77,14 +77,14 @@ A horn in F that plays the D above middle C, in a piece in D major, reads an A w
 |---|---|---|
 | text | `D4` | `D` |
 | audio | 62 (D4) | |
-| image | `A4` | 3 sharps |
+| graphics | `A4` | 3 sharps |
 
 `written_pitch=True` (`--written-pitch`) gives text the pitches, keys and chord symbols that each player
-reads. Edit commands and bar text always take these written pitches, so take a pitch to type from image
-or from text with this option.
+reads. Edit commands and bar text always take these written pitches, so take a pitch to type from
+graphics or from text with this option.
 
-A trill on G4 is one note with the mark `trill` in text, the same note with the sign `trill` in image, and
-G4 A4 G4 A4… in audio, where each sound has the id of the written note and `"ornament": "trill"`. In image,
+A trill on G4 is one note with the mark `trill` in text, the same note with the sign `trill` in graphics, and
+G4 A4 G4 A4… in audio, where each sound has the id of the written note and `"ornament": "trill"`. In graphics,
 `staff_position` is 0 on the bottom line, 1 in the space above it, and 8 on the top line.
 
 ```python
@@ -92,10 +92,10 @@ from clefcore import Project
 
 song = Project.new("waltz.clef", meter="3/4", bars=4)
 song.write("b1 | R1: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4 | L1: 1 G2 1/2.")
-found = song.view("image,audio", "b1-b4", part="piano")
+found = song.view("graphics,audio", "b1-b4", part="piano")
 heard = {note["id"]: note["seconds"] for note in found["audio"]["parts"][0]["notes"]}
 
-first = found["image"]["parts"][0]["notes"][0]["id"]       # change that note alone
+first = found["graphics"]["parts"][0]["notes"][0]["id"]       # change that note alone
 song.edit([f"pitch {first} A4", f"velocity {first} 90"])
 ```
 
@@ -104,6 +104,8 @@ sound as one: `audio` gives the first id and the others in `tied`. Repeats are p
 appear twice, unless `as_written=True`. Cue notes are not in `audio`, as in MIDI export, and
 `without_ornaments=True` leaves out what [grace notes and ornaments](Playback.md#grace-notes-and-ornaments) add. `start` and `length` are in quarters, and `value` is a note value as in [bar text](Bar-text.md).
 Positions on the page are in the SVG that `render` draws.
+
+`graphics` was called `image` before 0.3. That name works until 1.0, and the answer then uses it too.
 
 After an import or an edit, `view` shows what the project holds, and an id from it names what to
 change. `clefcore guide view-and-change` lists the command for each kind of information. The command line and MCP have the same
@@ -139,7 +141,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `summary(part='')` | range, note counts, empty bars and dynamics per part |
 | `find(pattern='', **options)` | find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `describe(bars='', **options)` | the score in full sentences, one paragraph a bar, for screen readers |
-| `view(kinds, bars='', **options)` | the score's information by kind, as JSON: text (notation), image (drawing), audio (sound) |
+| `view(kinds, bars='', **options)` | the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound) |
 | `write(text, fill=False, dry_run=False, message='')` | replace voices in bars with cleftext lines (one bar per line) |
 | `append(lane, text, start='', dry_run=False, message='')` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit(commands, dry_run=False, message='')` | apply edit commands as one atomic batch |

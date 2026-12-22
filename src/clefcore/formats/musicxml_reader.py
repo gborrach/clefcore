@@ -26,7 +26,8 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (AUTOMATIC, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
-from ..score.notation import plain, ratio, split
+from ..score.notation import lane_groups, plain, ratio, split
+from ..score.look import BRACKETS, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, choose, chosen, colour, settle, usual_side
 from ..score.sound import own_sound, usual_velocity
 from ..score.pitch import BASE, CLEFS, STEPS, MusicError, Pitch, whole, written_key
 
@@ -316,6 +317,10 @@ class _Note:
     lines: tuple = ()                                # (kind, type, number): glissando, trill line
     tie_stop: bool = False                           # explicitly receives a tie in the source
     beam: str = ""                                   # begin | continue | end of the note's <beam>
+    stem: str = ""
+    sides: tuple[tuple[str, str], ...] = ()          # (mark, above | below) as the file places it
+    bracket: str = ""                                # yes | no, of the tuplet that starts here
+    look: tuple[tuple[str, str], ...] = ()           # of the note head: its colour
 
 
 def _reduced(r: tuple[int, int]) -> tuple[int, int]:
@@ -494,6 +499,13 @@ def _length(e, divisions: int) -> int | tuple[int, Q]:
     if spelled is not None and spelled != length and abs(spelled - length) < max(Q(1, divisions), spelled / 64):
         return raw, spelled
     return raw
+
+
+def _starts_tuplet(part: Part, e: Event, bar: Bar, tpq: int) -> bool:
+    lane = (e.staff, e.voice)
+    events = [x for x in part.lane(*lane) if bar.start <= x.onset < bar.end]
+    drawn, _ = lane_groups(events, [t for t in part.tuplets if (t.staff, t.voice) == lane and bar.start <= t.start < bar.end], tpq)
+    return any(row[0] == "start" for row in drawn.get(e.id, ((), (), ()))[2])
 
 
 def _sound(m, instrument: str) -> Sound:
@@ -1037,6 +1049,8 @@ class _Reader:
         directions: list[tuple[str, int, int, str]] = []
         spans: list[tuple[str, int, int, int, int] | tuple[str, int, int, int, int, int, int, bool, bool, str]] = []
         hairpins = []
+        self.looks = {}                               # (kind, ...) of a line or direction -> its look
+        self.stems, self.sides, self.brackets = {}, {}, {}      # by event id
         open_wedges: dict[tuple[str, int, str], tuple[str, int, int, str]] = {}
         open_pedal: dict[int, int] = {}
         sounds: list[tuple[int, ET.Element | None]] = []      # (position, midi-instrument) of a change within the part
@@ -1150,11 +1164,13 @@ class _Reader:
                     symbol = self._harmony(e, bar.number)
                     if symbol:
                         directions.append(("chord", int(_text(e, "staff", "1") or 1), at, symbol))
+                        self._keep_look(directions[-1], e, e.get("placement"))
                 elif tag == "figured-bass":
                     at = min(max(bar.start + t, bar.start), bar.end)
                     figures = self._figured_bass(e, bar.number)
                     if figures:
                         directions.append(("figured-bass", int(_text(e, "staff", "1") or 1), at, figures))
+                        self._keep_look(directions[-1], e, e.get("placement"))
                 elif tag == "direction":
                     at = bar.start + t + round(float(_text(e, "offset", "0"))) * (grid // divisions)
                     at = min(max(at, bar.start), bar.end)
@@ -1281,12 +1297,17 @@ class _Reader:
         events, slur_spans, beam_groups = self._events(notes, bars, staves, next_id, name)
         direction_objs = []
         for kind, staff, at, value, *velocity in directions:
-            direction_objs.append(Direction(_id(next_id, "d"), kind, min(staff, staves), at, value, *velocity))
+            made = Direction(_id(next_id, "d"), kind, min(staff, staves), at, value, *velocity)
+            look = self.looks.get((kind, staff, at, value))
+            direction_objs.append(replace(made, look=look) if look else made)
         fixed_spans = spans
         span_objs = [Span(_id(next_id, "s"), kind, min(staff, staves), voice, s, e, *rest)
                      for kind, staff, voice, s, e, *rest in fixed_spans + slur_spans
                      + [("beam", st, v, s, e) for st, v, s, e in beam_groups]
                      if e > s or rest[2:3] == [True]]
+        if self.looks:
+            span_objs = [replace(s, look=self.looks[s.kind, s.staff, s.start]) if (s.kind, s.staff, s.start) in self.looks else s
+                         for s in span_objs]
         part = Part(pid, name, INSTRUMENTS[inst].abbreviation, inst, staves, tuple(dedup), sorted_events(events),
                     tuple(sorted(span_objs, key=span_order)),
                     tuple(sorted(direction_objs, key=lambda d: (d.at, d.staff, d.id))),
@@ -1296,6 +1317,7 @@ class _Reader:
             instrument_id = midi_id
         rows = [(0, self.sounds.get(instrument_id)), *sounds]
         part = tidy_part(replace(part, sounds=tuple((at, _sound(m, part.instrument_at(at))) for at, m in rows if at < end)))
+        part = settle(part, [b.start for b in bars], self.stems, self.sides, self.brackets, self.beam_marks)
         if self.tuplet_spans:
             from ..score.change import prune_tuplets
             wanted = tuple(Tuplet(_id(next_id, "t"), st, v, a, b, x, y)
@@ -1304,6 +1326,12 @@ class _Reader:
             if len(part.tuplets) < len(wanted):
                 self.report.notes.append(f"part {name}: {len(wanted) - len(part.tuplets)} tuplet ratios that do not "
                                          "fit the notes after repairs are shown as plain values")
+        if self.brackets:              # only a tuplet that clefcore writes can have a bracket
+            lost = {e.id for e in part.events if e.look and chosen(e.look, "bracket")
+                    and not _starts_tuplet(part, e, bars[_bar_of(bars, e.onset)], grid)}
+            if lost:
+                part = replace(part, events=tuple(replace(e, look=choose(e.look, "bracket", "")) if e.id in lost else e
+                                                  for e in part.events))
         unusual = self.unusual or any("cannot be" in n for n in self.report.notes[notes_before:])
         bad = _unwritable(part, bars, grid) if unusual else ()
         if bad:
@@ -1382,11 +1410,17 @@ class _Reader:
         tie = any(x.get("type") == "start" for x in ties) or \
             any(x.get("type") in ("start", "continue") for x in tied)
         marks: list[str] = []
+        sides: list[tuple[str, str]] = []
         for art in (e.findall("notations/articulations/*") if has_notations else []):
             marks += [m for m in ARTICULATIONS.get(art.tag, ()) if m not in marks]
+            if art.get("placement") in SIDES:
+                sides += [(m, art.get("placement")) for m in ARTICULATIONS.get(art.tag, ()) if m in SIDED_MARKS]
         fermata = e.find("notations/fermata") if has_notations else None
         if fermata is not None:
             marks.append({"angled": "fermata-short", "square": "fermata-long"}.get((fermata.text or "").strip(), "fermata"))
+            side = "below" if fermata.get("type") == "inverted" else fermata.get("placement")
+            if side in SIDES:
+                sides.append((marks[-1], side))
             if len(e.findall("notations/fermata")) > 1:
                 report.missing("second fermata", bar.number)
         for d in (e.findall("notations/dynamics/*") if has_notations else ()):
@@ -1397,6 +1431,8 @@ class _Reader:
         for orn in (e.findall("notations/ornaments/*") if has_notations else []):
             if orn.tag in ORNAMENTS:
                 marks.append(ORNAMENTS[orn.tag])
+                if orn.get("placement") in SIDES:
+                    sides.append((marks[-1], orn.get("placement")))
             elif orn.tag == "tremolo":
                 strokes = (orn.text or "3").strip()
                 typ = orn.get("type", "single")
@@ -1455,12 +1491,22 @@ class _Reader:
             lyrics.append(Lyric(max(1, min(10, verse)), "‿".join(texts), syllabic,
                                 ext is not None and ext.get("type", "start") in ("start", "continue")))
         slurs = [(s.get("type", ""), s.get("number", "1")) for s in e.findall("notations/slur")] if has_notations else ()
+        if has_notations:
+            for tag, kind in (("slur", "slur"), ("glissando", "gliss")):
+                for s in e.findall(f"notations/{tag}"):
+                    if s.get("type") == "start":
+                        side = s.get("placement") or {"over": "above", "under": "below"}.get(s.get("orientation", ""))
+                        self._keep_look((kind, s.get("number", "1"), onset), s, side if kind == "slur" else None)
         beam = ""
         for b in e.findall("beam"):
             typ = (b.text or "").strip() or b.get("type", "")
             if b.get("number", "1") == "1" and typ in ("begin", "continue", "end"):
                 beam = typ
                 break
+        stem = _text(e, "stem")
+        tint = colour(e.get("color") or nh is not None and nh.get("color")) if rest is None and (e.get("color") or nh is not None) else ""
+        bracket = next((x.get("bracket", "") for x in e.findall("notations/tuplet") if x.get("type") == "start"), "") \
+            if has_notations else ""
         display = None
         if grace is not None:
             display = TYPES.get(_text(e, "type", "eighth"), Q(1, 2))
@@ -1484,7 +1530,21 @@ class _Reader:
                                  + [("tremolo", typ, strokes) for typ, strokes in tremolo_lines]),
                      tie_stop=any(x.get("type") in ("stop", "continue")
                                   for x in ties + tied),
-                     beam=beam)
+                     beam=beam, stem=stem if stem in STEMS else "", sides=tuple(sides), bracket=bracket,
+                     look=(("color", tint),) if tint else ())
+
+    def _keep_look(self, key: tuple, x, side: str | None = None) -> None:
+        """Remember the side, the line and the colour of a direction, or of a line that starts here."""
+        kind, look = key[0], ()
+        if side in SIDES and side != usual_side(kind):
+            look = choose(look, "placement", side)
+        line = x.get("line-type") if kind in LINED_SPANS else None
+        if line in LINES and line != LINED_SPANS[kind]:
+            look = choose(look, "line", line)
+        if x.get("color") and kind not in ("chord", "figured-bass"):
+            look = choose(look, "color", colour(x.get("color")))
+        if look:
+            self.looks[key] = look
 
     def _report_look(self, e, grace: bool, notehead, bar: int) -> None:
         """Details of a note that the score cannot hold and that change how it is read or played."""
@@ -1587,6 +1647,7 @@ class _Reader:
         label = fragments[0] if words and len(fragments) == 1 else words
         sound = e.find("sound")
         used_words = False
+        side = e.get("placement")
         loud, before = sound.get("dynamics") if sound is not None else None, len(directions)
         for dt in e.findall("direction-type"):
             for x in dt:
@@ -1596,13 +1657,19 @@ class _Reader:
                             directions.append(("dynamic", staff, at, d.tag))
                         elif d.tag == "other-dynamics" and (d.text or "").strip():
                             directions.append(("other-dynamics", staff, at, d.text))
+                        else:
+                            continue
+                        self._keep_look(directions[-1], x, side or x.get("placement"))
                 elif x.tag == "wedge":
                     if x.get("type") in ("crescendo", "diminuendo", "stop"):
                         hairpins.append((at, staff, x.get("number", "1"), x.get("type")))
+                        if x.get("type") != "stop":
+                            self._keep_look(("cresc" if x.get("type") == "crescendo" else "dim", staff, at), x, side)
                 elif x.tag == "octave-shift":
                     key, typ, size = ("octave", staff, x.get("number", "1")), x.get("type"), x.get("size", "8")
                     if typ in ("up", "down"):
                         if size in ("8", "15"):
+                            self._keep_look((("8v" if size == "8" else "15m") + ("a" if typ == "down" else "b"), staff, at), x)
                             open_wedges[key] = (("8v" if size == "8" else "15m") + ("a" if typ == "down" else "b"),
                                                 staff, at, "")
                         else:
@@ -1615,6 +1682,7 @@ class _Reader:
                     line = TEMPO_WORDS.get(words.lower())
                     if x.get("type") == "start" and line:
                         open_wedges[key] = (line, staff, at, label if label != TEMPO_LINES[line] else "")
+                        self._keep_look((line, staff, at), e.find("direction-type/words"), side)
                         used_words = True
                     elif x.get("type") == "stop" and key in open_wedges:
                         kind, st, start, text = open_wedges.pop(key)
@@ -1627,6 +1695,7 @@ class _Reader:
                         spans.append(("pedal", staff, 0, open_pedal.pop(staff), at))
                     if kind in ("start", "change", "resume"):
                         open_pedal[staff] = at
+                        self._keep_look(("pedal", staff, at), x, side)
                 elif x.tag in ("metronome", "rehearsal", "segno", "coda") and not first:
                     self._shared("tempo" if x.tag == "metronome" else x.tag, index, first)
                 elif x.tag == "metronome":
@@ -1680,6 +1749,7 @@ class _Reader:
                     self.report.missing(f"tempo {sound.get('tempo')}", self.view.bars[index].number)
         if words and not used_words:
             directions.append(("text", staff, at, label))
+            self._keep_look(directions[-1], e.find("direction-type/words"), side)
 
     def _shorter_chord_members(self, notes, voice_map, staves, name):
         """Place shorter chord members in spare voices without changing their duration.
@@ -1772,6 +1842,7 @@ class _Reader:
         slur_spans: list[tuple[str, int, int, int, int]] = []
         beam_marks: list[tuple[int, str, int, int]] = []     # (onset, begin|continue|end, staff, voice)
         current: Event | None = None
+        bracketed: dict[tuple[int, int], int] = {}           # the event where the open tuplet of a voice starts
         open_tuplets: dict[tuple[int, int], list] = {}
         tuplet_spans, nested = _nested_tuplets(
             notes, lambda n: (min(max(n.staff, 1), staves), voice_map[min(max(n.staff, 1), staves)][n.xml_voice]))
@@ -1810,7 +1881,7 @@ class _Reader:
                     report.alter(f"part {name}: a chord with notes of different lengths keeps the first length")
                 if n.pitch.midi not in [h.pitch.midi for h in current.heads]:
                     head = Head(_id(next_id, "n"), n.pitch, n.tie, courtesy=n.courtesy, notehead=n.notehead,
-                                fingering=n.fingering, velocity=n.velocity)
+                                fingering=n.fingering, velocity=n.velocity, look=n.look)
                     if n.tie_stop:
                         incoming_ties.add(head.id)
                     updated = replace(current, heads=tuple(sorted(current.heads + (head,), key=lambda h: h.pitch.midi)),
@@ -1818,18 +1889,20 @@ class _Reader:
                                       marks=ordered_marks(current.marks + n.marks))
                     _put_back(by_lane[(current.staff, current.voice)], current, updated)
                     current = updated
+                    if n.sides:
+                        self.sides[current.id] = tuple(dict((*n.sides, *self.sides.get(current.id, ()))).items())
                 else:
                     report.missing("note repeated in a chord", _bar_number(bars, n.onset))
                 continue
             if n.grace and n.chord and current is not None and current.grace and n.pitch is not None:
                 head = Head(_id(next_id, "n"), n.pitch, n.tie, courtesy=n.courtesy, notehead=n.notehead,
-                            fingering=n.fingering, velocity=n.velocity)
+                            fingering=n.fingering, velocity=n.velocity, look=n.look)
                 updated = replace(current, heads=tuple(sorted(current.heads + (head,), key=lambda h: h.pitch.midi)))
                 _put_back(by_lane[(current.staff, current.voice)], current, updated)
                 current = updated
                 continue
             heads = (Head(_id(next_id, "n"), n.pitch, n.tie, courtesy=n.courtesy, notehead=n.notehead,
-                          fingering=n.fingering, velocity=n.velocity),) if n.pitch is not None else ()
+                          fingering=n.fingering, velocity=n.velocity, look=n.look),) if n.pitch is not None else ()
             if heads and n.tie_stop:
                 incoming_ties.add(heads[0].id)
             prefix = "e" if heads else "r"
@@ -1842,6 +1915,18 @@ class _Reader:
                     ev = replace(ev, duration=bars[bi].length, whole_bar=True)
             by_lane[(staff, voice)].append(ev)
             current = ev
+            if heads:
+                if n.stem and (n.grace or n.duration < 4 * self.grid or n.display):
+                    self.stems[ev.id] = n.stem
+                if n.sides:
+                    self.sides[ev.id] = n.sides
+            if n.bracket in BRACKETS and not (n.bracket == "yes" and id(n) in nested):     # nested tuplets always have one
+                self.brackets[ev.id] = n.bracket, n.onset
+                bracketed[staff, voice] = ev.id
+            elif not n.bracket and (staff, voice) in bracketed:
+                self.brackets[bracketed[staff, voice]] = self.brackets[bracketed[staff, voice]][0], n.onset
+                if "stop" in n.tuplet_marks:
+                    del bracketed[staff, voice]
             slur_marks += [(n.onset, typ, number, staff, voice, bool(n.grace))
                            for typ, number in sorted(n.slurs, key=lambda x: x[0] != "stop")]
             if not n.grace:
@@ -1858,7 +1943,8 @@ class _Reader:
                 if (s_staff, s_voice) == (staff, voice) and at > s_at:
                     # a tremolo keeps its stroke count (the pairing number) in the span's text
                     slur_spans.append((kind, staff, voice, s_at, at, 0, 0, False, False, number)
-                                      if kind == "tremolo" else (kind, staff, voice, s_at, at))
+                                      if kind == "tremolo" else
+                                      (kind, staff, voice, s_at, at, 0, 0, False, False, "", self.looks.get((kind, number, s_at), ())))
                 elif at > s_at:
                     report.missing(f"{NOTE_SPAN_NAMES[kind]} into another voice", _bar_number(bars, at))
         for (kind, _), (staff, voice, at) in open_lines.items():
@@ -1871,9 +1957,10 @@ class _Reader:
         waiting: dict[str, list[tuple[int, int, int, bool]]] = defaultdict(list)
 
         def close(number, s_staff, s_voice, s_at, s_grace, staff, voice, at, e_grace):
+            look = self.looks.get(("slur", number, s_at), ())
             if at > s_at or (at == s_at and s_grace):     # from grace notes, also to their own note or over them
                 end_lane = (staff if staff != s_staff else 0, voice if voice != s_voice else 0)
-                slur_spans.append(("slur", s_staff, s_voice, s_at, at, *end_lane, s_grace, e_grace))
+                slur_spans.append(("slur", s_staff, s_voice, s_at, at, *end_lane, s_grace, e_grace, "", look))
             else:
                 report.missing("slur on one note", _bar_number(bars, at))
 
@@ -1920,6 +2007,7 @@ class _Reader:
         beams = _BeamFilter(self.view, beam_marks) if beam_marks else None
         events = _fill(events, self.view, staves, next_id, report, name, voice_map, tuplet_spans, beams)
         beam_groups = list(beams.pending) if beams else []
+        self.beam_marks = beam_marks
         return events, slur_spans, beam_groups
 
 

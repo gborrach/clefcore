@@ -22,7 +22,7 @@ _put("read", """accent accidental actual-notes alter arpeggiate backup bar-style
  harmony instrument-name inverted-mordent inverted-turn key kind line lyric measure measure-repeat metronome mf mode mordent
  movement-title mp normal-notes normal-type note notehead octave octave-change octave-shift offset p part
  part-abbreviation part-group part-list part-name pedal per-minute pitch pp ppp pppp ppppp pppppp prefix rehearsal
- repeat rest rf rfz root root-alter root-step score-instrument score-part score-partwise segno sf sffz sfp
+ repeat rest rf rfz root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
  sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
  step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
  turn type voice wavy-line wedge words work work-title""")
@@ -39,7 +39,7 @@ _put("layout", """appearance bottom-margin cancel credit credit-type credit-word
  eyeglasses glyph group-barline left-margin line-width lyric-font lyric-language measure-numbering millimeters
  multiple-rest music-font normal-dot note-size page-height page-layout page-margins page-width
  part-abbreviation-display part-name-display print right-margin scaling staff-distance staff-layout staff-size
- stem system-distance system-layout system-margins tenths top-margin top-system-distance tuplet-actual
+ system-distance system-layout system-margins tenths top-margin top-system-distance tuplet-actual
  tuplet-dot tuplet-normal tuplet-number tuplet-type word-font""")
 _put("meta", """encoder encoding encoding-date encoding-description ensemble identification instrument-abbreviation
  instrument-sound instruments midi-bank midi-channel midi-device midi-instrument midi-program midi-unpitched
@@ -66,8 +66,8 @@ def _text(e) -> str:
 
 
 def _starts_line(e) -> list[str]:
-    """A slur, tie or hairpin drawn with another line than a solid one."""
-    line = e.get("line-type", "solid")
+    """A tie drawn with another line than a solid one, and a hairpin from or to silence."""
+    line = e.get("line-type", "solid") if e.tag == "tied" else "solid"
     lost = [f"{e.tag} line-type {line}"] if line != "solid" and e.get("type") not in ("stop", "continue") else []
     return lost + (["wedge niente"] if e.get("niente") == "yes" else [])
 
@@ -98,8 +98,7 @@ def _metronome(e) -> list[str]:
 def _glissando(e) -> list[str]:
     if e.get("type") != "start":
         return []
-    line = e.get("line-type", "wavy")              # the score holds one kind of line, the wavy one
-    return ([f"glissando line-type {line}"] if line != "wavy" else []) + (["glissando text"] if _text(e) else [])
+    return ["glissando text"] if _text(e) else []
 
 
 def _attributes(e) -> list[str]:
@@ -139,7 +138,6 @@ SIMPLIFIED = {
     "mode": _value("mode", ("", "major", "minor", "none")),
     "pedal": lambda e: () if e.get("type") in ("start", "stop", "continue") else (f"pedal {e.get('type')}",),
     "swing": lambda e: () if e.find("straight") is not None else ("swing",),
-    "stem": _value("stem", ("", "up", "down")),
 }
 
 

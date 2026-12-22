@@ -40,7 +40,12 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('beam', ('beam',), '`beam b3.1 b3.4` (beam those notes together, overriding the meter\'s grouping; it stays '
          'within one bar and one voice, and replaces any beam it overlaps)'),
         ('breath mark, caesura', ('breath', 'caesura'), '`breath b4.4`, `caesura b8.4` (after that note or rest); in a bar: `breath`, `caes`'),
-        ('let ring', ('lv',), '`lv b2.1` (a tie into nothing); in a bar: `lv`'),
+        ('let ring', ('lv', 'let-ring'), '`lv b2.1` (a tie into nothing; also `let-ring b2.1`); in a bar: `lv`'),
+        ('stem', ('stem',), '`stem b3.1 up` (up, down, none, double); it stays when the pitch changes; `stem b3.1 auto`: as the drawing program decides'),
+        ('side of a sign or line', ('place',), '`place b3.1 stacc below`, `place dyn b1.1 above`, `place slur b1.1 below`, `place d000024 above`; `auto`: the usual side'),
+        ('kind of line', ('line',), '`line slur b1.1 dashed` (solid, dashed, dotted, wavy; slurs, hairpins, glissandos), `line slur b1.1 auto`'),
+        ('colour', ('color',), '`color b3.1 #C00000`, `color b3.1:E5 #C00000`, `color dyn b1.1 #0000C0`, `color b3.1 auto`'),
+        ('tuplet bracket', ('bracket',), '`bracket b4.1 no` (the tuplet of the note there; yes, no, auto)'),
         ('fingering', ('fingering',), '`fingering b3.1:C5 2`, `fingering b3.1 off`; in a bar: `C5^2`'),
         ('velocity of a note', ('velocity',),
          '`velocity b3.1:E5 100` (1 to 127, as in MIDI; it overrides the dynamics), `velocity b3.1 off` '

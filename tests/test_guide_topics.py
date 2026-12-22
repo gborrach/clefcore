@@ -35,6 +35,8 @@ SETUP = {
     "remove lyrics R1/b1.1 --verse 1": ['lyrics R1/b1.1 "la la"'],
     "meta composer": ['meta composer "Anon."'],
     "jump b8 ds-al-coda": ["jump b1 segno"],
+    "place b1.1 stacc below": ["mark b1.1 stacc"], "place dyn b1.1 above": ["dyn b1.1 p"], "color dyn b1.1 #0000C0": ["dyn b1.1 p"],
+    **dict.fromkeys(("place slur b1.1 below", "line slur b1.1 dashed", "line slur b1.1 auto"), ["slur b1.1 b1.3"]),
 }
 EXAMPLES = [(name, example) for name, entry in ENTRIES.items() for example in entry.examples]
 

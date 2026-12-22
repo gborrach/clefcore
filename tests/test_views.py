@@ -1,4 +1,4 @@
-"""The score's information by kind: text, image and audio, joined by note ids."""
+"""The score's information by kind: text, graphics and audio, joined by note ids."""
 import json
 
 import pytest
@@ -25,9 +25,9 @@ def notes(view, part=0):
 
 
 def test_the_same_ids_in_every_kind(song):
-    found = song.view("text,image,audio")
-    text, image, audio = (found[k] for k in KINDS)
-    assert set(notes(text)) == set(notes(image))
+    found = song.view("text,graphics,audio")
+    text, graphics, audio = (found[k] for k in KINDS)
+    assert set(notes(text)) == set(notes(graphics))
     heard = {i for n in audio["parts"][0]["notes"] for i in (n["id"], *n.get("tied", ()))}
     assert heard == set(notes(text))
 
@@ -42,8 +42,8 @@ def test_text_holds_the_notation_only(song):
     assert text["parts"][0]["directions"][0]["value"] == "p"
 
 
-def test_image_holds_what_is_drawn(song):
-    part = song.view("image")["image"]["parts"][0]
+def test_graphics_holds_what_is_drawn(song):
+    part = song.view("graphics")["graphics"]["parts"][0]
     drawn = next(n for n in part["notes"] if n.get("notehead"))
     assert (drawn["type"], drawn["accidental"], drawn["courtesy"], drawn["fingering"], drawn["beam"]) \
         == ("eighth", "natural", "cautionary", "2", "end")
@@ -53,12 +53,12 @@ def test_image_holds_what_is_drawn(song):
     assert (drawn["pitch"], drawn["staff_position"]) == ("F5", 1)            # an octave below its sound, under 8va
 
 
-def test_image_shows_what_is_seen_and_text_what_is_hidden(tmp_path):
+def test_graphics_shows_what_is_seen_and_text_what_is_hidden(tmp_path):
     song = Project.new(tmp_path / "seen.clef", bars=2, parts="clarinet-bb", key="Eb", tempo="72")
     song.write("b1 | 11: 1 gA4 1/8; 1 G4 1/2 tr; 3 E4 1/4 stacc; 4 F4 1/4")
     song.edit(['tempo b1 72 1/4 "Adagio"', "dyn b1.1 p", "slur 11/b1.1 b1.4", "cresc b1.1 b1.4", 'text b1.3 "dolce"',
                'lyrics 11/b1.1 "O- ra"', "rehearsal b1 A", "repeat b1-b2", "volta b2 1", 'meta title "Aria"'])
-    image = song.view("image", "b1")["image"]
+    image = song.view("graphics", "b1")["graphics"]
     part = image["parts"][0]
     assert image["heading"] == {"title": "Aria"} and image["tempos"][0]["text"] == "Adagio"
     assert image["above"] == [{"bar": 1, "rehearsal": "A"}] and image["bars"][0]["repeat_start"]
@@ -68,7 +68,7 @@ def test_image_shows_what_is_seen_and_text_what_is_hidden(tmp_path):
     assert (trill["pitch"], trill["staff_position"], trill["signs"], trill["lyrics"][0]["text"]) == ("G4", 2, ["trill"], "O-")
     assert {x["value"] for x in part["words_and_signs"]} == {"p", "dolce"}
     assert {x["kind"] for x in part["lines"]} == {"slur", "cresc"}
-    assert song.view("image", "b2")["image"]["voltas"][0]["text"] == "1."
+    assert song.view("graphics", "b2")["graphics"]["voltas"][0]["text"] == "1."
 
 
 @pytest.mark.parametrize("clef, pitch, place", [("treble", "E4", 0), ("treble", "F5", 8), ("treble", "C4", -2), ("bass", "G2", 0),
@@ -76,7 +76,7 @@ def test_image_shows_what_is_seen_and_text_what_is_hidden(tmp_path):
 def test_the_place_of_a_note_on_the_staff(tmp_path, clef, pitch, place):
     song = Project.new(tmp_path / "a.clef", bars=1, parts="viola")
     song.edit([f"clef b1 {clef}", f"write b1 | 11: 1 {pitch} 1"])
-    assert song.view("image")["image"]["parts"][0]["notes"][0]["staff_position"] == place
+    assert song.view("graphics")["graphics"]["parts"][0]["notes"][0]["staff_position"] == place
 
 def test_audio_plays_repeats_ties_articulations_and_tempo(song):
     audio = song.view("audio")["audio"]
@@ -119,17 +119,17 @@ def test_a_range_a_part_and_an_earlier_version(tmp_path):
     assert duo.view("text", "b3", part="violin", version=version)["text"]["parts"][0]["notes"][0]["pitch"] == "E5"
 
 
-def test_text_sounds_like_audio_and_image_shows_what_is_read(tmp_path):
+def test_text_sounds_like_audio_and_graphics_shows_what_is_read(tmp_path):
     trio = Project.new(tmp_path / "trio.clef", bars=2, parts="trumpet-d,horn,piano", key="D")
     trio.write("b1 | trumpet.11: 1 C5 1 | horn.11: 1 A4 1 | piano.R1: 1 D5 1")
     trio.edit(["chord symbol horn/b1.1 A7", "key horn/b2 F"])
-    found = trio.view("text,image,audio")
+    found = trio.view("text,graphics,audio")
     first = lambda kind, view=found: [p["notes"][0]["pitch"] for p in view[kind]["parts"]]  # noqa: E731
-    assert first("text") == ["D5", "D4", "D5"] and first("audio") == [74, 62, 74] and first("image") == ["C5", "A4", "D5"]
+    assert first("text") == ["D5", "D4", "D5"] and first("audio") == [74, 62, 74] and first("graphics") == ["C5", "A4", "D5"]
     assert found["text"]["pitch"] == "sounding" and found["text"]["keys"] == [{"bar": 1, "key": "D"}]
     assert found["text"]["parts"][1]["keys"] == [{"bar": 1, "key": "D"}, {"bar": 2, "key": "F"}]
     assert found["text"]["parts"][1]["directions"][0]["value"] == "D7"
-    assert [p["keys"][0] for p in found["image"]["parts"]] == [{"bar": 1, "sharps": n} for n in (0, 3, 2)]
+    assert [p["keys"][0] for p in found["graphics"]["parts"]] == [{"bar": 1, "sharps": n} for n in (0, 3, 2)]
 
     read = trio.view("text", written_pitch=True)
     assert read["text"]["pitch"] == "written" and "keys" not in read["text"] and first("text", read) == ["C5", "A4", "D5"]
@@ -142,22 +142,22 @@ def test_a_change_of_instrument_changes_the_pitch_and_the_key_read(tmp_path):
     solo = Project.new(tmp_path / "solo.clef", bars=2, parts="clarinet-bb", key="C")
     solo.write("b1 | 11: 1 D5 1\nb2 | 11: 1 Eb5 1")
     solo.edit(["change instrument clarinet/b2 clarinet-a"])
-    found = solo.view("text,image,audio")
-    part = {kind: found[kind]["parts"][0] for kind in ("text", "image", "audio")}
+    found = solo.view("text,graphics,audio")
+    part = {kind: found[kind]["parts"][0] for kind in ("text", "graphics", "audio")}
     assert [n["pitch"] for n in part["text"]["notes"]] == ["C5", "C5"] and [n["pitch"] for n in part["audio"]["notes"]] == [72, 72]
-    assert part["image"]["keys"] == [{"bar": 1, "sharps": 2}, {"bar": 2, "flats": 3}]
+    assert part["graphics"]["keys"] == [{"bar": 1, "sharps": 2}, {"bar": 2, "flats": 3}]
 
 
 def test_a_view_changes_nothing_and_is_json(song, capsys):
     before = Stored.open(song.path).version
-    assert main(["view", song.path, "text,image", "b1", "--json"]) == 0
-    assert set(json.loads(capsys.readouterr().out)) == {"schema", "ok", "version", "text", "image"}
+    assert main(["view", song.path, "text,graphics", "b1", "--json"]) == 0
+    assert set(json.loads(capsys.readouterr().out)) == {"schema", "ok", "version", "text", "graphics"}
     assert main(["view", song.path, "audio", "b1"]) == 0
     assert json.loads(capsys.readouterr().out)["audio"]["played"] is True
     assert Stored.open(song.path).version == before
 
 
-@pytest.mark.parametrize("arguments, message", [(("sound",), "text, image, audio"), (("",), "text, image, audio"),
+@pytest.mark.parametrize("arguments, message", [(("sound",), "text, graphics, audio"), (("",), "text, graphics, audio"),
                                                 (("text", "b9"), "no bar 9"), (("text", "x"), "bad bar range")])
 def test_what_cannot_be_viewed_is_explained(song, arguments, message):
     with pytest.raises(ClefcoreError, match=message) as error:
@@ -165,7 +165,7 @@ def test_what_cannot_be_viewed_is_explained(song, arguments, message):
     assert error.value.code == 2
 
 
-@pytest.mark.parametrize("parts, kinds", [("piano", "text"), ("piano", "text,image,audio"),
+@pytest.mark.parametrize("parts, kinds", [("piano", "text"), ("piano", "text,graphics,audio"),
                                           (",".join(["violin"] * 12), "audio")])
 def test_a_long_view_is_cut_over_mcp_and_says_how_to_ask_for_less(tmp_path, parts, kinds):
     from clefcore.interface.mcp_text import LIMIT, shorten

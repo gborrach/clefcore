@@ -46,11 +46,13 @@ def rows(song):
 
 
 @pytest.mark.parametrize("command, changed, field, value", [
-    ("pitch {} A5", {"text", "image", "audio"}, ("text", "pitch"), "A5"),
-    ("mark {} stacc", {"text", "image", "audio"}, ("text", "marks"), ["staccato"]),
-    ("notehead {} diamond", {"image"}, ("image", "notehead"), "diamond"),
-    ("fingering {} 3", {"image"}, ("image", "fingering"), "3"),
-    ("courtesy {}", {"image"}, ("image", "courtesy"), "cautionary"),
+    ("pitch {} A5", {"text", "graphics", "audio"}, ("text", "pitch"), "A5"),
+    ("mark {} stacc", {"text", "graphics", "audio"}, ("text", "marks"), ["staccato"]),
+    ("notehead {} diamond", {"graphics"}, ("graphics", "notehead"), "diamond"),
+    ("fingering {} 3", {"graphics"}, ("graphics", "fingering"), "3"),
+    ("courtesy {}", {"graphics"}, ("graphics", "courtesy"), "cautionary"),
+    ("stem {} up", {"graphics"}, ("graphics", "stem"), "up"),
+    ("color {} #C00000", {"graphics"}, ("graphics", "color"), "#C00000"),
     ("velocity {} 101", {"audio"}, ("audio", "velocity"), 101),
 ])
 def test_an_id_from_a_view_changes_that_note_only(song, command, changed, field, value):
@@ -95,12 +97,12 @@ def test_a_grace_note_is_deleted_alone_with_its_slur(song):
 
 
 def test_marks_lines_and_tuplets_are_removed_by_id(song):
-    found = song.view("text,image")
+    found = song.view("text,graphics")
     part = found["text"]["parts"][0]
     ids = [part["directions"][0]["id"], part["spans"][0]["id"], part["tuplets"][0]["id"],
-           found["image"]["parts"][0]["octave_lines"][0]["id"], found["image"]["parts"][0]["set_beams"][0]["id"]]
+           found["graphics"]["parts"][0]["octave_lines"][0]["id"], found["graphics"]["parts"][0]["set_beams"][0]["id"]]
     song.edit([f"remove {i}" for i in ids])
-    left = json.dumps(song.view("text,image"))
+    left = json.dumps(song.view("text,graphics"))
     assert not [i for i in ids if i in left]
 
 
@@ -150,7 +152,7 @@ def test_every_command_of_the_guide_table_works(song):
     table = ops.guide()["text"].partition("| To change |")[2].partition("\n\n")[0]
     commands = [c for c in re.findall(r"`([^`]+)`", table)]
     assert len(commands) >= 16
-    part, image = song.view("text")["text"]["parts"][0], song.view("image")["image"]["parts"][0]
+    part, image = song.view("text")["text"]["parts"][0], song.view("graphics")["graphics"]["parts"][0]
     song.edit(["write b4 | piano.R1: 1 C5 1/2; 3 C5 1/2"])
     ids = {"d000024": part["directions"][0]["id"], "s000025": part["spans"][0]["id"], "t000026": part["tuplets"][0]["id"],
            "ADDRESS": part["directions"][0]["address"]}
@@ -158,6 +160,8 @@ def test_every_command_of_the_guide_table_works(song):
     for command in commands:
         beam = command.startswith("beam")
         ids["n000012"] = note(song, *(("A5", 2) if beam else ("C5", 4)))["id"]
+        if command.startswith("bracket"):
+            ids["n000012"] = part["tuplets"][0]["from"]
         ids["n000016"] = note(song, "B5", 2)["id"]
         song.edit([re.sub("|".join(ids), lambda m: ids[m[0]], command)], dry_run=not command.startswith(("tie", "mark")))
 
@@ -185,13 +189,13 @@ def test_an_import_is_seen_and_corrected_without_leaving_the_views(song, tmp_pat
 # a different value for every field; None: not information of its own (an id, or derived)
 OTHER = {
     model.Head: dict(id=None, pitch=Pitch("B", -1, 4), tie=True, tie_staff=2, tie_voice=2, courtesy="editorial",
-                     notehead="x", fingering="4", velocity=99, tie_stop=True, tie_open=True),
+                     notehead="x", fingering="4", velocity=99, tie_stop=True, tie_open=True, look=(("color", "#C00000"),)),
     model.Event: dict(id=None, staff=2, voice=3, onset=1, duration=1, heads=(), marks=("tenuto",), grace="after",
-                      display=2, whole_bar=True, hidden=True, lyrics=(model.Lyric(2, "new"),), end=None),
+                      display=2, whole_bar=True, hidden=True, lyrics=(model.Lyric(2, "new"),), look=(("stem", "up"),), end=None),
     model.Lyric: dict(verse=3, text="other", syllabic="begin", extend=True),
     model.Span: dict(id=None, kind="cresc", staff=2, voice=2, start=1, end=9, end_staff=2, end_voice=2, from_grace=True,
-                     to_grace=True, text="words"),
-    model.Direction: dict(id=None, kind="text", staff=2, at=5, value="mf", velocity=33),
+                     to_grace=True, text="words", look=(("line", "dashed"),)),
+    model.Direction: dict(id=None, kind="text", staff=2, at=5, value="mf", velocity=33, look=(("placement", "above"),)),
     model.Tuplet: dict(id=None, staff=None, voice=None, start=None, end=None, actual=5, normal=4),      # a lane with notes
     model.Bar: dict(number=None, start=None, length=None, barline="double", repeat_start=True, repeat_end=3,
                     counted=False, system_break=True, page_break=True, end=None),
@@ -256,8 +260,8 @@ def test_every_field_of_the_model_is_considered():
 @pytest.mark.parametrize("cls, field", [(c, f) for c, v in OTHER.items() for f, x in v.items() if x is not None],
                          ids=lambda x: x if isinstance(x, str) else x.__name__)
 def test_every_field_of_the_model_shows_in_a_view(score, cls, field):
-    seen = views(score, ("text", "image"))
-    changed = views(_change(score, cls, field, OTHER[cls][field]), ("text", "image"))
+    seen = views(score, ("text", "graphics"))
+    changed = views(_change(score, cls, field, OTHER[cls][field]), ("text", "graphics"))
     if field in ("velocity", "sounds"):
         value = 99 if cls is model.Head else OTHER[cls][field]
         seen, changed = (views(s, ("audio",)) for s in (score, _change(score, cls, field, value)))
@@ -268,5 +272,5 @@ def test_the_views_of_a_file_read_again_are_the_same(score, tmp_path):
     path = tmp_path / "a.musicxml"
     path.write_text(to_musicxml(score), encoding="utf-8")
     again, _ = read_musicxml(path)
-    count = lambda s: [len(p["notes"]) for p in views(s, ("image",))["image"]["parts"]]  # noqa: E731
+    count = lambda s: [len(p["notes"]) for p in views(s, ("graphics",))["graphics"]["parts"]]  # noqa: E731
     assert count(again) == count(score)

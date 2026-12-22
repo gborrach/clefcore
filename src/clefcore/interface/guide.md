@@ -69,11 +69,12 @@ new version. `clefcore upgrade song.clef` rewrites the history of an older proje
 
 ## See and change one thing
 
-`clefcore view FILE text|image|audio BARS` answers as JSON, with the same note ids in each kind:
+`clefcore view FILE text|graphics|audio BARS` answers as JSON, with the same note ids in each kind:
 
 - text: what is written, also when it is not printed, at sounding pitch like audio. A trill is a mark on
   its note. `--written-pitch` gives the pitches each player reads.
-- image: what is seen, at the pitch each player reads: places on the staff (0 is the bottom line), signs, words and lines.
+- graphics: what is seen, at the pitch each player reads: places on the staff (0 is the bottom line), signs, words and lines.
+  `image` is its old name and still works.
 - audio: what is heard: a trill is many sounds with the id of the one written note and its `ornament`.
 
 Use it after an import or an edit to see what the project holds.
@@ -85,12 +86,16 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 
 | To change | Seen in | Command |
 |---|---|---|
-| pitch | text, image, audio | `pitch n000012 Eb4` |
-| length, also of a grace note | text, image, audio | `set length n000012 1/2` |
-| articulation, ornament, fermata | text, image, audio | `mark n000012 stacc`, `unmark n000012 stacc` |
-| tie | text, image, audio | `tie n000012`, `untie n000012` |
-| note head, fingering, courtesy accidental | image | `notehead n000012 diamond`, `fingering n000012 2`, `courtesy n000012` |
-| beam | image | `beam n000012 n000016` |
+| pitch | text, graphics, audio | `pitch n000012 Eb4` |
+| length, also of a grace note | text, graphics, audio | `set length n000012 1/2` |
+| articulation, ornament, fermata | text, graphics, audio | `mark n000012 stacc`, `unmark n000012 stacc` |
+| tie | text, graphics, audio | `tie n000012`, `untie n000012` |
+| note head, fingering, courtesy accidental | graphics | `notehead n000012 diamond`, `fingering n000012 2`, `courtesy n000012` |
+| beam | graphics | `beam n000012 n000016` |
+| direction of a stem | graphics | `stem n000012 up`, `stem n000012 auto` |
+| side of a sign, words or a line | graphics | `place n000012 stacc below`, `place d000024 above`, `place s000025 auto` |
+| kind of line, colour | graphics | `line s000025 dashed`, `color n000012 #C00000` |
+| bracket of a tuplet | graphics | `bracket n000012 no` |
 | velocity of one note | audio | `velocity n000012 90`, `velocity n000012 off` |
 | velocity of a passage | text, audio | `dyn ADDRESS mf`, or `dyn ADDRESS mf=70`, with the address the view gives |
 | program, volume and pan of a part | audio | `sound flute program 74 volume 80 pan -30`, `sound flute auto` |

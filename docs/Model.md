@@ -53,7 +53,7 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
   concert keys, shown transposed for those parts. A part may have keys of its own from a bar on;
   its accidentals, ornaments, chords and written key signature then use them. These are concert
   keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The text
-  view has notes and keys as they sound, and the image view as each player reads them.
+  view has notes and keys as they sound, and the graphics view as each player reads them.
 - **Ids** are integers from a counter kept in the score, so replaying the same edits gives the
   same ids. Files, `show --ids`, SVG and messages write them as a letter and at least six digits
   (`n000123`); the letter comes from the kind of object: `e` an event, `r` a rest, `n` a note
@@ -78,6 +78,23 @@ Event marks: `staccato`, `staccatissimo`, `tenuto`, `accent`, `marcato`, `fermat
 angled sign, and `-long`, the square one), `cue` (small, not played), `trill`, `mordent`, `upper-mordent`, `turn`, `inverted-turn`, `breath`, `caesura`,
 `arpeggio` (also `-up`, `-down`), `tremolo1` to `tremolo4`, `lv`. A rest takes only a fermata,
 `breath` and `caesura`. Marks are kept in one fixed order.
+
+## Choices about the look
+
+An event, a note head, a span and a direction can hold choices in `look`, pairs of a name and a value. A
+choice that is not there is automatic: the program that draws the score decides.
+
+| On | Name | Values |
+|---|---|---|
+| `Event` | `stem` | `up`, `down`, `none`, `double` |
+| `Event` | `bracket`, of the tuplet that starts there | `yes`, `no` |
+| `Event` | the name of a mark on it, such as `staccato` or `fermata` | `above`, `below` |
+| `Head`, `Span`, `Direction` | `color` | `#RRGGBB` |
+| `Span`, `Direction` | `placement` | `above`, `below` |
+| `Span`: slur, hairpin, glissando | `line` | `solid`, `dashed`, `dotted`, `wavy` |
+
+A choice stays with its note when the pitch changes. Page positions are not kept: they would be wrong after
+an edit.
 
 ## Indexes
 
