@@ -1,0 +1,36 @@
+{
+ "0.1.0a1-history.clef": {
+  "0": [
+   "piano 11 1 0 4 r",
+   "piano 11 2 4 4 r",
+   "piano 11 3 8 4 r",
+   "piano 21 4 0 4 r",
+   "piano 21 5 4 4 r",
+   "piano 21 6 8 4 r"
+  ],
+  "1": [
+   "piano 11 1 0 4 r",
+   "piano 11 7 4 4 C5@8",
+   "piano 11 3 8 4 r",
+   "piano 21 4 0 4 r",
+   "piano 21 9 4 4 G3@10",
+   "piano 21 6 8 4 r"
+  ],
+  "2": [
+   "piano 11 11 0 4 C5@12~",
+   "piano 11 7 4 4 C5@8",
+   "piano 11 3 8 4 r",
+   "piano 21 13 0 4 C3@14",
+   "piano 21 9 4 4 G3@10",
+   "piano 21 6 8 4 r"
+  ]
+ },
+ "0.1.0a1-simple.clef": {
+  "0": [
+   "violin 11 1 0 4 r"
+  ],
+  "1": [
+   "violin 11 2 0 4 C5@3"
+  ]
+ }
+}
