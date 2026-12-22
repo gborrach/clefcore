@@ -21,6 +21,18 @@ def test_wiki_remote():
     assert sync_wiki.wiki_remote("https://github.com/gborrach/clefcore") == "https://github.com/gborrach/clefcore.wiki.git"
 
 
+def test_wiki_commits_use_the_identity_of_the_repository(tmp_path):
+    source, wiki = tmp_path / "source", tmp_path / "wiki"
+    for path in (source, wiki):
+        path.mkdir()
+        sync_wiki.git("init", "-q", cwd=path)
+    sync_wiki.git("config", "user.name", "Project", cwd=source)
+    sync_wiki.git("config", "user.email", "project@example.com", cwd=source)
+    sync_wiki.use_identity(source, wiki)
+    sync_wiki.git("commit", "-q", "--allow-empty", "-m", "docs", cwd=wiki)
+    assert sync_wiki.git("log", "-1", "--format=%an %ae %cn %ce", cwd=wiki) == "Project project@example.com Project project@example.com"
+
+
 def test_rewrite_moves_repo_links_to_absolute_urls():
     text = "[readme](../README.md) and [highlights](../README.md#highlights)\n"
     text += 'also [contributing](../CONTRIBUTING.md) and <img src="../assets/x.png">'
