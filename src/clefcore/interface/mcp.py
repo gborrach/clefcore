@@ -1,4 +1,4 @@
-"""MCP server over stdio: JSON-RPC 2.0, one message per line, no SDK and no
+"""MCP server over stdio: JSON-RPC 2.0, one UTF-8 message per line, no SDK and no
 network listener. Each tool calls the same operation as the matching `clefcore` command with --json.
 One project per session: `new` or `open` chooses it. Nothing is cached between calls.
 """
@@ -62,6 +62,10 @@ def _type_errors(schema: dict, arguments: dict) -> list[str]:
     return errors
 
 
+def _error(mid: Any, code: int, message: str) -> dict:
+    return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
+
+
 class Server:
     def __init__(self, author: str = "") -> None:
         self.project: str | None = None
@@ -85,8 +89,10 @@ class Server:
 
     def handle(self, msg: dict) -> dict | None:
         method, mid = msg.get("method"), msg.get("id")
-        if mid is None:
-            return None  # a notification
+        if mid is None or "method" not in msg and ("result" in msg or "error" in msg):
+            return None  # a notification, or a reply to a request this server never makes
+        if not isinstance(method, str):
+            return _error(mid, -32600, "invalid request: method must be a string")
         if method == "initialize":
             result: Any = {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
                            "serverInfo": {"name": "clefcore", "version": __version__},
@@ -97,13 +103,16 @@ class Server:
         elif method == "tools/list":
             result = {"tools": TOOLS}
         elif method == "tools/call":
-            params = msg.get("params") or {}
-            name, args = params.get("name"), params.get("arguments") or {}
+            params = msg.get("params")
+            if not isinstance(params, dict):
+                return _error(mid, -32602, "params must be an object with name and arguments")
+            name, args = params.get("name"), params.get("arguments")
+            args = {} if args is None else args
             if not isinstance(args, dict):
-                return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "arguments must be an object"}}
+                return _error(mid, -32602, "arguments must be an object")
             tool = next((t for t in TOOLS if t["name"] == name), None)
             if tool is None:
-                return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"unknown tool {name}"}}
+                return _error(mid, -32602, f"unknown tool {name}")
             problems = _type_errors(tool["inputSchema"], args)
             if problems:
                 data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": "; ".join(problems), "exit_code": 2}, True
@@ -117,25 +126,60 @@ class Server:
                                       "exit_code": 3}, True
             result = {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}], "isError": is_error}
         else:
-            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"unknown method {method}"}}
+            return _error(mid, -32601, f"unknown method {method}")
         return {"jsonrpc": "2.0", "id": mid, "result": result}
 
 
-def serve(stdin=None, stdout=None) -> int:
-    stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
+def _answer(server: Server, line: str | bytes) -> dict | None:
+    """The reply to one line; whatever the line holds, the server goes on with the next."""
+    try:
+        msg = json.loads(line.decode("utf-8") if isinstance(line, bytes) else line)
+        json.dumps(msg, ensure_ascii=False).encode("utf-8")      # half of a surrogate pair is not text
+    except (ValueError, RecursionError):
+        return _error(None, -32700, "parse error: send one JSON object per line, in UTF-8")
+    if not isinstance(msg, dict):
+        return _error(None, -32600, "invalid request")
+    try:
+        return server.handle(msg)
+    except Exception as exc:
+        return _error(msg.get("id"), -32603, f"internal error: {exc}")
+
+
+def _run(lines, send) -> None:
     server = Server()
-    for line in stdin:
+    for line in lines:
         line = line.strip()
-        if not line:
-            continue
-        try:
-            msg = json.loads(line)
-        except json.JSONDecodeError:
-            reply: dict | None = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
-        else:
-            reply = server.handle(msg) if isinstance(msg, dict) else {
-                "jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request"}}
+        reply = _answer(server, line) if line else None
         if reply is not None:
-            stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
-            stdout.flush()
+            send(json.dumps(reply, ensure_ascii=False) + "\n")
+
+
+def serve(stdin=None, stdout=None) -> int:
+    """Answer the messages of standard input until it ends. The protocol uses the streams' bytes, in
+    UTF-8 whatever the locale, and keeps standard output for itself: anything a library prints
+    goes to standard error."""
+    if stdin is not None or stdout is not None:                  # streams of text, for embedding
+        target = stdout or sys.stdout
+
+        def send_text(text: str) -> None:
+            target.write(text)
+            target.flush()
+        _run(stdin or sys.stdin, send_text)
+        return 0
+    sys.stdout.flush()
+    protocol = os.dup(1)
+    os.dup2(2, 1)
+
+    def send(text: str) -> None:
+        data = memoryview(text.encode("utf-8"))
+        while data:
+            data = data[os.write(protocol, data):]
+    try:
+        _run(sys.stdin.buffer, send)
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass                                                     # the client has gone
+    finally:
+        sys.stdout.flush()
+        os.dup2(protocol, 1)
+        os.close(protocol)
     return 0
