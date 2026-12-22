@@ -115,3 +115,19 @@ def test_readme_links_resolve_from_package_description():
                        "https://github.com/gborrach/clefcore/blob/main/"):
             if url.startswith(prefix):
                 assert (ROOT / url.removeprefix(prefix).split("#")[0]).is_file(), url
+
+
+@pytest.mark.parametrize("page", sorted(DOCS.glob("*.md")), ids=lambda p: p.stem)
+def test_nothing_follows_the_page_links(page):
+    footer = page.read_text(encoding="utf-8").partition("<!-- pages -->")[2]
+    assert footer and "\n#" not in footer
+
+
+def test_the_guide_and_the_format_table_name_everything():
+    from clefcore.interface import ops
+    from clefcore.interface.operations import BY_NAME, OPERATIONS
+    guide = ops.guide()["text"]
+    assert [op.name for op in OPERATIONS if op.cli and f"clefcore {op.name}" not in guide] == []
+    table = (DOCS / "Import-export.md").read_text(encoding="utf-8").lower()
+    export = next(p for p in BY_NAME["export"].params if p.arg == "fmt")
+    assert [f for f in export.values if not re.search(rf"^\|[^|]*\b{f}\b", table, re.M)] == []

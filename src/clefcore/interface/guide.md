@@ -47,7 +47,7 @@ To look at what you wrote, `clefcore render song.clef bars.png --bars b1-b8` dra
 SVG with `.svg`, where each note head carries its id `n000123` as in `show --ids`); `clefcore proof
 song.clef proof.pdf` draws the whole score as A4 pages (`.png` for one image a page). Both need the `[render]` extra.
 `--engine musescore` makes the proof with an installed MuseScore 4 instead (no extra needed).
-With Audiveris installed, `clefcore import scan.pdf song.clef` starts from a PDF or image of printed
+With Audiveris 5.4 or later installed, `clefcore import scan.pdf song.clef` starts from a PDF or image of printed
 music; check the result against the scan with `clefcore compare song.clef scan.pdf`.
 
 Every command accepts `--json`. A batch of edits applies completely or not at all; the error
@@ -56,6 +56,16 @@ names the command, the reason and a suggestion. `clefcore log`, `clefcore diff A
 step with `clefcore restore`. `clefcore flatten song.clef clean.clef` writes a copy without the history;
 `clefcore compact song.clef --keep-last 20` merges old versions (tagged ones stay). Undo and redo
 step between the retained versions; compaction also keeps the active undo target and redo endpoint.
+
+`clefcore info song.clef` lists the parts with their ids, the bars, meters, keys and tempos: start with it
+on a score you did not write.
+
+To combine projects, always into a new file: `clefcore merge base.clef mine.clef yours.clef --output
+merged.clef` takes the bars each copy changed since `base.clef` and lists as conflicts those both changed;
+`clefcore join first.clef second.clef --output both.clef` puts one score after the other;
+`clefcore overlay violin.clef piano.clef --output duo.clef` puts them together as separate parts. Each
+previews with `--dry-run`. `clefcore invert song.clef N` takes back the changes made since version N as a
+new version. `clefcore upgrade song.clef` rewrites the history of an older project in the current format.
 
 ## Bar text (cleftext)
 
