@@ -883,9 +883,17 @@ def cmd_meter(score: Score, args: list[str]) -> Score:
         t += length
     meters = tuple((i, m) for i, m in score.meters if i < index) + ((index, meter),)
     meters += tuple((i, m) for i, m in score.meters if i > index)
+
+    def moved(at: int) -> int:              # the same place in the bar, or the next bar line when the bar is too short
+        k = score.bar_of(at)
+        return bars[k].start + min(at - score.bars[k].start, bars[k].length)
     parts = tuple(replace(p, events=tuple(e for e in p.events if e.onset < start),
                           spans=tuple(s for s in p.spans if s.end <= start),
-                          directions=tuple(d for d in p.directions if d.at < start)) for p in score.parts)
+                          directions=tuple(d for d in p.directions if d.at < start),
+                          clefs=tuple((at, st, clef) for (at, st), clef in sorted(
+                              {(moved(at), st): clef for at, st, clef in p.clefs}.items()) if at < t),
+                          changes=tuple((at, name) for at, name in sorted(
+                              {moved(at): name for at, name in p.changes}.items()) if at < t)) for p in score.parts)
     score = replace(score, bars=tuple(bars), meters=meters, parts=parts,
                     tempos=tuple(x for x in score.tempos if x.at < start))
     # a later meter change keeps its bar; recompute lengths after it
@@ -953,6 +961,7 @@ def _pad_bars(score: Score, first: int, stop: int, full: int) -> Score:
         parts.append(replace(part, events=sorted_events(events), spans=spans,
                              directions=tuple(replace(d, at=moved(d.at)) for d in part.directions),
                              clefs=tuple((moved(at), st, clef) for at, st, clef in part.clefs),
+                             changes=tuple((moved(at), name) for at, name in part.changes),
                              tuplets=tuple(replace(t, start=moved(t.start), end=exclusive(t.end)) for t in part.tuplets)))
     return replace(layout, parts=tuple(parts), next_id=next_id,
                    tempos=tuple(replace(t, at=moved(t.at)) for t in score.tempos))
@@ -1025,9 +1034,25 @@ def _rebar(score: Score, index: int, meter) -> Score:
         if i >= j:
             return i + dn
         return new_index(old[i].start, what, old[i])
+    starts = {b.start: b for b in old[first:j]}
+    for p in score.parts:
+        for at, _ in p.changes:
+            if at in starts:
+                new_index(at, "instrument change", starts[at])
+
+    def moved_signs(signs):                 # a sign that no longer covers whole bars goes; its music stays
+        for k, n in signs:
+            if k + n <= first or k >= j:
+                yield (k if k < first else k + dn), n
+            elif k >= first and k + n <= j and old[k].start in lines and (
+                    end := old[k + n - 1].end if k + n < j else lines[-1]) in lines:
+                yield first + lines.index(old[k].start), lines.index(end) - lines.index(old[k].start)
+    score = replace(score, parts=tuple(replace(p, repeats=tuple(moved_signs(p.repeats))) if p.repeats else p
+                                       for p in score.parts))
     keys = tuple((move(i, "key change"), k) for i, k in score.keys)
     rehearsal = tuple((move(i, "rehearsal mark"), v) for i, v in score.rehearsal)
     jumps = tuple(replace(x, bar=move(x.bar, "jump")) for x in score.jumps)
+    movements = tuple(replace(m, first=move(m.first, "movement")) for m in score.movements)
     voltas = tuple(replace(v, first=move(v.first, "volta"),
                            last=v.last + dn if v.last >= j else
                            (v.last if v.last < first else
@@ -1045,7 +1070,7 @@ def _rebar(score: Score, index: int, meter) -> Score:
                              f"too, or untie the note")
         score = _shift_all(score, r_end, pad)
     score = replace(score, bars=old[:first] + tuple(new_bars) + later, meters=tuple(sorted(meters)), keys=keys,
-                    rehearsal=rehearsal, jumps=jumps, voltas=voltas)
+                    rehearsal=rehearsal, jumps=jumps, movements=movements, voltas=voltas)
     # notes across the new bar lines are split and tied; rests are laid out again
     for p in score.parts:
         part = score.part(p.id)
@@ -1325,9 +1350,31 @@ def _shift_all(score: Score, at: int, delta: int, drop: tuple[int, int] | None =
         directions = tuple(replace(d, at=moved(d.at)) for d in p.directions if kept(d.at))
         clefs = tuple((moved(c[0]), c[1], c[2]) for c in p.clefs if c[0] == 0 or kept(c[0]))
         tuplets = tuple(replace(t, start=moved(t.start), end=exclusive_end(t.end)) for t in p.tuplets if kept(t.start))
-        parts.append(replace(p, events=events, spans=spans, directions=directions, clefs=clefs, tuplets=tuplets))
+        changes = tuple((moved(x), name) for x, name in p.changes if kept(x))
+        parts.append(replace(p, events=events, spans=spans, directions=directions, clefs=clefs, tuplets=tuplets,
+                             changes=changes))
     tempos = tuple(replace(t, at=moved(t.at)) for t in score.tempos if kept(t.at))
     return replace(score, parts=tuple(parts), tempos=tempos)
+
+
+def move_bar_repeats(score: Score, new_index) -> Score:
+    """Keep the measure-repeat signs of every part on their bars. new_index(i) is the new index of
+    bar i, or None when the bar is gone. A sign whose bars are no longer next to each other is
+    written as one sign for each run."""
+    if not any(p.repeats for p in score.parts):
+        return score
+    parts = []
+    for p in score.parts:
+        signs: list[tuple[int, int]] = []
+        for first, n in p.repeats:
+            at = [k for k in map(new_index, range(first, first + n)) if k is not None]
+            run = 0
+            for k, index in enumerate(at):
+                if k + 1 == len(at) or at[k + 1] != index + 1:
+                    signs.append((at[run], k + 1 - run))
+                    run = k + 1
+        parts.append(replace(p, repeats=tuple(signs)))
+    return replace(score, parts=tuple(parts))
 
 
 def cmd_insert(score: Score, args: list[str]) -> Score:
@@ -1359,6 +1406,7 @@ def cmd_insert(score: Score, args: list[str]) -> Score:
                                          else v.last + count) for v in score.voltas),
                     jumps=tuple(replace(x, bar=up(x.bar)) for x in score.jumps),
                     movements=tuple(replace(m, first=up(m.first)) for m in score.movements))
+    score = move_bar_repeats(score, up)
     for p in score.parts:
         for staff in range(1, p.staves + 1):
             score = fill_rests(score, p.id, staff, 1, index, index + count - 1)
@@ -1383,7 +1431,12 @@ def cmd_delete_bars(score: Score, args: list[str]) -> Score:
         raise MusicError("a score keeps at least one bar")
     start, end = score.bars[i].start, score.bars[j].end
     delta = end - start
+    after = {p.id: p.instrument_at(end) for p in score.parts if p.changes} if j + 1 < len(score.bars) else {}
     score = _shift_all(score, end, -delta, drop=(start, end))
+    # an instrument change in the deleted bars still holds for the music after them
+    score = replace(score, parts=tuple(
+        replace(p, changes=tuple(sorted((*p.changes, (start, after[p.id])))))
+        if p.id in after and p.instrument_at(start) != after[p.id] else p for p in score.parts))
     count = j - i + 1
     # deleting from the first bar: what remains starts at 1 (a pickup, whatever its number, is gone)
     renumber = score.bars[j + 1].number - 1 if i == 0 else count
@@ -1410,6 +1463,7 @@ def cmd_delete_bars(score: Score, args: list[str]) -> Score:
                                  if not (i <= v.first and v.last <= j)),
                     movements=tuple(replace(m, first=m.first if m.first < i else m.first - count)
                                     for m in score.movements if not i <= m.first <= j))
+    score = move_bar_repeats(score, lambda k: k if k < i else None if k <= j else k - count)
     for p in score.parts:
         part = score.part(p.id)
         for e in part.events:

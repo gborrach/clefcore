@@ -1092,6 +1092,9 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
     for s in range(1, part.staves + 1):            # the clef in force where the excerpt opens
         if not any(a == 0 and cs == s for a, cs, _ in clefs):
             clefs.append((0, s, part.clef_at(s, start)))
+    changes = [(at - start, name) for at, name in part.changes if start <= at < end]
+    if part.instrument_at(start) != part.instrument and not (changes and changes[0][0] == 0):
+        changes.insert(0, (0, part.instrument_at(start)))          # the instrument in effect where it opens
     spans = []
     for x in part.spans:                           # a span across the boundary is clipped to it
         a, b = max(x.start, start), min(x.end, end)
@@ -1099,6 +1102,7 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
             spans.append(replace(x, start=a - start, end=b - start))
     return replace(part,
                    clefs=tuple(sorted(clefs)),
+                   changes=tuple(changes),
                    events=tuple(events),
                    spans=tuple(spans),
                    directions=tuple(replace(d, at=d.at - start) for d in part.directions if start <= d.at < end),
