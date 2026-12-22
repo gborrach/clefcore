@@ -97,6 +97,23 @@ def _ticks_per_quarter(score: Score) -> int:
     return tpq if tpq <= MAX_TPQ else 480
 
 
+def _to_ticks(tpq: int, score_tpq: int):
+    """A function from score ticks (`t`, or `t / d`) to MIDI ticks, rounded to the nearest and to even
+    at a half. It computes with integers, which is much faster than with Fractions."""
+    common = gcd(tpq, score_tpq)
+    num, den = tpq // common, score_tpq // common
+
+    def tick(t, d: int = 1) -> int:
+        if type(t) is not int:                      # a beat that falls between two ticks
+            t, d = t.numerator, d * t.denominator
+        d *= den
+        if d == 1:
+            return t * num
+        whole, rest = divmod(t * num, d)
+        return whole + (2 * rest > d or (2 * rest == d and whole & 1))
+    return tick
+
+
 TEMPO_LINES = ("rit", "rall", "accel")
 
 
@@ -171,11 +188,13 @@ def _velocity(loudness, level_at, e: Event, h: Head) -> int:
     return min(127, velocity + max((ARTICULATION_VELOCITY.get(m, 0) for m in e.marks), default=0))
 
 
-def _release(e: Event) -> Q:
-    """Where a note (or the last note of a tie chain) stops sounding: a staccato or staccatissimo
-    on it shortens its written length."""
-    part = min((ARTICULATION_LENGTH.get(m, Q(1)) for m in e.marks), default=Q(1))
-    return e.onset + e.duration * part
+def _release(e: Event) -> tuple[int, int]:
+    """Where a note (or the last note of a tie chain) stops sounding, as a numerator in ticks and a
+    denominator: a staccato or staccatissimo on it shortens its written length."""
+    part = min((ARTICULATION_LENGTH[m] for m in e.marks if m in ARTICULATION_LENGTH), default=None)
+    if part is None:
+        return e.end, 1
+    return e.onset * part.denominator + e.duration * part.numerator, part.denominator
 
 
 def _beats(score: Score, start: int, stop: int) -> list:
@@ -203,8 +222,7 @@ def to_midi(score: Score, unfold: bool = True) -> bytes:
         from ..editing.unfold import unfold as unfolded
         score, _ = unfolded(score)
     tpq = _ticks_per_quarter(score)
-    per_tick = Q(tpq, score.tpq)                    # MIDI ticks per score tick
-    tick = lambda t: int(round(t * per_tick))  # noqa: E731
+    tick = _to_ticks(tpq, score.tpq)
     conductor: list[tuple[int, int, bytes]] = []
     title = dict(score.meta).get("title", "")
     if title:
@@ -246,11 +264,11 @@ def to_midi(score: Score, unfold: bool = True) -> bytes:
                         continue
                     start = first[0].onset
                     ev.append((tick(start), 4, bytes([0x90 | ch, pitch, _velocity(loudness, level_at, *first)])))
-                    ev.append((tick(_release(e)), 3, bytes([0x80 | ch, pitch, 0])))
+                    ev.append((tick(*_release(e)), 3, bytes([0x80 | ch, pitch, 0])))
             for first, last in tied_from.values():   # a tie still open at the end sounds its last note
                 pitch = first[1].pitch.midi + INSTRUMENTS[part.instrument_at(first[0].onset)].transposition[1]
                 ev.append((tick(first[0].onset), 4, bytes([0x90 | ch, pitch, _velocity(loudness, level_at, *first)])))
-                ev.append((tick(_release(last)), 3, bytes([0x80 | ch, pitch, 0])))
+                ev.append((tick(*_release(last)), 3, bytes([0x80 | ch, pitch, 0])))
         for x in part.spans:                 # the sustain pedal: down at its start, up at its end
             if x.kind == "pedal":
                 ev.append((tick(x.start), 4, bytes([0xB0 | ch, 64, 127])))
