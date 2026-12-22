@@ -8,7 +8,7 @@ from functools import lru_cache
 
 STEPS = "CDEFGAB"
 BASE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-# qs, qf, tqs, tqf: a quarter sharp and flat, three quarters sharp and flat (the English names of LilyPond)
+# qs, qf, tqs, tqf: a quarter sharp and flat, three quarters sharp and flat
 ACCIDENTALS = {"bb": -2, "tqf": -1.5, "b": -1, "qf": -0.5, "n": 0, "": 0, "qs": 0.5, "#": 1, "tqs": 1.5, "##": 2}
 ACC_TEXT = {-2: "bb", -1.5: "tqf", -1: "b", -0.5: "qf", 0: "", 0.5: "qs", 1: "#", 1.5: "tqs", 2: "##"}
 ACC_PATTERN = "tqs|tqf|qs|qf|##|#|bb|b|n"

@@ -94,7 +94,7 @@ def validate(score: Score) -> list[Issue]:
         try:
             for start, end in missing_starts(score):
                 warn(f"b{bars[end].number}", f"the repeat has no start sign and goes back to b{bars[start].number}, after the "
-                     "previous repeat; other programs may go back further (`repair repeat-start` adds the sign)")
+                     "previous repeat; the notation leaves this open (`repair repeat-start` adds the sign)")
         except MusicError:
             pass                                              # jumps with no place to go to
     for v in score.voltas:

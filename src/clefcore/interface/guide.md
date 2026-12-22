@@ -1,7 +1,7 @@
 # clefcore guide for agents
 
 clefcore keeps a score in a project file (`.clef`) with a history. You write music as text,
-every change is validated, and you export MusicXML for MuseScore or any notation program.
+every change is validated, and you export MusicXML for any notation program.
 
 `clefcore guide --list` names every operation, edit command and chapter in one line each.
 `clefcore guide NAME` explains one of them: its options, accepted values, defaults and examples

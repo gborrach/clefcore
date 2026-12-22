@@ -1,4 +1,4 @@
-"""The notes heard for grace notes and ornament signs. The expected times were measured with MuseScore 4.7.8."""
+"""The notes heard for grace notes and ornament signs."""
 from fractions import Fraction as F
 
 import pytest

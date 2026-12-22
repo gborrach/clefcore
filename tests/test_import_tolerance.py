@@ -189,7 +189,7 @@ def test_a_slur_that_ends_and_restarts_on_one_note(tmp_path):
 
 
 def test_a_quarter_inside_an_eighth_triplet_with_normal_type(tmp_path):
-    # Sibelius: 3:2 with normal-type eighth on a quarter means a quarter inside an eighth triplet
+    # 3:2 with normal-type eighth on a quarter means a quarter inside an eighth triplet
     t = ("<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes>"
          "<normal-type>eighth</normal-type></time-modification>")
     body = attrs(256, 1) + note("B", 170, "quarter", tmod=t) + note("E", 86, "eighth", tmod=t)
@@ -247,7 +247,7 @@ def test_a_tie_from_a_cue_note_has_no_half_tie():
 
 
 def test_a_slur_on_an_inner_note_of_a_chord(tmp_path):
-    # Sibelius puts a slur's stop on whichever note of the chord it was drawn to
+    # some exporters put a slur's stop on whichever note of the chord it was drawn to
     body = (attrs(1) + note("C", 2, "half", notations='<slur type="start" number="1"/>')
             + note("D", 2, "half") + note("F", 2, "half", extra="<chord />",
                                           notations='<slur type="stop" number="1"/>'))

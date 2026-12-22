@@ -13,7 +13,7 @@ def test_proof_through_musescore(tmp_path, monkeypatch):
     ops.new(path, bars=2, parts="piano")
     ops.write(path, "b1 | R1: 1 C5 1/4; 2 E5? 1/4; 3 G5 1/2 | L1: 1 C3 1")
     with pytest.raises(ops.ClefcoreError) as exc:
-        ops.proof(path, str(tmp_path / "p.pdf"), engine="lilypond")
+        ops.proof(path, str(tmp_path / "p.pdf"), engine="other")
     assert "musescore" in exc.value.message
     try:
         find_musescore()
