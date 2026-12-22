@@ -215,6 +215,32 @@ def _beats(score: Score, start: int, stop: int) -> list:
     return out
 
 
+def sounding(score: Score, part: Part):
+    """The notes of a part as they sound: (start in ticks, end as a numerator in ticks and a
+    denominator, MIDI pitch, velocity, note heads). Tied notes sound as one, with all their heads.
+    Grace notes, cue notes and pitches outside MIDI's range are not played."""
+    loudness = {st: dynamic_points(score, part, st) for st in range(1, part.staves + 1)}
+    level_at = {st: [at for at, _ in levels] for st, (levels, _) in loudness.items()}
+    played = sorted((e for e in part.events if e.heads and not e.grace and "cue" not in e.marks), key=lambda e: e.onset)
+    tied_from: dict[tuple[int, int, int], tuple] = {}   # (staff, voice, MIDI pitch) -> (first event, last event, heads)
+    base = INSTRUMENTS[part.instrument].transposition[1]
+    for e in played:
+        semis = INSTRUMENTS[part.instrument_at(e.onset)].transposition[1] if part.changes else base
+        for h in e.heads:
+            pitch = h.pitch.midi + semis
+            if not 0 <= pitch <= 127:
+                continue
+            chain = tied_from.pop((e.staff, e.voice, pitch), None)
+            first, heads = (chain[0], (*chain[2], h)) if chain else (e, (h,))
+            if h.tie:
+                tied_from[(*h.tie_lane(e), pitch)] = (first, e, heads)
+                continue
+            yield first.onset, _release(e), pitch, _velocity(loudness, level_at, first, heads[0]), heads
+    for first, last, heads in tied_from.values():       # a tie still open at the end sounds its last note
+        pitch = heads[0].pitch.midi + INSTRUMENTS[part.instrument_at(first.onset)].transposition[1]
+        yield first.onset, _release(last), pitch, _velocity(loudness, level_at, first, heads[0]), heads
+
+
 def to_midi(score: Score, unfold: bool = True) -> bytes:
     """The score as a Standard MIDI File. Repeats, voltas and jumps are played as a performer
     plays them (score/unfold.py); with unfold=False, the music once, as written."""
@@ -242,33 +268,12 @@ def to_midi(score: Score, unfold: bool = True) -> bytes:
                                             (0, 1, bytes([0xC0 | ch, GM_PROGRAM.get(part.instrument.removesuffix("-concert"), 0)]))]
         ev += [(tick(at), 1, bytes([0xC0 | ch, GM_PROGRAM.get(inst.removesuffix("-concert"), 0)]))
                for at, inst in part.changes]     # an instrument change within the part switches the sound there
-        loudness = {st: dynamic_points(score, part, st) for st in range(1, part.staves + 1)}
-        level_at = {st: [at for at, _ in levels] for st, (levels, _) in loudness.items()}
-        played = sorted((e for e in part.events if not e.grace and "cue" not in e.marks),   # cue notes are not played
-                        key=lambda e: e.onset)
-        tied_from: dict[tuple[int, int, int], tuple] = {}   # (staff, voice, sounding midi) -> (the chain's first note, its last note)
-        if played:
-            base_semis = INSTRUMENTS[part.instrument].transposition[1]
-            for e in played:
-                semis = INSTRUMENTS[part.instrument_at(e.onset)].transposition[1] if part.changes else base_semis
-                for x in e.lyrics[:1] if e.lyrics else ():
-                    ev.append((tick(e.onset), 2, _meta(0x05, x.text.encode("utf-8"))))
-                for h in e.heads:
-                    pitch = h.pitch.midi + semis
-                    if not 0 <= pitch <= 127:
-                        continue
-                    chain = tied_from.pop((e.staff, e.voice, pitch), None)
-                    first = chain[0] if chain else (e, h)
-                    if h.tie:
-                        tied_from[(*h.tie_lane(e), pitch)] = (first, e)
-                        continue
-                    start = first[0].onset
-                    ev.append((tick(start), 4, bytes([0x90 | ch, pitch, _velocity(loudness, level_at, *first)])))
-                    ev.append((tick(*_release(e)), 3, bytes([0x80 | ch, pitch, 0])))
-            for first, last in tied_from.values():   # a tie still open at the end sounds its last note
-                pitch = first[1].pitch.midi + INSTRUMENTS[part.instrument_at(first[0].onset)].transposition[1]
-                ev.append((tick(first[0].onset), 4, bytes([0x90 | ch, pitch, _velocity(loudness, level_at, *first)])))
-                ev.append((tick(*_release(last)), 3, bytes([0x80 | ch, pitch, 0])))
+        for e in part.events:
+            if e.lyrics and not e.grace and "cue" not in e.marks:
+                ev.append((tick(e.onset), 2, _meta(0x05, e.lyrics[0].text.encode("utf-8"))))
+        for start, end, pitch, velocity, _ in sounding(score, part):
+            ev.append((tick(start), 4, bytes([0x90 | ch, pitch, velocity])))
+            ev.append((tick(*end), 3, bytes([0x80 | ch, pitch, 0])))
         for x in part.spans:                 # the sustain pedal: down at its start, up at its end
             if x.kind == "pedal":
                 ev.append((tick(x.start), 4, bytes([0xB0 | ch, 64, 127])))

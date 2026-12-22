@@ -71,6 +71,8 @@ new version. `clefcore upgrade song.clef` rewrites the history of an older proje
 
 `clefcore show` prints one line per bar; `clefcore write` reads the same lines. `clefcore describe`
 reads the score in full sentences, one paragraph a bar, for screen readers.
+`clefcore view FILE text|image|audio BARS` gives the notation, the drawing or the sound of the notes as
+JSON, with the same note ids in each.
 
     b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/4; 4 r 1/4 | L1: 1 G2 1/2.; 4 r 1/4
 

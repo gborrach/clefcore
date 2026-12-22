@@ -236,6 +236,23 @@ def describe(path: str, bars: str = "", part: str = "", version: int | None = No
 
 
 @_operation
+def view(path: str, kinds: str, bars: str = "", part: str = "", version: int | None = None,
+         as_written: bool = False) -> dict:
+    """The score's information of one kind or several: text, image, audio."""
+    from ..review.views import views
+    project = _open(path)
+    try:
+        score = project.state(version) if version is not None else project.score
+        first = last = None
+        if bars:
+            _, _, _, first, last = parse_range(bars)
+        found = views(score, tuple(k.strip() for k in kinds.split(",")), first, last, part or None, as_written)
+    except (ProjectError, MusicError) as exc:
+        raise ClefcoreError(2, str(exc)) from None
+    return _ok(version=project.version if version is None else version, **found)
+
+
+@_operation
 def info(path: str) -> dict:
     project = _open(path)
     s = project.score

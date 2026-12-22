@@ -123,12 +123,13 @@ def _same_group(voltas: list[Volta], v: Volta, w: Volta) -> bool:
     return False
 
 
-def unfold(score: Score) -> tuple[Score, list[int]]:
+def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, list[int]]:
     """The score with its repeats, voltas and jumps written out, and for each of its bars the
     index of the bar it comes from. Notes get new ids; a tie or a span that the new order cuts
     is left out. Each pass sings the verse that matches it: the first pass the first verse, the
     second pass the second, and so on, falling back to the last verse at or before the pass when
-    a verse is missing."""
+    a verse is missing. `sources`, when given, receives the id of the written note head of each
+    new one."""
     order, passes_out = _playing_order(score)
     if order == list(range(len(score.bars))) and not score.voltas and not score.jumps \
             and not any(b.repeat_start or b.repeat_end for b in score.bars):
@@ -184,6 +185,8 @@ def unfold(score: Score) -> tuple[Score, list[int]]:
             for e in by_bar[i]:
                 eid = new_id()
                 heads = tuple(Head(new_id(), *_head_rest(h)) for h in e.heads)
+                if sources is not None:
+                    sources.update((new.id, h.id) for new, h in zip(heads, e.heads))
                 # A matching pitch after a jump need not be the original
                 # destination. Only retain ties that follow the written order.
                 if cut and e.end == b.end and any(h.tie for h in heads):

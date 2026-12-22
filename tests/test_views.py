@@ -1,0 +1,128 @@
+"""The score's information by kind: text, image and audio, joined by note ids."""
+import json
+
+import pytest
+
+from clefcore import ClefcoreError, Project
+from clefcore.formats.midi import parse_smf
+from clefcore.history.project import Project as Stored
+from clefcore.interface.cli import main
+from clefcore.review.views import KINDS
+
+
+@pytest.fixture
+def song(tmp_path):
+    song = Project.new(tmp_path / "song.clef", meter="3/4", key="G", bars=3, parts="piano", tempo="60")
+    song.write("b1 | R1: 1 F#5 1/4 stacc; 2 A5~ 1/2 | L1: 1 G2 1/2.\n"
+               "b2 | R1: 1 A5 1/8; 1+1/8 F5?/diamond^2 1/8; 2 G5 1/6; 2+1/6 F#5 1/12; 3 r 1/4 | L1: 1 G2 1/2.")
+    song.edit(["dyn b1 p", "repeat b1-b2", 'lyrics R1/b1.1 "La la"', "ottava R/b2.1 b2.2 8va", "pedal b1.1 b1.3",
+               "tempo b3 120"])
+    return song
+
+
+def notes(view, part=0):
+    return {n["id"]: n for n in view["parts"][part]["notes"]}
+
+
+def test_the_same_ids_in_every_kind(song):
+    found = song.view("text,image,audio")
+    text, image, audio = (found[k] for k in KINDS)
+    assert set(notes(text)) == set(notes(image))
+    heard = {i for n in audio["parts"][0]["notes"] for i in (n["id"], *n.get("tied", ()))}
+    assert heard == set(notes(text))
+
+
+def test_text_holds_the_notation_only(song):
+    text = song.view("text", "b1")["text"]
+    first = text["parts"][0]["notes"][0]
+    assert first == {"id": first["id"], "event": first["event"], "bar": 1, "beat": "1", "staff": 1, "voice": 1,
+                     "start": "0", "value": "1/4", "pitch": "F#5", "marks": ["staccato"],
+                     "lyrics": [{"verse": 1, "text": "La", "syllabic": "single"}]}
+    assert text["keys"] == [{"bar": 1, "key": "G"}]
+    assert text["parts"][0]["directions"][0]["value"] == "p"
+
+
+def test_image_holds_what_is_drawn(song):
+    part = song.view("image")["image"]["parts"][0]
+    drawn = next(n for n in part["notes"] if n.get("notehead"))
+    assert (drawn["type"], drawn["accidental"], drawn["courtesy"], drawn["fingering"], drawn["beam"]) \
+        == ("eighth", "natural", "cautionary", "2", "end")
+    assert [n["tuplet"] for n in part["notes"] if "tuplet" in n] == ["3:2", "3:2"]
+    assert [c["clef"] for c in part["clefs"]] == ["treble", "bass"]
+    assert part["octave_lines"][0]["kind"] == "8va"
+    assert "pitch" not in drawn
+
+
+def test_audio_plays_repeats_ties_articulations_and_tempo(song):
+    audio = song.view("audio")["audio"]
+    rows = audio["parts"][0]["notes"]
+    first = next(n for n in rows if n["pitch"] == 78)
+    assert (first["start"], first["length"], first["duration"], first["velocity"]) == ("0", "1/2", 0.5, 49)
+    assert [n["seconds"] for n in rows if n["id"] == first["id"]] == [0.0, 6.0]
+    tied = next(n for n in rows if "tied" in n)
+    assert (tied["length"], len(tied["tied"])) == ("5/2", 1)
+    assert [t["seconds"] for t in audio["tempos"]][-1] == 12.0
+    assert [p["duration"] for p in audio["parts"][0]["pedal"]] == [2.0, 2.0]
+    once = song.view("audio", as_written=True)["audio"]
+    assert len(once["parts"][0]["notes"]) * 2 == len(rows)
+
+
+@pytest.mark.parametrize("as_written", [False, True])
+def test_audio_agrees_with_midi_export(song, tmp_path, as_written):
+    from clefcore.interface import ops
+    out = tmp_path / "song.mid"
+    ops.export(song.path, str(out), as_written=as_written)
+    tpq, tracks, _ = parse_smf(out.read_bytes())
+    midi = sorted((a / tpq, b / tpq, pitch, velocity) for a, b, pitch, _, velocity in tracks[1].notes)
+    from fractions import Fraction as F
+    rows = song.view("audio", as_written=as_written)["audio"]["parts"][0]["notes"]
+    assert midi == sorted((float(F(n["start"])), float(F(n["start"]) + F(n["length"])), n["pitch"], n["velocity"])
+                          for n in rows)
+
+
+def test_a_range_a_part_and_an_earlier_version(tmp_path):
+    duo = Project.new(tmp_path / "duo.clef", bars=4, parts="violin,clarinet-bb", tempo="90")
+    duo.write("b1 | violin.11: 1 C5 1 | clarinet.11: 1 D5 1\nb3 | violin.11: 1 E5 1 | clarinet.11: 1 F5 1")
+    version = duo.info()["version"]
+    duo.edit(["delete violin/b3"])
+    found = duo.view("text,audio", "b3", part="clarinet")
+    assert [p["id"] for p in found["text"]["parts"]] == ["clarinet"]
+    assert [n["pitch"] for n in found["text"]["parts"][0]["notes"]] == ["F5"]
+    assert [n["pitch"] for n in found["audio"]["parts"][0]["notes"]] == [75]                   # sounding E flat
+    assert found["text"]["tempos"][0]["bpm"] == 90 and found["audio"]["tempos"][0]["quarters_per_minute"] == 90
+    assert duo.view("text", "b3", part="violin")["text"]["parts"][0]["notes"] == []
+    assert duo.view("text", "b3", part="violin", version=version)["text"]["parts"][0]["notes"][0]["pitch"] == "E5"
+
+
+def test_a_view_changes_nothing_and_is_json(song, capsys):
+    before = Stored.open(song.path).version
+    assert main(["view", song.path, "text,image", "b1", "--json"]) == 0
+    assert set(json.loads(capsys.readouterr().out)) == {"schema", "ok", "version", "text", "image"}
+    assert main(["view", song.path, "audio", "b1"]) == 0
+    assert json.loads(capsys.readouterr().out)["audio"]["played"] is True
+    assert Stored.open(song.path).version == before
+
+
+@pytest.mark.parametrize("arguments, message", [(("sound",), "text, image, audio"), (("",), "text, image, audio"),
+                                                (("text", "b9"), "no bar 9"), (("text", "x"), "bad bar range")])
+def test_what_cannot_be_viewed_is_explained(song, arguments, message):
+    with pytest.raises(ClefcoreError, match=message) as error:
+        song.view(*arguments)
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize("parts, kinds", [("piano", "text"), ("piano", "text,image,audio"),
+                                          (",".join(["violin"] * 12), "audio")])
+def test_a_long_view_is_cut_over_mcp_and_says_how_to_ask_for_less(tmp_path, parts, kinds):
+    from clefcore.interface.mcp_text import LIMIT, shorten
+    from clefcore.interface.operations import BY_NAME
+    song = Project.new(tmp_path / "long.clef", bars=60, parts=parts)
+    lanes = ["R1"] if parts == "piano" else [f"{p['id']}.11" for p in song.info()["parts"]]
+    beats = "; ".join(f"{b}{o} C5 1/16" for b in range(1, 5) for o in ("", "+1/16", "+1/8", "+3/16"))
+    song.write("\n".join(f"b{n} | " + " | ".join(f"{lane}: {beats}" for lane in lanes) for n in range(1, 61)))
+    whole = song.view(kinds)
+    short = shorten(whole, BY_NAME["view"])
+    assert len(json.dumps(whole)) > LIMIT >= len(json.dumps(short, ensure_ascii=False))
+    assert "`bars`" in short["truncated"]["hint"]
+    assert short["truncated"]["fields"][0]["kept"] < short["truncated"]["fields"][0]["of"]
+    assert set(kinds.split(",")) <= set(short)

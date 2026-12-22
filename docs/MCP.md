@@ -91,6 +91,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `info` | — | — |
 | `show` | — | `bars` (string), `part` (string), `ids` (boolean), `marks` (boolean), `version` (integer), `concert` (boolean) |
 | `describe` | — | `bars` (string), `part` (string), `version` (integer), `concert` (boolean) |
+| `view` | `kind` (string) | `bars` (string), `part` (string), `version` (integer), `as_written` (boolean) |
 | `write` | `text` (string) | `fill` (boolean), `dry_run` (boolean), `message` (string) |
 | `append` | `lane` (string), `text` (string) | `start` (string), `dry_run` (boolean), `message` (string) |
 | `edit` | `commands` (string[]) | `dry_run` (boolean), `message` (string) |

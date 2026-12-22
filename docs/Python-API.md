@@ -40,7 +40,7 @@ an optional starting address. See [Bar text](Bar-text.md) and
 [Commands](Commands.md) for syntax.
 
 Read `info()`, `show()`, `describe()`, `log()` and `diff()` for score and
-history information. `restore()` creates a version from an earlier state.
+history information. `view()` returns the score's information by kind. `restore()` creates a version from an earlier state.
 Export format is inferred from the output extension unless `fmt` is given.
 Rendering and performance analysis may require optional dependencies.
 
@@ -54,6 +54,32 @@ from clefcore.interface import ops
 ops.undo("song.clef")
 ops.export("song.clef", "first-bar.musicxml", bars="1-1")
 ```
+
+## Information by kind
+
+A project keeps one score. `view` computes from it the kinds of information you ask for:
+
+| Kind | Holds |
+|---|---|
+| text | the notation: written pitches and values, rests, ties, marks, lyrics, dynamics, words, slurs, tuplets, keys, meters, tempos, repeats |
+| image | how it is drawn: note types and dots, accidentals, note heads, beams, fingering, clefs, hidden rests, bar lines, brackets, line and page breaks |
+| audio | how it sounds: MIDI pitches, start and length in quarters and seconds, velocities, tempo, programs, pedal |
+
+```python
+from clefcore import Project
+
+song = Project.new("waltz.clef", meter="3/4", bars=4)
+song.write("b1 | R1: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4 | L1: 1 G2 1/2.")
+found = song.view("image,audio", "b1-b4", part="piano")
+heard = {note["id"]: note["seconds"] for note in found["audio"]["parts"][0]["notes"]}
+```
+
+A note has the same `id` in every kind, and in the MusicXML and SVG files Clefcore writes. Tied notes
+sound as one: `audio` gives the first id and the others in `tied`. Repeats are played, so a note can
+appear twice, unless `as_written=True`. Grace notes and cue notes are not in `audio`, as in MIDI
+export. `start` and `length` are in quarters, and `value` is a note value as in [bar text](Bar-text.md).
+Positions on the page are in the SVG that `render` draws. The command line and MCP have the same
+operation, `view`.
 
 ## Errors
 
@@ -79,6 +105,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `show(bars='', **options)` | read bars as text |
 | `find(pattern='', **options)` | find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `describe(bars='', **options)` | the score in full sentences, one paragraph a bar, for screen readers |
+| `view(kinds, bars='', **options)` | the score's information by kind, as JSON: text (notation), image (drawing), audio (sound) |
 | `write(text, fill=False, dry_run=False, message='')` | replace voices in bars with cleftext lines (one bar per line) |
 | `append(lane, text, start='', dry_run=False, message='')` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit(commands, dry_run=False, message='')` | apply edit commands as one atomic batch |
