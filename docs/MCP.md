@@ -91,7 +91,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `info` | — | — |
 | `show` | — | `bars` (string), `part` (string), `ids` (boolean), `marks` (boolean), `version` (integer), `concert` (boolean) |
 | `describe` | — | `bars` (string), `part` (string), `version` (integer), `concert` (boolean) |
-| `view` | `kind` (string) | `bars` (string), `part` (string), `version` (integer), `as_written` (boolean), `without_ornaments` (boolean) |
+| `view` | `kind` (string) | `bars` (string), `part` (string), `version` (integer), `as_written` (boolean), `without_ornaments` (boolean), `without_fermatas` (boolean) |
 | `write` | `text` (string) | `fill` (boolean), `dry_run` (boolean), `message` (string) |
 | `append` | `lane` (string), `text` (string) | `start` (string), `dry_run` (boolean), `message` (string) |
 | `edit` | `commands` (string[]) | `dry_run` (boolean), `message` (string) |
@@ -106,7 +106,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `repair` | — | `codes` (string), `dry_run` (boolean), `message` (string) |
 | `render` | `output` (string) | `bars` (string), `parts` (string), `version` (integer) |
 | `proof` | `output` (string) | `parts` (string), `version` (integer), `engine` (string) |
-| `export` | `output` (string) | `format` (string), `parts` (string), `each` (boolean), `unfold` (boolean), `as_written` (boolean), `without_ornaments` (boolean), `bars` (string), `ties` (boolean) |
+| `export` | `output` (string) | `format` (string), `parts` (string), `each` (boolean), `unfold` (boolean), `as_written` (boolean), `without_ornaments` (boolean), `without_fermatas` (boolean), `bars` (string), `ties` (boolean) |
 | `log` | — | `limit` (integer) |
 | `diff` | `a` (integer) | `b` (integer) |
 | `restore` | `version` (integer or string) | — |

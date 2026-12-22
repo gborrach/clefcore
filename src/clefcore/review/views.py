@@ -28,7 +28,7 @@ KINDS = ("text", "image", "audio")
 
 
 def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: int | None = None,
-          part: str | None = None, as_written: bool = False, ornaments: bool = True) -> dict:
+          part: str | None = None, as_written: bool = False, ornaments: bool = True, fermatas: bool = True) -> dict:
     """{kind: its view} for bars first..last (numbers; default all) and one part or all of them."""
     for kind in kinds:
         if kind not in KINDS:
@@ -36,7 +36,7 @@ def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: 
     lo = 0 if first is None else score.bar_index(first)
     hi = len(score.bars) - 1 if last is None else score.bar_index(last)
     parts = [score.part(part)] if part else list(score.parts)
-    make = {"text": _text, "image": _image, "audio": lambda *a: _audio(*a, as_written, ornaments)}
+    make = {"text": _text, "image": _image, "audio": lambda *a: _audio(*a, as_written, ornaments, fermatas)}
     return {kind: make[kind](score, parts, lo, hi) for kind in dict.fromkeys(kinds)}
 
 
@@ -252,17 +252,19 @@ def _shape(score: Score, e, tuplet) -> dict:
 
 # ---- audio -------------------------------------------------------------------------------------
 
-def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool, ornaments: bool) -> dict:
+def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool, ornaments: bool,
+           fermatas: bool) -> dict:
     """As played, with repeats, voltas and jumps, unless as_written. `bar` is always the written bar;
     a note played twice appears twice, with the same id."""
     sources: dict[int, int] = {}
     played, order = (score, list(range(len(score.bars)))) if as_written else unfold(score, sources)
-    clock = _seconds(played)
+    tempo = tempo_points(played, fermatas)
+    clock = _seconds(played, tempo)
     chosen = [k for k, i in enumerate(order) if lo <= i <= hi]
     if not chosen:
         return {"played": not as_written, "tempos": [], "parts": []}
     keep = set(chosen)
-    points = tempo_points(played)
+    points = tempo
     if len(chosen) < len(order):
         first, last = played.bars[chosen[0]], played.bars[chosen[-1]]
         points = _from(points, first.start, last.end, lambda x: x[0])
@@ -273,7 +275,7 @@ def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool, 
     for p in parts:
         part = played.part(p.id)
         notes = []
-        for start, (end, per), pitch, velocity, heads, ornament in sounding(played, part, ornaments):
+        for start, (end, per), pitch, velocity, heads, ornament in sounding(played, part, ornaments, tempo):
             index = played.bar_of(int(start))
             if index not in keep:
                 continue
@@ -296,9 +298,9 @@ def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool, 
     return out
 
 
-def _seconds(score: Score):
+def _seconds(score: Score, tempo):
     """A function from a position in ticks to seconds from the start, following the tempo as played."""
-    points = [(float(at), 60 / float(v) / score.tpq) for at, v in tempo_points(score)]
+    points = [(float(at), 60 / float(v) / score.tpq) for at, v in tempo]
     if points[0][0] > 0:
         points.insert(0, (0.0, 60 / 120 / score.tpq))        # before the first mark: 120, as MIDI players do
     elapsed = [0.0]

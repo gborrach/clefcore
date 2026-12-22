@@ -116,11 +116,12 @@ def _to_ticks(tpq: int, score_tpq: int):
 
 
 TEMPO_LINES = ("rit", "rall", "accel")
+FERMATA_LENGTH = {"fermata-short": Q(3, 2), "fermata": Q(2), "fermata-long": Q(3)}     # as MuseScore 4 plays them
 
 
-def tempo_points(score: Score) -> list[tuple[Q, Q]]:
-    """(position, quarters per minute) as played: the tempo marks, and the rit., rall. and accel.
-    lines between two tempo marks. A line changes the tempo from the one where it starts to the
+def tempo_points(score: Score, fermatas: bool = True) -> list[tuple[Q, Q]]:
+    """(position, quarters per minute) as played: the tempo marks, the rit., rall. and accel.
+    lines between two tempo marks, and the fermatas, unless they are left out. A line changes the tempo from the one where it starts to the
     first tempo mark after its start, by even steps on every beat, and reaches it on that mark's
     beat. A line with no tempo mark after it changes nothing."""
     marks = sorted((t.at, t.bpm * t.unit) for t in (score.tempos or (Tempo(0, Q(120)),)))
@@ -134,7 +135,34 @@ def tempo_points(score: Score) -> list[tuple[Q, Q]]:
         arrive, goal = target
         for pos in _beats(score, start, arrive):
             points[pos] = begin + (goal - begin) * (pos - start) / (arrive - start)
-    return sorted(points.items())
+    return _hold(score, sorted(points.items())) if fermatas else sorted(points.items())
+
+
+def _hold(score: Score, points: list[tuple[Q, Q]]) -> list[tuple[Q, Q]]:
+    """The tempo slowed down under the fermatas of any part, from each to the next note or rest of any
+    part. Where several meet, the longest counts."""
+    held: dict[int, Q] = {}
+    for part in score.parts:
+        for e in part.events:
+            if e.marks and not e.grace:
+                for m in e.marks:
+                    if m in FERMATA_LENGTH:
+                        held[e.onset] = max(held.get(e.onset, Q(1)), FERMATA_LENGTH[m])
+    if not held:
+        return points
+    onsets = sorted({e.onset for part in score.parts for e in part.events if not e.grace})
+    out, starts = dict(points), [at for at, _ in points]
+    for at, times in held.items():
+        k = bisect_right(onsets, at)
+        stop = onsets[k] if k < len(onsets) else score.end
+        first, last = bisect_right(starts, at), bisect_left(starts, stop)
+        before = points[first - 1][1] if first else Q(120)      # before the first mark, as MIDI players do
+        out[at] = before / times
+        for pos, value in points[first:last]:
+            out[pos] = value / times
+        if stop < score.end and stop not in held and (last == len(starts) or starts[last] != stop):
+            out[stop] = points[last - 1][1] if last else before
+    return sorted(out.items())
 
 
 def dynamic_points(score: Score, part: Part, staff: int) -> tuple[list[tuple[Q, int]], dict[Q, int]]:
@@ -221,19 +249,20 @@ def _beats(score: Score, start: int, stop: int) -> list:
     return out
 
 
-def sounding(score: Score, part: Part, ornaments: bool = True):
+def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple[Q, Q]] | None = None):
     """The notes of a part as they sound: (start in ticks, end as a numerator in ticks and a
     denominator, MIDI pitch, velocity, note heads, ornament). Tied notes sound as one, with all their
     heads; when two voices tie into one note, each starts a sound that lasts to its end. The notes heard for grace notes and ornament signs (ornaments.py) carry the written head
     and the name of the ornament; without `ornaments`, grace notes are silent and signs change nothing.
-    Cue notes and pitches outside MIDI's range are not played."""
+    Cue notes and pitches outside MIDI's range are not played. `tempo` is tempo_points(score), when
+    the caller has it."""
     loudness = {st: dynamic_points(score, part, st) for st in range(1, part.staves + 1)}
     level_at = {st: [at for at, _ in levels] for st, (levels, _) in loudness.items()}
     played = sorted((e for e in part.events if e.heads and not e.grace and "cue" not in e.marks), key=lambda e: e.onset)
     # (staff, voice, MIDI pitch) -> [(first event, last event, heads)]: two voices may tie into one note
     tied_from: dict[tuple[int, int, int], list[tuple]] = {}
     base = INSTRUMENTS[part.instrument].transposition[1]
-    extra = Ornaments(score, part, tempo_points(score)) if ornaments and has_ornaments(part) else None
+    extra = Ornaments(score, part, tempo_points(score) if tempo is None else tempo) if ornaments and has_ornaments(part) else None
 
     def sound(first: Event, last: Event, pitch: int, heads):
         velocity = _velocity(loudness, level_at, first, heads[0])
@@ -286,10 +315,10 @@ def _whole(x):
     return x if type(x) is int else x.numerator if x.denominator == 1 else x
 
 
-def to_midi(score: Score, unfold: bool = True, ornaments: bool = True) -> bytes:
+def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas: bool = True) -> bytes:
     """The score as a Standard MIDI File. Repeats, voltas and jumps are played as a performer
     plays them (score/unfold.py); with unfold=False, the music once, as written. Without `ornaments`,
-    grace notes and ornament signs are not played."""
+    grace notes and ornament signs are not played; without `fermatas`, they do not slow the tempo."""
     if unfold:
         from ..score.unfold import unfold as unfolded
         score, _ = unfolded(score)
@@ -304,7 +333,8 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True) -> bytes:
         conductor.append((tick(score.bars[i].start), 1, _meta(0x58, bytes([m.numerator, den, 24, 8]))))
     for i, k in score.keys:
         conductor.append((tick(score.bars[i].start), 2, _meta(0x59, struct.pack(">bB", k.fifths, k.mode == "minor"))))
-    for at, per_quarter in tempo_points(score):
+    tempo = tempo_points(score, fermatas)
+    for at, per_quarter in tempo:
         conductor.append((tick(at), 3, _meta(0x51, int(round(60_000_000 / per_quarter)).to_bytes(3, "big"))))
     tracks = [_track(conductor)]
     channels = [c for c in range(16) if c != 9]
@@ -317,7 +347,7 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True) -> bytes:
         for e in part.events:
             if e.lyrics and not e.grace and "cue" not in e.marks:
                 ev.append((tick(e.onset), 2, _meta(0x05, e.lyrics[0].text.encode("utf-8"))))
-        for start, end, pitch, velocity, _, _ in sounding(score, part, ornaments):
+        for start, end, pitch, velocity, _, _ in sounding(score, part, ornaments, tempo):
             ev.append((tick(start), 4, bytes([0x90 | ch, pitch, velocity])))
             ev.append((tick(*end), 3, bytes([0x80 | ch, pitch, 0])))
         for x in part.spans:                 # the sustain pedal: down at its start, up at its end
@@ -329,8 +359,9 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True) -> bytes:
     return header + b"".join(tracks)
 
 
-def write_midi(score: Score, path: str | Path, unfold: bool = True, ornaments: bool = True) -> None:
-    data = to_midi(score, unfold, ornaments)
+def write_midi(score: Score, path: str | Path, unfold: bool = True, ornaments: bool = True,
+               fermatas: bool = True) -> None:
+    data = to_midi(score, unfold, ornaments, fermatas)
     path = Path(path)
     fd, tmp = tempfile.mkstemp(dir=path.parent if str(path.parent) else ".", prefix=".clefcore-", suffix=".tmp")
     try:

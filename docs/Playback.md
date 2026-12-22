@@ -75,6 +75,17 @@ note divides its length among them.
 Glissandos, accidentals on ornaments and the sound attributes of MusicXML (`steal-time-following`,
 `start-note`) do not change playback. Samples and nuances of a performer are outside clefcore.
 
+## Fermatas
+
+A fermata slows the tempo of every part, from its note or rest to the next note or rest of any part.
+The length becomes 2 times for `fermata`, 1.5 for `fermata-short` (the angled sign) and 3 for
+`fermata-long` (the square one), as in MuseScore 4. Where several meet, the longest counts. The
+positions of the notes in quarters do not change. `--without-fermatas` keeps the written tempo, in
+`export` to MIDI and in the audio of `view`. Breath marks and caesuras add no pause.
+
+A MIDI file holds the slower tempo as tempo changes, and importing it reads them as tempo marks.
+Export with `--without-fermatas` a MIDI file to read back as notation.
+
 ## MIDI events
 
 MIDI export skips cue notes. Pedal spans emit sustain controller CC64, with 127 at the start and 0 at the end. Use `unfold` to materialize the playback order in the score.

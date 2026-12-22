@@ -45,7 +45,7 @@ head       = step [ accidental ] octave [ "?" | "??" ] [ "/" notehead ] [ "^" fi
                 ~R2 or ~L1 to the chord in that staff and voice *)
 accidental = "#" | "##" | "b" | "bb" | "n" ;
 duration   = fraction { "." } | "0" ;              (* whole notes: 1/4 is a quarter; 0 for grace notes *)
-mark       = "stacc" | "staccatiss" | "ten" | "acc" | "marc" | "ferm" | "cue" | "tr" | "mord" | "prall"
+mark       = "stacc" | "staccatiss" | "ten" | "acc" | "marc" | "ferm" | "ferm-short" | "ferm-long" | "cue" | "tr" | "mord" | "prall"
            | "turn" | "invturn" | "breath" | "caes" | "arp" | "arp-up" | "arp-down"
            | "trem1" | "trem2" | "trem3" | "trem4" | "lv" ;
 ```

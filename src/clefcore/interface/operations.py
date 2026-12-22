@@ -132,6 +132,7 @@ OPERATIONS: tuple[Operation, ...] = (
         PART, AT,
         Param("as_written", "bool", "audio: the music once, as written, without playing the repeats", False),
         Param("without_ornaments", "bool", "audio: leave out grace notes and play ornament signs as plain notes", False),
+        Param("without_fermatas", "bool", "audio: do not slow the tempo down under fermatas", False),
     ), tool_summary="The score's information of one kind or several. text: what is written, hidden rests included. "
                     "image: what is seen: note values, places on the staff, accidentals, beams, signs, words, breaks. "
                     "audio: what is heard: pitches, times in seconds, velocities, the notes of grace notes and "
@@ -236,6 +237,7 @@ OPERATIONS: tuple[Operation, ...] = (
               False),
         Param("as_written", "bool", "MIDI: the music once, as written, without playing the repeats", False),
         Param("without_ornaments", "bool", "MIDI: leave out grace notes and play ornament signs as plain notes", False),
+        Param("without_fermatas", "bool", "MIDI: do not slow the tempo down under fermatas", False),
         Param("bars", help="a bar range like 5-8: export only those bars as an excerpt (default the whole score)",
               default=""),
         Param("ties", "bool", "with --bars: keep ties across the excerpt's edges open instead of cutting them",

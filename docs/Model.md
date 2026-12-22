@@ -67,9 +67,9 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
 | `Tuplet` | an explicit ratio over a stretch of one voice, for groupings that lengths cannot express (2:3, 4:3); others are inferred from lengths. Tuplets nest to any depth |
 | `Lyric` | verse, syllable text, syllabic (`single`, `begin`, `middle`, `end`), melisma line |
 
-Event marks: `staccato`, `staccatissimo`, `tenuto`, `accent`, `marcato`, `fermata`, `cue` (small,
-not played), `trill`, `mordent`, `upper-mordent`, `turn`, `inverted-turn`, `breath`, `caesura`,
-`arpeggio` (also `-up`, `-down`), `tremolo1` to `tremolo4`, `lv`. A rest takes only `fermata`,
+Event marks: `staccato`, `staccatissimo`, `tenuto`, `accent`, `marcato`, `fermata` (also `-short`, the
+angled sign, and `-long`, the square one), `cue` (small, not played), `trill`, `mordent`, `upper-mordent`, `turn`, `inverted-turn`, `breath`, `caesura`,
+`arpeggio` (also `-up`, `-down`), `tremolo1` to `tremolo4`, `lv`. A rest takes only a fermata,
 `breath` and `caesura`. Marks are kept in one fixed order.
 
 ## Indexes

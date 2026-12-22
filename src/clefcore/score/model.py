@@ -65,11 +65,13 @@ def needed_tpq(tpq: int, values) -> int:
 
 
 META_FIELDS = ("title", "subtitle", "composer", "arranger", "lyricist")
-MARKS = ("staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata", "cue",   # cue: small, not played
+MARKS = ("staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata", "fermata-short", "fermata-long",
+         "cue",                                                                          # small, not played
          # ornaments, breath and caesura (after the note), arpeggio, single-note tremolo, let ring
          "trill", "mordent", "upper-mordent", "turn", "inverted-turn", "breath", "caesura",
          "arpeggio", "arpeggio-up", "arpeggio-down", "tremolo1", "tremolo2", "tremolo3", "tremolo4", "lv")
-REST_MARKS = ("fermata", "breath", "caesura")
+FERMATAS = ("fermata", "fermata-short", "fermata-long")       # normal, angled and square
+REST_MARKS = (*FERMATAS, "breath", "caesura")
 _MARK_ORDER = {m: k for k, m in enumerate(MARKS)}
 
 

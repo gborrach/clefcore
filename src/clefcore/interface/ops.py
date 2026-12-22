@@ -237,7 +237,7 @@ def describe(path: str, bars: str = "", part: str = "", version: int | None = No
 
 @_operation
 def view(path: str, kinds: str, bars: str = "", part: str = "", version: int | None = None,
-         as_written: bool = False, without_ornaments: bool = False) -> dict:
+         as_written: bool = False, without_ornaments: bool = False, without_fermatas: bool = False) -> dict:
     """The score's information of one kind or several: text, image, audio."""
     from ..review.views import views
     project = _open(path)
@@ -247,7 +247,7 @@ def view(path: str, kinds: str, bars: str = "", part: str = "", version: int | N
         if bars:
             _, _, _, first, last = parse_range(bars)
         found = views(score, tuple(k.strip() for k in kinds.split(",")), first, last, part or None, as_written,
-                      not without_ornaments)
+                      not without_ornaments, not without_fermatas)
     except (ProjectError, MusicError) as exc:
         raise ClefcoreError(2, str(exc)) from None
     return _ok(version=project.version if version is None else version, **found)
@@ -528,11 +528,13 @@ def _parse_bars(text: str) -> tuple[int, int]:
 
 @_operation
 def export(path: str, out: str, fmt: str = "", parts: str = "", each: bool = False, unfold: bool = False,
-           as_written: bool = False, bars: str = "", ties: bool = False, without_ornaments: bool = False) -> dict:
+           as_written: bool = False, bars: str = "", ties: bool = False, without_ornaments: bool = False,
+           without_fermatas: bool = False) -> dict:
     """Export the score, or the parts named (part extraction); with `each`, one file a part,
     named OUT with the part id before the extension; with `unfold`, the repeats, voltas and jumps
     written out as they are played (the project is not changed). MIDI plays the repeats unless
-    `as_written`, and grace notes and ornaments as heard, unless `without_ornaments`. With `bars` (a range like 5-8), only those bars are exported as an excerpt; with
+    `as_written`, and grace notes and ornaments as heard, unless `without_ornaments`;
+    fermatas slow the tempo, unless `without_fermatas`. With `bars` (a range like 5-8), only those bars are exported as an excerpt; with
     `ties`, ties across the excerpt's edges stay open instead of being cut. A `.mxl` output is a zip
     package; a score with movements becomes an opus, one file a movement."""
     project = _open(path)
@@ -550,7 +552,8 @@ def export(path: str, out: str, fmt: str = "", parts: str = "", each: bool = Fal
         files = []
         for pid in ids:
             files.append(export(path, f"{stem}-{pid}.{ext}", fmt, pid, unfold=unfold, as_written=as_written,
-                                bars=bars, ties=ties, without_ornaments=without_ornaments)["file"])
+                                bars=bars, ties=ties, without_ornaments=without_ornaments,
+                                without_fermatas=without_fermatas)["file"])
         return _ok(version=project.version, files=files, format=fmt or ext)
     _protect(out)
     score = only_parts(project.score, names)
@@ -587,7 +590,8 @@ def export(path: str, out: str, fmt: str = "", parts: str = "", each: bool = Fal
             Path(out).write_text(to_kern(score), encoding="utf-8")
         elif fmt == "midi":
             from ..formats.midi import write_midi
-            write_midi(score, out, unfold=not as_written, ornaments=not without_ornaments)
+            write_midi(score, out, unfold=not as_written, ornaments=not without_ornaments,
+                       fermatas=not without_fermatas)
         elif fmt == "mxl":
             from ..formats.musicxml import write_mxl
             write_mxl(score, out)

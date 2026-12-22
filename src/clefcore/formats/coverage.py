@@ -61,7 +61,7 @@ def _simplified(e) -> list[str]:
     tag = e.tag
     if tag == "fermata":
         shape = (e.text or "").strip()
-        return [f"fermata {shape}"] if shape not in ("", "normal") else []
+        return [f"fermata {shape}"] if shape not in ("", "normal", "angled", "square") else []
     if tag == "glissando":                         # the score holds one kind of line, the wavy one
         line = e.get("line-type", "wavy")
         return [f"glissando line-type {line}"] if line != "wavy" and e.get("type") == "start" else []
