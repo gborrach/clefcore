@@ -5,7 +5,9 @@ order) and bar by bar: missing and extra notes, wrong lengths, and spelling diff
 reference spells its notes (MusicXML or a project, not MIDI). A difference is reported in the
 bar whose written notes differ (a note tied across a bar line counts in each bar it covers), so
 a changed bar does not drag in its neighbour; a tie that alone changed is reported where the tied
-note starts. Structure (bars, meters, keys) is compared too.
+note starts. Simultaneous unisons count one by one: equal lengths (and spellings) are paired first.
+MIDI import merges unisons that start and end together, so against MIDI those count once.
+Structure (bars, meters, keys) is compared too.
 """
 from __future__ import annotations
 
@@ -37,31 +39,65 @@ def load_reference(path: str) -> tuple[Score, bool]:
     return read_musicxml(path)[0], True
 
 
-def sounding_notes(score: Score, part_index: int, played: bool = False) -> list[tuple[Q, int, Q, str]]:
+def sounding_notes(score: Score, part_index: int) -> list[tuple[Q, int, Q, str]]:
     """(onset, sounding MIDI number, length with ties merged, written name), times in quarters
-    (scores at different resolutions compare). With `played`, the length as MIDI export plays
-    it: a staccato or staccatissimo shortens the last note."""
+    (scores at different resolutions compare)."""
+    return [note[:4] for note in _sounding(score, part_index)]
+
+
+def _sounding(score: Score, part_index: int) -> list[tuple[Q, int, Q, str, Q]]:
+    """The sounding notes, each with the length MIDI export plays as well: a staccato or
+    staccatissimo shortens the last note of a tie chain."""
     from ..formats.midi import ARTICULATION_LENGTH
     part = score.parts[part_index]
     events = sorted((e for e in part.events if not e.grace and e.heads and "cue" not in e.marks),
                     key=lambda e: e.onset)
     out = []
-    open_ties: dict[tuple[int, int, int], tuple[Q, str]] = {}    # (staff, voice, midi) a tie lands in
+    # (staff, voice, midi) a tie lands in -> the notes that start there; two voices may tie into one
+    open_ties: dict[tuple[int, int, int], list[tuple[int, str]]] = defaultdict(list)
     base_semis = INSTRUMENTS[part.instrument].transposition[1]
     for e in events:
         semis = INSTRUMENTS[part.instrument_at(e.onset)].transposition[1] if part.changes else base_semis
         for h in e.heads:
             midi = h.pitch.midi + semis
-            start, name = open_ties.pop((e.staff, e.voice, midi), (e.onset, h.pitch.name))
+            starts = open_ties.pop((e.staff, e.voice, midi), None) or [(e.onset, h.pitch.name)]
             if h.tie:
-                open_ties[(*h.tie_lane(e), midi)] = (start, name)
+                open_ties[(*h.tie_lane(e), midi)] += starts
             else:
-                cut = min((ARTICULATION_LENGTH.get(m, Q(1)) for m in e.marks), default=Q(1)) if played else Q(1)
-                out.append((start, midi, e.end - start - e.duration * (1 - cut), name))
-    for (_, _, midi), (start, name) in open_ties.items():
-        out.append((start, midi, 0, name))
+                cut = min((ARTICULATION_LENGTH.get(m, Q(1)) for m in e.marks), default=Q(1))
+                out += [(start, midi, e.end - start, name, e.end - start - e.duration * (1 - cut))
+                        for start, name in starts]
+    for (_, _, midi), starts in open_ties.items():
+        out += [(start, midi, 0, name, 0) for start, name in starts]
     tpq = score.tpq
-    return sorted((Q(on, tpq), midi, Q(d, tpq), name) for on, midi, d, name in out)
+    return sorted((Q(on, tpq), midi, Q(d, tpq), name, Q(played, tpq)) for on, midi, d, name, played in out)
+
+
+def _once(notes: list[tuple[Q, int, Q, str, Q]]) -> list[tuple[Q, int, Q, str, Q]]:
+    """The notes without the unisons that MIDI import merges: same onset, pitch and played length."""
+    return list({(on, midi, played): (on, midi, d, name, played)
+                 for on, midi, d, name, played in reversed(notes)}.values())[::-1]
+
+
+def _pair(mine: list[tuple[Q, str, Q]], theirs: list[tuple[Q, str, Q]], spelled: bool) -> list[tuple]:
+    """Pairs of (length, name, played length) for the notes at one onset and pitch, None for a note
+    without a partner. Notes equal in length and name are paired first, then notes equal in length
+    (against MIDI also as played), then the rest in order of length."""
+    agree = [lambda a, b: a[0] == b[0] and a[1] == b[1]] if spelled else []
+    agree += [lambda a, b: a[0] == b[0], lambda a, b: not spelled and a[2] == b[0], lambda a, b: True]
+    mine, pairs = list(mine), []
+    left = list(theirs)
+    for test in agree:
+        waiting = []
+        for b in left:
+            a = next((x for x in mine if test(x, b)), None)
+            if a is None:
+                waiting.append(b)
+            else:
+                mine.remove(a)
+                pairs.append((a, b))
+        left = waiting
+    return pairs + [(None, b) for b in left] + [(a, None) for a in mine]
 
 
 def _pieces(score: Score, notes: list[tuple[Q, int, Q, str]]) -> dict[int, defaultdict]:
@@ -120,13 +156,16 @@ def compare(score: Score, ref: Score, spelled: bool = True) -> dict:
     matched = total_ref = total_score = 0
     for k in range(min(len(score.parts), len(ref.parts))):
         part = score.parts[k]
-        mine = sounding_notes(score, k)
-        theirs = sounding_notes(ref, k)
+        full_mine, full_theirs = _sounding(score, k), _sounding(ref, k)
+        if not spelled:
+            full_mine, full_theirs = _once(full_mine), _once(full_theirs)
+        mine, theirs = [note[:4] for note in full_mine], [note[:4] for note in full_theirs]
         total_ref += len(theirs)
         total_score += len(mine)
-        by_key = {(on, midi): (d, name) for on, midi, d, name in mine}
-        as_played = {} if spelled else {(on, midi): d for on, midi, d, _ in sounding_notes(score, k, played=True)}
-        ref_keys = {(on, midi): (d, name) for on, midi, d, name in theirs}
+        groups: dict[tuple[Q, int], tuple[list, list]] = defaultdict(lambda: ([], []))
+        for side, notes in enumerate((full_mine, full_theirs)):
+            for on, midi, *rest in notes:
+                groups[(on, midi)][side].append(tuple(rest))
         diffs: dict[int, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
         mine_pieces, ref_pieces = _pieces(score, mine), _pieces(score, theirs)
         differing = {i for i in set(mine_pieces) | set(ref_pieces) if mine_pieces[i] != ref_pieces[i]}
@@ -135,25 +174,26 @@ def compare(score: Score, ref: Score, spelled: bool = True) -> dict:
             t = on * score.tpq                    # ticks (a Fraction between this score's ticks)
             index = _bars_of(score, on, midi, d, differing, others) if midi >= 0 else score.bar_of(min(t, score.end))
             return score.bars[index].number, _bare(address_text(score, part.id, staff, t, None, name))
-        for (on, midi), (d, name) in ref_keys.items():
-            if (on, midi) not in by_key:
-                if on * score.tpq >= score.end:
-                    diffs[score.bars[-1].number + 1]["missing"].append(f"after the end: {name} {format_whole(d)}")
-                    continue
-                n, addr = where(on, name, midi=midi, d=d, others=mine)
-                diffs[n]["missing"].append(f"{addr} {format_whole(d)}" if d else addr)
-                continue
-            matched += 1
-            mine_d, mine_name = by_key[(on, midi)]
-            n, addr = where(on, mine_name, midi=midi, d=max(d, mine_d), others=()) if mine_d != d else where(on, mine_name)
-            if mine_d != d and as_played.get((on, midi)) != d:     # a MIDI reference plays staccato short
-                diffs[n]["lengths"].append(f"{addr} is {format_whole(mine_d)}, reference {format_whole(d)}")
-            if spelled and mine_name != name:
-                diffs[n]["spelling"].append(f"{addr} is spelled {mine_name}, reference {name}")
-        for (on, midi), (d, name) in by_key.items():
-            if (on, midi) not in ref_keys:
-                n, addr = where(on, name, midi=midi, d=d, others=theirs)
-                diffs[n]["extra"].append(addr)
+        for (on, midi), (here, there) in sorted(groups.items()):
+            for a, b in _pair(here, there, spelled):
+                if a is None:
+                    d, name, _ = b
+                    if on * score.tpq >= score.end:
+                        diffs[score.bars[-1].number + 1]["missing"].append(f"after the end: {name} {format_whole(d)}")
+                        continue
+                    n, addr = where(on, name, midi=midi, d=d, others=mine)
+                    diffs[n]["missing"].append(f"{addr} {format_whole(d)}" if d else addr)
+                elif b is None:
+                    n, addr = where(on, a[1], midi=midi, d=a[0], others=theirs)
+                    diffs[n]["extra"].append(addr)
+                else:
+                    matched += 1
+                    (mine_d, mine_name, played), (d, name, _) = a, b
+                    n, addr = where(on, mine_name, midi=midi, d=max(d, mine_d)) if mine_d != d else where(on, mine_name)
+                    if mine_d != d and (spelled or played != d):     # a MIDI reference plays staccato short
+                        diffs[n]["lengths"].append(f"{addr} is {format_whole(mine_d)}, reference {format_whole(d)}")
+                    if spelled and mine_name != name:
+                        diffs[n]["spelling"].append(f"{addr} is spelled {mine_name}, reference {name}")
         for n in sorted(diffs):
             bars.append({"bar": n, "part": part.id, **{k: v for k, v in diffs[n].items()}})
     precision = matched / total_score if total_score else 1.0
