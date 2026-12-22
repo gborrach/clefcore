@@ -18,7 +18,6 @@ from dataclasses import replace
 from fractions import Fraction
 
 from ..editing.cleftext import bar_shift
-from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Event, Score
 from ..score.notation import notate
 from ..score.pitch import Pitch
@@ -214,7 +213,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
             s.append(("key signature " if index in keys else "key ") + key_words(score.key_at(index)))
         for p in parts:                       # a part with a key of its own, and where it follows the others again
             if p.own_key(index) and (index in dict(p.keys) or index == i0):
-                sounds = " at concert pitch" if INSTRUMENTS[p.instrument_at(score.bars[index].start)].transposition != (0, 0) else ""
+                sounds = " at concert pitch" if p.transposition_at(score.bars[index].start) != (0, 0) else ""
                 s.append(f"{p.name or p.instrument}, its own key{sounds} {key_words(p.own_key(index))}")
             elif index in dict(p.keys) and index != i0:
                 s.append(f"{p.name or p.instrument} in the key of the other parts again")
@@ -239,7 +238,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                 s.append(JUMPS[j.kind])
         out_bar = [" ".join(_sentence(x) for x in s)]
         for p in parts:
-            steps, semis = INSTRUMENTS[p.instrument].transposition if concert else (0, 0)
+            steps, semis = p.transposition_at(bar.start) if concert else (0, 0)
             evs = score.bar_events(p.id)[index]
             lanes: dict[tuple[int, int], list[Event]] = defaultdict(list)
             for e in evs:

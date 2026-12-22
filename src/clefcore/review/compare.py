@@ -15,7 +15,6 @@ from collections import defaultdict
 from fractions import Fraction
 from pathlib import Path
 
-from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Score
 from ..editing.cleftext import _bare, address_text, format_whole
 
@@ -55,9 +54,9 @@ def _sounding(score: Score, part_index: int) -> list[tuple[Q, int, Q, str, Q]]:
     out = []
     # (staff, voice, midi) a tie lands in -> the notes that start there; two voices may tie into one
     open_ties: dict[tuple[int, int, int], list[tuple[int, str]]] = defaultdict(list)
-    base_semis = INSTRUMENTS[part.instrument].transposition[1]
+    base_semis = part.transposition_at(0)[1]
     for e in events:
-        semis = INSTRUMENTS[part.instrument_at(e.onset)].transposition[1] if part.changes else base_semis
+        semis = part.transposition_at(e.onset)[1] if part.changes or part.transpositions else base_semis
         for h in e.heads:
             midi = h.pitch.midi + semis
             starts = open_ties.pop((e.staff, e.voice, midi), None) or [(e.onset, h.pitch.name)]

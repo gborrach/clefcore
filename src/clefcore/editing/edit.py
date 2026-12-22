@@ -15,7 +15,7 @@ from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_t
                             set_events as _set_events, splice_lane)
 from ..score.harmony import parse_figures, parse_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys
+from ..score.model import Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_transpositions
 from ..score.notation import chain, depth, explicit, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_item, parse_lane,
@@ -893,7 +893,9 @@ def cmd_meter(score: Score, args: list[str]) -> Score:
                           clefs=tuple((at, st, clef) for (at, st), clef in sorted(
                               {(moved(at), st): clef for at, st, clef in p.clefs}.items()) if at < t),
                           changes=tuple((at, name) for at, name in sorted(
-                              {moved(at): name for at, name in p.changes}.items()) if at < t)) for p in score.parts)
+                              {moved(at): name for at, name in p.changes}.items()) if at < t),
+                          transpositions=tuple((at, x) for at, x in sorted(
+                              {moved(at): x for at, x in p.transpositions}.items()) if at < t)) for p in score.parts)
     score = replace(score, bars=tuple(bars), meters=meters, parts=parts,
                     tempos=tuple(x for x in score.tempos if x.at < start))
     # a later meter change keeps its bar; recompute lengths after it
@@ -962,6 +964,7 @@ def _pad_bars(score: Score, first: int, stop: int, full: int) -> Score:
                              directions=tuple(replace(d, at=moved(d.at)) for d in part.directions),
                              clefs=tuple((moved(at), st, clef) for at, st, clef in part.clefs),
                              changes=tuple((moved(at), name) for at, name in part.changes),
+                             transpositions=tuple((moved(at), t) for at, t in part.transpositions),
                              tuplets=tuple(replace(t, start=moved(t.start), end=exclusive(t.end)) for t in part.tuplets)))
     return replace(layout, parts=tuple(parts), next_id=next_id,
                    tempos=tuple(replace(t, at=moved(t.at)) for t in score.tempos))
@@ -1036,9 +1039,10 @@ def _rebar(score: Score, index: int, meter) -> Score:
         return new_index(old[i].start, what, old[i])
     starts = {b.start: b for b in old[first:j]}
     for p in score.parts:
-        for at, _ in p.changes:
-            if at in starts:
-                new_index(at, "instrument change", starts[at])
+        for what, rows in (("instrument change", p.changes), ("transposition", p.transpositions)):
+            for at, _ in rows:
+                if at in starts:
+                    new_index(at, what, starts[at])
 
     def moved_signs(signs):                 # a sign that no longer covers whole bars goes; its music stays
         for k, n in signs:
@@ -1364,7 +1368,8 @@ def _shift_all(score: Score, at: int, delta: int, drop: tuple[int, int] | None =
         tuplets = tuple(replace(t, start=moved(t.start), end=exclusive_end(t.end)) for t in p.tuplets if kept(t.start))
         changes = tuple((moved(x), name) for x, name in p.changes if kept(x))
         parts.append(replace(p, events=events, spans=spans, directions=directions, clefs=clefs, tuplets=tuplets,
-                             changes=changes))
+                             changes=changes,
+                             transpositions=tuple((moved(x), t) for x, t in p.transpositions if kept(x))))
     tempos = tuple(replace(t, at=moved(t.at)) for t in score.tempos if kept(t.at))
     return replace(score, parts=tuple(parts), tempos=tempos)
 
@@ -1451,11 +1456,15 @@ def cmd_delete_bars(score: Score, args: list[str]) -> Score:
     start, end = score.bars[i].start, score.bars[j].end
     delta = end - start
     after = {p.id: p.instrument_at(end) for p in score.parts if p.changes} if j + 1 < len(score.bars) else {}
+    sounds = {p.id: p.transposition_at(end) for p in score.parts if p.transpositions} if j + 1 < len(score.bars) else {}
     score = _shift_all(score, end, -delta, drop=(start, end))
     # an instrument change in the deleted bars still holds for the music after them
     score = replace(score, parts=tuple(
         replace(p, changes=tuple(sorted((*p.changes, (start, after[p.id])))))
         if p.id in after and p.instrument_at(start) != after[p.id] else p for p in score.parts))
+    score = replace(score, parts=tuple(
+        tidy_transpositions(replace(p, transpositions=(*p.transpositions, (start, sounds[p.id])))) if p.id in sounds else p
+        for p in score.parts))
     count = j - i + 1
     # deleting from the first bar: what remains starts at 1 (a pickup, whatever its number, is gone)
     renumber = score.bars[j + 1].number - 1 if i == 0 else count
@@ -1978,7 +1987,7 @@ def _part_head(p: Part) -> tuple:
             tuple((x.kind, x.staff, x.voice, x.start, x.end) for x in p.spans),
             tuple((d.kind, d.staff, d.at, d.value) for d in p.directions),
             tuple((t.staff, t.voice, t.start, t.end, t.actual, t.normal) for t in p.tuplets),
-            p.changes, p.repeats, p.keys)
+            p.changes, p.repeats, p.keys, p.transpositions)
 
 
 def _score_head(s: Score) -> tuple:

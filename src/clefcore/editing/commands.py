@@ -12,8 +12,9 @@ from . import edit as _edit
 from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
                    append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars)
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, to_dict
-from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, parse_pitch
+from ..score.model import same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_transpositions, to_dict
+from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, parse_interval, parse_pitch
+from ..score.harmony import transpose_symbol
 from .primitives import bar_range, change_events, fix_ties, fresh, lanes, map_chords, map_pitches, select, untie
 from .cleftext import Item, Lane, parse_address, parse_lane, parse_whole
 
@@ -141,9 +142,6 @@ def paste(score: Score, src: Score, sel: dict, target, octave: int = 0) -> Score
                           (source.id if source.id in {x.id for x in score.parts} else None))
         pairs = [(source, dest)]
     for source, dest in pairs:
-        s_steps, s_semis = INSTRUMENTS[source.instrument].transposition
-        d_steps, d_semis = INSTRUMENTS[dest.instrument].transposition
-        steps, semis = s_steps - d_steps + 7 * octave, s_semis - d_semis + 12 * octave
         lanes = []                                  # (source staff, voice) -> (target staff, voice)
         for e in source.events:
             if src_start <= e.onset < src_end and (not sel["staff"] or e.staff == sel["staff"]) and \
@@ -167,6 +165,9 @@ def paste(score: Score, src: Score, sel: dict, target, octave: int = 0) -> Score
             if (e.staff, e.voice) not in mapping or not src_start <= e.onset < src_end:
                 continue
             staff, voice = mapping[(e.staff, e.voice)]
+            s_steps, s_semis = source.transposition_at(e.onset)          # what sounds stays
+            d_steps, d_semis = dest.transposition_at(e.onset + delta)
+            steps, semis = s_steps - d_steps + 7 * octave, s_semis - d_semis + 12 * octave
             heads = tuple(replace(h, pitch=h.pitch.transpose(steps, semis) if (steps, semis) != (0, 0) else h.pitch,
                                   tie=h.tie and e.end != src_end, tie_stop=False) for h in e.heads)
             score, copy = fresh(score, e, staff=staff, voice=voice, onset=e.onset + delta, heads=heads)
@@ -603,11 +604,14 @@ def change_instrument(score: Score, args: list[str]) -> Score:
     if "/" in args[0]:
         return _change_instrument_at(score, args[0], args[1])
     part = score.part(args[0])
+    # its own transposition goes with the old instrument, up to the first change within the part
+    first_change = part.changes[0][0] if part.changes else score.end
+    plain = replace(part, transpositions=tuple(row for row in part.transpositions if row[0] >= first_change))
     if args[1] == "concert":
         if len(args) != 2:
             raise MusicError("change instrument ID concert")
         if INSTRUMENTS[part.instrument].transposition == (0, 0):
-            return score
+            return score.with_part(keep_sound(part, plain)) if plain != part else score
         args = [part.id, part.instrument + "-concert"]
     if args[1] not in INSTRUMENTS:
         raise MusicError(f"unknown instrument {args[1]!r}; `clefcore instruments` lists them")
@@ -615,19 +619,71 @@ def change_instrument(score: Score, args: list[str]) -> Score:
     if old.staves != new.staves:
         raise MusicError(f"{new.name} has {new.staves} staff(s) and {part.id} has {part.staves}; "
                          "add the new instrument and paste the music instead")
-    steps, semis = old.transposition[0] - new.transposition[0], old.transposition[1] - new.transposition[1]
-    events = tuple(replace(e, heads=tuple(replace(h, pitch=h.pitch.transpose(steps, semis)) for h in e.heads))
-                   for e in part.events) if (steps, semis) != (0, 0) else part.events
     if new.key == old.key + "-concert" or old.key == new.key + "-concert":
-        from ..score.harmony import transpose_symbol
-        directions = tuple(replace(d, value=transpose_symbol(d.value, steps, semis))
-                           if d.kind == "chord" else d for d in part.directions)
-        return score.with_part(replace(part, instrument=new.key, events=events, directions=directions))
+        return score.with_part(keep_sound(part, replace(plain, instrument=new.key)))
     fresh = make_part((), args[1])
     clefs = tuple((at, s, fresh.clefs[s - 1][2] if at == 0 else c) for at, s, c in part.clefs)
-    name = new.name if part.name == old.name else part.name
-    return score.with_part(replace(part, instrument=args[1], name=name, abbreviation=new.abbreviation,
-                                   events=events, clefs=clefs))
+    name = new.name if part.name in (old.name, transposed_name(old.name, part.transposition_at(0))) else part.name
+    return score.with_part(keep_sound(part, replace(plain, instrument=args[1], name=name, abbreviation=new.abbreviation,
+                                                    clefs=clefs)))
+
+
+def keep_sound(old: Part, new: Part) -> Part:
+    """The part `new` with the notes and chord symbols of `old` written so that they sound as before."""
+    def interval(at: int) -> tuple[int, int]:
+        a, b = old.transposition_at(at), new.transposition_at(at)
+        return a[0] - b[0], a[1] - b[1]
+    events = tuple(replace(e, heads=tuple(replace(h, pitch=h.pitch.transpose(*interval(e.onset))) for h in e.heads))
+                   if e.heads and interval(e.onset) != (0, 0) else e for e in old.events)
+    directions = tuple(replace(d, value=transpose_symbol(d.value, *interval(d.at)))
+                       if d.kind == "chord" and interval(d.at) != (0, 0) else d for d in old.directions)
+    return replace(new, events=events, directions=directions)
+
+
+def transposed_name(name: str, transposition: tuple[int, int]) -> str:
+    """The printed name of an instrument built for another pitch: Trumpet in E♭."""
+    sounds = Pitch("C", 0, 4).transpose(*transposition).name[:-1]
+    return f"{name.split(' in ')[0]} in {sounds.replace('b', '♭').replace('#', '♯')}"
+
+
+def cmd_transposition(score: Score, args: list[str]) -> Score:
+    """transposition PART[/bN] PITCH: how the part sounds, where its instrument table does not say it."""
+    usage = ("transposition PART[/bN] PITCH, up|down INTERVAL, sounding or off, e.g. transposition trumpet Eb, "
+             "transposition horn down M9 or transposition clarinet/b9 A")
+    _need(args, 2, usage)
+    pid, _, bar = args[0].partition("/")
+    if bar and not re.fullmatch(r"b[0-9]+", bar):
+        raise MusicError(f"a transposition changes at a bar line: name the bar only, e.g. {pid}/b3")
+    part = score.part(pid)
+    at = score.bars[score.bar_index(int(bar[1:]))].start if bar else 0
+    usual = INSTRUMENTS[part.instrument_at(at)].transposition
+    if args[1:] == ["off"]:
+        new = usual
+    elif args[1:] == ["sounding"]:
+        new = (0, 0)
+    elif len(args) == 3 and args[1] in ("up", "down"):
+        sign = 1 if args[1] == "up" else -1
+        steps, semis = parse_interval(args[2])
+        new = (sign * steps, sign * semis)
+    elif len(args) == 2 and re.fullmatch(r"[A-G][#b]?", args[1]):
+        # a written C sounds this pitch, in the octave nearest to the usual sound of the instrument
+        p = parse_pitch(args[1] + "4")
+        new = min(((STEPS.index(p.step) + 7 * k, p.midi - 60 + 12 * k) for k in range(-3, 3)),
+                  key=lambda t: (abs(t[1] - usual[1]), -t[1]))
+    else:
+        raise MusicError(usage)
+    if abs(new[1]) > 48:
+        raise MusicError("a transposition is at most four octaves")
+    if bar:                                          # from a bar on: the written notes stay
+        return score.with_part(tidy_transpositions(replace(part, transpositions=(*part.transpositions, (at, new)))))
+    first_change = part.changes[0][0] if part.changes else score.end
+    rows = ((0, new), *(row for row in part.transpositions if row[0] >= first_change))
+    name = INSTRUMENTS[part.instrument].name
+    if part.name in (name, transposed_name(name, part.transposition_at(0))):
+        name = name if new in (usual, (0, 0)) else transposed_name(name, new)
+    else:
+        name = part.name
+    return score.with_part(keep_sound(part, tidy_transpositions(replace(part, transpositions=rows, name=name))))
 
 
 def _change_instrument_at(score: Score, target: str, instrument: str) -> Score:
@@ -641,7 +697,8 @@ def _change_instrument_at(score: Score, target: str, instrument: str) -> Score:
         raise MusicError(f"unknown instrument {instrument!r}; `clefcore instruments` lists them")
     at = score.bars[score.bar_index(int(qual[1:]))].start
     changes = tuple(c for c in part.changes if c[0] != at) + ((at, instrument),)
-    return score.with_part(replace(part, changes=tuple(sorted(changes))))
+    own = tuple(row for row in part.transpositions if row[0] != at)
+    return score.with_part(tidy_transpositions(replace(part, changes=tuple(sorted(changes)), transpositions=own)))
 
 
 def move_instrument(score: Score, args: list[str]) -> Score:
@@ -713,7 +770,8 @@ def add_pickup(score: Score, args: list[str]) -> Score:
         clefs = tuple((0, s, c) if (s, c) in clefs0[p.id] and at == length else (at, s, c) for at, s, c in p.clefs)
         clefs = tuple(sorted(set(clefs), key=lambda x: (x[0], x[1])))
         parts.append(replace(p, clefs=tuple(x for x in clefs if not (x[0] == length and (x[1], x[2]) in clefs0[p.id])),
-                             changes=tuple((0 if at == length else at, name) for at, name in p.changes)))
+                             changes=tuple((0 if at == length else at, name) for at, name in p.changes),
+                             transpositions=tuple((0 if at == length else at, t) for at, t in p.transpositions)))
     tempos = tuple(replace(t, at=0) if t.at == length and tempo0 else t for t in score.tempos)
     up = lambda items: tuple((i + 1 if i > 0 else 0, v) for i, v in items)  # noqa: E731
     bars = (Bar(0, 0, length),) + tuple(replace(b, start=b.start + length) for b in score.bars)
@@ -981,7 +1039,7 @@ COMMANDS = {
     "add": cmd_add, "set": cmd_set, "split": cmd_split, "swap": _tie_safe(cmd_swap), "join": cmd_join,
     "enharmonic": _tie_safe(cmd_enharmonic), "octave": lambda s, a: _ottava(s, a[1:]) if a[:1] == ["line"] else _tie_safe(cmd_octave)(s, a), "replace": _tie_safe(cmd_replace),
     "transpose": _tie_safe(cmd_transpose), "part": cmd_part_safe,
-    "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
+    "transposition": cmd_transposition, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
     "rename": cmd_instrument("rename"),
     "augment": _tie_safe(cmd_augment), "diminish": _tie_safe(cmd_diminish), "invert": _tie_safe(cmd_invert),
     "retrograde": cmd_retrograde,

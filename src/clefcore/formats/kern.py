@@ -251,7 +251,7 @@ def to_kern(score: Score) -> str:
                     for i, c in enumerate(columns)})
     line("interp", {i: f'*I"{_plain(score.parts[c[1][0]].name)}' for i, c in enumerate(columns)
                     if c[0] == "kern" and c[1][2] == min(v for kk, ss, v in lanes if (kk, ss) == c[1][:2])})
-    line("interp", {i: _transposition(score.parts[columns[i][1][0]].instrument) for i in kern_cols})
+    line("interp", {i: _transposition(score.parts[columns[i][1][0]].transposition_at(0)) for i in kern_cols})
     line("interp", {i: _clef(score.parts[columns[i][1][0]].clef_at(columns[i][1][1], 0)) for i in kern_cols})
     if rows[-2] == ["*"] * width:
         del rows[-2]
@@ -262,6 +262,10 @@ def to_kern(score: Score) -> str:
         if index:                            # the bar line, then what changes after it
             style = _barline(score.bars[index - 1], bar)
             line("data", {i: f"={bar.number or ''}{style}" for i in range(width)})
+        moved = {i: p.transposition_at(bar.start) for i in kern_cols if index and (p := score.parts[columns[i][1][0]])
+                 and p.transposition_at(bar.start) != p.transposition_at(bar.start - 1)}
+        if moved:
+            line("interp", {i: _transposition(t) if t != (0, 0) else "*ITrd0c0" for i, t in moved.items()})
         if any(index in keys[i] for i in kern_cols):
             line("interp", {i: _key(keys[i][index].fifths) for i in kern_cols if index in keys[i]})
         if index in meters:
@@ -355,10 +359,9 @@ def _decoration(score: Score, staff_number) -> str:
     return "".join(out)
 
 
-def _transposition(instrument: str) -> str:
+def _transposition(transposition: tuple[int, int]) -> str:
     """*ITr gives the written pitch relative to the sounding one (a B-flat clarinet: *ITrd1c2)."""
-    from ..score.instruments import TABLE as INSTRUMENTS
-    steps, semis = INSTRUMENTS[instrument].transposition
+    steps, semis = transposition
     return f"*ITrd{-steps}c{-semis}" if (steps, semis) != (0, 0) else "*"
 
 

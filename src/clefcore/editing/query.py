@@ -7,7 +7,7 @@ from fractions import Fraction
 
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Event, Score
-from ..score.pitch import ACC_PATTERN, MusicError, Pitch, parse_pitch
+from ..score.pitch import ACC_PATTERN, MusicError, parse_pitch
 from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, parse_range, parse_whole
 
 Q = Fraction
@@ -37,6 +37,11 @@ def _item_test(token: str, tpq: int):
             bool(e.heads) and any(tests[0](h.pitch) for h in e.heads)
     length = None if length is None else length * tpq          # ticks (a Fraction never matches)
     return lambda e: pitch_ok(e) and (length is None or e.duration == length)
+
+
+def _out_of_range(part, e, h) -> bool:
+    instrument = INSTRUMENTS[part.instrument_at(e.onset)]
+    return not instrument.low <= h.pitch.midi + part.transposition_at(e.onset)[1] <= instrument.high
 
 
 def _notation(score: Score, pid: str | None, staff: int | None, start: int, end: int,
@@ -114,8 +119,6 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
     for part in score.parts:
         if pid and part.id != pid:
             continue
-        inst = INSTRUMENTS[part.instrument]
-        semis = inst.transposition[1]
         lanes: dict[tuple[int, int], list[Event]] = {}
         for e in part.events:
             if not e.grace and start <= e.onset < end and (not staff or e.staff == staff) and \
@@ -134,7 +137,7 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
                     why.append("mark")
                 if lyrics and any(lyrics.lower() in x.text.lower() for x in e.lyrics):
                     why.append("lyrics")
-                if out_of_range and any(not inst.low <= h.pitch.midi + semis <= inst.high for h in e.heads):
+                if out_of_range and any(_out_of_range(part, e, h) for h in e.heads):
                     why.append("out of range")
                 if why:
                     bar = score.bars[score.bar_of(e.onset)].number
@@ -149,24 +152,23 @@ def summary(score: Score, pid: str = "") -> list[dict]:
     for part in score.parts:
         if pid and part.id != pid:
             continue
-        inst = INSTRUMENTS[part.instrument]
-        semis = inst.transposition[1]
         heads = [(e, h) for e in part.events for h in e.heads if not e.grace]
         per_bar = Counter(score.bars[score.bar_of(e.onset)].number for e in part.events if e.heads and not e.grace)
         low = min(heads, key=lambda x: x[1].pitch.midi, default=None)
         high = max(heads, key=lambda x: x[1].pitch.midi, default=None)
+        heard = lambda x: x[1].pitch.midi + part.transposition_at(x[0].onset)[1]  # noqa: E731, B023
 
-        def sound(p: Pitch) -> str:
-            return p.transpose(*inst.transposition).name if semis else p.name
+        def sound(found) -> str:
+            return found[1].pitch.transpose(*part.transposition_at(found[0].onset)).name
         out.append({
             "part": part.id, "instrument": part.instrument,
             "notes": sum(1 for e in part.events if e.heads and not e.grace),
             "grace_notes": sum(1 for e in part.events if e.grace),
             "rests": sum(1 for e in part.events if e.is_rest),
             "lowest": low[1].pitch.name if low else None, "highest": high[1].pitch.name if high else None,
-            "lowest_sounding": sound(low[1].pitch) if low else None,
-            "highest_sounding": sound(high[1].pitch) if high else None,
-            "out_of_range": sum(1 for _, h in heads if not inst.low <= h.pitch.midi + semis <= inst.high),
+            "lowest_sounding": sound(min(heads, key=heard)) if low else None,
+            "highest_sounding": sound(max(heads, key=heard)) if high else None,
+            "out_of_range": sum(1 for e, h in heads if _out_of_range(part, e, h)),
             "empty_bars": [b.number for b in score.bars if b.number not in per_bar],
             "notes_per_bar": {str(b.number): per_bar.get(b.number, 0) for b in score.bars},
             "dynamics": sorted({d.value for d in part.directions if d.kind == "dynamic"}),

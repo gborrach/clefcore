@@ -143,6 +143,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 
 | Action | Examples and behaviour |
 |---|---|
+| transposition | `transposition trumpet Eb` (a written C sounds E♭, in the octave nearest to the usual sound of the instrument), `transposition horn down M9` (with the octave), `transposition horn sounding` (written as it sounds), `transposition horn off` (as the instrument again): what sounds stays, and the written notes and chord symbols follow; `transposition clarinet/b9 A` from a bar on: the written notes stay |
 | instruments | `add instrument clarinet-bb --name "Clarinet"`, `remove instrument clarinet`, `rename instrument violin "Violin I"`, `change instrument violin viola` (keeps the sound), `change instrument violin/b3 clarinet-bb` (an instrument change within the part: the written notes stay, the instrument in effect changes from that bar), `change instrument clarinet concert` (write sounding pitches and chord symbols, keep the instrument and playback), `move instrument flute before violin` (part groups keep their members), `duplicate instrument violin --name "Violin II"` |
 | parts (older names) | `part add violin`, `part add clarinet-bb --id cl`, `part remove cl`, `part rename violin "Violin I"` |
 | part group | `group violin cello bracket "Strings"` (bracket, brace, line, square; `--no-barline`) |

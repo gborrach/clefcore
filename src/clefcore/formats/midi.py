@@ -264,7 +264,6 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
     played = sorted((e for e in part.events if e.heads and not e.grace and "cue" not in e.marks), key=lambda e: e.onset)
     # (staff, voice, MIDI pitch) -> [(first event, last event, heads)]: two voices may tie into one note
     tied_from: dict[tuple[int, int, int], list[tuple]] = {}
-    base = INSTRUMENTS[part.instrument].transposition[1]
     extra = Ornaments(score, part, tempo_points(score) if tempo is None else tempo) if ornaments and has_ornaments(part) else None
 
     def sound(first: Event, last: Event, pitch: int, heads):
@@ -285,12 +284,13 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
 
     if extra is not None:
         for e, h, start, end in extra.graces:
-            pitch = h.pitch.midi + INSTRUMENTS[part.instrument_at(e.onset)].transposition[1]
+            pitch = h.pitch.midi + part.transposition_at(e.onset)[1]
             if 0 <= pitch <= 127:
                 yield (_whole(start), (end.numerator, end.denominator), pitch, _velocity(loudness, level_at, e, h), (h,),
                        e.grace if e.grace != "after" else "grace-after")
+    base = part.transposition_at(0)[1]
     for e in played:
-        semis = INSTRUMENTS[part.instrument_at(e.onset)].transposition[1] if part.changes else base
+        semis = part.transposition_at(e.onset)[1] if part.changes or part.transpositions else base
         for h in e.heads:
             pitch = h.pitch.midi + semis
             if not 0 <= pitch <= 127:
@@ -306,7 +306,7 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
                 else:
                     yield from sound(first, e, pitch, heads)
     for first, last, heads in (chain for chains in tied_from.values() for chain in chains):       # a tie still open at the end sounds its last note
-        pitch = heads[0].pitch.midi + INSTRUMENTS[part.instrument_at(first.onset)].transposition[1]
+        pitch = heads[0].pitch.midi + part.transposition_at(first.onset)[1]
         if extra is None:
             yield first.onset, _release(last), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""
         else:

@@ -274,7 +274,7 @@ def show(score: Score, first: int | None = None, last: int | None = None, part: 
             lanes: dict[tuple[int, int], list[Event]] = {}
             for e in score.bar_events(p.id)[index]:
                 lanes.setdefault((e.staff, e.voice), []).append(e)
-            steps, semis = INSTRUMENTS[p.instrument].transposition if concert else (0, 0)
+            steps, semis = p.transposition_at(bar.start) if concert else (0, 0)
             for (staff, voice), evs in sorted(lanes.items()):
                 if (steps, semis) != (0, 0):
                     evs = [_replace(e, heads=tuple(_replace(h, pitch=h.pitch.transpose(steps, semis))
