@@ -46,7 +46,7 @@ def test_files_keep_them(tmp_path):
     xml = to_musicxml(s)
     assert xml.count('steal-time-previous="10"') == 3
     path = tmp_path / "after.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     again, report = read_musicxml(path)
     assert same_music(s, again) and not report.altered
     assert same_music(s, from_dict(to_dict(s))) and same_music(s, loads(dumps(to_document(s))))
@@ -61,7 +61,7 @@ def test_a_trailing_grace_note_is_read_as_after():
            '</duration><type>whole</type></note><note><grace/><pitch><step>D</step><octave>5</octave></pitch>'
            '<type>16th</type></note></measure></part></score-partwise>')
     path = __import__("pathlib").Path(__import__("tempfile").mkdtemp()) / "t.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     s, _ = read_musicxml(path)
     assert [(e.onset, e.grace) for e in s.parts[0].events if e.grace] == [(0, "after")]
 

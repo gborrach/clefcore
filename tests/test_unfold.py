@@ -266,7 +266,7 @@ def test_import_unnumbered_ending_stop_closes_the_only_open_ending(tmp_path):
     xml = to_musicxml(score).replace('<ending number="1" type="stop"/>', '<ending number="" type="stop"/>')
     assert '<ending number=""' in xml
     path = tmp_path / "ending.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     restored, report = read_musicxml(path)
     assert _played(restored) == _played(score)
     assert any("unnumbered ending stop" in note for note in report.notes)

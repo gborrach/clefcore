@@ -114,7 +114,7 @@ def test_clef2_file_round_trips(tmp_path):
 
 def _export(tmp_path, s):
     out = tmp_path / "t.musicxml"
-    out.write_text(to_musicxml(s))
+    out.write_text(to_musicxml(s), encoding="utf-8")
     return out
 
 
@@ -141,7 +141,7 @@ def test_musicxml_keeps_the_stroke_count(tmp_path):
 def test_musicxml_reports_an_unpaired_start(tmp_path):
     s = _score(["write b1 | 11: 1 C4 1/2; 3 D4 1/2", "tremolo b1.1 b1.3 3"])
     xml = to_musicxml(s).replace('type="stop"', 'type="start"')
-    (tmp_path / "bad.musicxml").write_text(xml)
+    (tmp_path / "bad.musicxml").write_text(xml, encoding="utf-8")
     _, report = read_musicxml(tmp_path / "bad.musicxml")
     assert "two-note tremolo without an end" in report.not_represented
 

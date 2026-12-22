@@ -32,7 +32,7 @@ Write using written pitch.
 ## Editing and output
 
 `write` replaces the specified voices in each bar. Supply lines as arguments,
-through standard input, or with `-`. `--fill` fills gaps with rests.
+through standard input, or with `-`. Piped text and redirected output are UTF-8 on every system. `--fill` fills gaps with rests.
 `edit` accepts one command per line, including via `--file`. A batch is applied
 atomically. Use `--dry-run` to preview supported edits and `--message` to
 annotate a version. Set `--author` on editing commands or use

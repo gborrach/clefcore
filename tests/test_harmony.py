@@ -70,7 +70,7 @@ def test_harmony_xml_emits_degrees():
 def test_degree_round_trips_through_musicxml(tmp_path):
     s = _score(["chord symbol R/b1.1 C7b9"])
     path = tmp_path / "c.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless
     assert "chord symbol R/b1.1 C7b9" in show_marks(again)
@@ -134,7 +134,7 @@ def test_figured_bass_xml_emits_figures():
 def test_figured_bass_round_trips_through_musicxml(tmp_path):
     s = _score(["figured-bass R/b1.1 6 #4"])
     path = tmp_path / "f.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless
     assert "figured-bass R/b1.1 6 #4" in show_marks(again)

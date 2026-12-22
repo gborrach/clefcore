@@ -16,7 +16,7 @@ from clefcore.score.pitch import parse_key, parse_meter
 def _files(tmp_path):
     ref = apply_batch(new_score(parse_meter("4/4"), parse_key("D"), 2, ("piano",)),
                       ["write b1 | R1: 1 C5 1/2; 3 D5 1/2", "write b2 | R1: 1 E5 1", "rehearsal b2 A"]).score
-    (tmp_path / "ref.musicxml").write_text(to_musicxml(ref))
+    (tmp_path / "ref.musicxml").write_text(to_musicxml(ref), encoding="utf-8")
     ops.new(str(tmp_path / "s.clef"), bars=2)
     ops.write(str(tmp_path / "s.clef"), "b1 | R1: 1 C5 1/2; 3 D5 1/2")
     return str(tmp_path / "s.clef"), str(tmp_path / "ref.musicxml")
@@ -37,7 +37,7 @@ def test_a_stored_reference_serves_compare_and_apply_structure(tmp_path):
     assert "keys" in changed["changed"] and "rehearsal marks" in changed["changed"]
     assert ops.log(project)["versions"][0]["message"] == "apply structure from ref.musicxml"
     # the stored copy does not follow the file
-    (tmp_path / "ref.musicxml").write_text("not music")
+    (tmp_path / "ref.musicxml").write_text("not music", encoding="utf-8")
     assert ops.compare(project)["matched"] == 2
     ops.reference(project, clear=True)
     try:

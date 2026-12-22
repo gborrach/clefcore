@@ -74,7 +74,7 @@ def recognise(path: str | Path, timeout: int = 1800) -> tuple[bytes, dict]:
         try:
             done = subprocess.run([program, "-batch", "-export", "-output", str(out), str(copy)],
                                   capture_output=True, text=True, timeout=timeout, env=env,
-                                  stdin=subprocess.DEVNULL)
+                                  stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
         except subprocess.TimeoutExpired:
             raise MusicError(f"Audiveris did not finish in {timeout} s") from None
         log = (done.stdout or "") + (done.stderr or "")

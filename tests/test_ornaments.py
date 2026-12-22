@@ -49,7 +49,7 @@ def test_cleft_and_kern(tmp_path):
     assert ops.show_text(again)["text"] == BAR
     kern = tmp_path / "s.krn"
     ops.export(path, str(kern))
-    text = kern.read_text()
+    text = kern.read_text(encoding="utf-8")
     assert "ccT" in text and "M" in text and ":" in text and "," in text
 
 
@@ -86,6 +86,6 @@ def test_single_tremolo_replacement_and_removal(tmp_path, strokes):
     ops.edit(restored, [f"unmark R1/b1.4 trem{strokes}"])
     assert "trem" not in ops.show_text(restored)["text"]
     if strokes == 4:
-        xml.write_text(xml.read_text().replace('tremolo type="single"', 'tremolo type="start"'))
+        xml.write_text(xml.read_text(encoding="utf-8").replace('tremolo type="single"', 'tremolo type="start"'), encoding="utf-8")
         result = ops.import_file(str(xml), str(tmp_path / "pair.clef"))
         assert "two-note tremolo without an end" in result["report"]["not_represented"]

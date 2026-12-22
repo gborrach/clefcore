@@ -70,7 +70,7 @@ def main() -> None:
     output = subprocess.check_output([
         sys.executable, str(HERE / "run.py"), "--analysis", "--sizes", str(BARS),
         "--orchestra", "0", "--runs", str(RUNS),
-    ], text=True)
+    ], text=True, encoding="utf-8")
     table = render(json.loads(output)[f"piano-{BARS}"])
     if args.update:
         update(HERE.parent / "README.md", table)

@@ -81,7 +81,7 @@ def smoke(wheel, version):
         env = dict(os.environ, PYTHONPATH="", PIP_CONFIG_FILE=os.devnull)
 
         def run(program, *args):
-            return subprocess.check_output([bin_dir / program, *args], cwd=work, env=env, text=True)
+            return subprocess.check_output([bin_dir / program, *args], cwd=work, env=env, text=True, encoding="utf-8")
 
         run("python", "-m", "pip", "--isolated", "install", "--no-index", "--no-deps", str(wheel))
         require(run("clefcore", "--version").strip() == f"clefcore {version}", "wrong CLI version")

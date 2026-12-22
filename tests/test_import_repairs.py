@@ -34,7 +34,7 @@ def rest(duration, type_=None, voice=1, notations=""):
 
 def read(tmp_path, *measures):
     path = tmp_path / "a.musicxml"
-    path.write_text(HEAD + "".join(f'<measure number="{k + 1}">{m}</measure>' for k, m in enumerate(measures)) + TAIL)
+    path.write_text(HEAD + "".join(f'<measure number="{k + 1}">{m}</measure>' for k, m in enumerate(measures)) + TAIL, encoding="utf-8")
     s, report = read_musicxml(path)
     assert not errors(validate(s)), errors(validate(s))
     return s, report
@@ -106,7 +106,7 @@ def test_nested_tuplet_brackets_without_numbers_pair_like_parentheses(tmp_path):
     s = apply_batch(s, ["write b1 11: 1 C5 1/12; 1+1/12 D5 1/18; 1+5/36 E5 1/18; 1+7/36 F5 1/18; 2 G5 1/4; 3 A5 1/2",
                         "tuplet 3:2 b1.1 b1.1+7/36 3:2 b1.1+1/12 b1.1+7/36"]).score
     path = tmp_path / "n.musicxml"
-    path.write_text(re.sub(r' number="\d"', "", to_musicxml(s)))
+    path.write_text(re.sub(r' number="\d"', "", to_musicxml(s)), encoding="utf-8")
     again, _ = read_musicxml(path)
     assert not errors(validate(again)) and show_marks(again) == show_marks(s)
 
@@ -163,7 +163,7 @@ def test_grace_tie_into_chord_roundtrip(tmp_path):
     xml = to_musicxml(score)
     assert xml.count('<tie type="stop"') == xml.count('<tie type="start"') == 1
     path = tmp_path / "again.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     again, report = read_musicxml(path)
     assert report.lossless and again.parts[0].events[0].heads[0].tie
     score, report = read(tmp_path, attrs(1) + grace + note("E", 4))
@@ -220,7 +220,7 @@ def test_alternating_staves_keep_triplet_offsets(tmp_path):
 
     assert times(s) == [(Q(i, 3), Q(1, 3), 2 - i % 2) for i in range(12)]
     path = tmp_path / "roundtrip.musicxml"
-    path.write_text(to_musicxml(s))
+    path.write_text(to_musicxml(s), encoding="utf-8")
     assert times(read_musicxml(path)[0]) == times(s)
 
 
@@ -263,7 +263,7 @@ def test_playback_tempo_does_not_create_printed_marks(tmp_path):
     xml = to_musicxml(from_dict(d))
     assert xml.count("<metronome>") == 1 and "<words>Slow</words>" in xml
     path = tmp_path / "out.musicxml"
-    path.write_text(xml)
+    path.write_text(xml, encoding="utf-8")
     assert read_musicxml(path)[0].tempos == s.tempos
 
 
@@ -360,7 +360,7 @@ def test_generated_binary_hidden_gap_uses_few_notated_rests(tmp_path):
     assert [(score.quarters(e.duration), e.hidden) for e in lane if e.is_rest] == [
         (1, True), (2, True), (Q(1, 2), True)]
     path = tmp_path / "again.musicxml"
-    path.write_text(to_musicxml(score))
+    path.write_text(to_musicxml(score), encoding="utf-8")
     again, _ = read_musicxml(path)
     assert to_musicxml(again, ids=False) == to_musicxml(score, ids=False)
 
@@ -376,6 +376,6 @@ def test_cross_staff_voice_does_not_displace_staff_primary_lane(tmp_path):
     assert not errors(validate(score))
     path = tmp_path / "roundtrip.musicxml"
     from clefcore.formats.musicxml import to_musicxml
-    path.write_text(to_musicxml(score))
+    path.write_text(to_musicxml(score), encoding="utf-8")
     restored, _ = read_musicxml(path)
     assert to_musicxml(restored, ids=False) == to_musicxml(score, ids=False)
