@@ -65,6 +65,17 @@ def notate(d: Q) -> Notated | None:
     return Notated(shown.type, shown.dots, a, n)
 
 
+@lru_cache(maxsize=4096)
+def notate_ticks(d: int, tpq: int) -> Notated | None:
+    """`notate` for a length in ticks. Two ints are found in the cache much faster than a Fraction."""
+    return notate(Q(d, tpq))
+
+
+@lru_cache(maxsize=4096)
+def _in_tuplet(d: int, tpq: int) -> bool:
+    return ratio(Q(d, tpq)) != (1, 1)
+
+
 PLAIN_VALUES = sorted({base * (2 - Q(1, 2 ** dots)) for base, _ in BASES for dots in range(3)}, reverse=True)
 
 
@@ -93,6 +104,8 @@ def split(d: Q) -> list[Q]:
 def tuplet_groups(durations: list, tpq: int = 1) -> tuple[list[tuple[int, int, int, int]], str | None]:
     """Groups (first, last, actual, normal) over a voice's non-grace durations in one bar, in
     ticks at `tpq` to the quarter. Returns an error message when a group is incomplete."""
+    if not any(_in_tuplet(d, tpq) for d in durations):
+        return [], None
     durations = [Q(d, tpq) for d in durations]
     groups, i = [], 0
     while i < len(durations):
