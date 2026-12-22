@@ -8,7 +8,6 @@ input and validates every operation.
 from __future__ import annotations
 
 import copy
-import difflib
 import json
 from typing import Any
 
@@ -61,6 +60,7 @@ def make_patch(a: Any, b: Any, path: str = "") -> list[dict]:
     sb = [_canon(y) for y in b[head:len(b) - tail]]
     ops = []
     # walk the opcodes from the end so that earlier indices stay valid while applying
+    import difflib                       # only a change to a list needs it
     for tag, i1, i2, j1, j2 in reversed(difflib.SequenceMatcher(None, sa, sb, autojunk=False).get_opcodes()):
         if tag == "equal":
             continue
