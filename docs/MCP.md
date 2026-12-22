@@ -5,7 +5,7 @@
 <!-- /nav -->
 
 Run `clefcore mcp` as a local stdio server. The server exchanges JSON-RPC
-messages, one JSON object per line. Install clefcore in the environment used
+messages, one JSON object per line in UTF-8 on every system. Install clefcore in the environment used
 by the client. Use this entry in the client configuration.
 
 ```json
@@ -57,7 +57,8 @@ A tool call returns text content containing a JSON object with `schema` and
 object. Application codes are 1 for invalid scores, 2 for bad input, 3 for
 internal errors, 4 for missing components, 5 for conflicts and 6 for file
 errors. JSON-RPC errors cover malformed requests and unknown methods or
-tools. Tool schemas from `tools/list` specify required arguments and types.
+tools. The server answers a malformed message with an error and keeps
+running. Tool schemas from `tools/list` specify required arguments and types.
 
 See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 
