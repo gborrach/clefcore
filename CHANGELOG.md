@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- MusicXML files ordered by measure (`score-timewise`) with more than one bar are read. Import refused
+  them, saying that a part had 0 measures.
+
 ## 0.2.0a1
 
 ### Notation
