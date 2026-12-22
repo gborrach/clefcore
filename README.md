@@ -47,32 +47,32 @@ score.edit(["copy b1 to b2", "transpose b2 up P4"])
 
 | Operation | Median time | Peak Python memory |
 |:---|---:|---:|
-| Open an existing project | 49.7 ms | 18.6 MB |
-| Write 800 bars to an empty project | 433.3 ms | 25.6 MB |
-| Validate the loaded score | 13.8 ms | 4.7 MB |
-| Save the loaded project | 25.0 ms | 3.3 MB |
+| Open an existing project | 49.4 ms | 18.6 MB |
+| Write 800 bars to an empty project | 433.6 ms | 25.6 MB |
+| Validate the loaded score | 13.9 ms | 4.7 MB |
+| Save the loaded project | 24.7 ms | 3.3 MB |
 | Open, edit and save a new version | 125.7 ms | 21.4 MB |
 
 ### Score editing in memory
 
 | Operation | Median time | Peak Python memory |
 |:---|---:|---:|
-| Change one dynamic and validate | 19.4 ms | 4.7 MB |
-| Find all C4 notes | 8.3 ms | 0.6 MB |
-| Transpose the whole score up a major second | 133.0 ms | 20.2 MB |
-| Copy the first 8 bars over the last 8 | 24.9 ms | 5.3 MB |
-| Compare two versions | 2.0 ms | 2.3 MB |
-| Merge two independent edits against a common base | 22.6 ms | 10.2 MB |
-| Join two scores end to end | 88.4 ms | 19.7 MB |
-| Combine two scores as separate parts | 83.6 ms | 15.8 MB |
+| Change one dynamic and validate | 19.2 ms | 4.7 MB |
+| Find all C4 notes | 8.5 ms | 0.6 MB |
+| Transpose the whole score up a major second | 133.3 ms | 20.2 MB |
+| Copy the first 8 bars over the last 8 | 24.7 ms | 5.3 MB |
+| Compare two versions | 2.2 ms | 2.3 MB |
+| Merge two independent edits against a common base | 22.7 ms | 10.2 MB |
+| Join two scores end to end | 88.0 ms | 19.7 MB |
+| Combine two scores as separate parts | 83.3 ms | 15.8 MB |
 
 ### Import and export
 
 | Operation | Median time | Peak Python memory |
 |:---|---:|---:|
-| Read a MusicXML file | 344.4 ms | 25.7 MB |
-| Generate MusicXML in memory | 71.2 ms | 9.4 MB |
-| Generate MIDI in memory | 49.9 ms | 10.8 MB |
+| Read a MusicXML file | 299.8 ms | 25.1 MB |
+| Generate MusicXML in memory | 41.2 ms | 9.4 MB |
+| Generate MIDI in memory | 23.0 ms | 10.7 MB |
 
 Times are medians of 7 runs. Each memory peak measures Python allocations
 during that operation in a separate run with `tracemalloc`.
