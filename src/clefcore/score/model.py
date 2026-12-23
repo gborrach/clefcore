@@ -133,6 +133,7 @@ class Head:
     tie_stop: bool = False           # an incoming tie with no source in the score (an excerpt opening)
 
     tie_open: bool = False           # an explicit outgoing tie at the end of an excerpt
+    look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
 
     def __post_init__(self):
         if self.tie_open and not self.tie:
@@ -159,6 +160,7 @@ class Event:
     whole_bar: bool = False
     hidden: bool = False
     lyrics: tuple[Lyric, ...] = ()
+    look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
     end: int = field(init=False, repr=False, compare=False)   # onset + duration, precomputed
 
     def __post_init__(self) -> None:
@@ -191,6 +193,7 @@ class Span:
     from_grace: bool = False         # a slur that starts on the grace notes before `start` (end may equal start)
     to_grace: bool = False           # a slur that ends on the grace notes before `end`
     text: str = ""                  # optional label: a tempo line's words, or a two-note tremolo's strokes
+    look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
 
     @property
     def end_lane(self) -> tuple[int, int]:
@@ -219,6 +222,7 @@ class Direction:
     at: int                          # ticks
     value: str
     velocity: int = 0                # of a dynamic: how loud it is played, 1 to 127; 0: the usual loudness of the sign
+    look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
 
 
 @dataclass(frozen=True, slots=True)
@@ -721,7 +725,7 @@ def rescale(score: Score, factor: int, convert: bool = False, divisor: int = 1) 
 
     def event(e: Event) -> Event:                   # positional: much faster than replace()
         return Event(e.id, e.staff, e.voice, k(e.onset), k(e.duration), e.heads, e.marks, e.grace,
-                     None if e.display is None else k(e.display), e.whole_bar, e.hidden, e.lyrics)
+                     None if e.display is None else k(e.display), e.whole_bar, e.hidden, e.lyrics, e.look)
 
     parts = tuple(replace(p, clefs=tuple((k(a), st, c) for a, st, c in p.clefs),
                           events=tuple(event(e) for e in p.events),
@@ -912,6 +916,11 @@ def _to_dict(score: Score, previous: Score | None) -> dict:
     return _score_dict(score, part)
 
 
+def look_of(d: dict) -> tuple[tuple[str, str], ...]:
+    """The choices about the look of an object, from its JSON."""
+    return tuple(sorted(d["look"].items())) if "look" in d else ()
+
+
 def _event_dict(e: Event, tpq: int) -> dict:
     d: dict[str, Any] = {"id": event_id(e), "staff": e.staff, "voice": e.voice, "onset": _t(e.onset, tpq),
                          "duration": _t(e.duration, tpq)}
@@ -923,7 +932,8 @@ def _event_dict(e: Event, tpq: int) -> dict:
                        **({"fingering": h.fingering} if h.fingering else {}),
                        **({"velocity": h.velocity} if h.velocity else {}),
                        **({"tie_stop": True} if h.tie_stop else {}),
-                       **({"tie_open": True} if h.tie_open else {})}
+                       **({"tie_open": True} if h.tie_open else {}),
+                       **({"look": dict(h.look)} if h.look else {})}
                       for h in e.heads]
     if e.marks:
         d["marks"] = list(e.marks)
@@ -938,6 +948,8 @@ def _event_dict(e: Event, tpq: int) -> dict:
     if e.lyrics:
         d["lyrics"] = [{"verse": x.verse, "text": x.text, "syllabic": x.syllabic,
                         **({"extend": True} if x.extend else {})} for x in e.lyrics]
+    if e.look:
+        d["look"] = dict(e.look)
     return d
 
 
@@ -952,9 +964,11 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
                    **({"end_voice": s.end_voice} if s.end_voice else {}),
                    **({"from_grace": True} if s.from_grace else {}),
                    **({"to_grace": True} if s.to_grace else {}),
-                   **({"text": s.text} if s.text else {})} for s in p.spans],
+                   **({"text": s.text} if s.text else {}),
+                   **({"look": dict(s.look)} if s.look else {})} for s in p.spans],
         "directions": [{"id": id_text("d", d.id), "kind": d.kind, "staff": d.staff, "at": _t(d.at, tpq), "value": d.value,
-                        **({"velocity": d.velocity} if d.velocity else {})}
+                        **({"velocity": d.velocity} if d.velocity else {}),
+                        **({"look": dict(d.look)} if d.look else {})}
                        for d in p.directions],
         **({"tuplets": [{"id": id_text("t", t.id), "staff": t.staff, "voice": t.voice, "start": _t(t.start, tpq),
                          "end": _t(t.end, tpq),
@@ -1017,21 +1031,21 @@ def from_dict(d: dict) -> Score:
         return Event(id_number(e["id"]), e["staff"], e["voice"], _f(e["onset"]), _f(e["duration"]),
                      tuple(Head(id_number(h["id"]), parse_pitch(h["pitch"]), h.get("tie", False), *h.get("tie_to", (0, 0)),
                                 h.get("courtesy", ""), h.get("notehead", ""), h.get("fingering", ""),
-                                h.get("velocity", 0), h.get("tie_stop", False), h.get("tie_open", False))
+                                h.get("velocity", 0), h.get("tie_stop", False), h.get("tie_open", False), look_of(h))
                            for h in e.get("heads", [])),
                      tuple(e.get("marks", [])), e.get("grace", ""),
                      _f(e["display"]) if "display" in e else None, e.get("whole_bar", False), e.get("hidden", False),
                      tuple(Lyric(x["verse"], x["text"], x.get("syllabic", "single"), x.get("extend", False))
-                           for x in e.get("lyrics", [])))
+                           for x in e.get("lyrics", [])), look_of(e))
 
     parts = tuple(Part(p["id"], p["name"], p["abbreviation"], p["instrument"], p["staves"],
                        tuple((_f(c["at"]), c["staff"], c["clef"]) for c in p["clefs"]),
                        tuple(ev(e) for e in p["events"]),
                        tuple(Span(id_number(s["id"]), s["kind"], s["staff"], s["voice"], _f(s["start"]), _f(s["end"]),
                                   s.get("end_staff", 0), s.get("end_voice", 0), s.get("from_grace", False),
-                                  s.get("to_grace", False), s.get("text", ""))
+                                  s.get("to_grace", False), s.get("text", ""), look_of(s))
                              for s in p["spans"]),
-                       tuple(Direction(id_number(x["id"]), x["kind"], x["staff"], _f(x["at"]), x["value"], x.get("velocity", 0))
+                       tuple(Direction(id_number(x["id"]), x["kind"], x["staff"], _f(x["at"]), x["value"], x.get("velocity", 0), look_of(x))
                              for x in p["directions"]),
                        tuple(Tuplet(id_number(t["id"]), t["staff"], t["voice"], _f(t["start"]), _f(t["end"]), t["actual"],
                                     t["normal"]) for t in p.get("tuplets", [])),

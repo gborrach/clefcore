@@ -22,7 +22,7 @@ from dataclasses import replace
 from fractions import Fraction
 from functools import lru_cache
 
-from ..score.model import (NOTEHEADS, ordered_marks, Event, Head, Lyric, Part, Score, _f, _q, _t, document, from_dict,
+from ..score.model import (NOTEHEADS, event_id, ordered_marks, Event, Head, Lyric, Part, Score, _f, _q, _t, document, from_dict,
                            id_number, id_text, needed_tpq, rescale, sorted_events)
 from ..score.pitch import ACC_PATTERN, MusicError, parse_pitch_cached
 from ..score.text import GRACE_PREFIX, GRACE_TEXT, MARK_SHORT, decor_text, format_whole, parse_whole
@@ -245,6 +245,10 @@ def to_document(score: Score, previous: Score | None = None, previous_doc: dict 
         if event_last:
             pd["ids"] = "event-last"
         pd["music"] = _lines(score, part, event_last, reuse)
+        look = {**{event_id(e): dict(e.look) for e in part.events if e.look},
+                **{id_text("n", h.id): dict(h.look) for e in part.events for h in e.heads if h.look}}
+        if look:                                  # beside the music, so that a version that does not know it reads the rest
+            pd["look"] = look
         parts.append(pd)
     doc["parts"] = parts
     return doc
@@ -299,6 +303,10 @@ def _read(doc: dict) -> Score:
             for item in body.split("; "):
                 events.append(_parse_item(part, lanes, skeleton.quarters(bar.start), frame, staff, voice, item, ids,
                                           event_last))
+        if "look" in pd:
+            chosen = {id_number(k): tuple(sorted(v.items())) for k, v in pd["look"].items()}
+            events = [replace(e, look=chosen.get(e.id, ()), heads=tuple(replace(h, look=chosen.get(h.id, ())) for h in e.heads))
+                      for e in events]
         parts.append((part, events))
     # one resolution for the skeleton's times and the events' times; then every time as ticks
     times = {x for _, events in parts for e in events for x in (e.onset, e.duration, e.display) if x is not None}

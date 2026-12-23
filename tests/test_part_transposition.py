@@ -153,7 +153,7 @@ def test_info_and_views_tell_how_the_part_sounds(tmp_path):
     assert parts[0]["transposition"] == ["b1 C4 sounds Eb4", "b3 C4 sounds C4"]
     assert parts[1]["transposition"] == ["b1 C4 sounds F3"] and "transposition" not in parts[2]
     s = part("trumpet-c", *NOTES, "transposition trumpet Eb")
-    text, image = (views(s, (k,))[k]["parts"][0] for k in ("text", "image"))
+    text, image = (views(s, (k,))[k]["parts"][0] for k in ("text", "graphics"))
     assert text["notes"][0]["pitch"] == "C5" and image["notes"][0]["pitch"] == "A4" and image["keys"] == [{"bar": 1, "sharps": 3}]
     assert text["transposition"] == [{"address": "b1.1", "written": "C4", "sounding": "Eb4"}]
 

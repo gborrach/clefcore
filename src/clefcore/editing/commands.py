@@ -869,10 +869,12 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
                                  f"b{score.bars[a].number}; a tuplet stays inside one bar. Remove the tuplet "
                                  f"first (remove tuplet), or {name} a range where it lands inside a bar")
         seen_staves.add((pid_, s))
-        carried.append((pid_, s, v, lyr, spans, dirs, tups))
+        looks = {where(e.onset): (e.look, {h.pitch: h.look for h in e.heads if h.look}) for e in part.events
+                 if (e.staff, e.voice) == (s, v) and start <= e.onset < end and not e.grace and (e.look or any(h.look for h in e.heads))}
+        carried.append((pid_, s, v, lyr, spans, dirs, tups, looks))
     for pid_, s, v, _ in plans:
         score = clear(score, pid_, s, v, first_clear, last_clear)
-    for pid_, s, v, lyr, spans, dirs, _ in carried:      # moved marks leave their old places
+    for pid_, s, v, lyr, spans, dirs, *_ in carried:      # moved marks leave their old places
         part = score.part(pid_)
         ids = {d.id for d in dirs}
         score = score.with_part(replace(part, directions=tuple(d for d in part.directions if d.id not in ids)))
@@ -883,10 +885,12 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
         while notes and notes[-1].rest:
             notes.pop()
         score = append(score, Lane(pid_, s, v), notes, _address_at(score, t0))
-    for pid_, s, v, lyr, spans, dirs, tups in carried:
+    for pid_, s, v, lyr, spans, dirs, tups, looks in carried:
         part = score.part(pid_)
         events = [replace(e, lyrics=lyr[e.onset]) if (e.staff, e.voice) == (s, v) and e.onset in lyr and e.heads
                   and not e.grace else e for e in part.events]
+        events = [replace(e, look=looks[e.onset][0], heads=tuple(replace(h, look=looks[e.onset][1].get(h.pitch, ())) for h in e.heads))
+                  if (e.staff, e.voice) == (s, v) and e.onset in looks and e.heads and not e.grace else e for e in events]
         new_spans, new_dirs = list(part.spans), list(part.directions)
         onsets = {e.onset for e in events if (e.staff, e.voice) == (s, v) and e.heads and not e.grace}
         for x in spans:

@@ -60,8 +60,6 @@ def ornament(text):
     (ornament('<mordent long="yes" departure="above"/>'), ["mordent departure", "mordent long"]),
     (ornament('<turn slash="yes"/>'), ["turn slash"]),
     (ornament('<trill-mark start-note="upper" beats="8"/>'), ["trill-mark beats", "trill-mark start-note"]),
-    (note("G", '<glissando type="start" line-type="dashed"/>') + note("A", '<glissando type="stop" line-type="dashed"/>'),
-     ["glissando line-type dashed"]),
     (note("G", grace='<grace steal-time-following="20"/>') + note("A") + note("B"), ["grace steal-time-following"]),
     (note("G", "<fermata>half-curve</fermata>") + note("A"), ["fermata half-curve"]),
     (note("G") + note("A") + '<barline location="right"><fermata type="upright"/></barline>', ["fermata on a bar line"]),
@@ -80,9 +78,8 @@ def ornament(text):
     (direction('<bracket type="start" number="1" line-end="down"/>') + note("G") + note("A")
      + direction('<bracket type="stop" number="1" line-end="down"/>'), ["bracket"]),
     (direction('<wedge type="crescendo" niente="yes" line-type="dashed"/>') + note("G") + note("A")
-     + direction('<wedge type="stop"/>'), ["wedge line-type dashed", "wedge niente"]),
-    (note("G", '<slur type="start" number="1" line-type="dashed"/>') + note("A", '<slur type="stop" number="1"/>'),
-     ["slur line-type dashed"]),
+     + direction('<wedge type="stop"/>'), ["wedge niente"]),
+    (note("G", '<tied type="start" line-type="dashed"/>') + note("A"), ["tied line-type dashed"]),
     (note("G", '<glissando type="start">gliss.</glissando>') + note("A", '<glissando type="stop"/>'), ["glissando text"]),
     (note("G", '<technical><fingering substitution="yes">2</fingering></technical>') + note("A"), ["fingering substitution"]),
     (note("G", "<technical><fingering>1</fingering><fingering>2</fingering></technical>") + note("A"),
@@ -90,7 +87,6 @@ def ornament(text):
     (note("G").replace("<note>", '<note print-object="no">') + note("A"), ["hidden note"]),
     (note("G").replace("<note>", '<note pizzicato="yes">') + note("A"), ["note pizzicato"]),
     (note("G").replace("<type>", '<type size="cue">') + note("A"), ["note size cue"]),
-    (note("G").replace("</type>", "</type><stem>none</stem>") + note("A"), ["stem none"]),
     (note("G").replace("</type>", '</type><notehead filled="yes">normal</notehead>') + note("A"), ["notehead filled yes"]),
     (chord("major-seventh", "\u0394"), ["chord symbol written \u0394"]),
     (note("G", "<dynamics><p/></dynamics>") + note("A"), ["dynamics p inside a note"]),

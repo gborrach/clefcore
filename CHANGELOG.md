@@ -22,6 +22,12 @@
   and MIDI import keep these values, which they ignored before, and export writes them. The import report names
   a loudness without a sign, swing and notes for one pass of a repeat only. Earlier versions read
   these projects without the sounds.
+- A score can hold choices about its look: `stem b3.1 up`, `place dyn b1.1 above`, `line slur b1.1 dashed`,
+  `color b3.1 #C00000` and `bracket b4.1 no`, with `auto` to undo each. MusicXML import keeps those that differ
+  from the usual look, which it ignored or reported before, and export writes them. Earlier versions read these
+  projects without the choices.
+- The view of what is seen is called `graphics`. `image`, its old name, works until 1.0.
+- `let-ring` is another name of `lv`, and `remove glissando` works as `remove gliss` does.
 - `view FILE audio` counts MIDI programs from 1 to 128, as `sound` and MusicXML do. It counted from 0. It also
   gives the volume and pan of a part when they are set.
 

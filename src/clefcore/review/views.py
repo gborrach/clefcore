@@ -2,7 +2,7 @@
 
 - text: what is written, also when it is not printed, at sounding pitch as in audio, or at the pitch
   each player reads when asked;
-- image: what is seen, as a notation program draws it, at the pitch each player reads: places on the staff, signs and words (positions
+- graphics: what is seen, as a notation program draws it, at the pitch each player reads: places on the staff, signs and words (positions
   on the page need a drawing engine, see render.py);
 - audio: what is heard, with the notes of grace notes and ornaments (the calculations of MIDI export).
 
@@ -19,6 +19,7 @@ from ..editing.cleftext import _bare, address_text, tie_text
 from ..formats.midi import sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol
+from ..score.look import chosen
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import CLEFS, STEPS, MusicError, Pitch, written_key
@@ -26,7 +27,8 @@ from ..score.sound import sounds_of
 from ..score.text import format_beat, format_whole
 from ..score.unfold import unfold
 
-KINDS = ("text", "image", "audio")
+KINDS = ("text", "graphics", "audio")
+OLD_NAMES = {"image": "graphics"}                  # accepted until 1.0; the answer keeps the name asked for
 
 
 def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: int | None = None,
@@ -34,13 +36,13 @@ def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: 
           written_pitch: bool = False) -> dict:
     """{kind: its view} for bars first..last (numbers; default all) and one part or all of them."""
     for kind in kinds:
-        if kind not in KINDS:
+        if kind not in KINDS and kind not in OLD_NAMES:
             raise MusicError(f"no kind of information {kind!r}; use {', '.join(KINDS)}, or several joined by commas")
     lo = 0 if first is None else score.bar_index(first)
     hi = len(score.bars) - 1 if last is None else score.bar_index(last)
     parts = [score.part(part)] if part else list(score.parts)
-    make = {"text": lambda *a: _text(*a, written_pitch), "image": _image, "audio": lambda *a: _audio(*a, as_written, ornaments, fermatas)}
-    return {kind: make[kind](score, parts, lo, hi) for kind in dict.fromkeys(kinds)}
+    make = {"text": lambda *a: _text(*a, written_pitch), "graphics": _graphics, "audio": lambda *a: _audio(*a, as_written, ornaments, fermatas)}
+    return {kind: make[OLD_NAMES.get(kind, kind)](score, parts, lo, hi) for kind in dict.fromkeys(kinds)}
 
 
 def _quarters(score: Score, ticks) -> str:
@@ -63,7 +65,7 @@ def _place(score: Score, index: int, e) -> dict:
 
 def _given(**fields) -> dict:
     """The fields that say something: empty ones are left out."""
-    return {k: v for k, v in fields.items() if v not in ("", None, False, 0, [], ())}
+    return {k: v for k, v in fields.items() if v not in ("", None, False, 0, [], (), {})}
 
 
 def _overlaps(score: Score, lo: int, hi: int):
@@ -171,9 +173,9 @@ def _in_force(changes, lo: int, hi: int, row) -> list[dict]:
     return [row(lo, before[-1][1])] * bool(before) + [row(i, x) for i, x in changes if lo < i <= hi]
 
 
-# ---- image -------------------------------------------------------------------------------------
+# ---- graphics ----------------------------------------------------------------------------------
 
-def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
+def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
     bars, printed = score.bars, score.printed_numbers()
     number = lambda i: bars[i].number  # noqa: E731
     out = {
@@ -228,7 +230,9 @@ def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                         lyrics=[{"verse": x.verse, "text": x.text + ("-" if x.syllabic in ("begin", "middle") else ""),
                                  **_given(line=x.extend)} for x in e.lyrics] if not k else [],
                         accidental=ACCIDENTAL_NAMES[h.pitch.alter] if h.courtesy else needed, courtesy=h.courtesy,
-                        notehead=h.notehead, fingering=h.fingering)})
+                        notehead=h.notehead, fingering=h.fingering, stem=chosen(e.look, "stem"), color=chosen(h.look, "color"),
+                        bracket=chosen(e.look, "bracket") if not k else "",
+                        sides={m: side for m, side in e.look if m in e.marks} if not k else {})})
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         start = bars[lo].start
         out["parts"].append({
@@ -237,17 +241,18 @@ def _image(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
             + [{"address": at(s, pos), "staff": s, "clef": clef} for pos, s, clef in p.clefs if start < pos < bars[hi].end],
             "keys": _in_force(_printed_keys(score, p), lo, hi, lambda i, key: {"bar": number(i), **_signature(key)}),
             "notes": notes, "rests": rests,
-            "words_and_signs": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), "value": d.value}
+            "words_and_signs": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), "value": d.value,
+                                 **dict(d.look)}
                                 for d in p.directions if inside(d.at, d.at + 1)],
             "lines": [{"id": id_text("s", s.id), "kind": s.kind,
                        "from": at(s.staff, s.start, s.voice if s.kind in NOTE_SPANS else None),
                        "to": at(s.end_lane[0], s.end, s.end_lane[1] if s.kind in NOTE_SPANS else None),
-                       **_given(text=s.text, from_grace=s.from_grace, to_grace=s.to_grace)}
+                       **_given(text=s.text, from_grace=s.from_grace, to_grace=s.to_grace), **dict(s.look)}
                       for s in p.spans if s.kind not in (*OCTAVE_LINES, "beam") and inside(s.start, s.end)],
             "set_beams": [{"id": id_text("s", s.id), "from": at(s.staff, s.start, s.voice), "to": at(s.staff, s.end, s.voice)}
                           for s in beam_spans if inside(s.start, s.end)],
             "octave_lines": [{"id": id_text("s", s.id), "kind": s.kind, "from": at(s.staff, s.start),
-                              "to": at(s.staff, max((e.onset for e in p.events if e.staff == s.staff and e.heads
+                              **dict(s.look), "to": at(s.staff, max((e.onset for e in p.events if e.staff == s.staff and e.heads
                                                      and s.start <= e.onset < s.end), default=s.start))} for s in p.spans if s.kind in OCTAVE_LINES and inside(s.start, s.end)],
             "measure_repeats": [{"bar": bars[i].number, "bars": n} for i, n in p.repeats if i <= hi and i + n > lo],
         })

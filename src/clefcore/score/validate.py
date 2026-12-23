@@ -11,6 +11,7 @@ from .model import (event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS
                     NOTE_SPAN_NAMES, SPAN_KINDS, SYLLABIC, Event,
                     Score, lane_rank, main_at, tie_target)
 from .notation import chain, explicit, lane_groups, nesting, notate_ticks, plain, tuplet_groups, unit
+from .look import EVENT_LOOK, HEAD_LOOK, MARK_LOOK, look_problem
 from .pitch import MusicError
 from .unfold import missing_starts
 
@@ -224,6 +225,10 @@ def _note_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...], set,
             err(part.id, f"event {event_id(e)} has staff {e.staff} voice {e.voice}")
             continue
         lanes[(e.staff, e.voice)].append(e)
+        if e.look or any(h.look for h in e.heads):
+            problem = look_problem(e.look, EVENT_LOOK) or next((x for h in e.heads if (x := look_problem(h.look, HEAD_LOOK))), None)
+            if problem:
+                err(part.id, f"event {event_id(e)}: {problem}")
     explicit_in: dict[tuple[int, int], list] = defaultdict(list)
     for t in part.tuplets:
         where = f"{part.id} tuplet {id_text('t', t.id)}"
@@ -396,6 +401,8 @@ def _mark_checks(score: Score, part, onsets: set, graces: set, err) -> None:
         if any(type(v) is not int for v in ((x.start, x.end) if hasattr(x, "start") else (x.at,))):
             err(f"{part.id} {x.id}", TICKS)
             return
+        if x.look and (problem := look_problem(x.look, MARK_LOOK)):
+            err(f"{part.id} {x.id}", problem)
     for s in part.spans:
         where = f"{part.id} {s.kind} {s.id}"
         if s.kind == "slur" and not ((s.staff, s.voice, s.start) in (graces if s.from_grace else onsets)

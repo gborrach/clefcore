@@ -138,15 +138,15 @@ def test_versions_and_comparison():
 
 def test_it_decides_accidentals_and_ornaments():
     s = duo("write b2 | violin.11: 1 B4 1/2; 3 Bb4 1/2", "key violin/b2 F")
-    image = views(s, ("image",), 2, 2)["image"]["parts"][0]
+    image = views(s, ("graphics",), 2, 2)["graphics"]["parts"][0]
     assert [n["accidental"] for n in image["notes"]] == ["natural", "flat"]
     assert image["keys"][0]["bar"] == 2
 
 
 def test_views_tell_the_sounding_key_from_the_written_one():
-    s = views(duo("key clarinet/b1 F"), ("text", "image"))
+    s = views(duo("key clarinet/b1 F"), ("text", "graphics"))
     assert s["text"]["parts"][1]["keys"] == [{"bar": 1, "key": "F"}]          # at concert pitch
-    assert s["image"]["parts"][1]["keys"] == [{"bar": 1, "sharps": 1}]        # as printed: G major
+    assert s["graphics"]["parts"][1]["keys"] == [{"bar": 1, "sharps": 1}]        # as printed: G major
 
 
 def test_it_is_told_and_listed(tmp_path):

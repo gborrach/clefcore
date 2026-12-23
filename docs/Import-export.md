@@ -67,12 +67,17 @@ written notes: a MIDI file that plays trills or grace notes differs from the sco
 Export with `--without-ornaments` a MIDI file to compare, or to read back as notation.
 Inspect the import report for elements the score model cannot represent. It also names the details
 that are dropped from a sign that is read, such as `turn slash`, `inverted-mordent long` or
-`glissando line-type dashed`, pitches rounded to a quarter tone (`microtone`), accidental signs of other
+`wedge niente`, pitches rounded to a quarter tone (`microtone`), accidental signs of other
 microtonal systems, and the bars where one staff of a part has a key of its own. Bar lines, caesuras, breath
 marks and pedal signs of other kinds, tempo ranges, modes other than major and minor, and hidden or small notes
 are named too, and so is what a file plays without a sign: `sound dynamics without a sign`, `swing` and
-`note time-only`. A note with a triple sharp or flat keeps its sound and takes a simpler spelling. Placement,
-colours, fonts and page layout are appearance: import leaves them out without naming them.
+`note time-only`. A note with a triple sharp or flat keeps its sound and takes a simpler spelling.
+
+Import keeps the [choices about the look](Model.md#choices-about-the-look) that differ from the usual one, and
+MusicXML export writes them: the direction of a stem, the side of dynamics, words, hairpins, slurs and signs,
+dashed and dotted lines, tuplet brackets, and the colour of notes, words and lines. A file gives a direction to
+every stem. Import keeps it only where it differs from what the pitches and the voices give, so that the other
+stems follow their notes when you edit. Fonts, positions and page layout are left out without naming them.
 Use `--strict` to refuse a lossy import. MIDI import defaults to
 `--quantize auto` to distinguish notated MIDI from a performance. Use
 `off` to disable performance quantization or a grid such as `1/16` to quantize a performance.
