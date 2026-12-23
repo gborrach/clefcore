@@ -1,17 +1,15 @@
 # Getting started
 
 <!-- nav -->
-[Home](Home.md) · **Getting started** · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · **Getting started** · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-Install Clefcore from the repository root in a Python environment.
+Clefcore needs Python 3.10 or later. It is in alpha, so ask pip for prereleases.
 
 ```bash
-python -m pip install .
+python -m pip install --pre clefcore
+clefcore --version
 ```
-
-For a published alpha, use `python -m pip install --pre clefcore` in a fresh environment.
-Check the installed version with `clefcore --version`.
 
 Open an empty working directory and create a two-bar piano project.
 
@@ -34,23 +32,32 @@ Add a dynamic and a slur as one edit batch.
 clefcore edit song.clef 'dyn R1/b1.1 p' 'slur R1/b1.1 b1.3'
 ```
 
-Inspect the bar, validate the score and export MusicXML. The first line of `show`
-contains the three notes and a rest. The following lines list the dynamic and slur.
+Read the bar back. The first line holds the three notes and a rest. The others list the dynamic and the slur.
 
 ```bash
 clefcore show song.clef b1 --marks
+```
+
+```
+b1 | R1: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 r 1/4 | L1: 1 R 1
+dyn R/b1.1 p
+slur R1/b1.1 b1.3
+```
+
+Validate the score and export MusicXML.
+
+```bash
 clefcore check song.clef
 clefcore export song.clef song.musicxml
 ```
 
 Open `song.musicxml` in your notation editor and keep `song.clef` for the history.
-Try the [illustrated examples](Examples.md) next.
+Read [Bar text](Bar-text.md) next, to write chords, ties and other rhythms.
 
-Use `clefcore guide` for syntax. See [CLI](CLI.md), [Bar text](Bar-text.md)
-and [Commands](Commands.md) for details.
+`clefcore guide` prints the whole syntax. [Commands](Commands.md) lists every edit command and [CLI](CLI.md) every operation.
 
 <!-- pages -->
 
 ---
 
-← [Home](Home.md) · [Documentation](Home.md) · [Examples](Examples.md) →
+[Documentation](Home.md) · [Bar text](Bar-text.md) →

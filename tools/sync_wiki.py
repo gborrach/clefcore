@@ -63,6 +63,15 @@ def rewrite(text: str, blob: str) -> str:
     return LINK.sub(lambda m: m.group(1) + blob + m.group(2)[3:], text)
 
 
+def sidebar(home: str) -> str:
+    """The menu that GitHub shows beside every wiki page: the groups of pages of the documentation home."""
+    lines = ["[**Home**](Home.md)"]
+    for title, body in re.findall(r"^## ([^\n]+)\n(.*?)(?=^## |\Z)", home, re.M | re.S):
+        if pages := re.findall(r"^\| (\[[^]]+\]\([\w-]+\.md\)) \|", body, re.M):
+            lines += ["", f"**{title}**", "", *(f"- {page}" for page in pages)]
+    return "\n".join(lines) + "\n"
+
+
 def sync(docs: Path, wiki: Path, blob: str) -> list[Path]:
     """Copy the documentation pages and assets into the wiki tree; return the written pages."""
     wiki.mkdir(parents=True, exist_ok=True)
@@ -71,6 +80,10 @@ def sync(docs: Path, wiki: Path, blob: str) -> list[Path]:
         target = wiki / page.name
         target.write_text(rewrite(page.read_text(encoding="utf-8"), blob), encoding="utf-8")
         written.append(target)
+    if (docs / "Home.md").is_file():
+        menu = wiki / "_Sidebar.md"
+        menu.write_text(sidebar((docs / "Home.md").read_text(encoding="utf-8")), encoding="utf-8")
+        written.append(menu)
     assets = docs / "assets"
     if assets.is_dir():
         shutil.copytree(assets, wiki / "assets", dirs_exist_ok=True)

@@ -1,10 +1,16 @@
 # Bar text (cleftext)
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · **Bar text** · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 One line per bar. Within a bar, one block per part, staff and voice. The bar lines printed by `show` are valid input for `write` in the default written pitch view. Omit `--ids` and `--marks` when copying output into `write`.
+
+A bar is a line of text. Each item is a beat, a pitch or chord, and a length in whole notes.
+
+<p align="center"><img src="assets/figures/bar-text.png" width="700" alt="The text of a bar, with each item joined to its note. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note."></p>
+
+Marks follow the length, and a tie follows the pitch:
 
 ```
 b1 | R1: 1 E5 1/4 stacc; 2 D5+F5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/2 | L1: 1 C3 1/2.; 4 r 1/4
@@ -17,14 +23,18 @@ For a violin, use `11` for staff 1, voice 1. In a multi-part score use `violin.1
 Beat numbers start at 1. The offset in `2+1/8` is an eighth of a whole note after beat 2.
 In 6/8 each numbered beat is an eighth note.
 
+<div align="center">
+
 | Token | Meaning |
-|---|---|
+|:---|:---|
 | `C4+E4+G4` | One chord with three heads |
 | `C4~`, `C4~R2` | Tie to the next matching pitch in the same voice or in R2 |
 | `gD5`, `GD5`, `aD5` | Acciaccatura, appoggiatura, grace after the principal note |
 | `F#5?`, `F#5??` | Cautionary or editorial accidental |
 | `C5^2`, `E5=100` | Fingering or MIDI velocity |
 | `r`, `R` | Rest or whole-bar rest |
+
+</div>
 
 ## Grammar
 
@@ -70,4 +80,4 @@ Related: [Model](Model.md), [Commands](Commands.md), [Files](Files.md) (clefcore
 
 ---
 
-← [Workflows](Workflows.md) · [Documentation](Home.md) · [Commands](Commands.md) →
+← [Getting started](Getting-started.md) · [Documentation](Home.md) · [Examples](Examples.md) →

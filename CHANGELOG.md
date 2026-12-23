@@ -46,6 +46,10 @@
   score, as edit commands. It said "no differences" for them. `edit`, `log` and `blame` name the bars where they are.
 - `merge`, `invert`, `join`, `overlay` and `unfold` print text on the command line, as the other commands do. `--json` gives
   the same data as before.
+- The README shows how bar text becomes notes, a rejected edit and a diff, and lists the use cases, how the core works and what
+  Clefcore leaves to other programs.
+- The documentation has a home that lists every page, the pages [History](docs/History.md) and [Views](docs/Views.md),
+  figures, and a menu on the wiki.
 - New guides: [workflows](docs/Workflows.md) to correct a score, review a scan and edit many files, and
   [work with music21, Verovio and partitura](docs/Other-libraries.md).
 - Figured basses that follow one another under one note keep their places. They were all read at the start of the note.

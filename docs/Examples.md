@@ -1,12 +1,14 @@
 # Examples
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 Each example creates its own project. Run each Python block independently in
 an empty directory with Clefcore installed. With the optional `[render]` extra,
 call `score.render("example.png")` at the end of any example to draw the result.
+
+In the bars, `11` is staff 1, voice 1. A piano has `R1` and `R2` for the right hand and `L1` for the left.
 
 ## Chords and polyphony
 
@@ -19,7 +21,7 @@ score = Project.new("voices.clef", bars=1)
 score.write("b1 | R1: 1 C5+E5+G5 1/2; 3 D5+F5 1/2 | R2: 1 G4 1/4; 2 A4 1/4; 3 B4 1/2")
 ```
 
-![Piano chords above an independent lower voice](assets/examples/voices.png)
+<p align="center"><img src="assets/examples/voices.png" width="384" alt="Piano chords above an independent lower voice"></p>
 
 ## Ties and slurs
 
@@ -33,7 +35,7 @@ score.write("b1 | 11: 1 C5 1/2; 3 D5 1/2\nb2 | 11: 1 D5 1/4; 2 E5 1/4; 3 G5 1/2"
 score.edit(["tie 11/b1.3:D5", "slur 11/b1.1 b2.3"])
 ```
 
-![Tied D across the bar line and a slur over the phrase](assets/examples/ties.png)
+<p align="center"><img src="assets/examples/ties.png" width="512" alt="Tied D across the bar line and a slur over the phrase"></p>
 
 ## Grace notes
 
@@ -47,7 +49,7 @@ score.write("b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2")
 score.edit(["grace 11/b1.2 E5"])
 ```
 
-![Small slashed grace note before D](assets/examples/grace.png)
+<p align="center"><img src="assets/examples/grace.png" width="372" alt="Small slashed grace note before D"></p>
 
 ## Tuplets
 
@@ -60,7 +62,7 @@ score = Project.new("tuplets.clef", parts="violin", bars=1)
 score.write("b1 | 11: 1 C5 1/12; 1+1/12 D5 1/12; 1+1/6 E5 1/12; 2 G5 1/4; 3 E5 1/2")
 ```
 
-![Triplet eighth notes followed by longer notes](assets/examples/tuplets.png)
+<p align="center"><img src="assets/examples/tuplets.png" width="396" alt="Triplet eighth notes followed by longer notes"></p>
 
 ## Dynamics and hairpins
 
@@ -74,7 +76,7 @@ score.write("b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4\nb2 | 11: 1 G5 1/1"
 score.edit(["dyn 11/b1.1 p", "cresc 11/b1.1 b2.1", "dyn 11/b2.1 f"])
 ```
 
-![Crescendo hairpin from piano to forte](assets/examples/dynamics.png)
+<p align="center"><img src="assets/examples/dynamics.png" width="501" alt="Crescendo hairpin from piano to forte"></p>
 
 ## Transposition
 
@@ -88,7 +90,7 @@ score.write("b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2")
 score.edit(["transpose 11/b1 up M2"])
 ```
 
-![Melody transposed to D, E and F sharp](assets/examples/transpose.png)
+<p align="center"><img src="assets/examples/transpose.png" width="372" alt="Melody transposed to D, E and F sharp"></p>
 
 ## Repeat and volta
 
@@ -102,10 +104,10 @@ score.write("b1 | 11: 1 C5 1/1\nb2 | 11: 1 D5 1/1\nb3 | 11: 1 E5 1/1")
 score.edit(["repeat b1-b2", "volta b2 1", "volta b3 2"])
 ```
 
-![First and second endings over a repeated passage](assets/examples/repeat.png)
+<p align="center"><img src="assets/examples/repeat.png" width="572" alt="First and second endings over a repeated passage"></p>
 
 <!-- pages -->
 
 ---
 
-← [Getting started](Getting-started.md) · [Documentation](Home.md) · [Workflows](Workflows.md) →
+← [Bar text](Bar-text.md) · [Documentation](Home.md) · [Commands](Commands.md) →

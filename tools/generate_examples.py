@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 def examples():
     text = (ROOT / "docs/Examples.md").read_text(encoding="utf-8")
-    blocks = re.findall(r"^```python\n(.*?)^```\s+!\[[^\]]+\]\(assets/examples/([\w-]+\.png)\)",
+    blocks = re.findall(r"^```python\n(.*?)^```\s+<p align=\"center\"><img src=\"assets/examples/([\w-]+\.png)\"",
                         text, re.M | re.S)
     if not blocks or len(blocks) != text.count("```python") or len({name for _, name in blocks}) != len(blocks):
         raise ValueError("Each Python example needs its own illustration")

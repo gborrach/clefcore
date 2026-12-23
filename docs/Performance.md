@@ -1,7 +1,7 @@
 # Performance
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 The repository includes synthetic piano and orchestral benchmarks in
@@ -11,7 +11,7 @@ The repository includes synthetic piano and orchestral benchmarks in
 python benchmarks/run.py
 python benchmarks/run.py --check
 python benchmarks/run.py --analysis
-python benchmarks/highlights.py
+python benchmarks/readme_table.py
 ```
 
 The default scenarios are piano scores of 200 and 800 bars and an orchestra of
@@ -46,11 +46,11 @@ filesystem effects. The in-memory `edit` phase operates on a loaded score;
 `edit_save` includes opening and saving a new version. `save` measures
 project serialization separately.
 
-## Highlights
+## README table
 
-`python benchmarks/highlights.py` prints the README table from analysis
+`python benchmarks/readme_table.py` prints the README table from analysis
 results for the synthetic piano score. Add `--update` to replace the marked
-[README block](../README.md#highlights). The table reports median times and peak Python allocations.
+[README block](../README.md#performance). The table reports median times and peak Python allocations.
 These measurements describe the benchmark workload and environment.
 
 <!-- pages -->

@@ -18,18 +18,23 @@ START = "<!-- reference:start -->"
 END = "<!-- reference:end -->"
 
 
+def centred(lines: list[str]) -> str:
+    """A table in the middle of the page, as the tables written by hand."""
+    return "\n".join(['<div align="center">', "", *lines, "", "</div>"])
+
+
 def commands() -> str:
     sections = []
     for title, entries in ROWS:
-        lines = [f"## {title}", "", "| Action | Examples and behaviour |", "|---|---|"]
+        lines = ["| Action | Examples and behaviour |", "|:---|:---|"]
         for label, _, example in entries:
             lines.append(f"| {label} | {example} |")
-        sections.append("\n".join(lines))
+        sections.append(f"## {title}\n\n{centred(lines)}")
     return "\n\n".join(sections)
 
 
 def cli() -> str:
-    lines = ["| Command | Arguments and options | Purpose |", "|---|---|---|"]
+    lines = ["| Command | Arguments and options | Purpose |", "|:---|:---|:---|"]
     for op in OPERATIONS:
         if not op.cli:
             continue
@@ -52,7 +57,7 @@ def cli() -> str:
         lines.append(f"| `{op.name}` | {flags} | {op.summary} |")
     lines.append("| `help` | `[topic]` | Show the options of a command, or the syntax of an edit command |")
     lines.append("| `mcp` | — | Start the [MCP server](MCP.md) over stdio |")
-    return "\n".join(lines)
+    return centred(lines)
 
 
 def python_api() -> str:
@@ -63,7 +68,7 @@ def python_api() -> str:
                      export="write the score to a file, inferring the format unless fmt is set",
                      reference="store or inspect a reference score, or remove it with clear=True",
                      performance="store or inspect a performance, or remove it with clear=True")
-    lines = ["| Method | Purpose |", "|---|---|"]
+    lines = ["| Method | Purpose |", "|:---|:---|"]
     for name in vars(Project):
         if name.startswith("_"):
             continue
@@ -71,11 +76,11 @@ def python_api() -> str:
         args = ", ".join(str(p.replace(annotation=inspect.Parameter.empty))
                          for key, p in params.items() if key != "self")
         lines.append(f"| `{name}({args})` | {summaries[name]} |")
-    return "\n".join(lines)
+    return centred(lines)
 
 
 def mcp() -> str:
-    lines = ["| Tool | Required | Optional |", "|---|---|---|"]
+    lines = ["| Tool | Required | Optional |", "|:---|:---|:---|"]
     for tool in TOOLS:
         schema = tool["inputSchema"]
         fields = [[], []]
@@ -85,7 +90,7 @@ def mcp() -> str:
             fields[int(name not in schema["required"])].append(f"`{name}` ({kind})")
         required, optional = (", ".join(group) or "—" for group in fields)
         lines.append(f"| `{tool['name']}` | {required} | {optional} |")
-    return "\n".join(lines)
+    return centred(lines)
 
 
 def replace_reference(text: str, table: str) -> str:

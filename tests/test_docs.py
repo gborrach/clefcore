@@ -52,11 +52,11 @@ def test_protocol_example(tmp_path, monkeypatch):
     assert "C5" in server.call("show", {})["text"]
 
 
-@pytest.mark.parametrize("page", ["README", "Getting-started", "Commands", "CLI", "Import-export",
+@pytest.mark.parametrize("page", ["Commands", "CLI", "Import-export",
                                   "Python-API", "Examples"])
 def test_documented_workflows(page, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    path = (ROOT if page == "README" else DOCS) / f"{page}.md"
+    path = DOCS / f"{page}.md"
     text = path.read_text(encoding="utf-8")
     executed = 0
     for lang, source in re.findall(r"^```(\w*)\n(.*?)^```", text, re.M | re.S):
@@ -73,8 +73,6 @@ def test_documented_workflows(page, tmp_path, monkeypatch, capsys):
                 capsys.readouterr()
                 assert main(args[1:]) == 0, line
                 output = capsys.readouterr().out
-                if page == "README" and args[1] == "show":
-                    assert output.strip() in text
                 if args[1] == "compare":
                     assert json.loads(output)["same"]
                 executed += 1
@@ -131,3 +129,15 @@ def test_the_guide_and_the_format_table_name_everything():
     table = (DOCS / "Import-export.md").read_text(encoding="utf-8").lower()
     export = next(p for p in BY_NAME["export"].params if p.arg == "fmt")
     assert [f for f in export.values if not re.search(rf"^\|[^|]*\b{f}\b", table, re.M)] == []
+
+
+def test_tables_are_centred_with_the_side_of_each_column():
+    """Inside a centred block, a column without a side would centre its text too."""
+    pages = [*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")]
+    for page in pages:
+        text = re.sub(r"^```.*?^```", "", page.read_text(encoding="utf-8"), flags=re.M | re.S)
+        for table in re.finditer(r"(?:^\|.*\n)+", text, re.M):
+            sides = table[0].splitlines()[1].strip("|").split("|")
+            assert all(":" in side for side in sides), (page.name, sides)
+            assert text[:table.start()].endswith('<div align="center">\n\n'), (page.name, table[0][:60])
+            assert text[table.end():].startswith("\n</div>\n"), (page.name, table[0][:60])

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "benchmarks" / "highlights.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "benchmarks" / "readme_table.py"
 
 
 def test_print_matches_readme_block_and_preserves_manual_details(tmp_path, monkeypatch, capsys):
@@ -16,11 +16,11 @@ def test_print_matches_readme_block_and_preserves_manual_details(tmp_path, monke
     script.write_bytes(SCRIPT.read_bytes())
     module = runpy.run_path(str(script))
     data = {key: {"ms": {"median": 12.34}, "python_peak_MB": 1.23}
-            for _, rows in module["SECTIONS"] for key, _ in rows}
+            for key, _ in module["ROWS"]}
     data["machine"] = "private hostname"
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps({"piano-800": data}))
     path = tmp_path / "README.md"
-    before = f"## Highlights\n\n{module['START']}\n"
+    before = f"## Performance\n\n{module['START']}\n"
     after = f"{module['END']}\n\nManual machine description.\n"
     original = before + "old\n" + after
     path.write_text(original, encoding="utf-8")
@@ -28,10 +28,9 @@ def test_print_matches_readme_block_and_preserves_manual_details(tmp_path, monke
         monkeypatch.setattr(sys, "argv", [str(script), *args])
         module["main"]()
         printed = capsys.readouterr().out
-        assert printed.count("12.3 ms | 1.2 MB") == 16
-        assert printed.count("| Operation |") == 3
-        assert "14,400 events per input score" in printed
-        assert "Find all C4 notes" in printed
+        assert printed.count("| 12 ms | 1 MB |") == len(module["ROWS"])
+        assert printed.count("| Operation |") == 1
+        assert "800 bars and 14,400 events" in printed
         assert "private hostname" not in printed
         assert path.read_text(encoding="utf-8") == (before + printed + after if args else original)
 

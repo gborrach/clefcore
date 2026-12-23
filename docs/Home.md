@@ -1,46 +1,97 @@
 # Clefcore documentation
 
 <!-- nav -->
-**Home** · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+**Home** · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-<p align="center"><img src="assets/clefcore-logo.png" alt="clefcore" width="320"></p>
+<p align="center"><img src="assets/figures/logo-card.png" alt="clefcore" width="320"></p>
 
 Write music in plain text, validate each change and keep the score and its history in one
 `.clef` file. Use the same editing language from the command line, Python or an MCP client.
 
-## Start with a score
+<p align="center"><img src="assets/figures/bar-text.png" width="700" alt="The text of a bar, with each item joined to its note. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note."></p>
 
-Follow [Getting started](Getting-started.md) to create and export a piano score.
-Try the [illustrated examples](Examples.md) for chords, ties, grace notes and repeats.
-The [violin example](../README.md) shows how a single edit copies and transposes a melody.
+New here? Read [Getting started](Getting-started.md), then [Bar text](Bar-text.md), and keep [Commands](Commands.md) open
+while you edit.
 
-<p align="center"><img src="assets/violin-example.png" width="480" alt="G4, A4, B4 followed by the same phrase a perfect fourth higher, C5, D5, E5."></p>
+## Learn
 
-## Choose a path
+<div align="center">
 
-| I want to… | Read |
-|---|---|
-| Write a melody | [Bar text](Bar-text.md) for beats, chords and durations |
-| Change a score | [Commands](Commands.md) for selections, edits and marks |
-| Understand a rejected edit | [Invariants](Invariants.md) for the checks on each batch |
-| Predict what I will hear | [Playback](Playback.md) for repeats, dynamics and timing |
-| Correct a score, review a scan or edit many files | [Workflows](Workflows.md) for each job from start to end |
-| Exchange scores | [Import and export](Import-export.md) for formats and loss reports |
-| Use a score in other Python libraries | [Work with music21, Verovio and partitura](Other-libraries.md) |
-| Measure speed and memory | [Performance](Performance.md) for repeatable benchmarks |
-| Inspect the data | [Model](Model.md) for events and [Files](Files.md) for history |
+| Page | What it gives you |
+|:---|:---|
+| [Getting started](Getting-started.md) | A first piano score, from an empty project to MusicXML |
+| [Bar text](Bar-text.md) | How to write beats, chords and lengths, with the grammar |
+| [Examples](Examples.md) | Chords, ties, grace notes, tuplets and repeats, each with its code and its engraving |
+| [Workflows](Workflows.md) | Three jobs from start to end: correct a score, review a scan, edit many files |
+
+</div>
+
+## Look up
+
+<div align="center">
+
+| Page | What it answers |
+|:---|:---|
+| [Commands](Commands.md) | Which edit command do I need, and how is it written? |
+| [Invariants](Invariants.md) | Why was my edit rejected? |
+| [Playback](Playback.md) | What will MIDI play for a repeat, a trill or a fermata? |
+| [History](History.md) | How do I compare, undo, restore and merge versions? |
+| [Views](Views.md) | How do I read what is written, seen and heard, and change a note by its id? |
+| [Import and export](Import-export.md) | Which formats are there, and what does an import lose? |
+| [Other libraries](Other-libraries.md) | How does a score move to music21, Verovio or partitura and back? |
+
+</div>
 
 ## Interfaces
 
-- [Command line](CLI.md) for terminal use and JSON output
-- [Python API](Python-API.md) for scripts that work with project files
-- [MCP server](MCP.md) for a local session with an agent
+<div align="center">
 
-## Work on Clefcore
+| Page | For |
+|:---|:---|
+| [CLI](CLI.md) | A terminal or a shell script, with JSON output and exit codes |
+| [Python API](Python-API.md) | Scripts that work with project files |
+| [MCP](MCP.md) | An agent, through a local server |
 
-Run `clefcore guide` for the editing syntax in your terminal. See
-[Contributing](../CONTRIBUTING.md) for the package layout, tests and pull requests.
+</div>
+
+## Internals
+
+<div align="center">
+
+| Page | Holds |
+|:---|:---|
+| [Model](Model.md) | The immutable score: ticks, events, note heads, ids and indexes |
+| [Files](Files.md) | The project archive, its history of patches and the compatibility rules |
+| [Performance](Performance.md) | The benchmarks and how to repeat them |
+
+</div>
+
+## Scope
+
+<div align="center">
+
+| Job | Done by | Needs |
+|:---|:---|:---|
+| Hold the score, edit it, check it, keep its history | Clefcore | |
+| Read and write MusicXML, MIDI and `.cleft` text, write Humdrum `**kern` | Clefcore | |
+| Command line, Python API and MCP server | Clefcore | |
+| Align a MIDI performance with the score | Clefcore, with NumPy | `[align]` |
+| Draw SVG, PNG and PDF, write MEI | Verovio, with resvg and Pillow | `[render]` |
+| Draw a PDF with MuseScore's engraving | MuseScore 4 | the application |
+| Read ABC, `**kern`, MEI and other formats | music21 | `[import]` |
+| Read a scan or a PDF of printed music | Audiveris 5.4 or later | the application |
+| Read and write files of aligned performances | partitura | `[match]` |
+
+</div>
+
+Clefcore does not synthesise sound, compose music or offer a graphical editor.
+
+The names in brackets are [optional extras](../README.md#optional-extras).
+
+## Contribute
+
+[Contributing](../CONTRIBUTING.md) covers the package layout, the tests and pull requests.
 
 <!-- pages -->
 

@@ -1,7 +1,7 @@
-# Work with music21, Verovio and partitura
+# Other libraries
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 Clefcore edits and checks a score. Three Python libraries that it can use as extras do other jobs:
@@ -150,4 +150,4 @@ print(len(performance.note_array()), {pair["label"] for pair in alignment})
 
 ---
 
-← [Import and export](Import-export.md) · [Documentation](Home.md) · [Model](Model.md) →
+← [Playback](Playback.md) · [Documentation](Home.md) · [Model](Model.md) →

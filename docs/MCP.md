@@ -1,7 +1,7 @@
 # MCP
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · **MCP**
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · **MCP**
 <!-- /nav -->
 
 Run `clefcore mcp` as a local stdio server. The server exchanges JSON-RPC
@@ -70,9 +70,7 @@ then says which field was cut, how much was kept and which argument asks for les
 
 A tool call returns text content containing a JSON object with `schema` and
 `ok`. Check `isError` on the tool result and `exit_code` in the error
-object. Application codes are 1 for invalid scores, 2 for bad input, 3 for
-internal errors, 4 for missing components, 5 for conflicts and 6 for file
-errors. JSON-RPC errors cover malformed requests and unknown methods or
+object: [Exit codes](CLI.md#exit-codes) lists the codes. JSON-RPC errors cover malformed requests and unknown methods or
 tools. The server answers a malformed message with an error and keeps
 running. Tool schemas from `tools/list` specify required arguments and types.
 
@@ -82,8 +80,10 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 
 <!-- reference:start -->
 
+<div align="center">
+
 | Tool | Required | Optional |
-|---|---|---|
+|:---|:---|:---|
 | `guide` | — | `topic` (string), `list` (boolean) |
 | `new` | `path` (string) | `meter` (string), `key` (string), `bars` (integer), `parts` (string), `pickup` (string), `tempo` (string), `title` (string), `subtitle` (string), `composer` (string), `arranger` (string), `lyricist` (string) |
 | `open` | `path` (string) | — |
@@ -122,6 +122,8 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `blame` | — | `bars` (string) |
 | `compact` | — | `keep_last` (integer) |
 | `instruments` | — | — |
+
+</div>
 
 <!-- reference:end -->
 

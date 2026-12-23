@@ -1,7 +1,7 @@
 # CLI
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · **CLI** · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · **CLI** · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 Install the package with `python -m pip install .` from the repository root. The
@@ -46,8 +46,10 @@ itself is not valid, standard error explains it and the exit code is 2.
 
 ## Exit codes
 
+<div align="center">
+
 | Code | Meaning |
-|---|---|
+|:---|:---|
 | 0 | Success |
 | 1 | Invalid score |
 | 2 | Bad input |
@@ -55,6 +57,8 @@ itself is not valid, standard error explains it and the exit code is 2.
 | 4 | Missing optional component |
 | 5 | Conflict |
 | 6 | File error |
+
+</div>
 
 See [Files](Files.md) for storage and [Python API](Python-API.md) for programmatic use.
 
@@ -65,8 +69,10 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 
 <!-- reference:start -->
 
+<div align="center">
+
 | Command | Arguments and options | Purpose |
-|---|---|---|
+|:---|:---|:---|
 | `guide` | `[topic]` `--list` | workflow and syntax for agents, or one command or topic |
 | `new` | `file` `--meter` `--key` `--bars` `--parts` `--pickup` `--tempo` `--title` `--subtitle` `--composer` `--arranger` `--lyricist` `--author` | create a project file (.clef) with empty bars |
 | `import` | `source` `file` `--strict` `--quantize` `--author` | create a project from a MusicXML, MXL or MIDI file (a performance is quantised) |
@@ -109,6 +115,8 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `help` | `[topic]` | Show the options of a command, or the syntax of an edit command |
 | `mcp` | — | Start the [MCP server](MCP.md) over stdio |
 
+</div>
+
 <!-- reference:end -->
 
 After compaction, undo and redo move to the adjacent retained version. Compaction preserves the active undo target and redo endpoint.
@@ -117,4 +125,4 @@ After compaction, undo and redo move to the adjacent retained version. Compactio
 
 ---
 
-← [Commands](Commands.md) · [Documentation](Home.md) · [Python API](Python-API.md) →
+← [Views](Views.md) · [Documentation](Home.md) · [Python API](Python-API.md) →

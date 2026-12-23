@@ -86,7 +86,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
     )),
     ('Marks and text', (
         ('dynamic', ('dyn',),
-         '`dyn b1.1 p` (pppp-ffff, mp, mf, sf, sfz, sffz, fp, sfp, rfz, fz); for one instrument or staff: '
+         '`dyn b1.1 p` (pppppp-ffffff, mp, mf, sf, sfz, sffz, fp, sfp, rfz, fz); for one instrument or staff: '
          '`dyn violin/b1.1 pp`, `dyn piano.L/b3.1 sfz`. `dyn b1.1 p=40` plays it at velocity 40. Add words with `dyn b1.1 --text "sotto voce"` and remove only those words with `remove dyn b1.1 --text`. Each staff plays its own dynamics (one with none follows '
          'the others); sf, sfz, fz, rf, rfz and sffz accent their notes only; fp, sfp and sfpp are loud on their '
          'notes, then soft'),

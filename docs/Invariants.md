@@ -1,7 +1,7 @@
 # Invariants
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 [Validation](../src/clefcore/score/validate.py) runs on the proposed score before a batch
@@ -19,7 +19,6 @@ flowchart LR
 
 ## Musical checks
 
-
 - every time is an `int` number of ticks, and a beat of every meter is whole ticks;
 - bars are contiguous and fit their meter; short bars may occur anywhere;
 - voice 1 fills every bar, and any other voice fills the bars it appears in, without gaps or
@@ -35,11 +34,28 @@ flowchart LR
 
 ## Example of a rejected batch
 
-Suppose a violin part has one bar in 4/4. The batch `dyn b1.1 p` followed by
-`write b1 | 11: 1 C5 1; 2 D5 1/4` overlaps a whole note with a quarter note.
-The dynamic is discarded too. Replace the second command with
-`write b1 | 11: 1 C5 1/4; 2 D5 1/2.` to fill the bar exactly.
-Use `clefcore edit FILE --dry-run` with the commands to preview the result.
+The second command writes a whole note and then a quarter note on beat 2, inside it.
+
+```bash
+clefcore new song.clef --parts violin --bars 1
+```
+
+```bash
+clefcore edit song.clef 'dyn b1.1 p' 'write b1 | 11: 1 C5 1; 2 D5 1/4'
+```
+
+```
+error: the result is not valid: violin.11 b1: the note at beat 2 overlaps the note before it
+  command 2: write b1 | 11: 1 C5 1; 2 D5 1/4
+  suggestion: start it where the previous note ends, shorten that note, or write another voice
+```
+
+Nothing is written, not even the dynamic. A quarter note and a dotted half fill the bar. `--dry-run` shows the result
+without saving it.
+
+```bash
+clefcore edit song.clef 'dyn b1.1 p' 'write b1 | 11: 1 C5 1/4; 2 D5 1/2.' --dry-run
+```
 
 Related: [Model](Model.md), [Bar text](Bar-text.md), [Commands](Commands.md).
 
@@ -47,4 +63,4 @@ Related: [Model](Model.md), [Bar text](Bar-text.md), [Commands](Commands.md).
 
 ---
 
-← [Model](Model.md) · [Documentation](Home.md) · [Playback](Playback.md) →
+← [Commands](Commands.md) · [Documentation](Home.md) · [Workflows](Workflows.md) →
