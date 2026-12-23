@@ -44,6 +44,8 @@
     view. A key that is neither major nor minor, and staves that transpose differently, are reported.
 - `figured-bass b1.1 6 #` takes an accidental alone, for the third. MusicXML import dropped all the figures at such a place. An
   earlier version reports a project with one as damaged; the file is intact.
+- MusicXML export wrote the staff in `<figured-bass>`, where the format has none, and MuseScore did not come to an end on such a
+  file. Import read the figures of other programs on the first staff; they now go to the staff of the note that follows.
 - After a D.C. or D.S. the bars beyond the jump have their repeats and endings again, and a later jump is played too. They were
   played once to the end of the piece, so that a coda, or the finale after a minuet, lost its repeats. Plain D.C. and D.S. go to
   the coda when there is a To Coda and no Fine.

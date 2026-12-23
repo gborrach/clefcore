@@ -126,10 +126,9 @@ def test_figured_bass_command_rejects_a_bad_figure():
 # ---- figured bass: MusicXML and transposition ---------------------------------------------------
 
 def test_figured_bass_xml_emits_figures():
-    xml = figured_bass_xml("6 #4", 2)
+    xml = figured_bass_xml("6 #4")
     assert "<figure><figure-number>6</figure-number></figure>" in xml
     assert "<prefix>sharp</prefix><figure-number>4</figure-number>" in xml
-    assert "<staff>2</staff>" in xml
 
 
 def test_figured_bass_round_trips_through_musicxml(tmp_path):
