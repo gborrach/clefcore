@@ -133,4 +133,4 @@ model is stored: [Files](Files.md). How it sounds in MIDI: [Playback](Playback.m
 
 ---
 
-← [Import and export](Import-export.md) · [Documentation](Home.md) · [Invariants](Invariants.md) →
+← [Work with music21, Verovio and partitura](Other-libraries.md) · [Documentation](Home.md) · [Invariants](Invariants.md) →

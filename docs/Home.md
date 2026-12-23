@@ -25,7 +25,9 @@ The [violin example](../README.md) shows how a single edit copies and transposes
 | Change a score | [Commands](Commands.md) for selections, edits and marks |
 | Understand a rejected edit | [Invariants](Invariants.md) for the checks on each batch |
 | Predict what I will hear | [Playback](Playback.md) for repeats, dynamics and timing |
+| Correct a score, review a scan or edit many files | [Workflows](Workflows.md) for each job from start to end |
 | Exchange scores | [Import and export](Import-export.md) for formats and loss reports |
+| Use a score in other Python libraries | [Work with music21, Verovio and partitura](Other-libraries.md) |
 | Measure speed and memory | [Performance](Performance.md) for repeatable benchmarks |
 | Inspect the data | [Model](Model.md) for events and [Files](Files.md) for history |
 

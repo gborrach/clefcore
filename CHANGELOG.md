@@ -8,8 +8,8 @@
   a fifth less time and a little over half the memory at its peak. Scores and reports are the same.
 - Notes with a triple sharp or flat keep their sound with a simpler spelling, and the import report names
   them. MusicXML export of such a score stopped with an internal error.
-- The import report names more of what the score cannot hold: other kinds of bar lines, caesuras, breath marks
-  and pedal signs, tempo ranges and equivalences, modes, bracket lines, dashed lines, hidden and small notes,
+- The import report names more of what the score cannot hold: bar lines inside a bar, other pedal
+  signs, tempo ranges and equivalences, modes, bracket lines, dashed lines, hidden and small notes,
   lyrics on rests, dynamics inside notes, and other details. It also names repeats, tempos, rehearsal marks and
   meters that only a later part has, and what applies to one staff only. A part with more than two staves is no
   longer called lossless. `--strict` refuses these files, which it accepted before.
@@ -40,6 +40,8 @@
   `breath b4.4 tick`, `caesura b8.4 thick`, and `breath-tick` or `caes-thick` in a bar. Kern export writes the bar lines
   too. `unmark b8.4 caesura` removes any shape, as it now does for breath marks and fermatas. Earlier versions open a
   project that uses the new kinds, but refuse to edit it, and their MusicXML leaves those signs out.
+- New guides: [workflows](docs/Workflows.md) to correct a score, review a scan and edit many files, and
+  [work with music21, Verovio and partitura](docs/Other-libraries.md).
 - Figured basses that follow one another under one note keep their places. They were all read at the start of the note.
 - `let-ring` is another name of `lv`, and `remove glissando` works as `remove gliss` does.
 - `view FILE audio` counts MIDI programs from 1 to 128, as `sound` and MusicXML do. It counted from 0. It also
