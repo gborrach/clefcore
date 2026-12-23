@@ -77,7 +77,7 @@ The violin above has one staff, so its first voice is `11`: staff 1, voice 1.
 Continue both hands of the waltz. `append` finds the bar lines, and splits and ties the notes that cross them.
 
 ```bash
-clefcore append waltz.clef R1 'E5 1/2.; D5 1/4; C#5 1/8; B4 1/8; A4 1/2'
+clefcore append waltz.clef R1 'G5 1/2.; D5 1/4; C#5 1/8; B4 1/8; A4 1/2'
 clefcore append waltz.clef L1 'A2 1/4; A3+C#4+G4 1/2; B2 1/4; B3+D4+F#4 1/2; D3 1/4; A3+D4+F#4 1/2'
 clefcore edit waltz.clef 'dyn b1.1 p' 'slur R1/b1.1 b1.3' 'barline b4 final'
 ```
@@ -88,7 +88,7 @@ clefcore show waltz.clef --marks
 
 ```
 b1 | R1: 1 F#5 1/4; 2 A5 1/4; 3 D6 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2
-b2 | R1: 1 E5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
+b2 | R1: 1 G5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
 b3 | R1: 1 D5 1/4; 2 C#5 1/8; 2+1/8 B4 1/8; 3 A4~ 1/4 | L1: 1 B2 1/4; 2 B3+D4+F#4 1/2
 b4 | R1: 1 A4 1/4; 2 r 1/4; 3 r 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2
 dyn R/b1.1 p
@@ -102,18 +102,18 @@ slur R1/b1.1 b1.3
 Every batch that changes the score is a version. Change a note, add a dynamic and compare versions 4 and 5.
 
 ```bash
-clefcore edit waltz.clef 'pitch R1/b2.1:E5 G5' 'dyn b2.1 mf' --message 'Lift bar 2'
+clefcore edit waltz.clef 'pitch R1/b2.1:G5 E5' 'dyn b2.1 mf' --message 'Lower bar 2'
 clefcore diff waltz.clef 4 5
 ```
 
 ```
 version 5: changed bars 2
-- b2 | R1: 1 E5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
-+ b2 | R1: 1 G5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
+- b2 | R1: 1 G5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
++ b2 | R1: 1 E5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
 + dyn R/b2.1 mf
 ```
 
-<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/score-diff.png" alt="Bar 2 of the waltz before and after the edit. Before, the right hand has E5, in orange. After, it has G5 and the dynamic mf, in teal." width="700"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/score-diff.png" alt="Bar 2 of the waltz before and after the edit. Before, the right hand has G5, in orange. After, it has E5 and the dynamic mf, in teal." width="700"></p>
 
 ```bash
 clefcore undo waltz.clef
