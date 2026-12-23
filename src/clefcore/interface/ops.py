@@ -499,7 +499,7 @@ def check(path: str) -> dict:
 @_operation
 def repair(path: str, codes: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
     """Preview or apply targeted repairs for score diagnostics: empty voices, open ties and
-    overlapping events or hairpins, repeats with no start sign, and, only when named, signs that say what is in
+    overlapping events or hairpins, repeats with no start sign, marks without their notes, a pitch twice in a chord, and, only when named, signs that say what is in
     force already. Each repair names the problem and the proposed change; only the selected ones are
     made, and the repaired score must be valid to be committed as a new version."""
     from ..score.repair import CODES, ON_REQUEST, apply, find

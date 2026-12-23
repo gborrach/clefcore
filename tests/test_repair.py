@@ -282,3 +282,31 @@ def test_ambiguous_adjacent_and_independent_marks_are_preserved(changes):
     other = replace(Span(101, "dim", 1, 1, 2, 6), **changes)
     score = score.with_part(replace(score.parts[0], spans=(first, other)))
     assert not find(score)
+
+
+def test_loose_marks_and_double_notes_are_repaired():
+    from clefcore.score.model import Direction, Span
+    s = apply_batch(_base(2), ["write b1 | 11: 1 C4+E4 1/2; 3 D4 1/2", "slur b1.1 b1.3", "dyn b1.1 p"]).score
+    part = s.parts[0]
+    half = s.bars[0].length // 2
+    double = [replace(e, heads=(*e.heads, replace(e.heads[0], id=900, fingering="3"))) if e.onset == 0 and e.heads else e for e in part.events]
+    s = set_events(s, part, double)
+    part = s.parts[0]
+    s = s.with_part(replace(part, spans=(*part.spans, Span(901, "slur", 1, 1, half, s.bars[1].start), Span(902, "cresc", 1, 0, 0, s.end + 1)),
+                            directions=(*part.directions, Direction(903, "text", 2, 0, "x"))))
+    assert errors(validate(s))
+    assert [(r.code, r.where) for r in find(s)] == [("loose-mark", "violin s000901"), ("loose-mark", "violin s000902"),
+                                                    ("loose-mark", "violin d000903"), ("double-note", "violin.11 b1")]
+    fixed = apply(s)
+    assert not errors(validate(fixed)) and not find(fixed)
+    assert [(h.pitch.name, h.fingering) for h in fixed.parts[0].events[0].heads] == [("C4", "3"), ("E4", "")]
+    assert [x.kind for x in fixed.parts[0].spans] == ["slur"] and [d.value for d in fixed.parts[0].directions] == ["p"]
+
+
+def test_every_repair_is_named_wherever_repairs_are_described():
+    from pathlib import Path
+    from clefcore.interface.operations import BY_NAME
+    root = Path(__file__).parents[1]
+    texts = {"help": BY_NAME["repair"].params[0].help, "guide": ops.guide()["text"],
+             "docs/Invariants.md": (root / "docs" / "Invariants.md").read_text(encoding="utf-8")}
+    assert not [(where, code) for where, text in texts.items() for code in CODES if code not in text]

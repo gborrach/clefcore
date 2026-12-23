@@ -15,7 +15,7 @@ Over MCP, call `guide` with `list` or `topic`.
 3. Add dynamics, slurs and other marks with `clefcore edit`.
 4. `clefcore show song.clef` (add `--marks` for marks) to read back what you wrote; `clefcore check` to validate.
    When check finds a problem it can fix, `clefcore repair song.clef --dry-run` previews the named repairs and
-   `clefcore repair song.clef open-tie,empty-voice,overlap,overlapping-mark,repeat-start` applies the ones you choose.
+   `clefcore repair song.clef open-tie,empty-voice,overlap,overlapping-mark,repeat-start,loose-mark,double-note` applies the ones you choose.
    `clefcore repair song.clef repeated-sign` takes out meters, keys, tempos, clefs and instrument changes that say
    what is in force already. It must be named, because an edition may print such signs on purpose.
    When you have a reference (a MusicXML file, a MIDI file or another project), `clefcore compare song.clef

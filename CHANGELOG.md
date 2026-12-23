@@ -9,6 +9,13 @@
 - `key`, `clef`, `tempo`, `change instrument`, `meter` and `delete bars` no longer leave a sign that says what is in force
   already: going back to the earlier key takes the change away. The answer lists such signs under `left_out`. They go at
   the end of the batch, so the order of its commands does not matter.
+- `remove KIND ADDRESS` takes away every kind of element, under the same names as the rest of Clefcore: signs on a note,
+  fingerings, note heads, velocities, ties, colours and the other choices about the look, bar lines, breaks, sounds,
+  transpositions, voices, title texts. An id can take the place of the address. The other forms (`unmark`, `off`,
+  `auto`, `barline b4 regular`) stay. A refusal says what is true: `remove stacc b1.1` said that none starts there also
+  when there was one. Expression words and measure-repeat signs, which come from files, could not be removed at all.
+- `repair` has two new corrections: `loose-mark` removes a line without its notes, `double-note` a pitch that a chord
+  holds twice.
 - A folder given in place of a file is named as such. `import`, `compare` and `apply-structure` reported an internal
   error, also for a file that cannot be read, project commands said that there was no project file, and `export` that it
   could not write in the folder.
