@@ -97,8 +97,9 @@ def _metronome(e) -> list[str]:
 def _attributes(e) -> list[str]:
     """What applies to one staff only, and keys that have no name."""
     lost = []
-    for tag, name, inside in (("key", "key", "fifths"), ("time", "meter", "beats"), ("transpose", "transposition", "chromatic")):
-        if len({x.findtext(inside) for x in e.findall(tag) if x.get("number")}) > 1:
+    for tag, name, inside in (("key", "key", ("fifths",)), ("time", "meter", ("beats",)),
+                              ("transpose", "transposition", ("chromatic", "octave-change", "diatonic"))):
+        if len({tuple(x.findtext(y) for y in inside) for x in e.findall(tag) if x.get("number")}) > 1:
             lost.append(f"{name} of one staff")
     for fifths in {x.findtext("fifths") or "0" for x in e.findall("key")}:
         if fifths.strip().lstrip("-").isdigit() and abs(int(fifths)) > 7:
@@ -171,7 +172,7 @@ SIMPLIFIED = {
     "lyric": _lyric,
     "metronome": _metronome,
     "midi-bank": _bank,
-    "mode": _value("mode", ("", "major", "minor", "none")),
+    "mode": _value("mode", ("", "major", "minor")),
     "notehead": lambda e: (f"notehead {_text(e)} in parentheses",)        # a normal one is kept
     if e.get("parentheses") == "yes" and _text(e) not in ("", "normal") else (),
     "other-dynamics": lambda e: () if _text(e) else ("other-dynamics",),        # a sign that has no name

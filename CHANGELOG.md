@@ -35,6 +35,15 @@
   - An `<offset>` moves a tempo mark but not the tempo, as MusicXML says, except in files of MuseScore, which mean the place.
   - Lengths with a part of a division, notes on a second staff that is not declared, rounded lengths that lead back past the start
     of a bar, and signs between the notes of a chord are read. A note without a length is reported.
+  - A tablature staff with the same notes as the staff above it is left out, and the report says so. Every note was played twice.
+  - The title and the composer come from the texts of the first page when the file names neither, and the report says so.
+  - Verses with names, as *part1verse2* or *chorus*, keep their verse through the piece, and each note of a chord can have its own.
+  - *allarg.* with a dashed line is played as *rall.* is.
+  - A chord symbol for which the format has no kind, as E7alt, keeps its root and its text; it became N.C. or was dropped.
+  - A transposition without its steps, a syllable on a grace note and a grace note that is a rest no longer stop the import or a
+    view. A key that is neither major nor minor, and staves that transpose differently, are reported.
+- `figured-bass b1.1 6 #` takes an accidental alone, for the third. MusicXML import dropped all the figures at such a place. An
+  earlier version reports a project with one as damaged; the file is intact.
 - After a D.C. or D.S. the bars beyond the jump have their repeats and endings again, and a later jump is played too. They were
   played once to the end of the piece, so that a coda, or the finale after a minuet, lost its repeats. Plain D.C. and D.S. go to
   the coda when there is a To Coda and no Fine.
