@@ -97,11 +97,15 @@ def symbol_text(root: str, root_alter: int, kind: str, bass: str | None = None, 
         return NO_CHORD
     acc = {1: "#", -1: "b", 0: ""}
     text = root + acc[root_alter] + KINDS[kind]
-    for k, (value, alter, dtype) in enumerate(degrees):
+    said = []
+    for value, alter, dtype in degrees:
         if dtype == "add" and alter and KINDS[kind] and value not in TONES[kind]:
             dtype = "alter"                             # C7b9 for C7addb9
-        one = {"add": "add", "subtract": "no"}.get(dtype, "") + acc[alter] + str(value)
-        text += f"({one})" if not k and not KINDS[kind] and dtype == "alter" else one           # C#5 would be a chord on C sharp
+        said.append({"add": "add", "subtract": "no"}.get(dtype, "") + acc[alter] + str(value))
+    if said and not KINDS[kind] and said[0][0] in "#b":            # C#5 would be a chord on C sharp
+        text += f"({','.join(said)})"
+    else:
+        text += "".join(said)
     return text + (f"/{bass}{acc[bass_alter]}" if bass else "")
 
 
