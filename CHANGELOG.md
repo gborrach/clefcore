@@ -40,6 +40,12 @@
   `breath b4.4 tick`, `caesura b8.4 thick`, and `breath-tick` or `caes-thick` in a bar. Kern export writes the bar lines
   too. `unmark b8.4 caesura` removes any shape, as it now does for breath marks and fermatas. Earlier versions open a
   project that uses the new kinds, but refuse to edit it, and their MusicXML leaves those signs out.
+- PNG and PDF images show the note of a metronome mark, the accidentals of chord symbols and dynamics inside words. They were
+  empty boxes, or missing.
+- `diff` shows changes of bar lines, keys, tempos, rehearsal marks, clefs, instruments, sounds, looks and the texts of the
+  score, as edit commands. It said "no differences" for them. `edit`, `log` and `blame` name the bars where they are.
+- `merge`, `invert`, `join`, `overlay` and `unfold` print text on the command line, as the other commands do. `--json` gives
+  the same data as before.
 - New guides: [workflows](docs/Workflows.md) to correct a score, review a scan and edit many files, and
   [work with music21, Verovio and partitura](docs/Other-libraries.md).
 - Figured basses that follow one another under one note keep their places. They were all read at the start of the note.

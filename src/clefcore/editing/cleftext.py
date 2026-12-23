@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.model import id_text, ordered_marks, MARKS, Event, Score
+from ..score.model import id_text, ordered_marks, MARKS, Event, Score, sound_dict
 from ..score.notation import nesting
 from ..score.pitch import ACC_PATTERN, MusicError, Pitch, parse_pitch
 from ..score.text import (GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
@@ -314,6 +314,40 @@ def _prefix(score: Score, pid: str, staff: int, voice: int | None) -> str:
     if len(score.parts) == 1:
         return f"{lane}/" if (part.staves > 1 or voice) else ""
     return f"{pid}.{lane}/"
+
+
+def show_settings(score: Score) -> str:
+    """What `show` and `show_marks` leave out: texts of the score, bar lines, meters, keys, tempos, rehearsal marks,
+    clefs, instruments, sounds and choices about the look. As `clefcore edit` commands where one writes them, otherwise
+    as comments. With the other two, a line changes whenever the music or its look does."""
+    def bar(index: int) -> str:
+        return f"b{score.bars[index].number}"
+    lines = [f"meta {name} {_quote(value)}" for name, value in score.meta]
+    lines += [f"barline b{b.number} {b.barline}" for b in score.bars if b.barline != "regular"]
+    lines += [f"meter {bar(i)} {m.text}" for i, m in score.meters] + [f"key {bar(i)} {k.name}" for i, k in score.keys]
+    lines += [f"rehearsal {bar(i)} {_quote(text)}" for i, text in score.rehearsal]
+    for t in score.tempos:
+        lines.append(f"tempo {_bare(address_text(score, score.parts[0].id, 1, t.at))} {t.bpm} {format_whole(t.unit)}"
+                     + (f" {_quote(t.text)}" if t.text else "") + ("  # played, not printed" if t.playback_only else ""))
+    for p in score.parts:
+        lines.append(f"# part {p.id} {_quote(p.name)} {_quote(p.abbreviation)} {p.instrument}, staves: {p.staves}")
+        lines += [f"clef {address_text(score, p.id, staff, at)} {clef}" for at, staff, clef in p.clefs]
+        lines += [f"change instrument {p.id}/{bar(score.bar_of(at))} {name}" for at, name in p.changes]
+        lines += [f"# bar repeat {p.id}/{bar(i)}, bars: {n}" for i, n in p.repeats]
+        lines += [f"key {p.id}/{bar(i)} {k.name if k else 'off'}" for i, k in p.keys]
+        for at, (steps, semitones) in p.transpositions:
+            lines.append(f"# transposition {p.id}/{bar(score.bar_of(at))}, steps: {steps}, semitones: {semitones}")
+        for at, sound in p.sounds:
+            lines.append(f"sound {p.id}/{bar(score.bar_of(at))} " + (" ".join(f"{k} {v}" for k, v in sound_dict(sound).items()) or "auto"))
+        for e in p.events:
+            for name, value in e.look:
+                at = address_text(score, p.id, e.staff, e.onset, e.voice)
+                lines.append(f"{name} {at} {value}" if name in ("stem", "bracket") else f"place {at} {name} {value}")
+            for h in e.heads:
+                lines += [f"{name} {address_text(score, p.id, e.staff, e.onset, e.voice, h.pitch.name)} {value}" for name, value in h.look]
+        for x, at, kind in [*((d, d.at, d.kind) for d in p.directions), *((s, s.start, s.kind) for s in p.spans)]:
+            lines += [f"{'place' if name == 'placement' else name} {kind} {address_text(score, p.id, x.staff, at)} {value}" for name, value in x.look]
+    return "\n".join(lines)
 
 
 def _quote(text: str) -> str:

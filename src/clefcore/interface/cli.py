@@ -246,6 +246,8 @@ def human(command: str, r: dict) -> str:
                          f"{p['out_of_range']} out of range; empty bars: {empty}; "
                          f"dynamics: {' '.join(p['dynamics']) or 'none'}")
         return "\n".join(lines)
+    if command in ("merge", "invert", "join", "overlay", "unfold"):
+        return _combined(command, r)
     if command == "tag":
         return f"tagged version {r['tagged']} as {r['tag']}"
     if command == "blame":
@@ -260,6 +262,28 @@ def human(command: str, r: dict) -> str:
     if command == "instruments":
         return "\n".join(f"{i['key']:<16} {i['name']}" for i in r["instruments"])
     return json.dumps(r, indent=2, ensure_ascii=False)
+
+
+def _combined(command: str, r: dict) -> str:
+    """What merge, invert, join, overlay and unfold did, in the words that write and edit use."""
+    bars = r.get("bars")
+    where = "" if not isinstance(bars, list) else f": changed bars {_ranges(bars)}" if bars else ": no bar changed"
+    if r.get("changed") is False:
+        lines = ["nothing changed: " + r.get("note", "")]
+    elif r.get("dry_run"):
+        lines = [f"would {command}" + (where or f": {bars} bars" if bars else "")]
+    elif "file" in r:
+        lines = [f"wrote {r['file']} (version {r['version']})" + (where or f": {bars} bars")]
+    else:
+        lines = [f"version {r['version']}" + (where or f": {bars} bars")]
+    lines += [f"conflict at bar {c['bar']}, left as it was: {c['detail']}" if "bar" in c else f"conflict: {c['detail']}"
+              for c in r.get("conflicts", ())]
+    if "join_bar" in r:
+        lines.append(f"the second score starts at b{r['join_bar']}")
+        lines += [f"part {x['part']}: " + (f"continues {x['joins']}" if x["joins"] else "new") for x in r["mapping"]]
+    lines += [f"part {x['id']}: {x['instrument']}, from the {x['source']} score" for x in r.get("instrumentation", ())]
+    lines += [f"dropped {x}" for x in r.get("dropped", ())] + [str(x) for x in r.get("notes", ())]
+    return "\n".join([*lines, *r.get("preview", "").splitlines()])
 
 
 def _ranges(numbers: list[int]) -> str:

@@ -18,7 +18,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
 from ..score.pitch import MusicError, parse_key, parse_meter
 from ..history.project import Project, ProjectError, is_project
-from ..editing.cleftext import _bare, address_text, format_whole, parse_range, parse_whole, show, show_marks
+from ..editing.cleftext import _bare, address_text, format_whole, parse_range, parse_whole, show, show_marks, show_settings
 from ..score.validate import errors, validate
 
 SCHEMA = "clefcore/1"
@@ -721,7 +721,7 @@ def diff(path: str, a: int, b: int | None = None) -> dict:
     lb = {line.split(" ", 1)[0]: line for line in show(sb).splitlines()}
     order = sorted(set(la) | set(lb), key=lambda x: int(x[1:]))
     bars = [{"bar": int(k[1:]), "before": la.get(k, ""), "after": lb.get(k, "")} for k in order if la.get(k) != lb.get(k)]
-    ma, mb = set(show_marks(sa).splitlines()), set(show_marks(sb).splitlines())
+    ma, mb = ({*show_marks(s).splitlines(), *show_settings(s).splitlines()} for s in (sa, sb))
     return _ok(a=a, b=project.version if b is None else b, bars=bars, marks_added=sorted(mb - ma),
                marks_removed=sorted(ma - mb))
 
