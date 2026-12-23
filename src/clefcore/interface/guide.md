@@ -173,7 +173,8 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
     `1/4.` and `1/4..`. Triplets: `1/12` is a triplet eighth, `1/6` a triplet quarter,
     `1/24` a triplet sixteenth; quintuplet sixteenths are `1/20`. A tuplet group must be complete. Other
     groupings and tuplets inside tuplets need the `tuplet` edit command.
-  - MARKS: `stacc`, `staccatiss`, `ten`, `acc`, `marc`, `ferm`, `ferm-short`, `ferm-long`.
+  - MARKS: `stacc`, `staccatiss`, `ten`, `acc`, `marc`, `ferm`, `ferm-short`, `ferm-long`, `softacc`, `spicc`,
+    `upbow`, `downbow`, `open`, `stopped`, `snap`.
 - Pitches are written pitch (what the player reads); spelling is kept as you write it. Key
   signatures do not change what you write: write `F#4` in G major.
 - Each voice you write must fill the bar. `--fill` (or `write --fill` in a batch) fills gaps with rests.

@@ -42,8 +42,10 @@ TYPES = {"breve": Q(8), "whole": Q(4), "half": Q(2), "quarter": Q(1), "eighth": 
          "32nd": Q(1, 8), "64th": Q(1, 16), "128th": Q(1, 32)}
 ARTICULATIONS = {"staccato": ("staccato",), "staccatissimo": ("staccatissimo",), "tenuto": ("tenuto",),
                  "accent": ("accent",), "strong-accent": ("marcato",), "detached-legato": ("tenuto", "staccato"),
+                 **{m: (m,) for m in ("soft-accent", "spiccato", "stress", "unstress")},
                  "breath-mark": ("breath",), "caesura": ("caesura",)}
 STYLES = {**{x: x for x in BARLINES if x not in ("double", "final")}, "light-light": "double", "light-heavy": "final"}
+TECHNICAL = ("harmonic", "up-bow", "down-bow", "open-string", "stopped", "snap-pizzicato")
 ORNAMENTS = {"trill-mark": "trill", "mordent": "mordent", "inverted-mordent": "upper-mordent", "turn": "turn",
              "inverted-turn": "inverted-turn"}
 TEMPO_WORDS = {"rit.": "rit", "rit": "rit", "ritard.": "rit", "ritardando": "rit", "ritenuto": "rit", "riten.": "rit",
@@ -1738,11 +1740,11 @@ class _Reader:
                 sides += [(m, art.get("placement")) for m in ARTICULATIONS.get(art.tag, ()) if m in SIDED_MARKS]
             if art.tag == "strong-accent" and art.get("type") == "down":
                 sides.append(("point", "down"))
-        harmonic = e.find("notations/technical/harmonic") if has_notations and rest is None else None
-        if harmonic is not None:
-            marks.append("harmonic")
-            if harmonic.get("placement") in SIDES:
-                sides.append(("harmonic", harmonic.get("placement")))
+        for sign in e.findall("notations/technical/*") if has_notations and rest is None else ():
+            if sign.tag in TECHNICAL and sign.tag not in marks:
+                marks.append(sign.tag)
+                if sign.get("placement") in SIDES:
+                    sides.append((sign.tag, sign.get("placement")))
         fermata = e.find("notations/fermata") if has_notations else None
         if fermata is not None:
             marks.append({"angled": "fermata-short", "square": "fermata-long"}.get((fermata.text or "").strip(), "fermata"))

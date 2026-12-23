@@ -702,8 +702,12 @@ ornaments	tremolo			text+graphics+audio
 ornaments	haydn			kept
 ornaments	other-ornament			kept
 ornaments	accidental-mark			kept
-technical	up-bow			kept
-technical	down-bow			kept
+technical	up-bow			text+graphics
+*	up-bow	placement	above	usual
+*	up-bow	placement	below	graphics
+technical	down-bow			text+graphics
+*	down-bow	placement	above	usual
+*	down-bow	placement	below	graphics
 technical	harmonic			text+graphics
 *	harmonic	placement	above	usual
 *	harmonic	placement	below	graphics
@@ -714,7 +718,9 @@ harmonic	artificial			kept
 harmonic	base-pitch			kept
 harmonic	touching-pitch			kept
 harmonic	sounding-pitch			kept
-technical	open-string			kept
+technical	open-string			text+graphics
+*	open-string	placement	above	usual
+*	open-string	placement	below	graphics
 technical	thumb-position			kept
 technical	fingering			graphics
 *	fingering	alternate	yes	reported
@@ -725,8 +731,12 @@ technical	fingering			graphics
 technical	pluck			kept
 technical	double-tongue			kept
 technical	triple-tongue			kept
-technical	stopped			kept
-technical	snap-pizzicato			kept
+technical	stopped			text+graphics
+*	stopped	placement	above	usual
+*	stopped	placement	below	graphics
+technical	snap-pizzicato			text+graphics
+*	snap-pizzicato	placement	above	usual
+*	snap-pizzicato	placement	below	graphics
 technical	fret			kept
 technical	string			kept
 technical	hammer-on			kept
@@ -767,7 +777,9 @@ articulations	detached-legato			text+graphics+audio
 articulations	staccatissimo			text+graphics+audio
 *	staccatissimo	placement	above	graphics
 *	staccatissimo	placement	below	usual
-articulations	spiccato			kept
+articulations	spiccato			text+graphics+audio
+*	spiccato	placement	below	usual
+*	spiccato	placement	above	graphics
 articulations	scoop			kept
 articulations	plop			kept
 articulations	doit			kept
@@ -776,9 +788,15 @@ articulations	breath-mark			text+graphics
 articulations	breath-mark		tick|upbow|salzedo	text+graphics
 articulations	caesura			text+graphics
 articulations	caesura		thick|short|curved|single	text+graphics
-articulations	stress			kept
-articulations	unstress			kept
-articulations	soft-accent			kept
+articulations	stress			text+graphics+audio
+*	stress	placement	below	usual
+*	stress	placement	above	graphics
+articulations	unstress			text+graphics
+*	unstress	placement	below	usual
+*	unstress	placement	above	graphics
+articulations	soft-accent			text+graphics+audio
+*	soft-accent	placement	below	usual
+*	soft-accent	placement	above	graphics
 articulations	other-articulation			kept
 dynamics	p			text+graphics+audio
 dynamics	pp			text+graphics+audio
@@ -803,9 +821,9 @@ dynamics	rfz			text+graphics+audio
 dynamics	sfz			text+graphics+audio
 dynamics	sffz			text+graphics+audio
 dynamics	fz			text+graphics+audio
-dynamics	n			kept
-dynamics	pf			kept
-dynamics	sfzp			kept
+dynamics	n			text+graphics+audio
+dynamics	pf			text+graphics+audio
+dynamics	sfzp			text+graphics+audio
 dynamics	other-dynamics			text+graphics
 metronome	beat-unit			usual
 metronome	beat-unit		128th|half|64th|whole|32nd|breve|16th|eighth	text+graphics+audio

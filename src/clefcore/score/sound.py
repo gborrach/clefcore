@@ -16,12 +16,12 @@ GM_PROGRAM = {
     "clarinet-a": 71, "clarinet-eb": 71, "bass-clarinet": 71, "piccolo": 72, "flute": 73, "alto-flute": 73,
     "recorder": 74, "staff": 0, "grand-staff": 0,
 }
-VELOCITY = {"pppppp": 8, "ppppp": 12, "pppp": 16, "ppp": 24, "pp": 36, "p": 49, "mp": 64, "mf": 80, "f": 96,
+VELOCITY = {"n": 1, "pppppp": 8, "ppppp": 12, "pppp": 16, "ppp": 24, "pp": 36, "p": 49, "mp": 64, "mf": 80, "f": 96,
             "ff": 112, "fff": 120, "ffff": 124, "fffff": 126, "ffffff": 127}
 # accents: the notes where they stand only; the dynamic around them goes on
 ACCENT = {"sf": 112, "sfz": 112, "fz": 112, "rf": 112, "rfz": 112, "sffz": 124}
-# loud, then soft: the notes where they stand at the first velocity, then the second as the dynamic
-ATTACK = {"fp": (96, 49), "sfp": (112, 49), "sfpp": (112, 36)}
+# one loudness, then another: the notes where they stand at the first velocity, then the second as the dynamic
+ATTACK = {"fp": (96, 49), "sfp": (112, 49), "sfpp": (112, 36), "sfzp": (112, 49), "pf": (49, 96)}
 USUAL_CONTROL = {7: 100, 10: 64}               # volume and pan of a player that is told nothing
 
 

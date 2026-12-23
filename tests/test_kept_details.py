@@ -153,7 +153,7 @@ def test_a_line_that_the_file_left_open_survives_new_ids_and_undoing(tmp_path):
 # ---- what the answers say ----
 
 @pytest.mark.parametrize('content, command, lost', [
-    (note('C5', '<up-bow/>', 4), 'remove instrument violin', 'up-bow'), (DIAGRAM + WHOLE, 'remove chord symbol b1.1', 'frame'),
+    (note('C5', '<triple-tongue/>', 4), 'remove instrument violin', 'triple-tongue'), (DIAGRAM + WHOLE, 'remove chord symbol b1.1', 'frame'),
     (note('B4', '<string>2</string>').replace('<note>', '<note><grace/>').replace('<duration>1</duration>', '') + WHOLE, 'remove grace b1.1', 'string')])
 def test_removing_something_else_names_what_went_with_it(tmp_path, content, command, lost):
     score = read(tmp_path, content)
@@ -190,7 +190,7 @@ def test_text_between_elements_is_kept(tmp_path):
 
 @pytest.mark.parametrize('bad', ['<x', '<x/>', '|', 'a b|<x/>', 'pitch/step|<x/>', '|<pitch/>', '=|<x/>', 3, None])
 def test_a_damaged_element_of_a_note_is_an_error_and_not_a_crash(tmp_path, bad):
-    doc = to_document(read(tmp_path, note('C5', '<up-bow/>', 4)))
+    doc = to_document(read(tmp_path, note('C5', '<triple-tongue/>', 4)))
     kept = doc['parts'][0]['kept']['notes']
     kept[next(iter(kept))] = [bad]
     assert errors(validate(from_document(doc)))
@@ -212,7 +212,7 @@ def staves(tag):
 @needs_schema
 @pytest.mark.parametrize('content, commands', [
     (UPPER, ()), (ornaments(f'<turn slash="yes"/>{MARK}'), ['unmark b1.1 turn']), (ornaments(f'<trill-mark/>{MARK}'), ['unmark b1.1 trill']),
-    ('<bookmark id="here"/>' + WHOLE, ()), (note('C5', '<up-bow/><string>2</string>', 4) + bar_line('<wavy-line type="stop"/><fermata/>'), ['copy b1', 'paste b2']),
+    ('<bookmark id="here"/>' + WHOLE, ()), (note('C5', '<triple-tongue/><string>2</string>', 4) + bar_line('<wavy-line type="stop"/><fermata/>'), ['copy b1', 'paste b2']),
     (line('bracket', 'start') + DIAGRAM + WHOLE + line('bracket', 'stop'), ['copy b1', 'paste b2', 'transpose b2 up M2']),
 ])
 def test_export_is_valid(tmp_path, schema, content, commands):  # noqa: F811

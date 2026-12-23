@@ -17,7 +17,7 @@ from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_t
                             set_events as _set_events, splice_lane)
 from ..score.harmony import parse_figures, parse_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
+from ..score.model import BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
@@ -737,7 +737,8 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
     else:
         # one tremolo, arpeggio sign, fermata, breath mark and caesura at a time: a new one replaces the old
         families = {m.rstrip("1234").split("-")[0] for m in marks if m.startswith(("tremolo", "arpeggio", "fermata", "breath", "caesura"))}
-        kept = tuple(m for m in e.marks if m.rstrip("1234").split("-")[0] not in families or m in marks)
+        kept = tuple(m for m in e.marks if (m.rstrip("1234").split("-")[0] not in families
+                                            and not (m in BOWINGS and any(x in BOWINGS for x in marks))) or m in marks)
         new = ordered_marks(kept + tuple(m for m in marks if m not in kept))
     look = tuple(row for row in e.look if (row[0] not in SIDED_MARKS or row[0] in new) and (row[0] != "point" or "marcato" in new))
     return _replace_event(score, part, e, replace(e, marks=new, look=look))

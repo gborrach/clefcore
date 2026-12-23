@@ -55,27 +55,27 @@ def edit(score, *commands):
 
 
 REST = note('C5', length=4)
-FULL = note('C5', '<up-bow/><string>2</string>') + note('D5') + note('E5') + note('F5')
+FULL = note('C5', '<triple-tongue/><string>2</string>') + note('D5') + note('E5') + note('F5')
 
 
 # 1. the pitch
 @pytest.mark.parametrize('command', ['pitch b1.1:C5 B4', 'transpose b1 up M2', 'replace C5 B4 in b1', 'transpose b1 down P8'])
 def test_what_depends_on_the_pitch_goes_with_it(tmp_path, command):
     x, dropped = edit(read(tmp_path, FULL, REST), command)
-    assert '<string' not in x and '<up-bow' in x
+    assert '<string' not in x and '<triple-tongue' in x
     assert dropped == ['violin/b1: string: it does not fit the new pitch']
 
 
 @pytest.mark.parametrize('command', ['set length b1.1 1/8', 'dyn b1.1 p', 'set voice b1.1 2', 'enharmonic b1.1:C5', 'pitch b1.2:D5 E5'])
 def test_the_same_pitch_keeps_it(tmp_path, command):
     x, dropped = edit(read(tmp_path, FULL, REST), command)
-    assert '<string>2</string>' in x and '<up-bow' in x and not dropped
+    assert '<string>2</string>' in x and '<triple-tongue' in x and not dropped
 
 
 def test_a_copy_at_the_octave_keeps_only_the_bowing(tmp_path):
     r = apply_batch(read(tmp_path, FULL, REST), ['copy b1', 'paste b2 --octave up'])
     x = to_musicxml(r.score)
-    assert x.count('<up-bow') == 2 and x.count('<string') == 1
+    assert x.count('<triple-tongue') == 2 and x.count('<string') == 1
     assert list(r.dropped) == ['violin/b2: string: not copied, it does not fit the new pitch']
 
 
@@ -116,12 +116,12 @@ def test_a_line_that_the_file_left_open_stays(tmp_path):
 
 # 3. split notes
 def test_a_split_note_keeps_one_sign(tmp_path):
-    half = note('C5', length=2) + note('D5', '<up-bow/><slide-x/>', 2)
+    half = note('C5', length=2) + note('D5', '<triple-tongue/><slide-x/>', 2)
     s = read(tmp_path, half.replace('<duration>2</duration>', '<duration>1</duration>', 1).replace('half', 'quarter', 1)
              + note('E5'), REST)
     x, dropped = edit(s, 'meter b1 2/4')
     assert '<tie type="start"/>' in x or '<tie type="start" />' in x
-    assert x.count('<up-bow') == 1 and not dropped
+    assert x.count('<triple-tongue') == 1 and not dropped
 
 
 def test_a_split_note_starts_its_line_from_the_last_piece(tmp_path):
@@ -142,9 +142,9 @@ def test_a_split_breath_stays_where_the_breath_is(tmp_path):
 @pytest.mark.parametrize('command', ['write b1 | R1: 1 G5 1/1', 'delete b1.1', 'delete b1.1:C5', 'delete b1', 'delete bars b1'])
 def test_what_goes_with_its_note_is_named(tmp_path, command):
     x, dropped = edit(read(tmp_path, FULL, REST), command)
-    assert '<up-bow' not in x
-    assert dropped == ['violin/b1: string: it was removed with its note', 'violin/b1: up-bow: it was removed with its note'] or \
-        sorted(dropped) == ['violin/b1: string: it was removed with its note', 'violin/b1: up-bow: it was removed with its note']
+    assert '<triple-tongue' not in x
+    assert dropped == ['violin/b1: string: it was removed with its note', 'violin/b1: triple-tongue: it was removed with its note'] or \
+        sorted(dropped) == ['violin/b1: string: it was removed with its note', 'violin/b1: triple-tongue: it was removed with its note']
 
 
 def test_a_sign_that_the_user_removes_takes_its_details(tmp_path):
@@ -161,7 +161,7 @@ def test_a_detail_on_an_upper_note_of_a_chord_does_not_double_the_sign(tmp_path)
 
 def test_undoing_by_hand_and_a_batch_name_each_loss_once(tmp_path):
     _, dropped = edit(read(tmp_path, FULL, REST), 'pitch b1.1:C5 B4', 'delete b1.1')
-    assert dropped == ['violin/b1: string: it does not fit the new pitch', 'violin/b1: up-bow: it was removed with its note']
+    assert dropped == ['violin/b1: string: it does not fit the new pitch', 'violin/b1: triple-tongue: it was removed with its note']
 
 
 # ---- in files, views and whole-score operations ----
@@ -169,7 +169,7 @@ def test_undoing_by_hand_and_a_batch_name_each_loss_once(tmp_path):
 ENDS = line('bracket', 'start'), line('bracket', 'stop')
 DIAGRAM = ('<harmony><root><root-step>C</root-step></root><kind>major</kind>'
          '<frame><frame-strings>6</frame-strings><frame-frets>4</frame-frets></frame></harmony>')
-WHOLE = (ENDS[0] + DIAGRAM + note('G4', '<up-bow/><string>4</string>') + note('A4') + ENDS[1] + note('B4', length=2),
+WHOLE = (ENDS[0] + DIAGRAM + note('G4', '<triple-tongue/><string>4</string>') + note('A4') + ENDS[1] + note('B4', length=2),
          note('C5', length=4) + '<barline location="right"><fermata/></barline>')
 
 
@@ -180,13 +180,13 @@ def kept(score):
 def test_a_file_comes_back_with_what_was_kept(tmp_path):
     score = read(tmp_path, *WHOLE)
     x = to_musicxml(score)
-    for tag in ('<up-bow/>', '<string>4</string>', '<frame>', '<bracket type="start"', '<bracket type="stop"'):
+    for tag in ('<triple-tongue/>', '<string>4</string>', '<frame>', '<bracket type="start"', '<bracket type="stop"'):
         assert x.count(tag) == 1, tag
     path = tmp_path / 'again.musicxml'
     path.write_text(x, encoding='utf-8')
     again, report = read_musicxml(path)
     assert sorted(kept(again)) == sorted(kept(score)) and to_musicxml(again) == x
-    assert report.lossless and set(report.kept) == {'bracket', 'fermata on a bar line', 'frame', 'frame-frets', 'frame-strings', 'string', 'up-bow'}
+    assert report.lossless and set(report.kept) == {'bracket', 'fermata on a bar line', 'frame', 'frame-frets', 'frame-strings', 'string', 'triple-tongue'}
 
 
 @pytest.mark.parametrize('suffix', ['clef', 'cleft'])
@@ -231,33 +231,33 @@ def test_an_excerpt_and_the_written_out_repeats_keep_whole_lines_only(tmp_path):
     score = read(tmp_path, WHOLE[0] + ENDS[0], note('C5', length=4) + ENDS[1] + repeat)
     assert [n for n, _, _ in kept(excerpt(score, 1, 1))].count('bracket') == 2
     out = [n for n, _, _ in kept(unfold(score)[0])]
-    assert out.count('up-bow') == 2 and out.count('bracket') == 8
+    assert out.count('triple-tongue') == 2 and out.count('bracket') == 8
 
 
 def test_a_merge_takes_what_each_side_kept_and_names_half_a_line(tmp_path):
     base = read(tmp_path, ENDS[0] + note('G4', length=4), note('A4', length=4) + ENDS[1],
-                note('G4', '<up-bow/>', 4))
+                note('G4', '<triple-tongue/>', 4))
     a = apply_batch(base, ['delete b1']).score
     result = three_way(base, a, apply_batch(base, ['pitch b3.1:G4 A4']).score)
-    assert result.clean and [n for n, _, _ in kept(result.score)] == ['up-bow']
+    assert result.clean and [n for n, _, _ in kept(result.score)] == ['triple-tongue']
 
 
 def test_views_name_it_and_other_formats_leave_it_out(tmp_path):
     score = read(tmp_path, *WHOLE)
     plain = without(score, {x.key for x in items(score)})
     part = views(score, ('text',))['text']['parts'][0]
-    assert {x['element'] for x in part['kept']} == {'bracket', 'fermata on a bar line', 'frame', 'string', 'up-bow'}
+    assert {x['element'] for x in part['kept']} == {'bracket', 'fermata on a bar line', 'frame', 'string', 'triple-tongue'}
     assert all(d['kind'] == 'chord' for d in part['directions'])
-    assert 'G 4, quarter note; also here, not understood: up-bow, string' in describe(score)
+    assert 'G 4, quarter note; also here, not understood: triple-tongue, string' in describe(score)
     assert to_midi(score) == to_midi(plain) and to_kern(score) == to_kern(plain)
     marks = show_marks(score).splitlines()
-    assert '# kept 11/b1.1 up-bow' in marks and [m for m in marks if not m.startswith('#')] == show_marks(plain).splitlines()
+    assert '# kept 11/b1.1 triple-tongue' in marks and [m for m in marks if not m.startswith('#')] == show_marks(plain).splitlines()
 
 
 def test_the_user_can_remove_it(tmp_path):
     score = read(tmp_path, *WHOLE)
     r = apply_batch(score, ['remove kept 11/b1.1'])
-    assert {'up-bow', 'string'}.isdisjoint(n for n, _, _ in kept(r.score)) and not [x for x in r.dropped if 'bow' in x]
+    assert {'triple-tongue', 'string'}.isdisjoint(n for n, _, _ in kept(r.score)) and not [x for x in r.dropped if 'tongue' in x]
     with pytest.raises(EditError, match='nothing is kept'):
         apply_batch(score, ['remove kept b2.3'])
 
@@ -266,7 +266,7 @@ def test_the_answer_of_an_edit_names_what_went(tmp_path):
     read(tmp_path, *WHOLE)
     path = str(tmp_path / 'x.clef')
     r = ops.import_file(str(tmp_path / 'a.musicxml'), path, strict=True)
-    assert r['lossless'] and 'up-bow (bars 1)' in cli.human('import', r)
+    assert r['lossless'] and 'triple-tongue (bars 1)' in cli.human('import', r)
     r = ops.edit(path, ['pitch b1.1:G4 A4'])
     assert r['dropped'] == ['violin/b1: string: it does not fit the new pitch']
     assert 'dropped violin/b1: string' in cli.human('edit', r)
@@ -285,7 +285,7 @@ def test_joined_and_overlaid_scores_keep_it(tmp_path):
     for made in (join(score, score).score, overlay(score, score).score):
         assert sorted(n for n, _, _ in kept(made)) == sorted(names * 2)
         x = to_musicxml(made)
-        assert x.count('<up-bow/>') == 2 and x.count('<bracket type="stop"') == 2
+        assert x.count('<triple-tongue/>') == 2 and x.count('<bracket type="stop"') == 2
 
 
 # 9. batches on a score that keeps nothing
@@ -293,9 +293,9 @@ def test_what_a_paste_brings_follows_the_same_rules(tmp_path):
     cut = apply_batch(read(tmp_path, FULL, REST), ['cut b1'])
     assert not items(cut.score) and cut.clipboard
     pasted = apply_batch(cut.score, ['paste b2'], cut.clipboard)
-    assert [facts(x.value).name for x in items(pasted.score)] == ['up-bow', 'string'] and not pasted.dropped
+    assert [facts(x.value).name for x in items(pasted.score)] == ['triple-tongue', 'string'] and not pasted.dropped
     moved = apply_batch(cut.score, ['paste b2', 'transpose b2 up M2'], cut.clipboard)
-    assert [facts(x.value).name for x in items(moved.score)] == ['up-bow']
+    assert [facts(x.value).name for x in items(moved.score)] == ['triple-tongue']
     assert moved.dropped == ('violin/b2: string: it does not fit the new pitch',) and moved.clipboard == pasted.clipboard
 
 

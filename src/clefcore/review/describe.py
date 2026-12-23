@@ -50,7 +50,8 @@ MARKS = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "te
          "arpeggio-bracket-across": "not arpeggiated, with the notes of the other staff or voice",
          "tremolo1": "tremolo, one stroke", "tremolo2": "tremolo, two strokes", "tremolo3": "tremolo, three strokes",
          "tremolo4": "tremolo, four strokes",
-         "lv": "let ring", "harmonic": "harmonic"}
+         "lv": "let ring", "harmonic": "harmonic", "up-bow": "up-bow", "down-bow": "down-bow", "open-string": "open string",
+         "stopped": "stopped", "snap-pizzicato": "snap pizzicato", "soft-accent": "soft accent", "spiccato": "spiccato", "stress": "stressed", "unstress": "unstressed"}
 NOTEHEAD_WORDS = {"none": "no head", "diamond": "diamond head", "cross": "cross head", "x": "x head", "slash": "slash head",
                   "triangle": "triangle head", "circle-x": "circled x head", "paren": "in parentheses"}
 DYNAMICS = {"pppppp": "pianissississississimo", "ppppp": "pianississississimo", "pppp": "pianissississimo",
@@ -58,7 +59,7 @@ DYNAMICS = {"pppppp": "pianissississississimo", "ppppp": "pianississississimo", 
             "f": "forte", "ff": "fortissimo", "fff": "fortississimo", "ffff": "fortissississimo",
             "fffff": "fortississississimo", "ffffff": "fortissississississimo", "sf": "sforzando",
             "sfz": "sforzato", "sffz": "sforzatissimo", "fp": "forte piano", "sfp": "sforzando piano",
-            "rfz": "rinforzando", "rf": "rinforzando", "fz": "forzando", "sfpp": "sforzando pianissimo",
+            "rfz": "rinforzando", "rf": "rinforzando", "fz": "forzando", "sfpp": "sforzando pianissimo", "sfzp": "sforzato piano",
             "pf": "piano forte", "n": "niente"}
 CLEFS = {"treble": "treble clef", "bass": "bass clef", "alto": "alto clef", "tenor": "tenor clef",
          "treble8vb": "treble clef, an octave lower", "treble8va": "treble clef, an octave higher",

@@ -75,7 +75,9 @@ MARKS = ("staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata", 
          "caesura", "caesura-thick", "caesura-short", "caesura-curved", "caesura-single",
          "arpeggio", "arpeggio-up", "arpeggio-down", "arpeggio-bracket", "arpeggio-across", "arpeggio-across-up", "arpeggio-across-down",
          "arpeggio-bracket-across", "tremolo1", "tremolo2", "tremolo3", "tremolo4", "lv",
+         "up-bow", "down-bow", "open-string", "stopped", "snap-pizzicato", "soft-accent", "spiccato", "stress", "unstress",
          "harmonic")                                                                     # a small circle
+BOWINGS = ("up-bow", "down-bow")
 FERMATAS = ("fermata", "fermata-short", "fermata-long")       # normal, angled and square
 BREATHS = tuple(m for m in MARKS if m.startswith("breath"))             # a comma, and the other shapes
 CAESURAS = tuple(m for m in MARKS if m.startswith("caesura"))
@@ -99,7 +101,7 @@ def lane_rank(e: "Event") -> int:
 
 NOTEHEADS = ("diamond", "cross", "x", "slash", "triangle", "circle-x", "paren", "none", "normal")   # none: no head; paren: a normal head in parentheses; normal: for a percussion sound that has another
 DYNAMICS = ("pppppp", "ppppp", "pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "fffff", "ffffff",
-            "sf", "sfz", "sffz", "fp", "sfp", "sfpp", "rf", "rfz", "fz")
+            "sf", "sfz", "sffz", "fp", "sfp", "sfpp", "rf", "rfz", "fz", "sfzp", "pf", "n")
 SPAN_KINDS = ("slur", "cresc", "dim", "pedal",
               # octave lines and tempo-change lines (of a staff), glissando and trill line (note to note)
               "8va", "8vb", "15ma", "15mb", "rit", "accel", "rall", "dashes", "gliss", "trill", "tremolo", "beam")

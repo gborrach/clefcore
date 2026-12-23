@@ -25,6 +25,10 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- Marks for strings and others: `upbow`, `downbow`, `open`, `stopped`, `snap`, `softacc`, `spicc`, `stress` and `unstress`, in bar text
+  and with `mark`, and the dynamics `n`, `pf` and `sfzp`. `place` chooses their side, and spiccato, soft accents, stress and the
+  dynamics are heard. MusicXML import only kept these signs as they were. An earlier version reports a project with them as
+  damaged; the file is intact.
 - `meter b10 4/4 --force` and `key b10 D --force` print a meter or a key that is in force already, and keep it whatever changes
   before it. Without `--force` the sign is left out as before, and the answer names the command. MusicXML import keeps such signs
   of a file, which it dropped.

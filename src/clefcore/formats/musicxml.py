@@ -26,8 +26,10 @@ from ..score.sound import USUAL_VOLUME, sounds_of
 
 Q = Fraction
 ARTICULATION = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "tenuto", "accent": "accent",
-                "marcato": "strong-accent", "breath": "breath-mark", "caesura": "caesura"}
+                "marcato": "strong-accent", **{m: m for m in ("soft-accent", "spiccato", "stress", "unstress")}, "breath": "breath-mark", "caesura": "caesura"}
 BAR_STYLE = {**{x: x for x in BARLINES}, "double": "light-light", "final": "light-heavy"}
+TECHNICAL = {"harmonic": "<harmonic><natural/></harmonic>",
+             **{m: f"<{m}/>" for m in ("up-bow", "down-bow", "open-string", "stopped", "snap-pizzicato")}}
 ORNAMENT = {"trill": "<trill-mark/>", "mordent": "<mordent/>", "upper-mordent": "<inverted-mordent/>",
             "turn": "<turn/>", "inverted-turn": "<inverted-turn/>", "tremolo1": '<tremolo type="single">1</tremolo>',
             "tremolo2": '<tremolo type="single">2</tremolo>', "tremolo3": '<tremolo type="single">3</tremolo>',
@@ -861,8 +863,9 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             ornaments = "".join(_sided(ORNAMENT[m], sides.get(m, "")) for m in e.marks if m in ORNAMENT)
             if ornaments:
                 notations.append(f"<ornaments>{ornaments}</ornaments>")
-            if "harmonic" in e.marks:
-                notations.append(f"<technical>{_sided('<harmonic><natural/></harmonic>', sides.get('harmonic', ''))}</technical>")
+            technical = "".join(_sided(TECHNICAL[m], sides.get(m, "")) for m in e.marks if m in TECHNICAL)
+            if technical:
+                notations.append(f"<technical>{technical}</technical>")
             for role, number, t, value in (tuplet[2] if tuplet else ()):
                 notations.append(_tuplet_xml(role, number, t, value, chosen(e.look, "bracket"), _tuplet_look(e) if role == "start" else ""))
             for typ, n, look in slurs:
