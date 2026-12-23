@@ -241,7 +241,7 @@ Start with `guide`: `list` names every tool and edit command, and `topic` explai
 | Command line, Python API and MCP server | Clefcore | |
 | Align a MIDI performance with the score | Clefcore, with NumPy | `[align]` |
 | Draw SVG, PNG and PDF, write MEI | Verovio, with resvg and Pillow | `[render]` |
-| Draw a PDF with MuseScore's engraving | MuseScore 4 | the application |
+| Draw with MuseScore's engraving, and with the line and page breaks of the score | MuseScore 4 | the application |
 | Read ABC, `**kern`, MEI and other formats | music21 | `[import]` |
 | Read a scan or a PDF of printed music | Audiveris 5.4 or later | the application |
 | Read and write files of aligned performances | partitura | `[match]` |

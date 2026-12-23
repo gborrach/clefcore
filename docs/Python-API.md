@@ -109,8 +109,8 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `compare(reference='', version=None)` | differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
 | `apply_structure(reference='', dry_run=False)` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
 | `export(out, fmt='', **options)` | write the score to a file, inferring the format unless fmt is set |
-| `render(out, bars='', parts='', version=None, engine='verovio')` | draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids |
-| `proof(out, parts='', version=None, engine='verovio')` | the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra) |
+| `render(out, bars='', parts='', version=None, engine='verovio')` | draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore |
+| `proof(out, parts='', version=None, engine='verovio')` | the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore |
 | `log(limit=20)` | list versions, newest first |
 | `diff(a, b=None)` | bars and marks that differ between versions a and b (default: current) |
 | `restore(version)` | make an earlier version current (as a new version) |

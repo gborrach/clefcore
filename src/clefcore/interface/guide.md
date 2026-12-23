@@ -99,11 +99,15 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | direction of a stem | graphics | `stem n000012 up`, `stem n000012 auto` |
 | side of a sign, words or a line | graphics | `place n000012 stacc below`, `place d000024 above`, `place s000025 auto` |
 | kind of line, colour | graphics | `line s000025 dashed`, `color n000012 #C00000` |
+| start of a line of music, or of a page | graphics | `bar b3 system-break on`, `bar b4 page-break on` |
 | bracket of a tuplet | graphics | `bracket n000012 no` |
 | velocity of one note | audio | `velocity n000012 90`, `velocity n000012 off` |
 | velocity of a passage | text, audio | `dyn ADDRESS mf`, or `dyn ADDRESS mf=70`, with the address the view gives |
 | program, volume and pan of a part | audio | `sound flute program 74 volume 80 pan -30`, `sound flute auto` |
 | a note, a mark, a line, a tuplet | any | `delete n000012`, `remove d000024`, `remove s000025`, `remove t000026` |
+
+A break moves the music to a new line (a system) or page in every notation program that opens the file.
+`clefcore proof FILE out.pdf --engine musescore` draws the breaks; Verovio, the default engine, fills each line instead.
 
 To take anything else away, use `remove` with its kind and the id or the address: `remove fingering n000012`,
 `remove color s000025`, `remove key b9`. `clefcore find FILE --kind key` gives both.

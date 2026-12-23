@@ -69,6 +69,9 @@ A trill on G4 is one note with the mark `trill` in text, the same note with the 
 G4 A4 G4 A4… in audio, where each sound has the id of the written note and `"ornament": "trill"`. In graphics,
 `staff_position` is 0 on the bottom line, 1 in the space above it, and 8 on the top line.
 
+A bar where a new line of music or a new page starts has `"system_break": true` or `"page_break": true` in graphics. Set
+them with `bar b5 system-break on` and `bar b9 page-break on`; see [Visual output](Import-export.md#visual-output).
+
 Positions on the page are in the SVG that `render` draws.
 
 <!-- pages -->

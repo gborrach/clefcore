@@ -20,6 +20,10 @@ CHAPTERS = {
     "writing-faster": ("## Writing faster", "many bars or commands in one call"),
     "addresses": ("## Edit commands (`clefcore edit FILE 'command' ...`)", "how to name bars, beats, notes and ranges"),
 }
+# other words for a topic, as one would ask for it
+SYNONYMS = {**dict.fromkeys(("system-break", "page-break", "line-break", "break", "breaks", "new-line", "new-system", "new-page",
+                             "layout"), "bar"),
+            **dict.fromkeys(("draw", "image", "engraving", "musescore", "verovio"), "proof")}
 KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings", "version": "integer or string"}
 
 
@@ -127,6 +131,7 @@ def explain(topic: str) -> dict:
     """Every entry with that name: `write`, say, is an operation and an edit command."""
     words = topic.strip().lower().split()
     name = words[0] if words else ""
+    name = SYNONYMS.get("-".join(words[:2]), SYNONYMS.get(name, name))
     op = BY_NAME.get(name) or BY_TOOL.get(name)
     entries = [_chapter(name)] if name in CHAPTERS else []
     if op:

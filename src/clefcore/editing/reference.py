@@ -318,9 +318,9 @@ _ALL = (
     Command("bar", "set the length, number or layout of a bar", (
         ("bar bN length LENGTH", "a short bar; what it cuts must be rests"),
         ("bar bN count SWITCH", "count the bar in the printed numbers"),
-        ("bar bN system-break SWITCH", "start a system at the bar"),
-        ("bar bN page-break SWITCH", "start a page at the bar")),
-        ("bar b8 length 3/4", "bar b8 length full", "bar b8 count off", "bar b3 system-break on"),
+        ("bar bN system-break SWITCH", "start a new line of music (a system) at the bar"),
+        ("bar bN page-break SWITCH", "start a new page at the bar")),
+        ("bar b8 length 3/4", "bar b8 length full", "bar b8 count off", "bar b3 system-break on", "bar b5 page-break on"),
         values=(BAR, ("LENGTH", "in whole notes, at most a full bar, or full"), ("SWITCH", "on or off"))),
     Command("repeat", "repeat bars", (("repeat RANGE [TIMES]", "start and end repeat signs"),),
             ("repeat b1-b4", "repeat b1-b4 3"),
@@ -400,4 +400,5 @@ ENTRIES: dict[str, Command] = {c.name: c for c in _ALL}
 def details(name: str) -> str:
     """The behaviour notes of the command table (catalog.py), without table escapes."""
     from .catalog import ROWS
-    return "\n".join(text.replace("\\|", "|") for _, rows in ROWS for _, verbs, text in rows if name in verbs)
+    return "\n".join(text.replace("\\|", "|") for _, rows in ROWS for _, verbs, text in rows
+                     if name in verbs or not verbs and text.startswith(f"`{name} "))
