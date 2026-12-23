@@ -183,11 +183,11 @@ Pure Python, standard library only, no compiled extension.
 
 | Operation | Time | Peak Python memory |
 |:---|---:|---:|
-| Open a project | 55 ms | 19 MB |
-| Open, edit and save a new version | 135 ms | 22 MB |
-| Write 800 bars to an empty project | 439 ms | 26 MB |
+| Open a project | 54 ms | 19 MB |
+| Open, edit and save a new version | 134 ms | 22 MB |
+| Write 800 bars to an empty project | 441 ms | 26 MB |
 | Validate the score | 17 ms | 5 MB |
-| Transpose the whole score | 146 ms | 22 MB |
+| Transpose the whole score | 144 ms | 22 MB |
 | Merge two edited versions | 27 ms | 10 MB |
 | Read a MusicXML file | 259 ms | 15 MB |
 | Generate MusicXML | 45 ms | 9 MB |
