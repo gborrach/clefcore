@@ -6,9 +6,10 @@ from collections import Counter
 from fractions import Fraction
 
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import Event, Score
+from ..score.model import Event, Score, event_id, id_text
 from ..score.pitch import ACC_PATTERN, MusicError, parse_pitch
 from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, parse_range, parse_whole
+from .elements import elements, kind_of
 
 Q = Fraction
 _CLASS = re.compile(rf"^[A-G]({ACC_PATTERN})?$")
@@ -52,10 +53,10 @@ def _notation(score: Score, pid: str | None, staff: int | None, start: int, end:
     def inside(at):
         return start <= at < end or at == end == score.end
 
-    def add(at, kind, value, why, part="", st=1):
+    def add(at, kind, value, why, part="", st=1, name=""):
         address = address_text(score, part or score.parts[0].id, st, at)
         hits.append({"address": address if part else _bare(address), "bar": score.bars[score.bar_of(at)].number,
-                     "part": part, "event": value, "kind": kind, "found": why})
+                     "part": part, "event": value, "kind": kind, "found": why, **({"id": name} if name else {})})
 
     if text:
         for part in score.parts:
@@ -64,7 +65,7 @@ def _notation(score: Score, pid: str | None, staff: int | None, start: int, end:
             for d in part.directions:
                 if d.kind in ("text", "expression", "other-dynamics") and inside(d.at) and (
                         not staff or staff == d.staff) and text in d.value.casefold():
-                    add(d.at, d.kind, d.value, ["text"], part.id, d.staff)
+                    add(d.at, "dyn" if d.kind == "other-dynamics" else d.kind, d.value, ["text"], part.id, d.staff, id_text("d", d.id))
     # Global marks apply to every selected part, once per score.
     if not pid or any(p.id == pid for p in score.parts):
         if text:
@@ -88,9 +89,30 @@ def _notation(score: Score, pid: str | None, staff: int | None, start: int, end:
     return hits
 
 
+def _of_kind(score: Score, names: str, value: str, pid: str | None, staff: int | None, voice: int | None, start: int, end: int,
+             everywhere: bool) -> list[dict]:
+    """The elements of the kinds named, with the names and addresses that `remove` takes."""
+    wanted = None if names.strip() == "all" else dict(kind_of(x.strip()) for x in names.split(",") if x.strip())
+    value, hits = value.strip().casefold(), []
+    for x in elements(score):
+        if wanted is not None and (x.kind not in wanted or wanted[x.kind] and x.value != wanted[x.kind]):
+            continue
+        if not everywhere and (x.at is None or not (start <= x.at < end or x.at == end == score.end)):
+            continue
+        if x.part and pid and x.part != pid or x.staff and staff and x.staff != staff or x.voice and voice and x.voice != voice:
+            continue
+        said = x.value.casefold()
+        if value and value != said and value not in re.split(r"[\s=]+", said):
+            continue
+        hits.append({"address": x.address, **({} if x.at is None else {"bar": score.bars[score.bar_of(x.at)].number}),
+                     "part": x.part, "event": x.value, "kind": x.kind, "found": ["kind"], **({"id": x.id} if x.id else {}),
+                     **({"verse": x.verse} if x.verse else {})})
+    return hits
+
+
 def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyrics: str = "",
          out_of_range: bool = False, where: str = "", text: str = "", bpm: str | int | float = "",
-         tempo: str = "") -> list[dict]:
+         tempo: str = "", kind: str = "", value: str = "") -> list[dict]:
     notes = any((pattern, pitch, mark, lyrics, out_of_range))
     text, tempo = text.strip().casefold(), tempo.strip().casefold()
     rate = None
@@ -101,8 +123,10 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
                 raise ValueError
         except (ValueError, ZeroDivisionError):
             raise MusicError("give a positive BPM, e.g. 96 or 72.5") from None
-    if not (notes or text or tempo or rate):
-        raise MusicError("give a pattern, --pitch, --mark, --lyrics, --out-of-range, --text, --bpm or --tempo")
+    if value and not kind.strip():
+        raise MusicError("--value says which elements of a --kind, e.g. --kind dyn --value p")
+    if not (notes or text or tempo or rate or kind.strip()):
+        raise MusicError("give a pattern, --kind, --pitch, --mark, --lyrics, --out-of-range, --text, --bpm or --tempo")
     pid = staff = voice = None
     start, end = score.bars[0].start, score.end
     if where:
@@ -114,6 +138,8 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
     pitch_test = _pitch_test(pitch) if pitch else None
     want_mark = MARK_ALIASES.get(mark, mark) if mark else ""
     hits = _notation(score, pid, staff, start, end, text, rate, tempo) if text or tempo or rate else []
+    if kind.strip():
+        hits += _of_kind(score, kind, value, pid, staff, voice, start, end, not where)
     if not notes:
         return hits
     for part in score.parts:
@@ -143,7 +169,9 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
                     bar = score.bars[score.bar_of(e.onset)].number
                     names = "+".join(h.pitch.name for h in e.heads) or "r"
                     hits.append({"address": address_text(score, part.id, s, e.onset, v), "bar": bar,
-                                 "part": part.id, "event": f"{names} {format_whole(score.quarters(e.duration))}", "found": why})
+                                 "part": part.id, "event": f"{names} {format_whole(score.quarters(e.duration))}",
+                                 "kind": "note" if e.heads else "rest", "found": why, "id": event_id(e),
+                                 **({"notes": [id_text("n", h.id) for h in e.heads]} if e.heads else {})})
     return hits
 
 

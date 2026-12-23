@@ -26,7 +26,14 @@ Try `clefcore find phrase.clef --pitch C` or `clefcore summary phrase.clef`.
 clefcore find phrase.clef --text "sotto voce"
 clefcore find phrase.clef --bpm 120
 clefcore find phrase.clef --tempo "Allegro con brio" --in b1-b2
+clefcore find phrase.clef --kind slur,dyn
+clefcore find phrase.clef --kind key --value D
 ```
+
+`--kind` finds every kind of element: notes, signs, lines, keys, bar lines, colours, texts of the title page and the
+others. The names are those of `remove KIND ADDRESS`, and `clefcore guide remove` lists them. `--value` keeps only the
+elements that say this. Each result gives the address, and the id if there is one, for the next command: a slur
+found with the id `s000025` goes with `remove slur s000025`.
 
 Text searches match part of a phrase regardless of case. `--text` includes staff
 words, textual dynamics, rehearsal marks and tempo labels. Use `--lyrics` for sung

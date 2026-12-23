@@ -1097,11 +1097,11 @@ def _step(project, to: int, top: int, author: str, verb: str) -> dict:
 @_operation
 def find(path: str, pattern: str = "", pitch: str = "", mark: str = "", lyrics: str = "",
          out_of_range: bool = False, where: str = "", text: str = "", bpm: str | int | float = "",
-         tempo: str = "") -> dict:
+         tempo: str = "", kind: str = "", value: str = "") -> dict:
     from ..editing.query import find as query
     project = _open(path)
     try:
-        hits = query(project.score, pattern, pitch, mark, lyrics, out_of_range, where, text, bpm, tempo)
+        hits = query(project.score, pattern, pitch, mark, lyrics, out_of_range, where, text, bpm, tempo, kind, value)
     except MusicError as exc:
         raise ClefcoreError(2, str(exc)) from None
     return _ok(version=project.version, found=hits, count=len(hits))

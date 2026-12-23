@@ -41,6 +41,8 @@ an optional starting address. See [Bar text](Bar-text.md) and
 
 Read `info()`, `show()`, `describe()`, `log()` and `diff()` for score and
 history information. `view()` returns what is written, seen and heard: see [Views](Views.md). `restore()` creates a version from an earlier state.
+`find(kind="slur,dyn")` lists elements of any kind, `find(kind="key", value="D")` those that say something, and
+`edit(["remove slur s000025"])` takes one away by the id or address that `find` gives.
 Export format is inferred from the output extension unless `fmt` is given.
 Rendering and performance analysis may require optional dependencies.
 
@@ -57,6 +59,7 @@ Project.join(verse, chorus, output="both.clef")
 
 both = Project.open("both.clef")
 both.edit(["dyn b1.1 p"])
+print(both.find(kind="dyn")["found"])
 both.undo()
 both.export("first-bar.musicxml", bars="1-1")
 ```
@@ -90,7 +93,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `info()` | inspect parts, bars, meters, keys and tempos |
 | `show(bars='', **options)` | read bars as text |
 | `summary(part='')` | range, note counts, empty bars and dynamics per part |
-| `find(pattern='', **options)` | find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
+| `find(pattern='', **options)` | find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `describe(bars='', **options)` | the score in full sentences, one paragraph a bar, for screen readers |
 | `view(kinds, bars='', **options)` | the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound) |
 | `write(text, fill=False, dry_run=False, message='')` | replace voices in bars with cleftext lines (one bar per line) |

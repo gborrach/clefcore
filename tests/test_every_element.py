@@ -3,13 +3,12 @@ from dataclasses import fields, replace
 
 import pytest
 
-from clefcore import Project
 from clefcore.editing.edit import EditError, apply_batch, same_music
 from clefcore.editing.elements import KINDS, MARK_KINDS, elements
-from clefcore.interface import ops
+from clefcore.editing.query import find
 from clefcore.score import model
 from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.pitch import MusicError, parse_key, parse_meter
 
 MUSIC = ["write b1 | R1: 1 C5 1/4; 2 D5+F5 1/4; 3 E5 1/4; 4 E5 1/4 | L1: 1 C3 1",
          "write b2 | R1: 1 E5 1/2; 3 G5 1/2 | L1: 1 G3 1"]
@@ -86,6 +85,43 @@ def test_every_kind_can_be_taken_away(kind, by):
         assert key(x) not in {key(y) for y in elements(after)}
     else:
         assert same_music(after, before), command
+
+
+@pytest.mark.parametrize("kind", [k for k in KINDS])
+def test_every_kind_can_be_found(kind):
+    before, score = with_kind(kind) if kind != "rest" else (piece(), piece("delete R1/b1.1"))
+    old = {(x["address"], x["event"]) for x in find(before, kind=kind)}
+    new = [x for x in find(score, kind=kind) if (x["address"], x["event"]) not in old]
+    assert new and all(x["kind"] == kind for x in new)
+    first = str(new[0]["event"]).split()[0]
+    assert new[0] in find(score, kind=kind, value=first) and not find(score, kind=kind, value="nothing says this")
+    assert new[0] in find(score, kind="all")
+
+
+def test_find_by_kind_keeps_to_a_range_and_a_part():
+    score = piece("part add violin", "dyn piano.R/b1.1 p", "dyn piano.L/b2.1 p=40", "dyn violin/b2.1 f", "key b2 D", 'meta title "Etude"')
+    places = lambda **q: [x["address"] for x in find(score, **q)]  # noqa: E731
+    assert places(kind="dyn", value="p") == ["piano.R/b1.1", "piano.L/b2.1"]
+    assert places(kind="dyn", where="piano.L/b1-b2") == ["piano.L/b2.1"] and places(kind="key", where="b2") == ["b2"]
+    assert places(kind="title") == [""] and places(kind="title", where="b1") == []
+    assert [x["kind"] for x in find(score, kind="dyn, key", where="violin/b2")] == ["key", "dyn"]
+
+
+def test_find_says_what_a_name_means():
+    score = piece("mark R1/b1.1 stacc fermata-short", "mark R1/b1.3 fermata")
+    assert [x["address"] for x in find(score, kind="stacc")] == ["R1/b1.1"]
+    assert len(find(score, kind="fermata")) == 2 and len(find(score, kind="fermata-short")) == 1
+    with pytest.raises(MusicError, match="unknown kind 'wobble'"):
+        find(score, kind="wobble")
+    with pytest.raises(MusicError, match="--value says which"):
+        find(score, value="p")
+
+
+def test_notes_have_ids_that_commands_take():
+    score = piece()
+    hit, = find(score, "D5+F5 1/4")
+    assert hit["id"].startswith("e") and len(hit["notes"]) == 2 and hit["kind"] == "note"
+    assert find(apply_batch(score, [f"remove {hit['notes'][1]}"]).score, "D5 1/4")
 
 
 def test_every_field_of_the_model_is_a_kind_or_part_of_one():
