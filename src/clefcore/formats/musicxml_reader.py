@@ -104,8 +104,8 @@ def _opened(path: Path):
             archive = zipfile.ZipFile(path)
             try:
                 stream = archive.open(_package_root(archive))
-            except (KeyError, StopIteration) as exc:
-                raise MusicError(f"cannot read {path.name} as MusicXML: {exc}") from None
+            except (KeyError, StopIteration):
+                raise MusicError(f"cannot read {path.name} as MusicXML: the archive holds no score") from None
         else:
             stream = open(path, "rb")
         with stream:

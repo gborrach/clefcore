@@ -78,6 +78,8 @@ class Project:
     @classmethod
     def open(cls, path: str | Path) -> Project:
         path = Path(path)
+        if path.is_dir():
+            raise ProjectError(f"{path} is a folder, not a project file")
         if not path.is_file():
             raise ProjectError(f"no project file {path}; create one with `clefcore new {path}`")
         if path.stat().st_size > MAX_BYTES:

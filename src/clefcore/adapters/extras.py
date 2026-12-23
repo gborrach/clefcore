@@ -48,6 +48,7 @@ def read_other(path: str | Path):
     if fmt is None:
         raise MusicError(f"unknown format {Path(path).suffix!r}; clefcore reads MusicXML, MXL and MIDI itself, "
                          f"and {', '.join(sorted(FORMATS))} through music21")
+    open(path, "rb").close()                    # a missing file or a folder is not an error of music21
     try:
         stream = music21.converter.parse(str(path), format=fmt)
     except Exception as exc:  # music21 raises many kinds

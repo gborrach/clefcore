@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import traceback
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,13 @@ CASES = [
     ("new n.clef --tempo fast", INPUT, "bad tempo 'fast': give the beats a minute"),
     ("new none/n.clef", FILE, "none does not exist"),
     ("import none.xml n.clef", FILE, "no file none.xml"),
+    ("import a.clef n.clef", INPUT, "a.clef is a clefcore project already"),
+    ("import renamed.xml n.clef", INPUT, "renamed.xml is a clefcore project already"),
+    ("import other.mxl n.clef", INPUT, "cannot read other.mxl as MusicXML: the archive holds no score"),
+    ("import dir.xml n.clef", FILE, "dir.xml is a folder, not a file"),
+    ("import dir.mid n.clef", FILE, "dir.mid is a folder, not a file"),
+    ("import dir.cleft n.clef", FILE, "dir.cleft is a folder, not a file"),
+    ("import dir.pdf n.clef", FILE, "dir.pdf is a folder, not a file"),
     ("import broken.xml n.clef", INPUT, "cannot read broken.xml as MusicXML"),
     ("import page.xml n.clef", INPUT, "page.xml is not a MusicXML score"),
     ("import broken.mid n.clef", INPUT, "damaged MIDI file"),
@@ -45,6 +53,7 @@ CASES = [
     ("import a.xml none/n.clef", FILE, "none does not exist"),
     ("import a.xml n.clef @import invalid", INVALID, "the imported score is not valid"),
     ("info none.clef", FILE, "no project file none.clef"),
+    ("info dir.clef", FILE, "dir.clef is a folder, not a project file"),
     ("info text.clef", FILE, "text.clef is damaged"),
     ("show a.clef bar3", INPUT, "bad bar range 'bar3': use e.g. b5"),
     ("show a.clef --part viola", INPUT, "no part 'viola'; parts: violin, piano"),
@@ -89,9 +98,11 @@ CASES = [
     ("reference a.clef a.xml @disk full", FILE, "No space left"),
     ("compare a.clef", INPUT, "no reference: give a file"),
     ("compare a.clef none.xml", FILE, "no file none.xml"),
+    ("compare a.clef dir.xml", FILE, "dir.xml is a folder, not a file"),
     ("compare a.clef page.xml", INPUT, "not a MusicXML score"),
     ("compare a.clef scan.pdf @without audiveris", MISSING, "which is not a file"),
     ("apply-structure a.clef none.xml", FILE, "no file none.xml"),
+    ("apply-structure a.clef dir.xml", FILE, "dir.xml is a folder, not a file"),
     ("apply-structure a.clef page.xml", INPUT, "not a MusicXML score"),
     ("apply-structure a.clef scan.pdf @without audiveris", MISSING, "which is not a file"),
     ("apply-structure a.clef b.xml", CONFLICT, "the reference has different bars"),
@@ -123,6 +134,8 @@ CASES = [
     ("export jumps.clef j.xml --unfold", INTERNAL, "no segno to go back to"),
     ("export a.clef a.mei @without verovio", MISSING, "clefcore[render]"),
     ("export jumps.clef j.mid", INTERNAL, "no segno to go back to"),
+    ("export a.clef dir.xml", FILE, "dir.xml is a folder, not a file"),
+    ("export a.clef dir.mid", FILE, "dir.mid is a folder, not a file"),
     ("export a.clef none/a.mid", FILE, "none does not exist"),
     ("log a.clef --limit -1", INPUT, "the limit must be 0"),
     ("diff a.clef 0 99", INPUT, "no version 99"),
@@ -194,8 +207,12 @@ def folder(tmp_path, monkeypatch):
              "score.abc": "X:1\nK:C\nC4|", "take.match": "not a match file\n",
              "scan.pdf": "%PDF",
              "lossy.xml": re.sub("(<measure [^>]*>)", r"\1<sound time-only='1'/>", Path("a.xml").read_text(encoding="utf-8"), count=1)}
+    for suffix in ("xml", "mid", "cleft", "pdf", "clef", "abc"):
+        Path(f"dir.{suffix}").mkdir()
     for name, text in texts.items():
         Path(name).write_text(text, encoding="utf-8")
+    with zipfile.ZipFile("other.mxl", "w") as z:
+        z.writestr("a.txt", "text")
     Path("broken.mid").write_bytes(Path("a.mid").read_bytes()[:40])
     _invalid_project("invalid.clef")
     return tmp_path
@@ -375,6 +392,14 @@ def test_folders_and_protected_files(folder):
     denied = PermissionError(errno.EACCES, "Permission denied", str(Path("dir/.clefcore-1.tmp")))
     assert ops._file_error(denied) == "cannot write in the folder dir: permission denied"
     assert ops._file_error(PermissionError(errno.EACCES, "Permission denied", "a.mid")) == "cannot use a.mid: Permission denied"
+
+
+def test_a_folder_or_a_missing_file_is_not_an_error_of_music21(folder):
+    pytest.importorskip("music21")
+    for name, words in (("dir.abc", "dir.abc is a folder, not a file"), ("none.abc", "no file none.abc")):
+        with pytest.raises(ClefcoreError) as exc:
+            ops.import_file(name, "n.clef")
+        assert exc.value.code == FILE and exc.value.message == words
 
 
 # ---- nothing is left out ---------------------------------------------------------------------

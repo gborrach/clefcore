@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- A folder given in place of a file is named as such. `import`, `compare` and `apply-structure` reported an internal
+  error, also for a file that cannot be read, project commands said that there was no project file, and `export` that it
+  could not write in the folder.
+- `import` says when the file is a Clefcore project already, whatever its name, and when a compressed file holds no
+  score. It named a missing `META-INF/container.xml`.
+
 ## 0.3.0a1
 
 ### What a MusicXML file keeps

@@ -53,6 +53,8 @@ def _file_error(exc: Exception) -> str:
     """What went wrong with a file, named as the caller named it and not as a temporary file."""
     if not isinstance(exc, OSError) or not exc.filename:
         return str(exc)
+    if exc.filename2 and Path(os.fsdecode(exc.filename2)).is_dir():       # the destination of the temporary file
+        return f"{os.fsdecode(exc.filename2)} is a folder, not a file"
     path = Path(os.fsdecode(exc.filename))
     folder = path.parent
     if path.name.startswith(".clefcore-"):                  # a file is written beside its destination first
@@ -160,6 +162,9 @@ def import_file(source: str, path: str, strict: bool = False, author: str = "use
     from ..formats.midi import read_midi
     from ..formats.musicxml_reader import read_musicxml
     low = source.lower()
+    if is_project(source):
+        raise ClefcoreError(2, f"{source} is a clefcore project already and needs no import",
+                            suggestion="use it as it is, or copy the file to keep a duplicate")
 
     def read_cleft(name):
         from ..formats.musicxml_reader import ImportReport
@@ -176,6 +181,8 @@ def import_file(source: str, path: str, strict: bool = False, author: str = "use
         raise ClefcoreError(6, f"no file {source}") from None
     except (MusicError, ValueError) as exc:
         raise ClefcoreError(2, str(exc)) from None
+    except OSError as exc:
+        raise ClefcoreError(6, _file_error(exc)) from None
     issues = validate(score)
     bad = [str(i) for i in issues if i.level == "error"]
     if bad:
@@ -395,6 +402,8 @@ def compare(path: str, reference: str = "", version: int | None = None) -> dict:
         raise ClefcoreError(6, f"no file {reference}") from None
     except (ProjectError, MusicError, ValueError) as exc:
         raise ClefcoreError(2, str(exc)) from None
+    except OSError as exc:
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=project.version if version is None else version, **result)
 
 
@@ -413,6 +422,8 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
         raise ClefcoreError(6, f"no file {reference}") from None
     except (MusicError, ProjectError, ValueError) as exc:
         raise ClefcoreError(2, str(exc)) from None
+    except OSError as exc:
+        raise ClefcoreError(6, _file_error(exc)) from None
     from ..score.model import same_grid
     score, ref = same_grid(project.score, ref)
     if [b.length for b in score.bars] != [b.length for b in ref.bars]:
