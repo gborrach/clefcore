@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `render --engine musescore` draws some bars with an installed MuseScore, as `proof` could, without opening a window.
+  Both draw the system and page breaks of the score. With Verovio, which fills each line, the answer says how many
+  breaks are not drawn.
 - `join` and `merge` leave out a meter, key, tempo or clef that repeats the one in force, and list it under `left_out`.
   `--keep-signs` keeps it. `repair repeated-sign` takes such signs out of a score, only when it is named.
 - `remove meter b9`, `remove key b9`, `remove key violin/b9`, `remove clef L/b5`, `remove tempo b9` and

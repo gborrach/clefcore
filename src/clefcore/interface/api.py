@@ -119,8 +119,9 @@ class Project:
     def export(self, out: str, fmt: str = "", **options) -> dict:
         return ops.export(self.path, out, fmt, **options)
 
-    def render(self, out: str, bars: str = "", parts: str = "", version: int | None = None) -> dict:
-        return ops.render(self.path, out, bars, parts, version)
+    def render(self, out: str, bars: str = "", parts: str = "", version: int | None = None,
+               engine: str = "verovio") -> dict:
+        return ops.render(self.path, out, bars, parts, version, engine)
 
     def proof(self, out: str, parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
         return ops.proof(self.path, out, parts, version, engine)

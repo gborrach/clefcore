@@ -70,6 +70,8 @@ KEEP_SIGNS = Param("keep_signs", "bool", "keep a meter, key, tempo or clef that 
 DRY_RUN = Param("dry_run", "bool", "report what would change and change nothing", False)
 AT = Param("version", "int", "an earlier version (default: the current one)", cli="--at")
 PARTS = Param("parts", help="part ids separated by commas (default all)", default="")
+ENGINE = Param("engine", help="verovio needs the [render] extra; musescore needs an installed MuseScore 4, runs it without "
+               "a window and draws the system and page breaks", default="verovio", values=("verovio", "musescore"))
 PART = Param("part", help="one part id, as listed by info (default all)", default="")
 FILE_HELP = "the project (.clef)"
 AUTHOR_HELP = "who makes the change (default: $CLEFCORE_AUTHOR, or user)"
@@ -221,16 +223,16 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("out", help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
               required=True, positional=True, mcp="output"),
         Param("bars", help="a range, e.g. b1-b8 (at most 64 bars; default all)", default=""),
-        PARTS, AT,
-    ), tool_summary="Draw bars as SVG or PNG (Verovio) to look at what was written; in SVG note heads keep their ids."),
+        PARTS, AT, ENGINE,
+    ), tool_summary="Draw bars as SVG or PNG to look at what was written; in Verovio's SVG note heads keep their ids, "
+                    "engine musescore draws the system and page breaks."),
     Operation("proof", "the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra)", ops.proof, (
         Param("out", help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
               required=True, positional=True, mcp="output"),
         PARTS, AT,
-        Param("engine", help="verovio needs the [render] extra, musescore an installed MuseScore 4",
-              default="verovio", values=("verovio", "musescore")),
+        ENGINE,
     ), tool_summary="The whole score as A4 pages (PDF, or PNG or SVG pages), to read what was written; "
-                    "engine musescore uses an installed MuseScore."),
+                    "engine musescore uses an installed MuseScore and draws the system and page breaks."),
     Operation("export", "export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei "
               "(by extension or --format)", ops.export, (
         Param("out", help="output path, e.g. score.musicxml", required=True, positional=True, mcp="output"),
