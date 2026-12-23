@@ -18,9 +18,9 @@ def _put(cls: str, names: str) -> None:
 _put("read", """accent accidental actual-notes alter arpeggiate backup bar-style barline bass bass-alter bass-step beam
  beat-type beat-unit beat-unit-dot beats breath-mark caesura chord chromatic clef clef-octave-change coda
  creator cue dashes degree degree-alter degree-type degree-value detached-legato diatonic divisions dot duration elision ending extend f fermata ff fff
- ffff fffff ffffff fifths figure figure-number figured-bass fingering forward fp fz glissando grace group-abbreviation group-name group-symbol
+ ffff fffff ffffff fifths figure figure-number figured-bass fingering forward fp fz glissando grace group-name group-symbol
  harmony instrument-name inverted-mordent inverted-turn key kind line lyric measure measure-repeat metronome mf mode mordent
- movement-title mp normal-notes normal-type note notehead octave octave-change octave-shift offset p part
+ movement-title mp normal-notes normal-type note notehead octave octave-change octave-shift offset other-dynamics p part
  part-abbreviation part-group part-list part-name pedal per-minute pitch pp ppp pppp ppppp pppppp prefix rehearsal
  repeat rest rf rfz root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
  sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
@@ -31,7 +31,7 @@ _put("other", """accidental-mark accord accordion-high accordion-low accordion-m
  display-octave display-step doit double-tongue down-bow falloff fingernails
  first-fret frame frame-frets frame-note frame-strings fret group grouping hammer-on harmonic harp-pedals heel
  instrument inversion key-alter key-octave key-step natural non-arpeggiate open-string
- other-articulation other-direction other-dynamics pedal-alter pedal-step pedal-tuning plop pluck pre-bend
+ other-articulation other-direction pedal-alter pedal-step pedal-tuning plop pluck pre-bend
  pull-off release schleifer scoop scordatura senza-misura shake slash slide snap-pizzicato
  sounding-pitch spiccato staff-lines staff-tuning stopped stress string tap thumb-position toe
  touching-pitch triple-tongue tuning-alter tuning-octave tuning-step unpitched unstress up-bow with-bar""")
@@ -41,7 +41,7 @@ _put("layout", """appearance bottom-margin cancel credit credit-type credit-word
  part-abbreviation-display part-name-display print right-margin scaling staff-distance staff-layout staff-size
  system-distance system-layout system-margins tenths top-margin top-system-distance tuplet-actual
  tuplet-dot tuplet-normal tuplet-number tuplet-type word-font""")
-_put("meta", """encoder encoding encoding-date encoding-description ensemble identification instrument-abbreviation
+_put("meta", """encoder encoding encoding-date encoding-description ensemble identification instrument-abbreviation group-abbreviation
  instrument-sound instruments midi-bank midi-channel midi-device midi-instrument midi-program midi-unpitched
  miscellaneous miscellaneous-field movement-number pan rights software solo source straight first second swing-type swing-style supports swing
  virtual-instrument virtual-library virtual-name volume work-number""")
@@ -84,7 +84,7 @@ def _bar_line(e) -> list[str]:
 
 
 def _metronome(e) -> list[str]:
-    lost = ["metronome in parentheses"] if e.get("parentheses") == "yes" else []
+    lost = [*_hidden("tempo")(e), *(["metronome in parentheses"] if e.get("parentheses") == "yes" else [])]
     if len(e.findall("beat-unit")) > 1:
         return lost + ["metronome with two note values"]
     speed = (e.findtext("per-minute") or "").strip()
@@ -118,6 +118,40 @@ def _value(name: str, plain):
     return lambda e: () if (e.text or "") in plain or _text(e) in plain else (f"{name} {_text(e)}",)
 
 
+def _hidden(name: str):
+    """Report an element that is there but not printed."""
+    return lambda e: (f"hidden {name}",) if e.get("print-object") == "no" else ()
+
+
+def _played(e) -> list[str]:
+    """What a <sound> asks for that the score does not hold."""
+    lost = [f"sound {name}" for name in ("pizzicato", "damper-pedal", "soft-pedal", "sostenuto-pedal", "pan", "elevation", "time-only")
+            if e.get(name, "no") != "no"]
+    return lost + (["sound offset"] if e.find("offset") is not None else [])
+
+
+def _time(e) -> list[str]:
+    symbol = e.get("symbol", "normal")
+    return [*_hidden("meter")(e), *([f"meter written as {symbol}"] if symbol not in ("normal", "common", "cut") else [])]
+
+
+def _lyric(e) -> list[str]:
+    return [*_hidden("lyric")(e), *(["lyric time-only"] if e.get("time-only") else [])]
+
+
+def _beam(e) -> list[str]:
+    fan = e.get("fan", "none")
+    return ([f"beam fan {fan}"] if fan != "none" else []) + (["beam repeater"] if e.get("repeater") == "yes" else [])
+
+
+def _figured_bass(e) -> list[str]:
+    return [*_hidden("figured bass")(e), *(["figured bass in parentheses"] if e.get("parentheses") == "yes" else [])]
+
+
+def _bank(e) -> list[str]:
+    return [f"midi-bank {_text(e)}"] if _text(e) not in ("", "1") else []
+
+
 def _details(e) -> list[str]:
     return [f"{e.tag} {name}" for name in _DETAILS[e.tag] if e.get(name, "no") != "no"]
 
@@ -129,15 +163,31 @@ SIMPLIFIED = {
     "attributes": _attributes,
     "barline": _bar_line,
     "bracket": lambda e: ("bracket",) if e.get("type") == "start" else (),
+    "beam": _beam,
     "breath-mark": _value("breath-mark", ("", "comma")),
     "caesura": _value("caesura", ("", "normal")),
     "fermata": _value("fermata", ("", "normal", "angled", "square")),
+    "clef": _hidden("clef"),
+    "ending": _hidden("ending"),
+    "figured-bass": _figured_bass,
     "fingering": lambda e: [f"fingering {x}" for x in ("substitution", "alternate") if e.get(x) == "yes"],
     "glissando": _glissando,
+    "harmony": _hidden("chord symbol"),
+    "key": _hidden("key signature"),
+    "lyric": _lyric,
     "metronome": _metronome,
+    "midi-bank": _bank,
     "mode": _value("mode", ("", "major", "minor", "none")),
+    "notehead": lambda e: (f"notehead {_text(e)} in parentheses",)        # a normal one is kept
+    if e.get("parentheses") == "yes" and _text(e) not in ("", "normal") else (),
+    "other-dynamics": lambda e: () if _text(e) else ("other-dynamics",),        # a sign that has no name
     "pedal": lambda e: () if e.get("type") in ("start", "stop", "continue") else (f"pedal {e.get('type')}",),
+    "repeat": lambda e: ("repeat after-jump",) if e.get("after-jump") == "yes" else (),
+    "sound": _played,
+    "staff-details": _hidden("staff"),
     "swing": lambda e: () if e.find("straight") is not None else ("swing",),
+    "tie": lambda e: ("tie time-only",) if e.get("time-only") else (),
+    "time": _time,
 }
 
 

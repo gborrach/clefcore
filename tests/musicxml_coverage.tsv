@@ -1,0 +1,794 @@
+# What clefcore does with each part of MusicXML 4.0. Checked by test_musicxml_coverage.py; changed by hand.
+#
+# parent and element say where an element stands ("*": wherever it is read). A row without an attribute is about the
+# element, and about each value of its text that has no row of its own; a value holds one or more, separated by "|".
+# What stands inside a reported element has no rows. Attributes of appearance (musicxml_probe.APPEARANCE) have a row
+# only when import does more than skip them. Outcomes:
+#   text, graphics, audio  kept: these views show it (joined by "+")
+#   import                 nothing is read without it
+#   usual                  read, and here it says what clefcore has without it
+#   reported               not kept, and the import report says so
+#   layout, metadata       skipped: the page and exact drawing, or information about the file
+#   gap                    lost in silence and worth keeping: the note says what
+parent	element	attribute	value	outcome	note
+score-partwise	work			usual
+score-partwise	movement-number			reported
+score-partwise	movement-title			text+graphics
+score-partwise	identification			metadata
+score-partwise	defaults			layout
+score-partwise	credit			layout
+*	credit	page		layout
+score-partwise	part-list			text+graphics+audio
+score-partwise	part			import
+work	work-number			reported
+work	work-title			text+graphics
+work	opus			reported
+identification	creator			text+graphics
+*	creator	type		reported
+identification	rights			reported
+identification	encoding			metadata
+identification	source			reported
+identification	relation			reported
+identification	miscellaneous			metadata
+defaults	scaling			layout
+defaults	concert-score			reported
+defaults	page-layout			layout
+defaults	system-layout			layout
+defaults	staff-layout			layout
+*	staff-layout	number		layout
+defaults	appearance			layout
+defaults	music-font			layout
+defaults	word-font			layout
+defaults	lyric-font			layout
+*	lyric-font	name		layout
+*	lyric-font	number		layout
+defaults	lyric-language			layout
+*	lyric-language	name		metadata
+*	lyric-language	number		metadata
+credit	credit-type			layout
+credit	link			reported
+credit	bookmark			reported
+credit	credit-image			reported
+credit	credit-words			layout
+credit	credit-symbol			reported
+part-list	part-group			graphics
+part-list	score-part			text+graphics+audio
+part	measure			text+graphics+audio
+*	measure	implicit	yes	graphics
+*	measure	implicit	no	usual
+*	measure	non-controlling	yes	reported
+*	measure	non-controlling	no	usual
+*	measure	number		reported
+*	measure	text		layout
+encoding	encoding-date			metadata
+encoding	encoder			metadata
+*	encoder	type		metadata
+encoding	software			metadata
+encoding	encoding-description			metadata
+encoding	supports			metadata
+*	supports	attribute		metadata
+*	supports	element		metadata
+*	supports	type		metadata
+*	supports	value		metadata
+miscellaneous	miscellaneous-field			metadata
+*	miscellaneous-field	name		metadata
+scaling	millimeters			layout
+scaling	tenths			layout
+page-layout	page-height			layout
+page-layout	page-width			layout
+page-layout	page-margins			layout
+*	page-margins	type		layout
+system-layout	system-margins			layout
+system-layout	system-distance			layout
+system-layout	top-system-distance			layout
+system-layout	system-dividers			reported
+staff-layout	staff-distance			layout
+appearance	line-width			layout
+*	line-width	type		layout
+appearance	note-size			layout
+*	note-size	type		layout
+appearance	distance			layout
+*	distance	type		layout
+appearance	glyph			layout
+*	glyph	type		layout
+appearance	other-appearance			reported
+part-group	group-name			graphics
+part-group	group-name-display			reported
+part-group	group-abbreviation			gap	the short name of a group
+part-group	group-abbreviation-display			reported
+part-group	group-symbol			usual	without it, the bracket is the usual one
+part-group	group-symbol		brace|line|square	graphics
+part-group	group-barline			layout
+part-group	group-barline		no	graphics
+part-group	group-time			reported
+part-group	footnote			reported
+part-group	level			reported
+score-part	identification			metadata
+score-part	part-link			reported
+score-part	part-name			text+graphics+audio
+*	part-name	print-object		layout
+score-part	part-name-display			layout
+*	part-name-display	print-object		layout
+score-part	part-abbreviation			graphics
+*	part-abbreviation	print-object		layout
+score-part	part-abbreviation-display			layout
+*	part-abbreviation-display	print-object		layout
+score-part	group			reported
+score-part	score-instrument			usual
+score-part	player			reported
+score-part	midi-device			metadata
+*	midi-device	port		metadata
+score-part	midi-instrument			metadata
+measure	note			text+graphics+audio
+*	note	attack		reported
+*	note	color		graphics
+*	note	dynamics		audio
+*	note	end-dynamics		reported
+*	note	pizzicato	no	usual
+*	note	pizzicato	yes	reported
+*	note	print-dot		layout
+*	note	print-leger		layout
+*	note	print-lyric		layout
+*	note	print-object	yes	usual
+*	note	print-object	no	reported
+*	note	print-spacing		layout
+*	note	release		reported
+*	note	time-only		reported
+measure	backup			usual
+measure	forward			usual
+measure	direction			text+graphics
+*	direction	directive		layout
+*	direction	system		layout
+measure	attributes			usual
+measure	harmony			text+graphics
+*	harmony	arrangement		layout
+*	harmony	placement	above	usual
+*	harmony	placement	below	graphics
+*	harmony	print-frame		layout
+*	harmony	print-object	yes	usual
+*	harmony	print-object	no	reported
+*	harmony	system		layout
+*	harmony	type		layout
+measure	figured-bass			text+graphics
+*	figured-bass	parentheses	yes	reported
+*	figured-bass	parentheses	no	usual
+*	figured-bass	placement	above	graphics
+*	figured-bass	placement	below	usual
+*	figured-bass	print-dot		layout
+*	figured-bass	print-lyric		layout
+*	figured-bass	print-object	yes	usual
+*	figured-bass	print-object	no	reported
+*	figured-bass	print-spacing		layout
+measure	print			layout
+*	print	blank-page		layout
+*	print	new-page	yes	graphics
+*	print	new-page	no	usual
+*	print	new-system	yes	graphics
+*	print	new-system	no	usual
+*	print	page-number		layout
+*	print	staff-spacing		layout
+measure	sound			usual
+*	sound	coda		usual	the sign decides
+measure	sound	dacapo		reported
+measure	sound	dalsegno		reported
+*	sound	damper-pedal	yes	reported
+*	sound	damper-pedal	no	usual
+*	sound	divisions		usual
+*	sound	dynamics		reported
+*	sound	elevation		reported
+measure	sound	fine		reported
+*	sound	forward-repeat		usual	the repeats decide
+*	sound	pan		reported
+*	sound	pizzicato	yes	reported
+*	sound	pizzicato	no	usual
+*	sound	segno		usual	the sign decides
+*	sound	soft-pedal	yes	reported
+*	sound	soft-pedal	no	usual
+*	sound	sostenuto-pedal	yes	reported
+*	sound	sostenuto-pedal	no	usual
+*	sound	tempo		text+audio
+*	sound	time-only		reported
+measure	sound	tocoda		reported
+measure	listening			reported
+measure	barline			usual
+*	barline	coda		usual	only for a sign on the bar line
+*	barline	divisions		usual
+*	barline	location	right|left	usual
+*	barline	location	middle	reported
+*	barline	segno		usual	only for a sign on the bar line
+measure	grouping			reported
+measure	link			reported
+measure	bookmark			reported
+page-margins	left-margin			layout
+page-margins	right-margin			layout
+page-margins	top-margin			layout
+page-margins	bottom-margin			layout
+system-margins	left-margin			layout
+system-margins	right-margin			layout
+part-name-display	display-text			layout
+part-name-display	accidental-text			reported
+part-abbreviation-display	display-text			layout
+part-abbreviation-display	accidental-text			reported
+score-instrument	instrument-name			usual
+score-instrument	instrument-abbreviation			metadata
+score-instrument	instrument-sound			metadata
+score-instrument	solo			metadata
+score-instrument	ensemble			metadata
+score-instrument	virtual-instrument			metadata
+midi-instrument	midi-channel			metadata
+midi-instrument	midi-name			reported
+midi-instrument	midi-bank			metadata
+midi-instrument	midi-program			audio
+midi-instrument	midi-unpitched			metadata
+midi-instrument	volume			audio
+midi-instrument	pan			audio
+midi-instrument	elevation			reported
+note	grace			text+graphics+audio
+*	grace	make-time		reported
+*	grace	slash	yes	text+graphics+audio
+*	grace	slash	no	usual
+*	grace	steal-time-following		reported
+*	grace	steal-time-previous		text+graphics+audio
+note	chord			text+graphics+audio
+note	pitch			text+graphics+audio
+note	unpitched			reported
+note	rest			text+graphics+audio
+*	rest	measure		usual	a rest that fills its bar
+note	tie			text+graphics+audio
+*	tie	time-only		reported
+note	cue			text+graphics+audio
+note	duration			text+graphics+audio
+note	instrument			reported
+note	footnote			reported
+note	level			reported
+note	voice			usual
+note	type			usual	the length decides
+*	type	size	full	usual
+*	type	size	cue|grace-cue|large	reported
+note	dot			usual	the length decides
+note	accidental			usual	the pitch decides; its extra signs are attributes
+note	accidental		flat-up|arrow-up|double-slash-flat|flat-2|sharp-down|double-sharp-down|sharp-1|flat-3|sharp-up|double-sharp-up|sharp-2|flat-4|natural-down|flat-flat-down|slash-quarter-sharp|sharp-3|sori|natural-up|flat-flat-up|slash-sharp|sharp-5|koron|flat-down|arrow-down|slash-flat|flat-1|other	reported
+*	accidental	bracket	yes	graphics
+*	accidental	bracket	no	usual
+*	accidental	cautionary	yes	graphics
+*	accidental	cautionary	no	usual
+*	accidental	editorial	yes	graphics
+*	accidental	editorial	no	usual
+*	accidental	parentheses	yes	graphics
+*	accidental	parentheses	no	usual
+*	accidental	size		layout
+note	time-modification			usual	the length decides
+note	stem			graphics
+note	stem		up	usual
+note	notehead			graphics
+note	notehead		back slashed|none|so|inverted triangle|do|la|arrow down|cluster|re|ti|square|arrow up|circle dot|mi|other|circled|left triangle|fa|slashed|rectangle|fa up	reported
+note	notehead		normal	usual
+*	notehead	color		graphics
+*	notehead	filled	yes	reported
+*	notehead	filled	no	usual
+*	notehead	parentheses	yes	reported	with a normal note head they are kept
+*	notehead	parentheses	no	usual
+note	notehead-text			reported
+note	staff			usual
+note	beam			usual	beams are drawn from the meter
+*	beam	fan	accel|rit	reported
+*	beam	fan	none	usual
+*	beam	number		usual	beams are drawn from the meter
+*	beam	repeater	yes	reported
+*	beam	repeater	no	usual
+note	notations			usual
+*	notations	print-object	yes	usual
+*	notations	print-object	no	reported
+note	lyric			text+graphics
+*	lyric	name		layout
+*	lyric	number		text+graphics
+*	lyric	print-object	no	reported
+*	lyric	print-object	yes	usual
+*	lyric	time-only		reported
+note	play			reported
+note	listen			reported
+backup	duration			usual
+backup	footnote			reported
+backup	level			reported
+forward	duration			usual
+forward	footnote			reported
+forward	level			reported
+forward	voice			usual
+forward	staff			usual
+direction	direction-type			text+graphics
+direction	offset			usual
+*	offset	sound		usual
+direction	footnote			reported
+direction	level			reported
+direction	voice			usual
+direction	staff			usual
+direction	sound			usual	a container
+direction	sound	dacapo	yes	text+graphics+audio
+direction	sound	dacapo	no	usual
+direction	sound	dalsegno		text+graphics+audio
+direction	sound	fine		text+graphics
+direction	sound	tocoda		text+graphics
+direction	listening			reported
+attributes	footnote			reported
+attributes	level			reported
+attributes	divisions			usual
+attributes	key			usual
+*	key	number		usual	the staff; a different key of one staff is reported
+*	key	print-object	no	reported
+*	key	print-object	yes	usual
+attributes	time			text+graphics
+*	time	number		usual	the staff; a different meter of one staff is reported
+*	time	print-object	yes	usual
+*	time	print-object	no	reported
+*	time	separator		layout
+*	time	symbol	note|dotted-note|single-number	reported
+*	time	symbol	normal	usual
+*	time	symbol	common|cut	text+graphics
+attributes	staves			usual
+attributes	part-symbol			reported
+attributes	instruments			metadata
+attributes	clef			usual
+*	clef	additional		layout
+*	clef	after-barline		layout
+*	clef	number		usual	the staff
+*	clef	print-object	yes	usual
+*	clef	print-object	no	reported
+*	clef	size		layout
+attributes	staff-details			usual
+*	staff-details	number		usual	the staff
+*	staff-details	print-object	yes	usual
+*	staff-details	print-object	no	reported
+*	staff-details	print-spacing		layout
+*	staff-details	show-frets		layout
+attributes	transpose			text+graphics+audio
+*	transpose	number		usual	the staff
+attributes	for-part			reported
+attributes	directive			reported
+attributes	measure-style			usual
+*	measure-style	number		usual	the staff
+harmony	root			text+graphics
+harmony	numeral			reported
+harmony	function			reported
+harmony	kind			text+graphics
+harmony	kind		Neapolitan|Tristan|Italian|other|French|German|pedal	reported
+*	kind	bracket-degrees		layout
+*	kind	parentheses-degrees		layout
+*	kind	stack-degrees		layout
+*	kind	text		reported
+*	kind	use-symbols		layout
+harmony	inversion			reported
+harmony	bass			text+graphics
+*	bass	arrangement		layout
+harmony	degree			text+graphics
+*	degree	print-object		layout
+harmony	frame			reported
+harmony	offset			text+graphics
+harmony	footnote			reported
+harmony	level			reported
+harmony	staff			usual
+figured-bass	figure			text+graphics
+figured-bass	duration			usual	where the next one under the same note stands
+figured-bass	footnote			reported
+figured-bass	level			reported
+print	page-layout			layout
+print	system-layout			layout
+print	staff-layout			layout
+print	measure-layout			reported
+print	measure-numbering			layout
+*	measure-numbering	multiple-rest-always		layout
+*	measure-numbering	multiple-rest-range		layout
+*	measure-numbering	staff		layout
+*	measure-numbering	system		layout
+print	part-name-display			layout
+print	part-abbreviation-display			layout
+sound	instrument-change			reported
+sound	midi-device			metadata
+sound	midi-instrument			metadata
+sound	play			reported
+sound	swing			metadata
+sound	offset			reported
+barline	bar-style			usual
+barline	bar-style		dashed|tick|heavy|short|none|heavy-light|dotted|heavy-heavy	reported
+barline	bar-style		light-light|light-heavy	graphics
+barline	footnote			reported
+barline	level			reported
+barline	wavy-line			reported
+barline	segno			reported
+barline	coda			reported
+barline	fermata			reported
+barline	ending			text+graphics
+*	ending	end-length		layout
+*	ending	number		text+graphics
+*	ending	print-object	yes	usual
+*	ending	print-object	no	reported
+*	ending	system		layout
+*	ending	text-x		layout
+*	ending	text-y		layout
+*	ending	type		text+graphics
+barline	repeat			text+graphics+audio
+*	repeat	after-jump	no	usual
+*	repeat	after-jump	yes	reported
+*	repeat	direction	backward	usual
+*	repeat	direction	forward	text+graphics+audio
+*	repeat	times		text+graphics+audio
+*	repeat	winged		layout
+virtual-instrument	virtual-library			metadata
+virtual-instrument	virtual-name			metadata
+pitch	step			text+graphics+audio
+pitch	step		C	usual
+pitch	alter			text+graphics+audio
+pitch	octave			usual
+rest	display-step			gap	the height of a rest
+rest	display-octave			gap	the height of a rest
+time-modification	actual-notes			usual
+time-modification	normal-notes			text+graphics
+time-modification	normal-type			usual
+time-modification	normal-dot			layout
+notations	footnote			reported
+notations	level			reported
+notations	tied			text+graphics+audio
+*	tied	line-type	wavy|dashed|dotted	reported
+*	tied	line-type	solid	usual
+*	tied	orientation		gap	the side of a tie
+*	tied	placement		gap	the side of a tie
+*	tied	type		text+graphics+audio
+notations	slur			text+graphics
+*	slur	color		graphics
+*	slur	line-type	solid	usual
+*	slur	line-type	dashed|dotted|wavy	graphics
+*	slur	orientation	over	graphics
+*	slur	orientation	under	usual
+*	slur	placement	below	usual
+*	slur	placement	above	graphics
+notations	tuplet			usual	the lengths decide; its look is in the attributes
+*	tuplet	bracket	no	graphics
+*	tuplet	bracket	yes	usual
+*	tuplet	line-shape		layout
+*	tuplet	placement		gap	the side of a tuplet
+*	tuplet	show-number		gap	whether the number of a tuplet is printed
+*	tuplet	show-type		gap	whether the note value of a tuplet is printed
+notations	glissando			text+graphics
+*	glissando	color		graphics
+*	glissando	line-type	dotted|solid|dashed	graphics
+*	glissando	line-type	wavy	usual
+notations	slide			reported
+notations	ornaments			usual
+notations	technical			usual
+notations	articulations			usual
+notations	dynamics			reported
+notations	fermata			text+graphics+audio
+notations	fermata		double-angled|double-square|double-dot|half-curve|curlew	reported
+*	fermata	type	upright	usual
+*	fermata	type	inverted	graphics
+notations	arpeggiate			text+graphics
+*	arpeggiate	direction		text+graphics
+*	arpeggiate	number		gap	one arpeggio across the staves of a part
+*	arpeggiate	unbroken		gap	one sign across the staves, or one for each
+notations	non-arpeggiate			reported
+notations	accidental-mark			reported
+notations	other-notation			reported
+lyric	syllabic			text+graphics
+lyric	syllabic		single	usual
+lyric	syllabic		end	text
+lyric	text			text+graphics
+lyric	elision			usual
+lyric	extend			text+graphics
+lyric	laughing			reported
+lyric	humming			reported
+lyric	end-line			reported
+lyric	end-paragraph			reported
+lyric	footnote			reported
+lyric	level			reported
+direction-type	rehearsal			text+graphics
+direction-type	segno			text+graphics
+direction-type	coda			text+graphics
+direction-type	words			text+graphics
+*	words	color		graphics
+direction-type	symbol			reported
+direction-type	wedge			text+graphics
+*	wedge	color		graphics
+*	wedge	line-type	solid	usual
+*	wedge	line-type	dashed|dotted|wavy	graphics
+*	wedge	niente	yes	reported
+*	wedge	niente	no	usual
+*	wedge	spread		layout
+*	wedge	type	crescendo	usual
+*	wedge	type	diminuendo	text+graphics
+direction-type	dynamics			text+graphics+audio
+*	dynamics	color		graphics
+*	dynamics	placement	above	graphics
+*	dynamics	placement	below	usual
+direction-type	dashes			reported
+direction-type	bracket			reported
+direction-type	pedal			text+graphics+audio
+*	pedal	abbreviated		gap	how a pedal is drawn
+*	pedal	color		graphics
+*	pedal	line		gap	how a pedal is drawn
+*	pedal	sign		gap	how a pedal is drawn
+*	pedal	type		reported
+direction-type	metronome			text+graphics+audio
+*	metronome	parentheses	yes	reported
+*	metronome	parentheses	no	usual
+*	metronome	print-object	yes	usual
+*	metronome	print-object	no	reported
+direction-type	octave-shift			graphics
+*	octave-shift	color		graphics
+*	octave-shift	size		reported
+*	octave-shift	type	up	graphics
+*	octave-shift	type	down	usual
+direction-type	harp-pedals			reported
+direction-type	damp			reported
+direction-type	damp-all			reported
+direction-type	eyeglasses			layout
+direction-type	string-mute			reported
+direction-type	scordatura			reported
+direction-type	image			reported
+direction-type	principal-voice			reported
+direction-type	percussion			reported
+direction-type	accordion-registration			reported
+direction-type	staff-divide			reported
+direction-type	other-direction			reported
+key	cancel			layout
+*	cancel	location		layout
+key	fifths			text+graphics
+key	mode			text
+key	key-step			reported
+key	key-alter			reported
+key	key-accidental			reported
+key	key-octave			reported
+time	beats			text+graphics
+time	beat-type			text+graphics
+time	interchangeable			reported
+time	senza-misura			reported
+clef	sign			usual
+clef	sign		percussion|TAB|jianpu|none	reported
+clef	sign		F|C	graphics
+clef	line			usual
+clef	clef-octave-change			graphics
+staff-details	staff-type			reported
+staff-details	staff-lines			reported
+staff-details	line-detail			reported
+staff-details	staff-tuning			reported
+staff-details	capo			reported
+staff-details	staff-size			layout
+*	staff-size	scaling		layout
+transpose	diatonic			text+graphics
+transpose	chromatic			text+graphics+audio
+transpose	octave-change			text+audio
+transpose	double			reported
+measure-style	multiple-rest			layout
+*	multiple-rest	use-symbols		layout
+measure-style	measure-repeat			graphics
+*	measure-repeat	slashes		layout
+measure-style	beat-repeat			reported
+measure-style	slash			reported
+root	root-step			usual
+root	root-step		D|E|F|A|G|B	text+graphics
+*	root-step	text		layout
+root	root-alter			text+graphics
+*	root-alter	location		layout
+*	root-alter	print-object		layout
+bass	bass-separator			reported
+bass	bass-step			text+graphics
+*	bass-step	text		layout
+bass	bass-alter			text+graphics
+*	bass-alter	location		layout
+*	bass-alter	print-object		layout
+degree	degree-value			text+graphics
+*	degree-value	symbol		layout
+*	degree-value	text		layout
+degree	degree-alter			text+graphics
+*	degree-alter	plus-minus		layout
+degree	degree-type			text+graphics
+degree	degree-type		subtract	reported
+*	degree-type	text		layout
+figure	prefix			text+graphics
+figure	figure-number			text+graphics
+figure	suffix			reported
+figure	extend			reported
+figure	footnote			reported
+figure	level			reported
+swing	straight			metadata
+swing	first			reported
+swing	second			reported
+swing	swing-type			reported
+swing	swing-style			metadata
+tuplet	tuplet-actual			layout
+tuplet	tuplet-normal			layout
+ornaments	trill-mark			text+graphics+audio
+*	trill-mark	accelerate	yes	reported
+*	trill-mark	accelerate	no	usual
+*	trill-mark	beats		reported
+*	trill-mark	last-beat		reported
+*	trill-mark	placement	above	usual
+*	trill-mark	placement	below	graphics
+*	trill-mark	second-beat		reported
+*	trill-mark	start-note		reported
+*	trill-mark	trill-step		reported
+*	trill-mark	two-note-turn		reported
+ornaments	turn			text+graphics+audio
+*	turn	accelerate	yes	reported
+*	turn	accelerate	no	usual
+*	turn	beats		reported
+*	turn	last-beat		reported
+*	turn	placement	above	usual
+*	turn	placement	below	graphics
+*	turn	second-beat		reported
+*	turn	slash	yes	reported
+*	turn	slash	no	usual
+*	turn	start-note		reported
+*	turn	trill-step		reported
+*	turn	two-note-turn		reported
+ornaments	delayed-turn			reported
+ornaments	inverted-turn			text+graphics+audio
+*	inverted-turn	accelerate	yes	reported
+*	inverted-turn	accelerate	no	usual
+*	inverted-turn	beats		reported
+*	inverted-turn	last-beat		reported
+*	inverted-turn	placement	above	usual
+*	inverted-turn	placement	below	graphics
+*	inverted-turn	second-beat		reported
+*	inverted-turn	slash	yes	reported
+*	inverted-turn	slash	no	usual
+*	inverted-turn	start-note		reported
+*	inverted-turn	trill-step		reported
+*	inverted-turn	two-note-turn		reported
+ornaments	delayed-inverted-turn			reported
+ornaments	vertical-turn			reported
+ornaments	inverted-vertical-turn			reported
+ornaments	shake			reported
+ornaments	wavy-line			text+graphics+audio
+*	wavy-line	accelerate	yes	reported
+*	wavy-line	accelerate	no	usual
+*	wavy-line	beats		reported
+*	wavy-line	last-beat		reported
+*	wavy-line	second-beat		reported
+*	wavy-line	start-note		reported
+*	wavy-line	trill-step		reported
+*	wavy-line	two-note-turn		reported
+ornaments	mordent			text+graphics+audio
+*	mordent	accelerate	yes	reported
+*	mordent	accelerate	no	usual
+*	mordent	approach		reported
+*	mordent	beats		reported
+*	mordent	departure		reported
+*	mordent	last-beat		reported
+*	mordent	long	no	usual
+*	mordent	long	yes	reported
+*	mordent	placement	above	usual
+*	mordent	placement	below	graphics
+*	mordent	second-beat		reported
+*	mordent	start-note		reported
+*	mordent	trill-step		reported
+*	mordent	two-note-turn		reported
+ornaments	inverted-mordent			text+graphics+audio
+*	inverted-mordent	accelerate	yes	reported
+*	inverted-mordent	accelerate	no	usual
+*	inverted-mordent	approach		reported
+*	inverted-mordent	beats		reported
+*	inverted-mordent	departure		reported
+*	inverted-mordent	last-beat		reported
+*	inverted-mordent	long	yes	reported
+*	inverted-mordent	long	no	usual
+*	inverted-mordent	placement	below	graphics
+*	inverted-mordent	placement	above	usual
+*	inverted-mordent	second-beat		reported
+*	inverted-mordent	start-note		reported
+*	inverted-mordent	trill-step		reported
+*	inverted-mordent	two-note-turn		reported
+ornaments	schleifer			reported
+ornaments	tremolo			text+graphics+audio
+*	tremolo	type	single	usual
+*	tremolo	type	unmeasured	reported
+ornaments	haydn			reported
+ornaments	other-ornament			reported
+ornaments	accidental-mark			reported
+technical	up-bow			reported
+technical	down-bow			reported
+technical	harmonic			reported
+technical	open-string			reported
+technical	thumb-position			reported
+technical	fingering			graphics
+*	fingering	alternate	yes	reported
+*	fingering	alternate	no	usual
+*	fingering	placement		gap	the side of a fingering
+*	fingering	substitution	yes	reported
+*	fingering	substitution	no	usual
+technical	pluck			reported
+technical	double-tongue			reported
+technical	triple-tongue			reported
+technical	stopped			reported
+technical	snap-pizzicato			reported
+technical	fret			reported
+technical	string			reported
+technical	hammer-on			reported
+technical	pull-off			reported
+technical	bend			reported
+technical	tap			reported
+technical	heel			reported
+technical	toe			reported
+technical	fingernails			reported
+technical	hole			reported
+technical	arrow			reported
+technical	handbell			reported
+technical	brass-bend			reported
+technical	flip			reported
+technical	smear			reported
+technical	open			reported
+technical	half-muted			reported
+technical	harmon-mute			reported
+technical	golpe			reported
+technical	other-technical			reported
+articulations	accent			text+graphics+audio
+*	accent	placement	above	graphics
+*	accent	placement	below	usual
+articulations	strong-accent			text+graphics+audio
+*	strong-accent	placement	below	usual
+*	strong-accent	placement	above	graphics
+*	strong-accent	type		gap	the direction of the sign
+articulations	staccato			text+graphics+audio
+*	staccato	placement	above	graphics
+*	staccato	placement	below	usual
+articulations	tenuto			text+graphics
+*	tenuto	placement	below	usual
+*	tenuto	placement	above	graphics
+articulations	detached-legato			text+graphics+audio
+*	detached-legato	placement	above	graphics
+*	detached-legato	placement	below	usual
+articulations	staccatissimo			text+graphics+audio
+*	staccatissimo	placement	above	graphics
+*	staccatissimo	placement	below	usual
+articulations	spiccato			reported
+articulations	scoop			reported
+articulations	plop			reported
+articulations	doit			reported
+articulations	falloff			reported
+articulations	breath-mark			text+graphics
+articulations	breath-mark		tick|upbow|salzedo	reported
+articulations	caesura			text+graphics
+articulations	caesura		thick|short|curved|single	reported
+articulations	stress			reported
+articulations	unstress			reported
+articulations	soft-accent			reported
+articulations	other-articulation			reported
+dynamics	p			text+graphics+audio
+dynamics	pp			text+graphics+audio
+dynamics	ppp			text+graphics+audio
+dynamics	pppp			text+graphics+audio
+dynamics	ppppp			text+graphics+audio
+dynamics	pppppp			text+graphics+audio
+dynamics	f			text+graphics+audio
+dynamics	ff			text+graphics+audio
+dynamics	fff			text+graphics+audio
+dynamics	ffff			text+graphics+audio
+dynamics	fffff			text+graphics+audio
+dynamics	ffffff			text+graphics+audio
+dynamics	mp			text+graphics+audio
+dynamics	mf			text+graphics
+dynamics	sf			text+graphics+audio
+dynamics	sfp			text+graphics+audio
+dynamics	sfpp			text+graphics+audio
+dynamics	fp			text+graphics+audio
+dynamics	rf			text+graphics+audio
+dynamics	rfz			text+graphics+audio
+dynamics	sfz			text+graphics+audio
+dynamics	sffz			text+graphics+audio
+dynamics	fz			text+graphics+audio
+dynamics	n			reported
+dynamics	pf			reported
+dynamics	sfzp			reported
+dynamics	other-dynamics			text+graphics
+metronome	beat-unit			usual
+metronome	beat-unit		128th|half|64th|whole|32nd|breve|16th|eighth	text+graphics+audio
+metronome	beat-unit-dot			text+graphics+audio
+metronome	beat-unit-tied			reported
+metronome	per-minute			text+graphics+audio
+metronome	metronome-arrows			reported
+metronome	metronome-note			reported
+metronome	metronome-relation			reported
+tuplet-actual	tuplet-number			layout
+tuplet-actual	tuplet-type			layout
+tuplet-actual	tuplet-dot			layout
+tuplet-normal	tuplet-number			layout
+tuplet-normal	tuplet-type			layout
+tuplet-normal	tuplet-dot			layout

@@ -27,6 +27,11 @@
   from the usual look, which it ignored or reported before, and export writes them. Earlier versions read these
   projects without the choices.
 - The view of what is seen is called `graphics`. `image`, its old name, works until 1.0.
+- The import report names what MusicXML import still dropped without saying so: signs that are not printed, pedals and
+  other effects that only `<sound>` asks for, the attack and release of notes, parentheses around note heads of other shapes, lines after
+  figured basses, jumps in the printed bar numbers, and rights, sources and creators that have no field. `--strict`
+  refuses files with such signs, sounds or lines.
+- Figured basses that follow one another under one note keep their places. They were all read at the start of the note.
 - `let-ring` is another name of `lv`, and `remove glissando` works as `remove gliss` does.
 - `view FILE audio` counts MIDI programs from 1 to 128, as `sound` and MusicXML do. It counted from 0. It also
   gives the volume and pan of a part when they are set.

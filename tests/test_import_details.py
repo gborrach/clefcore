@@ -258,3 +258,70 @@ def test_a_part_with_three_staves_is_not_lossless(tmp_path):
 
 def test_a_pedal_without_an_end_is_reported(tmp_path):
     assert "a pedal without an end is dropped" in one(tmp_path, direction('<pedal type="start"/>') + BAR).altered
+
+
+HIDDEN = '<{} print-object="no">'
+
+
+@pytest.mark.parametrize("content, lost", [
+    (tempo("<per-minute>90</per-minute>", ' print-object="no"'), "hidden tempo"),
+    (chord("major", "").replace("<harmony>", HIDDEN.format("harmony")), "hidden chord symbol"),
+    ("<attributes>" + HIDDEN.format("key") + "<fifths>1</fifths></key></attributes>" + BAR, "hidden key signature"),
+    ("<attributes>" + HIDDEN.format("clef") + "<sign>F</sign><line>4</line></clef></attributes>" + BAR, "hidden clef"),
+    ('<sound damper-pedal="yes"/>' + BAR, "sound damper-pedal"), ('<sound elevation="20"/>' + BAR, "sound elevation"),
+    (BAR.replace("<note>", '<note attack="2">', 1), "note attack"), (BAR.replace("<note>", '<note release="-2">', 1), "note release"),
+    (BAR.replace("<notations>", HIDDEN.format("notations"), 1), "hidden notations"),
+    (BAR.replace("</type>", '</type><notehead parentheses="yes">x</notehead>', 1), "notehead x in parentheses"),
+])
+def test_what_is_hidden_or_only_played_is_reported(tmp_path, content, lost):
+    assert lost in one(tmp_path, content).not_represented
+
+
+def test_a_normal_note_head_in_parentheses_is_kept(tmp_path):
+    ghost = BAR.replace("</type>", '</type><notehead parentheses="yes">normal</notehead>', 1)
+    score, report = read(tmp_path, (("", ""), [ghost]))
+    assert score.parts[0].events[0].heads[0].notehead == "paren" and report.lossless
+
+
+def test_a_bar_that_is_not_counted_makes_no_jump(tmp_path):
+    read(tmp_path, (("", ""), [BAR, BAR, BAR]))
+    path = tmp_path / "a.musicxml"
+    text = path.read_text(encoding="utf-8").replace('number="2"', 'number="2" implicit="yes"')
+    for last in ("2", "3"):                                # both ways of counting go on
+        path.write_text(text.replace('number="3"', f'number="{last}"'), encoding="utf-8")
+        assert not any("numbered" in x for x in read_musicxml(path)[1].notes)
+
+
+def test_a_jump_in_the_printed_bar_numbers_is_named(tmp_path):
+    read(tmp_path, (("", ""), [BAR, BAR, BAR]))
+    path = tmp_path / "a.musicxml"
+    text = path.read_text(encoding="utf-8")
+    assert not any("numbered" in x for x in read_musicxml(path)[1].notes)
+    path.write_text(text.replace('number="3"', 'number="12"'), encoding="utf-8")
+    assert "bars are numbered in order: the printed number 12 after 2 is not kept" in read_musicxml(path)[1].notes
+
+
+def test_information_about_the_work_that_is_not_kept_is_named(tmp_path):
+    read(tmp_path, (("", ""), [BAR]))
+    path = tmp_path / "a.musicxml"
+    about = '<movement-number>3</movement-number><identification><creator type="composer">A</creator>' \
+            '<creator type="translator">B</creator><rights>C</rights></identification><part-list>'
+    path.write_text(path.read_text(encoding="utf-8").replace("<part-list>", about), encoding="utf-8")
+    score, report = read_musicxml(path)
+    assert dict(score.meta)["composer"] == "A"
+    assert report.lossless and "not kept: creator translator, rights, movement-number" in report.notes
+
+
+def test_figured_basses_under_one_note_follow_one_another(tmp_path):
+    figures = "".join(f"<figured-bass><figure><figure-number>{n}</figure-number></figure><duration>1</duration></figured-bass>"
+                      for n in (4, 3))
+    score, report = read(tmp_path, (("", ""), [figures + BAR]))
+    assert [(d.value, score.quarters(d.at)) for d in score.parts[0].directions] == [("4", 0), ("3", 1)]
+    assert report.lossless
+
+
+def test_a_dynamic_with_words_of_its_own_is_kept(tmp_path):
+    words = "<dynamics><other-dynamics>{}</other-dynamics></dynamics>"
+    score, report = read(tmp_path, (("", ""), [direction(words.format("sotto voce")) + BAR]))
+    assert [(d.kind, d.value) for d in score.parts[0].directions] == [("other-dynamics", "sotto voce")] and report.lossless
+    assert one(tmp_path, direction(words.format("")) + BAR).not_represented == {"other-dynamics": [2]}

@@ -709,6 +709,8 @@ class _Scan:
             kept = ET.Element("measure", measure.attrib)
             kept.extend(attributes)
             self.first.append(kept)
+        if measure.get("non-controlling") == "yes":
+            self.lost["bar line of one part", self.index] = None
         self._unrepresented(measure)
         self.index += 1
 
@@ -722,8 +724,8 @@ class _Scan:
             if not kind:
                 if tag == "virtual-library" and x.text == "clefcore":
                     self.ours = True
-            elif tag in ("display-step", "display-octave") or (tag == "notehead" and (x.text or "") == "normal"):
-                pass                                  # the position of a rest, or a normal notehead: layout
+            elif tag in ("display-step", "display-octave"):
+                pass                                  # the position of a rest: layout
             elif kind == "simplified":
                 for detail in SIMPLIFIED[tag](x):
                     self.lost[detail, index] = None
@@ -736,6 +738,9 @@ class _Scan:
         for x in header.iter():
             if x is not header and not represented(x.tag):
                 report.missing(x.tag, 0)
+            elif x.tag in SIMPLIFIED:
+                for detail in SIMPLIFIED[x.tag](x):
+                    report.missing(detail, 0)
             if x.tag == "virtual-library" and x.text == "clefcore":
                 self.ours = True
         for tag, index in self.lost:
@@ -958,9 +963,16 @@ class _Reader:
         root = self.root
         meta = {"title": _text(root, "work/work-title") or _text(root, "movement-title"),
                 "subtitle": _text(root, "movement-title") if _text(root, "work/work-title") else ""}
+        left = []                                    # what the score has no field for
         for c in root.findall("identification/creator"):
             if c.get("type") in ("composer", "arranger", "lyricist") and c.text:
                 meta[c.get("type")] = " ".join(c.text.split())
+            elif (c.text or "").strip():
+                left.append(f"creator {c.get('type') or 'without a type'}")
+        left += [tag for tag in ("rights", "source") if _text(root, f"identification/{tag}")]
+        left += [tag for tag in ("work/work-number", "movement-number") if _text(root, tag)]
+        if left:
+            self.report.notes.append("not kept: " + ", ".join(dict.fromkeys(x.rpartition("/")[2] for x in left)))
         for credit in root.findall("credit"):
             kind = _text(credit, "credit-type")
             if kind in ("title", "subtitle", "composer", "arranger", "lyricist") and not meta.get(kind):
@@ -1021,6 +1033,11 @@ class _Reader:
         named = [m.get("number") for m in measures if m.get("implicit") != "yes" and not _whole_number(m.get("number", "0"))]
         if named:
             self.report.notes.append(f"bars are numbered in order: printed numbers such as {named[0]} are not kept")
+        else:
+            printed = [(i, int(m.get("number", "0"))) for i, m in enumerate(measures) if m.get("implicit") != "yes" and m.get("number")]
+            jump = next(((a, b) for (i, a), (j, b) in zip(printed, printed[1:]) if b - a not in (1, j - i)), None)
+            if jump:
+                self.report.notes.append(f"bars are numbered in order: the printed number {jump[1]} after {jump[0]} is not kept")
         if numbers and numbers[0] not in ("0", "1"):
             self.report.notes.append(f"bars are renumbered from {first_number}")
         meters_out.sort(key=lambda m: m[0])
@@ -1070,6 +1087,7 @@ class _Reader:
                     breaks[index]["page_break"] = True
             bar = bars[index]
             t = last_onset = 0
+            figured = [-1, 0]                         # the place of the last figured bass, and how long it lasts
             trill_tail = []
             trill_groups = []
             clock = _Clock(grid // divisions)
@@ -1166,7 +1184,10 @@ class _Reader:
                         directions.append(("chord", int(_text(e, "staff", "1") or 1), at, symbol))
                         self._keep_look(directions[-1], e, e.get("placement"))
                 elif tag == "figured-bass":
-                    at = min(max(bar.start + t, bar.start), bar.end)
+                    if figured[0] != t:                       # figures one after another under the same note
+                        figured = [t, 0]
+                    at = min(max(bar.start + t + figured[1], bar.start), bar.end)
+                    figured[1] += _whole(e, "duration", "0") * (grid // divisions)
                     figures = self._figured_bass(e, bar.number)
                     if figures:
                         directions.append(("figured-bass", int(_text(e, "staff", "1") or 1), at, figures))
@@ -1555,6 +1576,12 @@ class _Reader:
             report.missing("note pizzicato", bar)
         if e.get("time-only"):
             report.missing("note time-only", bar)
+        for name in ("attack", "release", "end-dynamics"):
+            if e.get(name):
+                report.missing(f"note {name}", bar)
+        notations = e.find("notations")
+        if notations is not None and notations.get("print-object") == "no":
+            report.missing("hidden notations", bar)
         size = kind.get("size", "full") if kind is not None else "full"
         if size != "full" and not grace and e.find("cue") is None:       # grace notes and cues are small anyway
             report.missing(f"note size {size}", bar)
@@ -1623,6 +1650,8 @@ class _Reader:
                 return None
             if _text(fig, "suffix"):
                 self.report.missing("figured bass overstrike", bar_number)
+            if fig.find("extend") is not None:
+                self.report.missing("figured bass line", bar_number)
             prefix = _PREFIX_OF.get(_text(fig, "prefix"), None)
             if _text(fig, "prefix") and prefix is None:
                 self.report.missing("figured bass with a double accidental", bar_number)
