@@ -46,7 +46,7 @@ MARKS = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "te
          "arpeggio-up": "arpeggiated upwards", "arpeggio-down": "arpeggiated downwards",
          "tremolo1": "tremolo, one stroke", "tremolo2": "tremolo, two strokes", "tremolo3": "tremolo, three strokes",
          "tremolo4": "tremolo, four strokes",
-         "lv": "let ring"}
+         "lv": "let ring", "harmonic": "harmonic"}
 NOTEHEAD_WORDS = {"none": "no head", "diamond": "diamond head", "cross": "cross head", "x": "x head", "slash": "slash head",
                   "triangle": "triangle head", "circle-x": "circled x head", "paren": "in parentheses"}
 DYNAMICS = {"pppppp": "pianissississississimo", "ppppp": "pianississississimo", "pppp": "pianissississimo",

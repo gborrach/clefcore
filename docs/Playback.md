@@ -98,9 +98,15 @@ signs as plain notes.
 | `mordent`, `upper-mordent` | the note, the one below or above, then the note held |
 | `turn`, `inverted-turn` | above, note, below (or the reverse), then the note held |
 | `tremolo` | the note repeated, or two notes in turn, as fast as its strokes and flags say |
+| harmonic on a string instrument | a note with the sign `harmonic`: as written. A diamond over a normal note: that note as it sounds when touched there, two octaves up for a fourth. A diamond alone: as written |
+| harmonic on a harp | an octave above the written note |
 | `arpeggio` | the notes of the chord one after the other, 60 ms apart at most |
 
 </div>
+
+This holds for violin, viola, cello, double bass, guitar and bass guitar. On other instruments, and for a diamond alone, a
+diamond changes only the note head. To hear a natural harmonic that is written where the string is touched, write the note
+where it sounds, with the sign.
 
 The note above or below follows the key and the accidentals before it in the bar. Trills, mordents and
 turns play 32nd notes from 108 quarters a minute, 16ths from 200, and faster notes below 108. A short

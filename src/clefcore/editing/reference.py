@@ -126,6 +126,11 @@ _ALL = (
             values=(ADDRESS, ("SHAPE", "comma (the usual one), tick, upbow, salzedo"))),
     Command("caesura", "add a caesura", (("caesura ADDRESS [SHAPE]", "after that note or rest"),), ("caesura b1.4", "caesura b1.4 curved"),
             values=(ADDRESS, ("SHAPE", "normal (the usual one), thick, short, curved, single"))),
+    Command("harmonic", "write a harmonic", (
+        ("harmonic ADDRESS", "the small circle, on a note written where it sounds"),
+        ("harmonic ADDRESS artificial", "a diamond a fourth above the note, which then sounds two octaves higher"),
+        ("harmonic ADDRESS off", "take the circle and the diamond away")),
+        ("harmonic b1.1", "harmonic b1.1 artificial"), values=(NOTE,)),
     Command("lv", "let a note ring", (("lv ADDRESS", "a tie into nothing"),), ("lv b1.1",), values=(NOTE,)),
     Command("let-ring", "the long name of `lv`", (("let-ring ADDRESS", "a tie into nothing"),), ("let-ring b1.1",), values=(NOTE,)),
     # ---- how it looks ----

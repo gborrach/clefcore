@@ -26,7 +26,7 @@ Q = Fraction
 ARTIC = {"staccato": "'", "staccatissimo": "`", "tenuto": "~", "accent": "^", "marcato": "^^", **dict.fromkeys(FERMATAS, ";"),
          # ornaments with a whole-tone interval (the model does not keep the interval), breath, arpeggio
          "trill": "T", "mordent": "M", "upper-mordent": "W", "turn": "S", "inverted-turn": "$", **dict.fromkeys(BREATHS, ","),
-         "arpeggio": ":", "arpeggio-up": ":", "arpeggio-down": ":"}
+         "harmonic": "o", "arpeggio": ":", "arpeggio-up": ":", "arpeggio-down": ":"}
 
 
 STYLES = {"regular": "", "double": "||", "final": "|!", "dashed": ":", "dotted": ".", "heavy": "!", "heavy-heavy": "!!",
