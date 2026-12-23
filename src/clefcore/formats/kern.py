@@ -1,6 +1,9 @@
 """Humdrum **kern export: one spine per part, staff and voice, tagged with
 *staffN so that renderers merge the voices of a staff, as humlib and Verovio read it.
 
+Pitches are sounding pitches, also of a transposing instrument, as the representation asks: *ITr says how far away the
+player reads them. Keys and chord symbols are at concert pitch with them.
+
 Written: notes, rests (hidden ones with yy), ties, tuplets (as rational durations), grace
 notes, cue notes (*cue / *Xcue), articulations, fermatas, slurs, clefs, keys, meters and tempo;
 dynamics and hairpins in a **dynam spine after each staff that has them; lyrics in a **text
@@ -10,7 +13,9 @@ as a system decoration. Text directions, chord symbols, rehearsal marks, voltas,
 the jumps are written as layout text (!LO:TX) above the staff: Humdrum has no settled encoding
 for them that renderers share, so they are kept as readable text rather than a token no renderer
 agrees on. Melisma lines are written as __ in the **text spine under the notes they cover. Not
-written: the volta brackets themselves (the numbers are kept as layout text).
+written: the volta brackets themselves (the numbers are kept as layout text), tremolos, and the sound of a harmonic (its
+notes are written). A grace note with a slash is q and one without is qq, as humlib and Verovio read them. A slur that
+starts inside another one and ends after it has & before both its signs.
 """
 from __future__ import annotations
 
@@ -18,9 +23,11 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from fractions import Fraction
 
+from ..score.harmony import transpose_symbol
 from ..score.model import BREATHS, FERMATAS, Event, Score, main_at, tie_target
 from ..score.notation import notate
 from ..score.pitch import CLEFS, SHARP_ORDER, Pitch
+from .midi import sounding_pitch
 
 Q = Fraction
 ARTIC = {"staccato": "'", "staccatissimo": "`", "tenuto": "~", "accent": "^", "marcato": "^^", **dict.fromkeys(FERMATAS, ";"),
@@ -33,12 +40,22 @@ STYLES = {"regular": "", "double": "||", "final": "|!", "dashed": ":", "dotted":
           "heavy-light": "!|", "short": "'", "tick": "`", "none": "-"}
 
 
-def _shown(h) -> str:
-    """A head's pitch; a courtesy accidental is shown (X; n for a natural)."""
-    text = kern_pitch(h.pitch)
+def _shown(h, pitch: Pitch) -> str:
+    """A head's sounding pitch; a courtesy accidental is shown (X; n for a natural)."""
+    text = kern_pitch(pitch)
     if h.courtesy:
-        text += ("n" if h.pitch.alter == 0 else "") + "X"
+        text += ("n" if pitch.alter == 0 else "") + "X"
     return text
+
+
+def _slur_levels(slurs: list) -> list[int]:
+    """For each slur of a voice, how many & it takes: slurs with as many never overlap without one holding the other."""
+    ends = [((x.start, not x.from_grace), (x.end, not x.to_grace)) for x in slurs]
+    levels: list[int] = []
+    for k, (a, b) in enumerate(ends):              # in order of start
+        crossed = {levels[i] for i, (c, d) in enumerate(ends[:k]) if c < a < d < b or a < c < b < d}
+        levels.append(next(n for n in range(len(crossed) + 1) if n not in crossed))
+    return levels
 
 
 def kern_pitch(p: Pitch) -> str:
@@ -181,20 +198,25 @@ def to_kern(score: Score) -> str:
         k = bisect_right(row_times, t)
         return row_times[k] if k < len(row_times) else None
     dynam_col = {c[1]: i for i, c in enumerate(columns) if c[0] == "dynam"}
-    opens, closes = defaultdict(int), defaultdict(int)      # (lane, time) -> count
-    grace_opens = defaultdict(int)                           # slurs from the grace notes at (lane, time)
-    grace_closes = defaultdict(int)                          # slurs to the grace notes at (lane, time)
+    opens, closes = defaultdict(str), defaultdict(str)      # (lane, time) -> signs
+    grace_opens = defaultdict(str)                           # slurs from the grace notes at (lane, time)
+    grace_closes = defaultdict(str)                          # slurs to the grace notes at (lane, time)
     dynam = defaultdict(list)                                # (column, time) -> dynamics
     hairpins = defaultdict(list)                             # (column, time) -> hairpin starts
     ends = defaultdict(list)                                 # (column, time) -> hairpin ends
     interp = defaultdict(list)                               # time -> [(column, token)]
     notes = defaultdict(list)                                # time -> [(column, text)]
     for k, p in enumerate(score.parts):
+        slurs = defaultdict(list)
         for x in p.spans:
             if x.kind == "slur":
-                (grace_opens if x.from_grace else opens)[((k, x.staff, x.voice), x.start)] += 1
-                (grace_closes if x.to_grace else closes)[((k, *x.end_lane), x.end)] += 1
-            elif x.kind in ("cresc", "dim"):
+                slurs[x.staff, x.voice, x.end_lane].append(x)
+        for (staff, voice, end_lane), alike in slurs.items():
+            for x, level in zip(alike, _slur_levels(alike)):
+                (grace_opens if x.from_grace else opens)[((k, staff, voice), x.start)] += "&" * level + "("
+                (grace_closes if x.to_grace else closes)[((k, *end_lane), x.end)] += "&" * level + ")"
+        for x in p.spans:
+            if x.kind in ("cresc", "dim"):
                 col, start = dynam_col[(k, x.staff)], place(x.start)
                 end = place(x.end) or row_times[-1]
                 if start is None:
@@ -219,7 +241,8 @@ def to_kern(score: Score) -> str:
                 dynam[(dynam_col[(k, d.staff)], at)].append(d.value)
             else:
                 style = ":i" if d.kind == "expression" else ""
-                notes[at].append((staff_col[(k, d.staff)], f"!LO:TX:a{style}:t={_text(d.value)}"))
+                value = transpose_symbol(d.value, *p.transposition_at(d.at)) if d.kind == "chord" else d.value
+                notes[at].append((staff_col[(k, d.staff)], f"!LO:TX:a{style}:t={_text(value)}"))
     tempos = {}
     for t in score.tempos:
         at = place(t.at)
@@ -311,8 +334,8 @@ def to_kern(score: Score) -> str:
             graces = {i: [e for e in events[columns[i][1]].get(at, []) if e.grace and e.grace != "after"]
                       for i in kern_cols}
             for g in range(max((len(x) for x in graces.values()), default=0)):
-                line("data", {i: _token(x[g], tpq, tied_into, grace_opens[(columns[i][1], at)] if g == 0 else 0,
-                                        grace_closes[(columns[i][1], at)] if g == len(x) - 1 else 0)
+                line("data", {i: _token(score, columns[i][1][0], x[g], tied_into, grace_opens[(columns[i][1], at)] if g == 0 else "",
+                                        grace_closes[(columns[i][1], at)] if g == len(x) - 1 else "")
                               for i, x in graces.items() if g < len(x)})
             data = {}
             for i, c in enumerate(columns):
@@ -323,7 +346,7 @@ def to_kern(score: Score) -> str:
                         continue
                     e = next((e for e in events[lane].get(at, []) if not e.grace), None)
                     if e is not None:
-                        data[i] = _token(e, tpq, tied_into, opens[(lane, at)], closes[(lane, at)])
+                        data[i] = _token(score, lane[0], e, tied_into, opens[(lane, at)], closes[(lane, at)])
                 elif c[0] == "text":
                     e = next((e for e in events[c[1]].get(at, []) if not e.grace), None)
                     x = next((x for x in e.lyrics if x.verse == c[2]), None) if e is not None else None
@@ -338,7 +361,7 @@ def to_kern(score: Score) -> str:
             line("data", data)
             after = {i: [e for e in events[columns[i][1]].get(at, []) if e.grace == "after"] for i in kern_cols}
             for g in range(max((len(x) for x in after.values()), default=0)):     # grace notes after the note
-                line("data", {i: _token(x[g], tpq, tied_into) for i, x in after.items() if g < len(x)})
+                line("data", {i: _token(score, columns[i][1][0], x[g], tied_into) for i, x in after.items() if g < len(x)})
     for col, token in interp.get(None, []):  # a pedal that lifts at the end
         line("interp", {col: token})
     last = score.bars[-1]
@@ -374,21 +397,24 @@ def _transposition(transposition: tuple[int, int]) -> str:
     return f"*ITrd{-steps}c{-semis}" if (steps, semis) != (0, 0) else "*"
 
 
-def _token(e: Event, tpq: int, tied_into: set, opens: int = 0, closes: int = 0) -> str:
+def _token(score: Score, k: int, e: Event, tied_into: set, opens: str = "", closes: str = "") -> str:
+    tpq, part = score.tpq, score.parts[k]
+    shown = [_shown(h, sounding_pitch(score, part, e.onset, h.pitch)) for h in e.heads]
     if e.grace:
+        sign = "q" if e.grace == "acciaccatura" else "qq"
         dur = recip(Q(e.display, tpq)) if e.display else "8"
-        return "(" * opens + " ".join(f"{dur}{_shown(h)}q" for h in e.heads) + ")" * closes
+        return opens + " ".join(f"{dur}{pitch}{sign}" for pitch in shown) + closes
     dur = recip(Q(e.duration, tpq))
     if e.is_rest:
         return dur + "r" + (";" if any(m in FERMATAS for m in e.marks) else "") + ("," if any(m in BREATHS for m in e.marks) else "") \
             + ("yy" if e.hidden else "")
     marks = "".join(ARTIC[m] for m in e.marks if m in ARTIC)
     out = []
-    for h in e.heads:
-        into = (e.id, h.pitch.midi) in tied_into
+    for h, pitch in zip(e.heads, shown):
+        into = h.tie_stop or (e.id, h.pitch.midi) in tied_into
         start = "[" if h.tie and not into else ""
         end = "_" if h.tie and into else "]" if into else ""
-        out.append(f"{start}{dur}{_shown(h)}{end}{marks}")
-    out[0] = "(" * opens + out[0]
-    out[-1] = out[-1] + ")" * closes
+        out.append(f"{start}{dur}{pitch}{end}{marks}")
+    out[0] = opens + out[0]
+    out[-1] = out[-1] + closes
     return " ".join(out)

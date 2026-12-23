@@ -16,7 +16,7 @@ from bisect import bisect_right
 from fractions import Fraction
 
 from ..editing.cleftext import _bare, address_text, kept_address, tie_text
-from ..formats.midi import sounding, spell, tempo_points
+from ..formats.midi import sounding, sounding_pitch, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol, inversion
 from ..score.kept import KEPT, facts, has_kept, home, items_of
@@ -76,16 +76,6 @@ def _overlaps(score: Score, lo: int, hi: int):
 
 # ---- text --------------------------------------------------------------------------------------
 
-def _sounding_name(score: Score, p: Part, e, pitch) -> str:
-    """The name of the pitch heard, spelled at the interval of the instrument, or by the key where
-    that spelling would need more than a double sharp or flat."""
-    steps, semitones = p.transposition_at(e.onset)
-    try:
-        return pitch.transpose(steps, semitones).name                  # a percussion sound keeps its name
-    except MusicError:
-        return spell(pitch.midi + semitones, score.key_of(p, score.bar_of(e.onset))).name
-
-
 def transposition_rows(p: Part) -> list[tuple[int, str]]:
     """(position, what a written C4 sounds) of a part at its start and where it changes; empty when
     the part sounds as written throughout."""
@@ -143,7 +133,7 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
                       for x in e.lyrics]
             for k, h in enumerate(e.heads):
                 notes.append({"id": id_text("n", h.id), "event": event_id(e), **place,
-                              "pitch": h.pitch.name if written else _sounding_name(score, p, e, h.pitch),
+                              "pitch": h.pitch.name if written else sounding_pitch(score, p, e.onset, h.pitch).name,
                               **_given(**_ornament_accidentals(e), tie=h.tie, tie_to=tie_text(e, h, p.keyboard)[1:], tie_from_before=h.tie_stop,
                                        tie_past_end=h.tie_open, grace=e.grace, marks=list(e.marks), lyrics=lyrics if not k else [])})
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023

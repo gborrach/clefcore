@@ -163,7 +163,11 @@ default; `--ties` keeps them open instead, so a note the excerpt opens on, tied
 from an earlier bar, is marked as receiving a tie and a tie running past the
 last bar keeps its start. An open tie still sounds its full length in MIDI.
 
-Humdrum `**kern` export writes lyrics in a `**text` spine per voice and verse;
+Humdrum `**kern` export writes sounding pitches, as Humdrum asks, also for a transposing
+instrument: `*ITr` says how far away the player reads them. Keys and chord symbols are at
+concert pitch as well. A grace note with a slash is `q` and one without is `qq`.
+
+It writes lyrics in a `**text` spine per voice and verse;
 a melisma is a `__` under each note the syllable covers. Text directions, chord
 symbols, rehearsal marks, voltas and jumps have no encoding that renderers
 share, so they are kept as readable layout text (`!LO:TX`) above the staff

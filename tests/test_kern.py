@@ -205,3 +205,51 @@ def test_part_names_stay_on_one_line():
     s = new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",))
     s = replace(s, parts=(replace(s.parts[0], name="Violin\tI\nsolo"),))
     assert '*I"Violin I solo' in to_kern(s)
+
+
+def one(parts, *commands, key="C", bars=1, **options):
+    from clefcore.score.model import excerpt
+    s = apply_batch(new_score(parse_meter("4/4"), parse_key(key), bars, (parts,)), list(commands)).score
+    text = to_kern(excerpt(s, *options["only"], ties=True) if options else s)
+    return s, text, [x[0] for x in spines(text)]
+
+
+def test_a_transposing_instrument_is_written_as_it_sounds():
+    for name, sign, notes in (("clarinet-bb", "*ITrd1c2", ["4b-", "4cc", "4dd#", "4ff"]), ("horn", "*ITrd4c7", ["4f", "4g", "4a#", "4cc"]),
+                              ("piccolo", "*ITrd-7c-12", ["4ccc", "4ddd", "4eee#", "4ggg"]), ("violin", None, ["4cc", "4dd", "4ee#", "4gg"])):
+        _, _, tokens = one(name, "write 11 b1: C5/4 D5 E#5 G5", "chord symbol b1.1 C7")
+        assert (sign in tokens) or sign is None
+        assert [t for t in tokens if t[0] == "4"] == notes
+        assert f"!LO:TX:a:t={ {'clarinet-bb': 'Bb7', 'horn': 'F7'}.get(name, 'C7')}" in tokens
+    _, _, tokens = one("clarinet-bb", "write 11 b1: C5/1", "write 11 b2: C5/1", "change instrument clarinet/b2 clarinet-a", bars=2)
+    assert [t for t in tokens if t[0] == "1"] == ["1b-", "1a"] and "*ITrd2c3" in tokens
+
+
+def test_slurs_that_cross_and_slurs_that_do_not():
+    line = "write 11 b1: C5/4 D5 E5 F5"
+    pick = lambda *slurs: [t for t in one("violin", line, *slurs)[2] if "4" in t and t[0] in "&(4"]  # noqa: E731
+    assert pick("slur b1.1 b1.3", "slur b1.2 b1.4") == ["(4cc", "&(4dd", "4ee)", "4ff&)"]
+    assert pick("slur b1.1 b1.4", "slur b1.2 b1.3") == ["(4cc", "(4dd", "4ee)", "4ff)"]
+    assert pick("slur b1.1 b1.2", "slur b1.2 b1.4") == ["(4cc", "(4dd)", "4ee", "4ff)"]
+
+
+def test_a_tie_from_before_the_range():
+    lines = [f"write 11 b{n}: C5/1" for n in (1, 2, 3)] + ["tie b1.1:C5", "tie b2.1:C5"]
+    assert "1cc_" in one("violin", *lines, bars=3, only=(2, 2))[2]
+    assert "1cc]" in one("violin", *lines, bars=3, only=(3, 3))[2]
+
+
+def test_grace_notes_with_and_without_a_slash():
+    assert [t for t in one("violin", "write 11 b1: gD5 C5/2 GE5 D5/2")[2] if "q" in t] == ["8ddq", "8eeqq"]
+
+
+def test_music21_and_verovio_hear_what_midi_plays(tmp_path):
+    import pytest
+    music21, verovio = pytest.importorskip("music21"), pytest.importorskip("verovio")
+    s, text, _ = one("clarinet-bb", "write 11 b1: C5/4 D5 E#5 G5", key="D")
+    heard = [70, 72, 75, 77]
+    assert [n.pitch.midi for n in music21.converter.parse(text, format="humdrum").recurse().notes] == heard
+    tk = verovio.toolkit()
+    assert tk.loadData(text)
+    tk.renderToMIDI()
+    assert [p for t in range(4) for p in [tk.getMIDIValuesForElement(i)["pitch"] for i in tk.getElementsAtTime(t * 500 + 50)["notes"]]] == heard
