@@ -126,7 +126,7 @@ def _place(s: Sign) -> Place:
 def _rows(score: Score) -> dict[tuple[str, str, int], list[tuple[int, object]]]:
     """(kind, part, staff) -> the places and values of its signs."""
     out: dict = {(METER, "", 0): [(k, (m, m.forced)) for k, m in score.meters], (KEY, "", 0): [(k, (x, x.forced)) for k, x in score.keys],
-                 (TEMPO, "", 0): [(t.at, (t.bpm, t.unit, t.text, t.playback_only)) for t in score.tempos]}
+                 (TEMPO, "", 0): [(t.at, (t.bpm, t.unit, t.text, t.playback_only, t.shown)) for t in score.tempos]}
     for p in score.parts:
         out[INSTRUMENT, p.id, 0] = list(p.changes)
         for at, staff, clef in p.clefs:

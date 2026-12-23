@@ -17,7 +17,7 @@ from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_t
                             set_events as _set_events, splice_lane)
 from ..score.harmony import parse_figures, read_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import WRITTEN_ON, BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
+from ..score.model import WRITTEN_ON, BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, LONGEST_MARK, mark_number, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
@@ -1593,10 +1593,13 @@ def _bar_of(score: Score, text: str, what: str) -> int:
 
 
 def cmd_key(score: Score, args: list[str]) -> Score:
-    usage = "key [PART/]bN KEY [--force], e.g. key b1 D, key violin/b9 Bbm or key violin/b13 off"
+    usage = "key [PART/]bN KEY [--hidden | --force], e.g. key b1 D, key violin/b9 Bbm or key violin/b13 off"
     _need(args, 2, usage)
-    forced, args = "--force" in args[2:], [*args[:2], *(x for x in args[2:] if x != "--force")]
-    if len(args) != 2 or forced and args[1] == "off":
+    forced, hidden = "--force" in args[2:], "--hidden" in args[2:]
+    args = [*args[:2], *(x for x in args[2:] if x not in ("--force", "--hidden"))]
+    if forced and hidden:
+        raise MusicError("--force prints a key that is in force already, and --hidden prints none: use one of them")
+    if len(args) != 2 or (forced or hidden) and args[1] == "off":
         raise MusicError(usage)
     pid, _, bar = args[0].rpartition("/")
     index = _bar_of(score, bar, "a key changes")
@@ -1605,12 +1608,12 @@ def cmd_key(score: Score, args: list[str]) -> Score:
             raise MusicError(f"a key belongs to a whole part: name one of {', '.join(p.id for p in score.parts)}, "
                              f"e.g. key {score.parts[0].id}/{bar} {args[1]}")
         part = score.part(pid)
-        key = None if args[1] == "off" else replace(parse_key(args[1]), forced=forced)
+        key = None if args[1] == "off" else replace(parse_key(args[1]), forced=forced, hidden=hidden)
         return score.with_part(replace(part, keys=tidy_keys([*part.keys, (index, key)])))
     if args[1] == "off":
         raise MusicError("`off` ends the key of one part: name the part, e.g. "
                          f"key {score.parts[0].id}/{bar} off")
-    key = replace(parse_key(args[1]), forced=forced)
+    key = replace(parse_key(args[1]), forced=forced, hidden=hidden)
     keys = tuple((i, k) for i, k in score.keys if i != index) + ((index, key),)
     return replace(score, keys=tuple(sorted(keys, key=lambda x: x[0])))
 
@@ -1626,7 +1629,17 @@ def cmd_clef(score: Score, args: list[str]) -> Score:
 
 
 def cmd_tempo(score: Score, args: list[str]) -> Score:
-    _need(args, 2, 'tempo bN[.BEAT] BPM [UNIT] ["TEXT"], e.g. tempo b1 96 1/4. "Andante"')
+    usage = 'tempo bN[.BEAT] BPM [UNIT] ["TEXT"] [--shown "MARK" | --hidden], e.g. tempo b1 96 1/4. "Andante" or tempo b1 96 --shown "c. 96"'
+    shown, hidden, args = None, "--hidden" in args, [x for x in args if x != "--hidden"]
+    if "--shown" in args:
+        k = args.index("--shown")
+        shown, args = " ".join(" ".join(args[k + 1:k + 2]).split()), [*args[:k], *args[k + 2:]]
+        if not shown or hidden:
+            raise MusicError(usage)
+        if shown != "auto" and (mark_number(shown) is None or len(shown) > LONGEST_MARK):
+            raise MusicError(f'--shown {shown!r} is what stands after the note value: a number, with words or parentheses if you want them, '
+                             'e.g. --shown "c. 96", --shown "60-72" or --shown "(92)"')
+    _need(args, 2, usage)
     a = parse_address(args[0])
     try:
         bpm = Q(args[1])
@@ -1639,9 +1652,13 @@ def cmd_tempo(score: Score, args: list[str]) -> Score:
         unit = parse_whole(rest.pop(0))
     text = " ".join(rest)
     at = position(score, a)
-    # A label-only edit must not turn a playback cue into a printed metronome.
+    # A label-only edit must not turn a playback cue into a printed metronome, nor change what the mark prints.
     old = next((t for t in score.tempos if t.at == at), None)
     mark = replace(old, text=text) if old and (old.bpm, old.unit) == (bpm, unit) else Tempo(at, bpm, unit, text)
+    if shown:
+        mark = replace(mark, shown="" if shown == "auto" or re.fullmatch(r"\d+(\.\d+)?", shown) and Q(shown) == bpm else shown, playback_only=False)
+    if hidden:
+        mark = replace(mark, shown="", playback_only=True)
     tempos = tuple(t for t in score.tempos if t.at != at) + (mark,)
     return replace(score, tempos=tuple(sorted(tempos, key=lambda t: t.at)))
 
@@ -2685,7 +2702,7 @@ def _settings(score: Score) -> dict[int, list]:
         for i, x in getattr(score, name):
             put(name, i, x, getattr(x, "forced", False))
     for t in score.tempos:
-        at_tick("tempo", t.at, t.bpm, t.unit, t.text, t.playback_only)
+        at_tick("tempo", t.at, t.bpm, t.unit, t.text, t.playback_only, t.shown)
     for v in score.voltas:
         put("volta", v.first, v.last - v.first, v.numbers, v.open_end, v.text)
     for j in score.jumps:

@@ -82,6 +82,10 @@ separate directions. They affect MIDI velocity only when they have
 [a loudness of their own](Playback.md#dynamics-by-staff).
 `remove dyn` removes both kinds at the selected location.
 
+A metronome mark keeps what it prints and what the file plays: *c. 96*, *60-72*, a mark in parentheses, or 92 where the playback has 112.
+Clefcore plays the tempo of the file, and the number of the mark when the file has none. A key signature or a metronome mark that a
+file does not print stays in force and hidden.
+
 MusicXML playback tempos (`<sound tempo="…"/>`) retain their timing without adding a printed
 metronome mark. Accompanying words remain visible. Single words elements retain their spacing,
 including the original spelling of recognized dashed tempo lines such as `ritard.`.
@@ -124,7 +128,7 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 | Keys and meters | Keys written as single steps, modes other than major and minor, bars where one staff of a part has a key of its own |
 | Bars and lines | Bar lines inside a bar or at its start, pedal signs of other kinds, details of a sign that is read, such as `wedge niente` |
 | Playback without a sign | `sound dynamics without a sign`, `swing`, `note time-only` |
-| Tempo | Tempo ranges, and signs that are there but not printed, such as `hidden tempo` |
+| Tempo | A metronome mark without a number or with two note values, and signs that are there but not printed, such as `hidden clef` |
 | The work | What the file says about the work and the score has no field for, such as its editor |
 
 </div>

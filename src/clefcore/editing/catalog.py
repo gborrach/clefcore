@@ -137,11 +137,11 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          '`--hidden` keeps the meter in force without printing it. `meter b1 free` writes music without a meter: each bar becomes as long as its notes; '
          '`meter b1 X` prints a large X there. `--force` prints a meter that is in force already, which is left out otherwise. See `clefcore guide free-meter`'),
         ('key', ('key',),
-         '`key b1 D`, `key b9 Bbm`, `key b1 -3`; `key b9 D --force` prints it also where it is in force already'),
+         '`key b1 D`, `key b9 Bbm`, `key b1 -3`; `key b9 D --force` prints it also where it is in force already, `key b9 D --hidden` keeps it in force without printing it'),
         ('clef', ('clef',),
          '`clef L/b5 treble`, `clef b3.3 bass` (treble, bass, alto, tenor, treble8vb, ...)'),
         ('tempo', ('tempo',),
-         '`tempo b1 96`, `tempo b1 60 1/4. "Andante"`'),
+         '`tempo b1 96`, `tempo b1 60 1/4. "Andante"`; `tempo b1 96 --shown "c. 96"` prints words with the number or another number than the one played, `--shown "(96)"` prints the mark in parentheses, and `--hidden` prints none'),
         ('rehearsal mark', ('rehearsal',),
          '`rehearsal b9 A`'),
         ('bar line', ('barline',),

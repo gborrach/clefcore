@@ -83,15 +83,10 @@ def _bar_line(e) -> list[str]:
 
 
 def _metronome(e) -> list[str]:
-    lost = [*_hidden("tempo")(e), *(["metronome in parentheses"] if e.get("parentheses") == "yes" else [])]
     if len(e.findall("beat-unit")) > 1:
-        return lost + ["metronome with two note values"]
+        return ["metronome with two note values"]
     speed = (e.findtext("per-minute") or "").strip()
-    try:
-        float(speed or 0)
-    except ValueError:
-        lost.append(f"metronome {speed}")
-    return lost
+    return [] if not speed or any(c.isdigit() for c in speed) else [f"metronome {speed}"]
 
 
 def _attributes(e) -> list[str]:
@@ -168,7 +163,6 @@ SIMPLIFIED = {
     "fingering": lambda e: [f"fingering {x}" for x in ("substitution", "alternate") if e.get(x) == "yes"],
     "harmonic": lambda e: [*_hidden("harmonic")(e), *(f"harmonic {x.tag}" for x in e if x.tag != "natural")],
     "harmony": _hidden("chord symbol"),
-    "key": _hidden("key signature"),
     "lyric": _lyric,
     "metronome": _metronome,
     "midi-bank": _bank,

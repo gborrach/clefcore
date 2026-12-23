@@ -441,7 +441,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         m = score.meter_at(index)
         short = bar.length < score.full_bar(index)
         if index == 0 or index in key_changes or transposition != before:
-            attrs.append(f"<key><fifths>{wk.fifths}</fifths><mode>{wk.mode}</mode></key>")
+            attrs.append(f"<key{' print-object=' + chr(34) + 'no' + chr(34) if wk.hidden else ''}><fifths>{wk.fifths}</fifths><mode>{wk.mode}</mode></key>")
         if index == 0 or index in meter_changes:
             symbol = f' symbol="{m.symbol}"' if m.symbol and not m.free else ""
             beats = "+".join(str(g) for g in m.groups) if len(m.groups) > 1 else str(m.numerator)
@@ -560,14 +560,15 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         if first_part:
             for t in score.tempos:
                 if bar.start <= t.at < bar.end:
-                    sound = f'<sound tempo="{_num(t.bpm * t.unit)}"/>'
+                    sound = f'<sound tempo="{_pace(t.bpm * t.unit)}"/>'
                     n = None if t.playback_only else plain(t.unit)
                     if not n and not t.text:
                         timed.append((t.at, 1, sound))
                         continue
                     words = f"<direction-type><words>{escape(t.text)}</words></direction-type>" if t.text else ""
-                    metro = (f"<direction-type><metronome><beat-unit>{n.type}</beat-unit>{'<beat-unit-dot/>' * n.dots}"
-                             f"<per-minute>{_num(t.bpm)}</per-minute></metronome></direction-type>") if n else ""
+                    round_it = t.shown[0] == "(" and t.shown[-1] == ")" if t.shown else False
+                    metro = (f"<direction-type><metronome{' parentheses=' + chr(34) + 'yes' + chr(34) if round_it else ''}><beat-unit>{n.type}</beat-unit>{'<beat-unit-dot/>' * n.dots}"
+                             f"<per-minute>{escape(t.shown[1:-1].strip() if round_it else t.shown) or _pace(t.bpm)}</per-minute></metronome></direction-type>") if n else ""
                     timed.append((t.at, 1, f'<direction placement="above">{words}{metro}<staff>1</staff>'
                                   f"{sound}</direction>"))
             for j in score.jumps:
@@ -725,8 +726,8 @@ def _loudness(d) -> str:
     return f'<sound dynamics="{float(round(Fraction(d.velocity * 100, 90), 2)):g}"/>' if d.velocity else ""
 
 
-def _num(x: Q) -> str:
-    return str(x.numerator) if x.denominator == 1 else f"{float(x):.4g}"
+def _pace(x: Q) -> str:
+    return f"{float(x):.3f}".rstrip("0").rstrip(".")
 
 
 def _move(out: list[str], cursor: Q, target: Q, dur) -> Q:

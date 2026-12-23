@@ -281,9 +281,10 @@ def info(path: str) -> dict:
                bars={"count": len(s.bars), "first": s.bars[0].number, "last": s.bars[-1].number,
                      "pickup": s.has_pickup, "not_counted": [f"b{b.number}" for b in s.bars if not b.counted]},
                meters=[f"b{s.bars[i].number} {m.text}" + (" (not printed)" if m.hidden else "") for i, m in s.meters],
-               keys=[f"b{s.bars[i].number} {k.name}" for i, k in s.keys],
+               keys=[f"b{s.bars[i].number} {k.name}" + (" (not printed)" if k.hidden else "") for i, k in s.keys],
                tempos=[f"{_bare(address_text(s, s.parts[0].id, 1, t.at))} {t.bpm} per {format_whole(t.unit)}"
-                       + (f" {t.text}" if t.text else "") for t in s.tempos])
+                       + (f" {t.text}" if t.text else "") + (f" (printed {t.shown})" if t.shown else " (not printed)" if t.playback_only else "")
+                       for t in s.tempos])
 
 
 @_operation
