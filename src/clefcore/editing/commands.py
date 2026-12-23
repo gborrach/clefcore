@@ -10,7 +10,8 @@ from fractions import Fraction
 
 from . import edit as _edit
 from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
-                   append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars)
+                   append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars, say)
+from ..score.text import format_beat
 from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import main_at, tie_target, AUTOMATIC, NOTEHEADS, ordered_marks, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
@@ -300,10 +301,20 @@ def _tied_on(part: Part, e: Event, pitch: Pitch) -> list[Event]:
 
 
 def cmd_set(score: Score, args: list[str]) -> Score:
-    _need(args, 3, "set length ADDRESS LENGTH | set voice ADDRESS N | set staff ADDRESS R|L|N")
+    usage = "set length ADDRESS LENGTH [--shift] | set voice ADDRESS N | set staff ADDRESS R|L|N"
+    _need(args, 3, usage)
+    if args[3:] not in ([], ["--shift"]) or args[3:] and args[0] != "length":
+        raise MusicError(usage)
     what, address, value = args[0], args[1], args[2]
     part, e = _one(score, address, notes=what != "length")
     if what == "length":
+        if args[3:]:
+            from ..score.notation import notate
+            from .inbar import set_length_and_shift
+            length = parse_whole(value)
+            if length <= 0 or notate(length) is None:
+                raise MusicError(f"a length of {value} cannot be written as one note")
+            return set_length_and_shift(score, part.id, e, score.ticks(length))
         if e.grace:                       # its written value; it takes no time in the bar
             from ..score.notation import plain
             length = parse_whole(value)
@@ -332,6 +343,8 @@ def set_length(score: Score, part: Part, e: Event, length: Q) -> Score:
     index = score.bar_of(e.onset)
     bar = score.bars[index]
     if e.onset + length > bar.end:
+        if score.meter_at(index).free:
+            raise MusicError(f"the new length runs past the end of b{bar.number}, which has no meter; add --shift to make it longer")
         raise MusicError("the new length runs past the bar line; tie into the next bar with `append` or `tie`")
     end = e.onset + length
     lane = [x for x in part.lane(e.staff, e.voice) if x.id != e.id]
@@ -342,6 +355,10 @@ def set_length(score: Score, part: Part, e: Event, length: Q) -> Score:
     heads = tuple(replace(h, tie=h.tie and nxt is not None and h.pitch in [y.pitch for y in nxt.heads]) for h in heads)
     events.append(replace(e, duration=length, heads=heads, whole_bar=False))
     gone_notes = {x.onset for x in gone if x.heads}
+    if gone_notes:
+        lost = ", ".join(f"{'+'.join(h.pitch.name for h in x.heads)} at b{bar.number}.{format_beat(score, index, x.onset - bar.start)}"
+                         for x in sorted(gone, key=lambda x: x.onset) if x.heads)
+        say(("lost", part.id, e.id), f"the new length took the place of {lost}; --shift moves the later notes instead")
     part = replace(part, spans=tuple(x for x in part.spans if not (
         x.kind == "slur" and (x.staff, x.voice) == (e.staff, e.voice) and (x.start in gone_notes or x.end in gone_notes))))
     score = _set_events(score, part, events)

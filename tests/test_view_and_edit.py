@@ -153,7 +153,7 @@ def test_every_command_of_the_guide_table_works(song):
     commands = [c for c in re.findall(r"`([^`]+)`", table)]
     assert len(commands) >= 16
     part, image = song.view("text")["text"]["parts"][0], song.view("graphics")["graphics"]["parts"][0]
-    song.edit(["write b4 | piano.R1: 1 C5 1/2; 3 C5 1/2", 'text piano.R/b4.1 "dolce"'])
+    song.edit(["write b4 | piano.R1: 1 C5 1/2; 3 C5 1/4; 4 r 1/4", 'text piano.R/b4.1 "dolce"'])
     ids = {"d000024": part["directions"][0]["id"], "s000025": part["spans"][0]["id"], "t000026": part["tuplets"][0]["id"]}
     assert image["set_beams"]
     for command in commands:

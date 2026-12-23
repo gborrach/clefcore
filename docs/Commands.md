@@ -80,8 +80,9 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | write ABC (needs music21) | `write soprano/b1-b4 abc: "E2 D2 C4 \| G6 E2 \| ..."` (meter and key from the score, L:1/8 unless given) |
 | change a pitch | `pitch b4.2:E4 Eb4` |
 | add a note to a chord | `add note b3.1 G4` (on a rest, it becomes a note) |
-| change a length | `set length b3.1 1/2` (later notes in the bar give way; within the bar) |
-| delete a note | `delete b4.2:E4` (a whole chord, or the last note, becomes a rest); `delete b3-b4` empties whole bars |
+| insert notes | `insert notes before b3.2: E5 1/8; D5 1/8`, `insert notes violin.11 after b3.2: ...` (the later notes of the voice move inside the bar; without a meter the bar grows) |
+| change a length | `set length b3.1 1/2` (later notes in the bar give way; within the bar), `set length b3.1 1/2 --shift` (they move instead) |
+| delete a note | `delete b4.2:E4` (a whole chord, or the last note, becomes a rest); `delete b4.2 --shift` (the later notes take its place); `delete b3-b4` empties whole bars |
 | tie / untie | `tie b4.4:C5`, `untie b4.4:C5`, `untie b4.4:C5 --chain` (the full connected tie chain), `tie R1/b2.4:C5 to R2` (target voice) |
 | octave line | `ottava b5.1 b8.4 8va` (also 8vb, 15ma, 15mb; `octave line` works too): from a note to the last note under the line; pitches stay as they sound by default. Add `--keep-written` to shift playback instead for all voices of the staff |
 | glissando, trill line | `glissando b3.1 b3.3` from a note to the next (alias `gliss`); `trill b4.1 b5.1` a trill line over the notes (add `ornament b4.1 trill` for the tr sign) |

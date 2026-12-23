@@ -92,6 +92,8 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 |---|---|---|
 | pitch | text, graphics, audio | `pitch n000012 Eb4` |
 | length, also of a grace note | text, graphics, audio | `set length n000012 1/2` |
+| length, and the later notes move | text, graphics, audio | `set length n000012 1/2 --shift` |
+| new notes between others | text, graphics, audio | `insert notes before n000012: E5 1/8; D5 1/8` |
 | articulation, ornament, fermata | text, graphics, audio | `mark n000012 stacc`, `unmark n000012 stacc` |
 | tie | text, graphics, audio | `tie n000012`, `untie n000012` |
 | note head, fingering, courtesy accidental | graphics | `notehead n000012 diamond`, `fingering n000012 2`, `courtesy n000012` |
@@ -109,7 +111,7 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | velocity of one note | audio | `velocity n000012 90`, `velocity n000012 off` |
 | velocity of a passage | text, audio | `dyn ADDRESS mf`, or `dyn ADDRESS mf=70`, with the address the view gives |
 | program, volume and pan of a part | audio | `sound flute program 74 volume 80 pan -30`, `sound flute auto` |
-| a note, a mark, a line, a tuplet | any | `delete n000012`, `remove d000024`, `remove s000025`, `remove t000026` |
+| a note, a mark, a line, a tuplet | any | `delete n000012`, `delete n000012 --shift`, `remove d000024`, `remove s000025`, `remove t000026` |
 
 A break moves the music to a new line (a system) or page in every notation program that opens the file.
 `clefcore proof FILE out.pdf --engine musescore` draws the breaks; Verovio, the default engine, fills each line instead.
@@ -133,8 +135,9 @@ A cadenza is one free bar of small notes, which are still played (`cue` notes ar
     text violin/b5.1 "Cadenza"
     meter b6 4/4
 
-Do not write a long bar again to go on with it. `append VOICE in b5: ...` goes on where the voice ends, and the answer says
-where the next note goes. In a bar with a meter it works too, as long as the notes fit.
+Do not write a long bar again to change it. `append VOICE in b5: ...` goes on where the voice ends, and the answer says where
+the next note goes. `insert notes before b5.3: ...`, `set length b5.3 1/2 --shift` and `delete b5.3 --shift` move the later
+notes of the voice, and the bar becomes longer or shorter. In a bar with a meter they work too, as long as the notes fit.
 
 ## Bar text (cleftext)
 
