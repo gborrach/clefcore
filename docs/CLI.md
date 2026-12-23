@@ -81,7 +81,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `describe` | `file` `[bars]` `--part` `--at` `--concert` | the score in full sentences, one paragraph a bar, for screen readers |
 | `view` | `file` `kind` `[bars]` `--part` `--at` `--as-written` `--without-ornaments` `--without-fermatas` `--written-pitch` | the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound) |
 | `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--author` | replace voices in bars with cleftext lines (one bar per line) |
-| `append` | `file` `lane` `text...` `--from` `--dry-run` `--message` `-m` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
+| `append` | `file` `lane` `text...` `--from` `--in` `--dry-run` `--message` `-m` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--file` `--author` | apply edit commands as one atomic batch |
 | `unfold` | `file` `--dry-run` `--message` `-m` `--author` | write the repeats, voltas and jumps out in the order they are played |
 | `performance` | `file` `[performance]` `--clear` | store a performance (MIDI) in the project, show it, or remove it with --clear |

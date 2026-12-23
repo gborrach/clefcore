@@ -175,7 +175,18 @@ concerto.edit([
     'text violin/b2.1 "Cadenza"',
     "meter b3 4/4",                  # the meter is printed again
 ])
-print(concerto.show("b2"))
+print(concerto.show("b2")["text"])
+```
+
+Go on without writing the bar again. The bar becomes longer.
+
+```python
+from clefcore import Project
+
+concerto = Project.open("concerto.clef")
+print(concerto.append("violin.11", "G5 1/8; F5 1/8; G5 1/2", bar="b2")["notes"])     # where the next note goes
+concerto.edit(["size violin/b2 small"])
+print(concerto.show("b2")["text"])
 ```
 
 `meter b2 X` prints a large X instead of nothing. MusicXML holds it, but MuseScore and Verovio do not draw it. To print no

@@ -70,6 +70,7 @@ CASES = [
     ("write a.clef 'b1 | violin.11: 1 C5 1' @disk full", FILE, "No space left"),
     ("append a.clef violin.11 ''", INPUT, "give items without beats"),
     ("append a.clef violin.11 '1 C5 1/4'", INPUT, "`append` does not take: write `C5 1/4`"),
+    ("append a.clef violin.11 'C5 1/4' --from b1.1 --in b1", INPUT, "not both"),
     ("append a.clef violin 'C5 1/4'", INPUT, "bad voice name 'violin'"),
     ("edit a.clef ''", INPUT, "give at least one command"),
     ("edit a.clef 'dyn violin/b1.1 loud'", INPUT, "unknown dynamic 'loud'"),

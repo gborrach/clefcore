@@ -297,11 +297,14 @@ def write(path: str, text: str, fill: bool = False, dry_run: bool = False, autho
 
 @_operation
 def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = False, author: str = "user",
-           message: str = "") -> dict:
+           message: str = "", bar: str = "") -> dict:
+    if start and bar:
+        raise ClefcoreError(2, "give `from` an address or `in` a bar, not both: an address names its bar")
+    where = f" from {start}" if start else f" in b{str(bar).removeprefix('b')}" if bar else ""
     items = " ".join(score_bars(text))
     if not items:
         raise ClefcoreError(2, "give items without beats, e.g. `C4 1/4; D4 1/8; E4 1/8`")
-    return edit(path, [f"append {lane}{' from ' + start if start else ''}: {items}"], dry_run, author, message)
+    return edit(path, [f"append {lane}{where}: {items}"], dry_run, author, message)
 
 
 @_operation
@@ -323,7 +326,7 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
             details["errors"] = exc.problems[:20]
         raise ClefcoreError(1 if exc.invalid else 2, str(exc), **details) from None
     data = {"changed": result.changed, "bars": result.bars, "warnings": [str(w) for w in result.warnings],
-            "dropped": list(result.dropped), "left_out": list(result.left_out)}
+            "dropped": list(result.dropped), "left_out": list(result.left_out), "notes": list(result.notes)}
     clip_changed = result.clipboard != project.clipboard
     if clip_changed and not dry_run:
         project.clipboard = result.clipboard

@@ -75,9 +75,10 @@ def test_bars_after_the_last_free_bar_are_added(tmp_path):
 
 
 def test_append_and_pickup_say_what_to_do_instead(path):
+    ops.edit(path, ["delete bars b3-b4", "meter b2 free"])
+    with pytest.raises(ClefcoreError, match="run into b2, which has no meter"):
+        ops.edit(path, ["set length violin/b1.1 1/2", "append violin.11 from b1.3: C5 1/1"])
     ops.edit(path, ["meter b1 free"])
-    with pytest.raises(ClefcoreError, match="use `write`"):
-        ops.edit(path, ["append violin.11: C5 1/4"])
     with pytest.raises(ClefcoreError, match="any length"):
         ops.edit(path, ["add pickup 1/4"])
 

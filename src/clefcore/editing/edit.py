@@ -31,6 +31,7 @@ from ..score.validate import Issue, errors, validate
 
 Q = Fraction
 MAX_BARS = 10000
+SAID: ContextVar = ContextVar("said", default=None)        # what the commands of a batch have to say, by subject
 MOVED: ContextVar = ContextVar("moved", default=None)      # where the command that runs took the signs, when it says so
 
 
@@ -55,6 +56,15 @@ class BatchResult:
     clipboard: dict | None = None
     dropped: tuple[str, ...] = ()    # what the batch took from the elements that Clefcore keeps without understanding them
     left_out: tuple[str, ...] = ()   # signs that the batch made say what is in force already
+    notes: tuple[str, ...] = ()      # what the commands say: where a voice goes on
+
+
+def say(subject, text: str) -> None:
+    """What a command tells about its result; a later word about the same subject takes its place."""
+    said = SAID.get()
+    if said is not None:
+        said.pop(subject, None)
+        said[subject] = text
 
 
 # ---- helpers ---------------------------------------------------------------------------------
@@ -306,22 +316,44 @@ def _fit_free_bar(score: Score, number: int, blocks) -> Score:
     return _set_bar_length(replace(score, parts=emptied), index, length)
 
 
-def append(score: Score, lane: Lane, items: list[Item], start: Address | None = None) -> Score:
+def append(score: Score, lane: Lane, items: list[Item], start: Address | None = None, number: int | None = None) -> Score:
+    """Continue a voice: after its last note, from a position that holds rests, or in the bar with a number."""
+    from .inbar import append_in, bar_named, tell_end
     part, staff, voice = _lane(score, lane)
-    lane_events = list(part.lane(staff, voice))
-    if start is not None:
-        t = position(score, start)
+    key = part.id, staff, voice
+    if number is not None:
+        score, index = bar_named(score, number)
+    elif start is not None:
+        index = score.bar_index(start.bar)
     else:
-        notes = [e for e in lane_events if not e.is_rest]
+        notes = [e for e in part.lane(staff, voice) if not e.is_rest]
         t = max((e.end for e in notes), default=score.bars[0].start if score.bars else 0)
+        index = score.bar_of(max(e.onset for e in notes)) if notes else 0
+        if not score.meter_at(index).free and t < score.end:
+            index = score.bar_of(t)
+    if number is not None or score.meter_at(index).free:
+        score = append_in(score, lane, items, index, start)
+    else:
+        t = position(score, start) if start is not None else t
+        score = _put(score, part, staff, voice, items, t)
+        total = score.ticks(sum((i.duration for i in items), Q(0)))
+        index = score.bar_of(max(score.bars[index].start, min(t + total, score.end) - 1))
+    tell_end(score, key, index)
+    return score
+
+
+def _put(score: Score, part: Part, staff: int, voice: int, items: list[Item], t: int) -> Score:
+    """Write items over the rests of a voice from a position on, split and tied at the bar lines."""
+    lane_events = list(part.lane(staff, voice))
     for i in items:                                   # every length must be whole ticks before cutting
         score.ticks(i.duration)
         if i.display is not None:
             score.ticks(i.display)
     total = score.ticks(sum((i.duration for i in items), Q(0)))
     end = t + total
-    if any(score.meter_at(k).free for k in range(score.bar_of(min(t, score.end - 1)), score.bar_of(min(end, score.end) - 1) + 1)):
-        raise MusicError("there is no meter there to divide the notes into bars; use `write`, whose bar becomes as long as its notes")
+    first, last = score.bar_of(min(t, score.end - 1)), score.bar_of(max(min(end, score.end) - 1, 0))
+    if free := next((score.bars[k].number for k in range(first, last + 1) if first != last and score.meter_at(k).free), None):
+        raise MusicError(f"the notes run into b{free}, which has no meter; write those with `append VOICE in b{free}: ...`")
     if end > score.end:
         need, extra = end - score.end, 0
         meter = score.ticks(score.meter_at(len(score.bars) - 1).length)
@@ -443,13 +475,15 @@ def _apply_command(score: Score, line: str) -> Score:
             score = write_bar(score, number, lane, items, fill)
         return score
     if verb == "append":
-        m = re.match(r"^(\S+?)(?:\s+from\s+(\S+))?\s*:\s*(.*)$", rest)
+        m = re.match(r"^(\S+?)(?:\s+from\s+(\S+?)|\s+in\s+b(\d+))?\s*:\s*(.*)$", rest)
         if not m:
-            raise MusicError("use `append R1: C4 1/4; D4 1/4` or `append R1 from b5.3: ...`")
+            raise MusicError("use `append R1: C4 1/4; D4 1/4`, `append R1 in b5: ...` or `append R1 from b5.3: ...`")
         lane = parse_lane(m.group(1))
         start = parse_address(m.group(2)) if m.group(2) else None
-        items = [parse_item(t, False)[1] for t in split_items(m.group(3))]
-        return append(score, lane, items, start)
+        items = [parse_item(t, False)[1] for t in split_items(m.group(4))]
+        if not items:
+            raise MusicError("give items without beats, e.g. `C4 1/4; D4 1/8; E4 1/8`")
+        return append(score, lane, items, start, int(m.group(3)) if m.group(3) else None)
     args = shlex.split(rest)
     handler = COMMANDS.get(verb)
     if handler is None:
@@ -1566,8 +1600,9 @@ def cmd_bar(score: Score, args: list[str]) -> Score:
     return _set_bar_length(score, index, length)
 
 
-def _set_bar_length(score: Score, index: int, length: int) -> Score:
-    """A bar with another length in ticks. What it cuts must be rests; what it adds is filled with rests."""
+def _set_bar_length(score: Score, index: int, length: int, own: tuple[str, int, int] | None = None) -> Score:
+    """A bar with another length in ticks. What it cuts must be rests; what it adds is filled with rests, except in the
+    voice `own` (part, staff, voice), which the caller writes."""
     bar = score.bars[index]
     delta = length - bar.length
     if not delta:
@@ -1577,12 +1612,21 @@ def _set_bar_length(score: Score, index: int, length: int) -> Score:
         if any(e.heads and bar.start <= e.onset < bar.end and (e.end > cut or e.onset >= cut) for e in p.events):
             raise MusicError(f"b{bar.number} holds notes after the new bar line; delete them first")
         if any(cut <= x.start < bar.end or cut < x.end < bar.end for x in p.spans) or \
-                any(cut <= d.at < bar.end for d in p.directions):
+                any(cut <= at < bar.end for at in (*(d.at for d in p.directions), *(t.at for t in score.tempos),
+                                                   *(row[0] for row in (*p.clefs, *p.changes, *p.transpositions, *p.sounds)))):
             raise MusicError(f"b{bar.number} holds marks after the new bar line; remove them first")
-    # the bar's rests go, except whole-bar rests; the rest of the score moves; the bar is filled again
-    parts = tuple(replace(p, events=tuple(replace(e, duration=length) if e.whole_bar and e.onset == bar.start else e
-                                          for e in p.events if e.whole_bar or not (e.is_rest and bar.start <= e.onset < bar.end)))
-                  for p in score.parts)
+    # the plain rests after the last note of each voice go, and those cut; the rest of the score moves; the bar is filled again
+    parts = []
+    for p in score.parts:
+        last: dict = {}
+        for e in p.events:
+            if e.heads and bar.start <= e.onset < bar.end:
+                last[e.staff, e.voice] = max(e.end, last.get((e.staff, e.voice), 0))
+        parts.append(replace(p, events=tuple(
+            replace(e, duration=length) if e.whole_bar and e.onset == bar.start else e for e in p.events
+            if e.whole_bar or not (e.is_rest and bar.start <= e.onset < bar.end) or (p.id, e.staff, e.voice) == own
+            or e.end <= cut and (e.marks or e.look or e.kept or e.onset < last.get((e.staff, e.voice), bar.start)))))
+    parts = tuple(parts)
     score = _shift_all(replace(score, parts=parts), bar.end, delta)
     bars = score.bars[:index] + (replace(bar, length=length),) + tuple(
         replace(b, start=b.start + delta) for b in score.bars[index + 1:])
@@ -1591,7 +1635,8 @@ def _set_bar_length(score: Score, index: int, length: int) -> Score:
         voices = {(e.staff, e.voice) for e in p.events if bar.start <= e.onset < bar.start + length}
         for s in range(1, p.staves + 1):
             for v in sorted({v for st, v in voices if st == s} | {1}):
-                score = fill_rests(score, p.id, s, v, index, index, hidden=v > 1)
+                if (p.id, s, v) != own:
+                    score = fill_rests(score, p.id, s, v, index, index, hidden=v > 1)
     return score
 
 
@@ -2326,6 +2371,8 @@ def _run_batch(score: Score, commands: list[str], keeps: bool) -> BatchResult:
     from .commands import CLIPBOARD
     before, clipboard = score, CLIPBOARD.get()
     records, dropped, tidy = [], [], Tidy()
+    said: dict = {}
+    SAID.set(said)
     for k, line in enumerate(c for c in commands if c.strip() and not c.strip().startswith("#")):
         try:
             MOVED.set(None)
@@ -2364,7 +2411,7 @@ def _run_batch(score: Score, commands: list[str], keeps: bool) -> BatchResult:
         score = before  # keep the ids and the resolution of the unchanged score
     return BatchResult(score, changed, touched_bars(seen, score) if changed else [],
                        [i for i in issues if i.level == "warning"], records, CLIPBOARD.get(),
-                       tuple(dropped) if changed else (), left_out)
+                       tuple(dropped) if changed else (), left_out, tuple(said.values()) if changed else ())
 
 
 def _ev_music(e: Event) -> tuple:

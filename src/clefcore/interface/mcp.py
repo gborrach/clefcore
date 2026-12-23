@@ -23,7 +23,7 @@ Before you use syntax that is not below, call `guide`: `list` names every tool, 
 
 Workflow
 1. `new`, `open` or `import` (MusicXML, MIDI) chooses the project of the session. After `open` or `import`, call `info`.
-2. `write` replaces bars, `edit` changes the rest. A call is applied whole or not at all, and an error says what to correct.
+2. `write` replaces bars, `append` goes on after the last note (given a bar, inside it), `edit` changes the rest. A call is applied whole or not at all, and an error says what to correct.
 3. Read back what you wrote with `show`, then call `check`. `render` draws the bars.
 4. `export` to .musicxml or .mid. `undo` takes back a step.
 

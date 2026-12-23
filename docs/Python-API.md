@@ -36,7 +36,8 @@ options. An author can be supplied when opening or creating a project.
 
 `write` accepts `fill`, `dry_run` and `message`. `edit` accepts a list of
 commands with `dry_run` and `message`. `append` takes a lane and text, with
-an optional starting address. See [Bar text](Bar-text.md) and
+an optional starting address, or `bar="b5"` to go on inside that bar. `notes` in the answer says
+where the next note goes. See [Bar text](Bar-text.md) and
 [Commands](Commands.md) for syntax.
 
 Read `info()`, `show()`, `describe()`, `log()` and `diff()` for score and
@@ -97,7 +98,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `describe(bars='', **options)` | the score in full sentences, one paragraph a bar, for screen readers |
 | `view(kinds, bars='', **options)` | the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound) |
 | `write(text, fill=False, dry_run=False, message='')` | replace voices in bars with cleftext lines (one bar per line) |
-| `append(lane, text, start='', dry_run=False, message='')` | continue a voice; notes are split and tied across bar lines, bars are added |
+| `append(lane, text, start='', dry_run=False, message='', bar='')` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit(commands, dry_run=False, message='')` | apply edit commands as one atomic batch |
 | `unfold(dry_run=False, message='')` | write the repeats, voltas and jumps out in the order they are played |
 | `check()` | validate the score |
