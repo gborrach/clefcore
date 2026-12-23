@@ -2561,7 +2561,7 @@ def _part_head(p: Part) -> tuple:
             tuple((x.kind, x.staff, x.voice, x.start, x.end, x.text, x.look) for x in p.spans),
             tuple((d.kind, d.staff, d.at, d.value, d.velocity, d.look, d.kept) for d in p.directions),
             tuple((t.staff, t.voice, t.start, t.end, t.actual, t.normal) for t in p.tuplets),
-            p.changes, p.repeats, p.keys, _forced(p.keys), p.transpositions, p.sounds, p.kit, p.lines)
+            p.changes, p.repeats, p.keys, _forced(p.keys), p.transpositions, p.sounds, p.kit, p.lines, p.written_keys)
 
 
 def _forced(rows) -> tuple[int, ...]:
@@ -2657,15 +2657,15 @@ def _settings(score: Score) -> dict[int, list]:
             at_tick(p.id, at, *x)
         for i, x in (*p.repeats, *p.keys):
             put(p.id, i, x, getattr(x, "forced", False))
-        if p.kit or p.lines:                       # a setting of the whole part: said at its first bar
-            put(p.id, 0, p.kit, p.lines)
+        if p.kit or p.lines or p.written_keys:                       # a setting of the whole part: said at its first bar
+            put(p.id, 0, p.kit, p.lines, p.written_keys)
     return out
 
 
 def _touched_settings(a: Score, b: Score) -> set[int]:
     if a.bars is b.bars and _score_head(a) == _score_head(b) and all(
-            p is q or (p.clefs, p.changes, p.transpositions, p.sounds, p.repeats, p.keys, _forced(p.keys), p.kit, p.lines)
-            == (q.clefs, q.changes, q.transpositions, q.sounds, q.repeats, q.keys, _forced(q.keys), q.kit, q.lines) for p, q in zip(a.parts, b.parts)):
+            p is q or (p.clefs, p.changes, p.transpositions, p.sounds, p.repeats, p.keys, _forced(p.keys), p.kit, p.lines, p.written_keys)
+            == (q.clefs, q.changes, q.transpositions, q.sounds, q.repeats, q.keys, _forced(q.keys), q.kit, q.lines, q.written_keys) for p, q in zip(a.parts, b.parts)):
         return set()
     x, y = _settings(a), _settings(b)
     return {n for n in x.keys() | y.keys() if x.get(n) != y.get(n)}

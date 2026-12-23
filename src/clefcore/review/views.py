@@ -23,7 +23,7 @@ from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.look import ORNAMENT_ACCIDENTALS, chosen, head_look, is_side
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Event, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
-from ..score.pitch import STEPS, MusicError, Pitch, clef_place, written_key
+from ..score.pitch import STEPS, MusicError, Pitch, clef_place
 from ..score.sound import sounds_of
 from ..score.text import format_beat, format_whole
 from ..score.unfold import unfold
@@ -105,7 +105,7 @@ def _ornament_accidentals(e: Event) -> dict:
 def _printed_keys(score: Score, p: Part) -> list:
     """The (bar index, key) changes of a part as it is printed, for the instrument in effect."""
     at = {i for i, _ in score.keys_of(p)} | {score.bar_of(pos) for pos, _ in (*p.changes, *p.transpositions)}
-    return [(i, written_key(score.key_of(p, i), p.transposition_at(score.bars[i].start))) for i in sorted(at)]
+    return [(i, score.written_key(p, i)) for i in sorted(at)]
 
 
 def kept_at(score: Score, x) -> int:
@@ -227,7 +227,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                                  [s for s in beam_spans if (s.staff, s.voice) == (staff, voice)
                                   and s.start < bar.end and s.end >= bar.start])
             transposition = p.transposition_at(bar.start)
-            accidentals = AccidentalState(written_key(score.key_of(p, index), transposition))
+            accidentals = AccidentalState(score.written_key(p, index))
             for e in events:
                 shape = _shape(score, e, tuplets.get(e.id))
                 place = {**_place(score, index, e), **shape}

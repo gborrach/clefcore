@@ -16,7 +16,7 @@ from ..score.look import ORNAMENT_ACCIDENTALS, chosen, is_side
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, WORD_LINES, WRITTEN_ON, Event, Score, sound_dict
 from ..score.notation import nesting
-from ..score.pitch import PITCH_PATTERN, MusicError, Pitch, parse_pitch
+from ..score.pitch import PITCH_PATTERN, Key, MusicError, Pitch, parse_pitch
 from ..score.text import (COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
                           format_whole, parse_whole)
 
@@ -343,6 +343,7 @@ def show_settings(score: Score) -> str:
             lines.append(f"sound {p.id}/{bar(score.bar_of(at))} " + (" ".join(f"{k} {v}" for k, v in sound_dict(sound).items()) or "auto"))
         lines += [f"kit {p.id} {drum_name(key)} {place} {head or 'normal'}" for key, place, head in p.kit]
         lines += [f"staff-lines {p.id} {p.lines}"] if p.lines else []
+        lines += [f"written-key {p.id} {Key(x).name}" for x in p.written_keys]
         for e in p.events:
             for name, value in e.look:
                 if name in ORNAMENT_ACCIDENTALS:

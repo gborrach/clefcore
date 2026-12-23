@@ -172,6 +172,8 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
     ('Instruments', (
         ('transposition', ('transposition',),
          '`transposition trumpet Eb` (a written C sounds E♭, in the octave nearest to the usual sound of the instrument), `transposition horn down M9` (with the octave), `transposition horn sounding` (written as it sounds), `transposition horn off` (as the instrument again): what sounds stays, and the written notes and chord symbols follow; `transposition clarinet/b9 A` from a bar on: the written notes stay'),
+        ('spelling of a written key', ('written-key',),
+         '`written-key clarinet Db` (the player reads D flat where it would be C sharp; also F#/Gb and B/Cb), `written-key clarinet flats`, `written-key clarinet auto`. The notes keep their spelling: `enharmonic clarinet/b1-b8 flats`'),
         ('sound', ('sound',),
          '`sound violin program 49 volume 80 pan -30` (the General MIDI program from 1 to 128, the volume from 0 to 100, the pan from -90 left to 90 right), `sound violin volume auto` or `sound violin auto` (as Clefcore plays the instrument), `sound violin/b9 program 46` from a bar on'),
         ('percussion', ('kit', 'staff-lines', 'position'),

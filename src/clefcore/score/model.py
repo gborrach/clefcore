@@ -25,7 +25,7 @@ from typing import Any
 
 from .instruments import TABLE as INSTRUMENTS
 from .drums import drum_name, usual
-from .pitch import Key, Meter, MusicError, Pitch, parse_pitch_cached
+from .pitch import Key, Meter, MusicError, Pitch, parse_pitch_cached, written_key
 
 Q = Fraction
 MAX_TPQ = 1 << 62            # far beyond any score; a guard against runaway rescaling
@@ -272,6 +272,7 @@ class Part:
     sounds: tuple[tuple[int, Sound], ...] = ()   # (position in ticks, sound), sorted: how the part is played, until the next one or a change of instrument
     kit: tuple[tuple[int, str, str], ...] = ()   # (MIDI key, place, note head) of percussion sounds that are not written as usual, sorted
     lines: int = 0                   # staff lines; 0: those of the instrument
+    written_keys: tuple[int, ...] = ()   # keys in fifths, 5 to 7 either way, that are written instead of those that sound alike: -5 for D flat, not C sharp; sorted
     _lanes: dict | None = field(default=None, init=False, repr=False, compare=False)   # built on first use
 
     def lane(self, staff: int, voice: int) -> tuple[Event, ...]:
@@ -552,6 +553,10 @@ class Score:
     def key_of(self, part: Part, index: int) -> Key:
         """The concert key of a part in a bar: its own when it has one, else the score's."""
         return (part.own_key(index) if part.keys else None) or self.key_at(index)
+
+    def written_key(self, part: Part, index: int) -> Key:
+        """The key that is written for a part in a bar, for the instrument in effect where the bar starts."""
+        return written_key(self.key_of(part, index), part.transposition_at(self.bars[index].start), part.written_keys)
 
     def keys_of(self, part: Part) -> tuple[tuple[int, Key], ...]:
         """The (bar index, concert key) changes of a part: the score's, and its own where it has them."""
@@ -1036,6 +1041,7 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
         **({"kit": [{"sound": drum_name(key), "place": place, **({"head": head} if head else {})} for key, place, head in p.kit]}
            if p.kit else {}),
         **({"lines": p.lines} if p.lines else {}),
+        **({"written_keys": list(p.written_keys)} if p.written_keys else {}),
     }
 
 
@@ -1131,7 +1137,7 @@ def from_dict(d: dict) -> Score:
                        tuple((_f(t["at"]), (t["steps"], t["semitones"])) for t in p.get("transpositions", [])),
                        tuple((_f(x["at"]), Sound(x.get("program", 0), x.get("volume"), x.get("pan"))) for x in p.get("sounds", [])),
                        tuple(sorted((parse_pitch(x["sound"]).midi, x["place"], x.get("head", "")) for x in p.get("kit", []))),
-                       p.get("lines", 0))
+                       p.get("lines", 0), tuple(p.get("written_keys", [])))
                   for p in d["parts"])
     return Score(
         tuple(sorted(d["meta"].items())), parts,

@@ -18,7 +18,7 @@ from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
-from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, clef_place, written_key
+from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, clef_place
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
 from ..score.look import LINED_SPANS, ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
@@ -437,7 +437,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         changed = instruments.get(bar.start)
         before, transposition = transposition, part.transposition_at(bar.start)
         moved = changed or transposition != before
-        wk = written_key(score.key_of(part, index), transposition)
+        wk = score.written_key(part, index)
         m = score.meter_at(index)
         short = bar.length < score.full_bar(index)
         if index == 0 or index in key_changes or transposition != before:

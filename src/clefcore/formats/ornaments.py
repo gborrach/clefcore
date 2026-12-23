@@ -209,6 +209,6 @@ class Ornaments:
                         alter, latest = other.pitch.alter, x.onset
         if alter is None:
             transposition = self.part.transposition_at(e.onset)
-            alter = written_key(self.score.key_of(self.part, index), transposition).alter_of(step)
+            alter = written_key(self.score.key_of(self.part, index), transposition, self.part.written_keys).alter_of(step)
         distance = Pitch(step, alter, octave).midi - h.pitch.midi
         return distance if distance * steps > 0 else steps

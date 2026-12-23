@@ -144,6 +144,9 @@ def part_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...]]:
         err(part.id, "a kit gives each percussion sound once, with a place such as C5 and a note head")
     if not 0 <= part.lines <= 9:
         err(part.id, "a staff has from 1 to 9 lines")
+    if any(type(x) is not int or not 5 <= abs(x) <= 7 for x in part.written_keys) \
+            or any(a >= b or (b - a) % 12 == 0 for i, a in enumerate(part.written_keys) for b in part.written_keys[i + 1:]):
+        err(part.id, "written keys have 5 to 7 sharps or flats, in order, and only one of two that sound alike")
     _mark_checks(score, part, onsets, graces, err)
     return issues, order
 
