@@ -13,6 +13,10 @@
   Python keep every field.
 - An edit after `invert` or `merge` could delete notes in other bars or be refused, and `undo` could not go back to that version, when a part had
   more than one voice or staff. Projects that 0.3.0a1 or an earlier version saved this way open again with all their versions.
+- `copy`, `paste`, `cut`, `delete` and `remove voice` on one voice or staff leave the lines and dynamics of the others alone. Dynamics, words and
+  hairpins go with a voice where it is the only one of its staff. `swap voices`, `join voices`, `set voice` and `set staff` treat glissandos,
+  slides, trill lines, tremolos and beams as they treat slurs, and name the lines that go. Emptying a bar keeps a line that passes over it. A
+  meter change keeps a fermata on a rest, or says that it is gone.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

@@ -70,6 +70,12 @@ def select(score: Score, text: str | None) -> Selection:
 
 # ---- copies -------------------------------------------------------------------------------------
 
+def alone(part: Part, staff: int, voices, start: int, end: int) -> bool:
+    """Whether no other voice of a staff has notes between two places. Dynamics, words and hairpins belong to the staff: they go
+    with a voice only where it is the only one."""
+    return not any(e.heads and e.staff == staff and e.voice not in voices and start <= e.onset < end for e in part.events)
+
+
 def fresh(score: Score, e: Event, **changes) -> tuple[Score, Event]:
     """A copy of an event with new ids for it and its heads (in that order), and the given field
     changes; `heads` in changes are re-identified too."""

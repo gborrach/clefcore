@@ -1150,7 +1150,7 @@ def cmd_beam(score: Score, args: list[str]) -> Score:
     spans = tuple(s for s in part.spans if not (s.kind == "beam" and (s.staff, s.voice) == lane
                                                 and s.start < end and start < s.end))
     spans = sorted(spans + (Span(sid, "beam", first.staff, first.voice, start, end),), key=span_order)
-    return score.with_part(replace(part, spans=spans))
+    return score.with_part(replace(part, spans=tuple(spans)))
 
 
 def cmd_pitch(score: Score, args: list[str]) -> Score:
@@ -1544,7 +1544,11 @@ def _rebar(score: Score, index: int, meter) -> Score:
             if not r_start <= e.onset < r_end + pad or e.grace:
                 events.append(e)
                 continue
-            if e.is_rest:
+            if e.is_rest:                                        # laid out again, but for one with a sign that still fits
+                if e.marks and not any(e.onset < x < e.end for x in inner) and (not e.whole_bar or e.duration == full):
+                    events.append(e)
+                elif e.marks:
+                    say(("rests", p.id), f"the signs over the rests of {p.id} that no longer fit a bar of {meter.text} are gone")
                 continue
             cuts = sorted({e.onset, e.end} | {x for x in inner if e.onset < x < e.end})
             pieces = []
@@ -2079,7 +2083,7 @@ def cmd_delete_bars(score: Score, args: list[str]) -> Score:
 
 
 def cmd_copy(score: Score, args: list[str]) -> Score:
-    from .primitives import fresh
+    from .primitives import alone, fresh
     _need(args, 3, "copy RANGE to bN, e.g. copy b1-b4 to b9 or copy violin/b1-b2 to b5")
     if args[1] != "to":
         raise MusicError("usage: copy RANGE to bN")
@@ -2113,21 +2117,26 @@ def cmd_copy(score: Score, args: list[str]) -> Score:
             score, copy = fresh(score, e, onset=e.onset + delta, heads=heads)
             new.append(copy)
         part = score.part(p.id)
-        spans = [s for s in part.spans if not (dst_start <= s.start < dst_end)]
-        directions = [d for d in part.directions if not (dst_start <= home(d) < dst_end)]
+        # dynamics, words and hairpins belong to the staff; lines from a note to a note to its voice
+        whole = {s for s in range(1, p.staves + 1) if (not staff or s == staff) and (not voice or (
+            alone(p, s, (voice,), src_start, src_end) and alone(p, s, (voice,), dst_start, dst_end)))}
+        chosen = lambda s: sel(s) if s.kind in NOTE_SPANS else s.staff in whole  # noqa: E731
+        spans = [s for s in part.spans if not (dst_start <= s.start < dst_end and chosen(s))]
+        directions = [d for d in part.directions if not (dst_start <= home(d) < dst_end and d.staff in whole)]
         for s in part.spans:
-            if src_start <= s.start and (s.end < src_end if s.kind == "slur" else s.end <= src_end):
+            if src_start <= s.start and chosen(s) and (s.end < src_end and (not staff or s.end_lane[0] == staff) and (
+                    not voice or s.end_lane[1] == voice) if s.kind in NOTE_SPANS else s.end <= src_end):
                 score, (sid,) = score.new_ids("s")
                 spans.append(replace(s, id=sid, start=s.start + delta, end=s.end + delta))
         for d in part.directions:
-            if src_start <= home(d) < src_end:
+            if src_start <= home(d) < src_end and d.staff in whole:
                 score, (did,) = score.new_ids("d")
                 directions.append(replace(d, id=did, at=d.at + delta))
-        tuplets = [t for t in part.tuplets if not (dst_start <= t.start < dst_end and sel(t))]
-        for t in part.tuplets:
-            if src_start <= t.start < src_end and sel(t):
+        tuplets = [x for x in part.tuplets if not (dst_start <= x.start < dst_end and sel(x))]
+        for x in part.tuplets:
+            if src_start <= x.start < src_end and sel(x):
                 score, (tid,) = score.new_ids("t")
-                tuplets.append(replace(t, id=tid, start=t.start + delta, end=t.end + delta))
+                tuplets.append(replace(x, id=tid, start=x.start + delta, end=x.end + delta))
         part = score.part(p.id)
         score = score.with_part(replace(part, events=sorted_events(keep + new),
                                         tuplets=tuple(sorted(tuplets, key=lambda x: (x.start, x.staff, x.voice))),
