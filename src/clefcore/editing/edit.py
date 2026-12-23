@@ -673,6 +673,13 @@ def _span(kind: str):
             raise MusicError("no grace notes before the slur's last note")
         if end < start or (end == start and not from_grace):
             raise MusicError(f"the {kind} must end after it starts")
+        lane = (staff, voice if kind in NOTE_SPANS else 0, start, end, *end_lane, from_grace, to_grace)
+        alike = WRITTEN_ON if kind in WRITTEN_ON else (kind,)          # a gliss and a slide take each other's place
+        for old in part.spans:
+            if old.kind in alike and lane == (old.staff, old.voice, old.start, old.end, old.end_staff, old.end_voice,
+                                              old.from_grace, old.to_grace):
+                spans = [replace(old, kind=kind, text=words) if s is old else s for s in part.spans]
+                return score.with_part(replace(part, spans=tuple(sorted(spans, key=span_order))))
         score, (sid,) = score.new_ids("s")
         part = score.part(part.id)
         spans = sorted(part.spans + (Span(sid, kind, staff, voice if kind in NOTE_SPANS else 0, start, end, *end_lane,
