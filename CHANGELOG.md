@@ -27,6 +27,9 @@
   changes inside a bar is written where it changes, and quotes are allowed in the name of a segno or coda.
 - `shift` keeps the two-note tremolos that it does not move, and names the words and chord symbols over the time that it takes. In a bar without
   a meter, writing one voice again keeps the rests of the others, so that what `show` prints can be written back.
+- MIDI. Notes with a pitch in a part that also has percussion sound as notes and no longer as drums, a drum triplet before a rest is read as
+  written, and a glissando arrives at the right pitch when the instrument changes. `align` and `fit` leave percussion out, and expect a
+  harmonic at the pitch that it sounds.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

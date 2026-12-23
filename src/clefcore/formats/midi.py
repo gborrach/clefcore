@@ -312,8 +312,12 @@ def _whole(x):
 DRUM_CHANNEL = 9                    # channel 10 for those who count from 1
 
 
+def _is_percussion(instrument: str) -> bool:
+    return instrument in INSTRUMENTS and INSTRUMENTS[instrument].percussion
+
+
 def _percussion(part: Part) -> bool:
-    return INSTRUMENTS[part.instrument].percussion if part.instrument in INSTRUMENTS else False
+    return _is_percussion(part.instrument)
 
 
 def _written_meters(score: Score):
@@ -365,16 +369,19 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
     bent = {pid: spare[k % len(spare)] for k, pid in enumerate(bent_parts)}
     crowded = len(bent_parts) > len(spare)          # parts that share such a channel name their sound at each note
     for k, part in enumerate(score.parts):
-        ch = DRUM_CHANNEL if _percussion(part) else channels[k % len(channels)]
+        # strokes always go to the drum channel, and notes with a pitch never do, also where a part has both
+        ch = channels[k % len(channels)] if not _percussion(part) or any(not h.pitch.drum for e in part.events for h in e.heads) else DRUM_CHANNEL
         ev: list[tuple[int, int, bytes]] = [(0, 0, _meta(0x03, part.name.encode("utf-8")))]
-        programs, given = sounds_of(part), {7: None, 10: None}
+        programs, sent = sounds_of(part), {}
         for at, program, own in programs:          # a change of instrument or sound within the part switches it there
-            ev.append((tick(at), 1, bytes([0xC0 | ch, program - 1])))
+            to = DRUM_CHANNEL if _is_percussion(part.instrument_at(at)) else ch
+            given = sent.get(to, {7: None, 10: None})
+            ev.append((tick(at), 1, bytes([0xC0 | to, program - 1])))
             now = {7: None if own.volume is None else volume_control(own.volume),
                    10: None if own.pan is None else pan_control(own.pan)}
-            ev += [(tick(at), 1, bytes([0xB0 | ch, control, USUAL_CONTROL[control] if value is None else value]))
+            ev += [(tick(at), 1, bytes([0xB0 | to, control, USUAL_CONTROL[control] if value is None else value]))
                    for control, value in now.items() if value != given[control]]
-            given = now
+            sent[to] = now
         for e in part.events:
             if e.lyrics and not e.grace and "cue" not in e.marks:
                 ev.append((tick(e.onset), 2, _meta(0x05, e.lyrics[0].text.encode("utf-8"))))
@@ -444,10 +451,14 @@ def _read_var(data: bytes, i: int) -> tuple[int, int]:
 
 
 def _strokes(notes: list, tpq: int) -> list:
-    """Percussion notes, whose length says nothing: each lasts until the next one, a quarter at most."""
+    """Percussion notes, whose length says nothing: each lasts until the next one, and at most until the next beat. A note
+    played just before a beat belongs to it, and lasts until the one after."""
+    def most(s: int) -> int:
+        left = tpq - s % tpq
+        return s + (left if 8 * left >= tpq else left + tpq)
     onsets = sorted({n[0] for n in notes})
     until = dict(zip(onsets, onsets[1:]))
-    return [(s, min(until.get(s, s + tpq), s + tpq), *rest) for s, _, *rest in notes]
+    return [(s, min(until.get(s, most(s)), most(s)), *rest) for s, _, *rest in notes]
 
 
 def _quarter_tone(bends: list[tuple[int, float]], start: int, end: int) -> int | float:

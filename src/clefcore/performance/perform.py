@@ -28,6 +28,7 @@ from pathlib import Path
 
 from ..collector import resume
 from ..adapters.extras import MissingComponent
+from ..score.harmonics import has_harmonics, sounds
 from ..score.model import Score, id_text, main_at, tie_target
 from ..score.pitch import MusicError, whole
 
@@ -100,13 +101,14 @@ def read_performance(path: str | Path) -> list[Played]:
 # ---- the written notes -----------------------------------------------------------------------
 
 def written_notes(score: Score, parts: list[str] | None = None) -> list[Written]:
-    """The notes a player attacks, at sounding pitch: a tied note counts once, at its start."""
+    """The notes a player attacks, at sounding pitch: a tied note counts once, at its start, and a harmonic as it sounds.
+    Percussion strokes are left out, as they are of a performance."""
     out = []
     for part in score.parts:
         if parts and part.id not in parts:
             continue
         index = main_at(part)
-        base_semis = part.transposition_at(0)[1]
+        base_semis, harmonics = part.transposition_at(0)[1], has_harmonics(part)
         tied_into = set()
         for e in part.events:
             for h in e.heads:
@@ -118,9 +120,12 @@ def written_notes(score: Score, parts: list[str] | None = None) -> list[Written]
             if not e.heads or "cue" in e.marks:
                 continue
             semis = part.transposition_at(e.onset)[1] if part.changes or part.transpositions else base_semis
-            for h in e.heads:
-                if h.id not in tied_into:
-                    out.append(Written(id_text("n", h.id), part.id, score.quarters(e.onset), h.pitch.midi + semis, h.pitch.name))
+            pitches = [h.pitch.midi + semis for h in e.heads]
+            if harmonics:
+                pitches = sounds(part.instrument_at(e.onset), e.marks, [(p, h.notehead == "diamond") for p, h in zip(pitches, e.heads)])
+            for h, pitch in zip(e.heads, pitches):
+                if h.id not in tied_into and not h.pitch.drum and pitch is not None:
+                    out.append(Written(id_text("n", h.id), part.id, score.quarters(e.onset), pitch, h.pitch.name))
     out.sort(key=lambda w: (w.onset, w.pitch, w.id))
     return out
 
