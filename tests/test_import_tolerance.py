@@ -328,3 +328,22 @@ def test_inconsistent_short_tied_member_keeps_connected_notation(tmp_path):
     assert any("different lengths" in item for item in report.altered)
     assert any(h.tie for e in score.parts[0].events for h in e.heads if h.pitch.name == "E5")
     assert not errors(validate(score))
+
+
+def test_whole_decimals_are_read(tmp_path):
+    bar = "<measure number=\"1\">" + attrs() + note("C", 2, "half") + "{}" + note("D", 2, "half") + "</measure>"
+    mark = "<direction><direction-type><dynamics><p/></dynamics></direction-type><offset>{}</offset></direction>"
+    plain, decimal = bar.format(mark.format("-1")), bar.format(mark.format("-0.9"))
+    decimal = decimal.replace("<duration>2<", "<duration>2.0<").replace("<divisions>1<", "<divisions>1.0<")
+    assert decimal.count(".0<") == 3
+    assert read(tmp_path, decimal)[0] == read(tmp_path, plain)[0]
+
+
+@pytest.mark.parametrize("old, new, message", [
+    ("<duration>2<", "<duration>2.5<", "a <duration> of 2.5 is not a whole number"),
+    ("<duration>2<", "<duration>x<", "cannot read a value as MusicXML"),
+])
+def test_a_length_that_cannot_be_read_is_refused(tmp_path, old, new, message):
+    text = "<measure number=\"1\">" + attrs() + note("C", 2, "half") + note("D", 2, "half") + "</measure>"
+    with pytest.raises(MusicError, match=message):
+        read(tmp_path, text.replace(old, new))

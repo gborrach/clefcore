@@ -6,6 +6,17 @@
   them, saying that a part had 0 measures.
 - MusicXML import reads one measure at a time and counts in whole ticks. A large piano score takes about
   a fifth less time and a little over half the memory at its peak. Scores and reports are the same.
+- Notes with a triple sharp or flat keep their sound with a simpler spelling, and the import report names
+  them. MusicXML export of such a score stopped with an internal error.
+- The import report names more of what the score cannot hold: other kinds of bar lines, caesuras, breath marks
+  and pedal signs, tempo ranges and equivalences, modes, bracket lines, dashed lines, hidden and small notes,
+  lyrics on rests, dynamics inside notes, and other details. It also names repeats, tempos, rehearsal marks and
+  meters that only a later part has, and what applies to one staff only. A part with more than two staves is no
+  longer called lossless. `--strict` refuses these files, which it accepted before.
+- A major chord with an altered degree is no longer read as another chord: C major with a sharp fifth became
+  C#5, a chord on C sharp. It is read as an augmented chord, and other alterations are reported.
+- MusicXML import reads whole numbers written as decimals, such as a duration of `2.0`. These, a tempo of 0 and
+  invalid numbers stopped import with an internal error.
 
 ## 0.2.0a1
 
