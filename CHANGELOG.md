@@ -11,6 +11,8 @@
   form, and a new instrument no longer makes every bar differ.
 - MCP answers leave out the fields that are empty and the name of the schema, and `view` and `find` give their lists as tables. `--json` and
   Python keep every field.
+- An edit after `invert` or `merge` could delete notes in other bars or be refused, and `undo` could not go back to that version, when a part had
+  more than one voice or staff. Projects that 0.3.0a1 or an earlier version saved this way open again with all their versions.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

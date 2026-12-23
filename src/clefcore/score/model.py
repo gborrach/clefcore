@@ -19,9 +19,10 @@ import json
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
-from itertools import chain
+from itertools import chain, islice
 from fractions import Fraction
 from math import gcd, lcm
+from operator import is_, le
 from typing import Any
 
 from .instruments import TABLE as INSTRUMENTS
@@ -1244,6 +1245,15 @@ def tie_target(index: dict, e: "Event", h: "Head") -> "Event | None":
 def sorted_events(events) -> tuple[Event, ...]:
     # at one onset: grace notes before the note, the note, grace notes after it (lane_rank)
     return tuple(sorted(events, key=lambda e: (e.staff, e.voice, e.onset, lane_rank(e), e.id)))
+
+
+def in_order(score: "Score") -> "Score":
+    """The score with the events of each part voice by voice. Up to 0.3.0a1 `invert` and `merge` stored them bar by bar."""
+    parts = []
+    for p in score.parts:
+        lanes = [(e.staff, e.voice) for e in p.events]
+        parts.append(p if all(map(le, lanes, islice(lanes, 1, None))) else replace(p, events=sorted_events(p.events)))
+    return score if all(map(is_, parts, score.parts)) else score.derive(parts=tuple(parts))
 
 
 def only_parts(score: "Score", parts) -> "Score":

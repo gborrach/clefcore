@@ -202,6 +202,8 @@ def _reusable(score: Score, doc: dict) -> dict:
             return {}
         event_last = pd.get("ids") == "event-last"
         for (bi, staff, voice, run), line in zip(groups, pd["music"]):
+            if not line.startswith(f"b{score.bars[bi].number} {_lane(part, staff, voice)}: "):
+                return {}                                # a document that `invert` or `merge` of 0.3.0a1 wrote bar by bar
             out[_group_key(score, bi, staff, voice, run, event_last)] = line
     return out
 
@@ -260,17 +262,18 @@ def dumps(doc: dict) -> str:
 
 # ---- reading ---------------------------------------------------------------------------------
 
-def from_document(doc: dict) -> Score:
-    """A score from a clefcore/2 document."""
+def from_document(doc: dict, as_written: bool = False) -> Score:
+    """A score from a clefcore/2 document. `as_written` leaves the events in the order of the lines, for the hash of a version
+    that `invert` or `merge` of 0.3.0a1 stored bar by bar."""
     if doc.get("format") != FORMAT:
         raise MusicError(f"not a {FORMAT} document ({doc.get('format')!r})")
     try:
-        return _read(doc)
+        return _read(doc, as_written)
     except (KeyError, IndexError, ValueError, TypeError, AttributeError) as exc:
         raise MusicError(f"damaged {FORMAT} document: {exc}") from None
 
 
-def _read(doc: dict) -> Score:
+def _read(doc: dict, as_written: bool = False) -> Score:
     spec = doc["bars"]
     bars, start = [], _f(spec.get("start", "0"))           # quarters, as written
     numbers = iter(spec["numbers"]) if "numbers" in spec else None
@@ -314,7 +317,7 @@ def _read(doc: dict) -> Score:
     ticks = {x: int(x * tpq) for x in times}
     out = []
     for (_, events), part in zip(parts, skeleton.parts):
-        out.append(replace(part, events=sorted_events(
+        out.append(replace(part, events=(tuple if as_written else sorted_events)(
             replace(e, onset=ticks[e.onset], duration=ticks[e.duration],
                     display=None if e.display is None else ticks[e.display]) for e in events)))
     return replace(skeleton, parts=tuple(out))
