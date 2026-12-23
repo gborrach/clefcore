@@ -1,9 +1,12 @@
 """An instrument change within a part: the written notes stay, the instrument in effect changes."""
+
 from __future__ import annotations
 
 import tempfile
 from fractions import Fraction as Q
 from pathlib import Path
+
+import pytest
 
 from clefcore.editing.edit import apply_batch
 from clefcore.formats.midi import parse_smf, to_midi
@@ -178,3 +181,14 @@ def test_new_change_invalidates_cached_range_checks():
     changed = s.with_part(part)
     assert [part.instrument_at(i) for i in [8, 3, 7, 4]] == ["violin", "violin", "flute", "flute"]
     assert any("Flute" in i.message for i in validate(changed))
+
+
+@pytest.mark.parametrize("key, instrument, written", [("F#", "clarinet-bb", "Ab"), ("B", "clarinet-bb", "C#"), ("Gb", "clarinet-bb", "Ab"),
+                                                      ("F#", "alto-sax", "Eb"), ("D#m", "clarinet-bb", "Fm"), ("Cb", "horn", "Gb")])
+def test_a_key_of_too_many_sharps_is_written_as_the_one_that_sounds_alike(key, instrument, written):
+    from clefcore.score.pitch import written_key
+    s = new_score(parse_meter("4/4"), parse_key(key), 2, ("violin", instrument))
+    part = s.parts[1]
+    assert written_key(s.key_of(part, 0), part.transposition_at(0)).name == written
+    restored, _ = _roundtrip(s)
+    assert restored.keys == s.keys and not restored.parts[1].keys

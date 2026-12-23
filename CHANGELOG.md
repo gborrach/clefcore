@@ -25,6 +25,8 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- The key signature of a transposing part no longer stays at concert pitch when the transposed key would have more than seven
+  sharps or flats: in F# major a clarinet in B flat reads A flat, not F#. MusicXML import read such keys wrongly too.
 - Chord symbols keep their spelling. `chord symbol b1.1 Cmi7`, `CM7`, `C+`, `C7sus`, `C7(b9)` and other common ones are read, held
   as one chord (`Cm7`) and printed as written; `spelling chord b1.1 "mi7"` changes only the print. MusicXML import dropped these
   spellings, and turned a text such as *H7* on an empty chord into N.C. New: `C(b5)`, and `Cno3` for a missing note.

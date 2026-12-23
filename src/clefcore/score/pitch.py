@@ -285,15 +285,10 @@ def parse_clef(text: str) -> str:
 
 def written_key(key: Key, transposition: tuple[int, int]) -> Key:
     """The key written for an instrument that sounds `transposition` (steps, semitones) from its
-    written notes; the concert key with the opposite transposition."""
+    written notes; the concert key with the opposite transposition. A key of more than seven sharps or
+    flats is written as the one that sounds alike: F# on a clarinet in B flat in A flat, not in G sharp."""
     steps, semis = transposition
     if (steps, semis) == (0, 0):
         return key
-    table = MAJOR_KEYS if key.mode == "major" else MINOR_KEYS
-    name = table[key.fifths + 7]
-    tonic = Pitch(name[0], {"": 0, "#": 1, "b": -1}[name[1:]], 4)
-    try:
-        written = tonic.transpose(-steps, -semis)
-        return parse_key(written.name[:-1] + ("m" if key.mode == "minor" else ""))
-    except MusicError:
-        return key
+    fifths = key.fifths - 7 * semis + 12 * steps
+    return Key((fifths + 7) % 12 - 7 if abs(fifths) > 7 else fifths, key.mode)
