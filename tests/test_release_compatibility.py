@@ -23,7 +23,7 @@ EXPECTED = {name: notes for path in FIXTURES.glob("*-events.json")
 
 def test_every_published_version_has_fixtures():
     assert sorted(EXPECTED) == PROJECTS
-    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2", "0.1.0a3", "0.2.0a1"}
+    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"}
 
 
 @pytest.mark.parametrize("name", PROJECTS)
@@ -65,7 +65,7 @@ def test_future_project_format_is_refused_without_writing(tmp_path):
     assert path.read_bytes() == original
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"])
 def test_optional_entries(tmp_path, version):
     path = tmp_path / "score.clef"
     shutil.copyfile(FIXTURES / f"{version}-history.clef", path)
@@ -79,7 +79,7 @@ def test_optional_entries(tmp_path, version):
         assert mark in marks
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"])
 def test_undo_and_redo_in_a_compacted_project(tmp_path, version):
     path = tmp_path / "score.clef"
     shutil.copyfile(FIXTURES / f"{version}-compacted.clef", path)
@@ -91,7 +91,7 @@ def test_undo_and_redo_in_a_compacted_project(tmp_path, version):
     assert "G5" in pitches()
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"])
 def test_excerpt_ties(tmp_path, version):
     from_text = tmp_path / "text.clef"
     ops.import_file(str(FIXTURES / f"{version}-excerpt.cleft"), str(from_text))
@@ -119,3 +119,12 @@ def test_notation_since_0_2():
     assert [score.key_of(violin, i).name for i in range(4)] == ["D", "G", "G", "D"]
     assert [m for e in violin.events for m in e.marks] == ["fermata-short", "fermata-long"]
     assert [c[2] for c in violin.clefs] == ["treble", "french"]
+
+
+def test_notation_since_0_3():
+    path = str(FIXTURES / "0.3.0a1-kept.clef")
+    shown = str(ops.show_text(path, marks=True)["marks"]) + str(ops.view(path, "graphics,audio"))
+    for part in ("dyn b1.1 p=40", "caesura", "dashed", "#C00000", "up-bow"):
+        assert part in shown, part
+    sound = ops.view(path, "audio")["audio"]["parts"][0]
+    assert (sound["program"], sound["volume"], sound["pan"]) == (49, 80, -30)

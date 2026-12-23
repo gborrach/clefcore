@@ -87,6 +87,22 @@ def notation(ops, path: Path, work: Path) -> None:
                  "write b1 | trumpet.11: 1 B4 1 | violin.11: 1 Gqs4 1/4; 2 Atqf4 1/4 ferm-short; 3 D5 1/2 ferm-long"])
 
 
+def kept(ops, path: Path, work: Path) -> None:
+    """What projects can hold since 0.3: sounds, choices about the look, kinds of signs and elements kept from a file."""
+    s, source = str(path), work / "bowed.musicxml"
+    ops.new(str(work / "bowed.clef"), parts="violin", bars=4)
+    ops.write(str(work / "bowed.clef"), "b1 | 11: 1 G4 1/4 stacc; 2 A4 1/4; 3 B4 1/2\nb2 | 11: 1 C5 1/2; 3 D5 1/2")
+    ops.export(str(work / "bowed.clef"), str(source))
+    text = source.read_text(encoding="utf-8")
+    assert text.count("<staccato/>") == 1
+    source.write_text(text.replace("<staccato/>", "<staccato/></articulations><technical><up-bow/></technical><articulations>"),
+                      encoding="utf-8")
+    ops.import_file(str(source), s)
+    ops.edit(s, ["sound violin program 49 volume 80 pan -30", "dyn b1.1 p=40", "place dyn b1.1 above", "stem b1.2 down",
+                 "color b1.3 #C00000", "slur b2.1 b2.3", "line slur b2.1 dashed", "barline b2 dashed", "breath b2.1 tick",
+                 "caesura b2.3 thick"])
+
+
 def main(out: Path) -> None:
     import tempfile
 
@@ -95,7 +111,7 @@ def main(out: Path) -> None:
     from clefcore.interface import ops
     out.mkdir(parents=True)
     expected = {}
-    for make in (history, excerpt, compacted, notation):
+    for make in (history, excerpt, compacted, notation, kept):
         path = out / f"{clefcore.__version__}-{make.__name__}.clef"
         with tempfile.TemporaryDirectory() as work:
             make(ops, path, Path(work))
