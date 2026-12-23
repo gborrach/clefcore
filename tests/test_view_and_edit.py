@@ -189,13 +189,16 @@ def test_an_import_is_seen_and_corrected_without_leaving_the_views(song, tmp_pat
 # a different value for every field; None: not information of its own (an id, or derived)
 OTHER = {
     model.Head: dict(id=None, pitch=Pitch("B", -1, 4), tie=True, tie_staff=2, tie_voice=2, courtesy="editorial",
-                     notehead="x", fingering="4", velocity=99, tie_stop=True, tie_open=True, look=(("color", "#C00000"),)),
+                     notehead="x", fingering="4", velocity=99, tie_stop=True, tie_open=True, look=(("color", "#C00000"),),
+                     kept=("notations/technical|<up-bow/>",)),
     model.Event: dict(id=None, staff=2, voice=3, onset=1, duration=1, heads=(), marks=("tenuto",), grace="after",
-                      display=2, whole_bar=True, hidden=True, lyrics=(model.Lyric(2, "new"),), look=(("stem", "up"),), end=None),
+                      display=2, whole_bar=True, hidden=True, lyrics=(model.Lyric(2, "new"),), look=(("stem", "up"),), end=None,
+                      kept=("|<listen/>",)),
     model.Lyric: dict(verse=3, text="other", syllabic="begin", extend=True),
     model.Span: dict(id=None, kind="cresc", staff=2, voice=2, start=1, end=9, end_staff=2, end_voice=2, from_grace=True,
                      to_grace=True, text="words", look=(("line", "dashed"),)),
-    model.Direction: dict(id=None, kind="text", staff=2, at=5, value="mf", velocity=33, look=(("placement", "above"),)),
+    model.Direction: dict(id=None, kind="text", staff=2, at=5, value="mf", velocity=33, look=(("placement", "above"),),
+                          kept=("|<inversion>1</inversion>",)),
     model.Tuplet: dict(id=None, staff=None, voice=None, start=None, end=None, actual=5, normal=4),      # a lane with notes
     model.Bar: dict(number=None, start=None, length=None, barline="double", repeat_start=True, repeat_end=3,
                     counted=False, system_break=True, page_break=True, end=None),

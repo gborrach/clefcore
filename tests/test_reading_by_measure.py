@@ -162,4 +162,4 @@ def test_lost_elements_name_their_bar(tmp_path):
     slide = '<notations><slide type="start"/></notations>'
     _, report = read(tmp_path, document([attrs(1, START) + note("C", 1, "quarter"), note("D", 4, "whole", slide)],
                                         [WHOLE, WHOLE]))
-    assert report.to_dict()["not_represented"] == {"slide": [2]}
+    assert report.to_dict()["kept"] == {"slide": [2]}

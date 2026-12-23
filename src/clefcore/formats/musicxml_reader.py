@@ -3,8 +3,9 @@
 It reads a file twice, one measure at a time: first the lengths of the bars, which depend on every
 part, then the notes, in whole ticks.
 
-It reads what the model represents, skips layout and meta, and reports every other element as
-"not represented", by element and bar. Normalisations (renumbered bars, voices mapped per
+It reads what the model represents, skips layout and meta, and keeps other elements beside the notes
+where it can (musicxml_kept.py). The report names these as "kept", and the rest as "not represented", by
+element and bar. Normalisations (renumbered bars, voices mapped per
 staff, gaps filled with rests, guessed instruments) are reported too.
 """
 from __future__ import annotations
@@ -21,6 +22,8 @@ from math import gcd, lcm
 from pathlib import Path, PurePosixPath
 
 from .coverage import SIMPLIFIED, element_class, represented
+from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note
+from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (AUTOMATIC, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
@@ -51,6 +54,7 @@ class ImportReport:
     not_represented: dict[str, list[int]] = field(default_factory=dict)   # element -> bar numbers
     notes: list[str] = field(default_factory=list)
     altered: list[str] = field(default_factory=list)    # repairs that drop or change notes
+    kept: dict[str, list[int]] = field(default_factory=dict)              # not understood, and written back: element -> bar numbers
 
     def alter(self, message: str) -> None:
         self.notes.append(message)
@@ -61,9 +65,14 @@ class ImportReport:
         if bar not in bars:
             bars.append(bar)
 
+    def keep(self, tag: str, bar: int) -> None:
+        bars = self.kept.setdefault(tag, [])
+        if bar not in bars:
+            bars.append(bar)
+
     def to_dict(self) -> dict:
         return {"not_represented": {k: v for k, v in sorted(self.not_represented.items())}, "notes": self.notes,
-                "altered": self.altered}
+                "altered": self.altered, "kept": {k: v for k, v in sorted(self.kept.items())}}
 
     @property
     def lossless(self) -> bool:
@@ -321,6 +330,7 @@ class _Note:
     sides: tuple[tuple[str, str], ...] = ()          # (mark, above | below) as the file places it
     bracket: str = ""                                # yes | no, of the tuplet that starts here
     look: tuple[tuple[str, str], ...] = ()           # of the note head: its colour
+    kept: tuple[str, ...] = ()                       # what the score cannot represent (musicxml_kept.py)
 
 
 def _reduced(r: tuple[int, int]) -> tuple[int, int]:
@@ -611,9 +621,10 @@ def _read_opus(path, root):
                         raise MusicError(f"cannot join {href}: {combined.conflicts[0].detail}")
                     result = combined.score
                 first = score.bars[0].number
-                for tag, bars in details.not_represented.items():
-                    for bar in bars:                    # 0 is outside the bars, unless a pickup has it
-                        report.missing(tag, result.bars[offset + bar - first].number if bar >= first else 0)
+                for found, add in ((details.not_represented, report.missing), (details.kept, report.keep)):
+                    for tag, bars in found.items():
+                        for bar in bars:                # 0 is outside the bars, unless a pickup has it
+                            add(tag, result.bars[offset + bar - first].number if bar >= first else 0)
     except (KeyError, ET.ParseError, zipfile.BadZipFile, StopIteration) as exc:
         raise MusicError(f"cannot read opus member: {exc}") from None
     meta = dict(result.meta)
@@ -664,7 +675,7 @@ class _Scan:
         self.grid = GRID                              # holds every length and position of the file
         self.meters: list[Meter] = []                 # of each measure of the first part
         self.first: list[ET.Element] = []             # the first part's measures, with only their <attributes>
-        self.lost: dict[tuple[str, int], None] = {}   # (element, bar index)
+        self.lost: Counter[tuple[str, int]] = Counter()        # (element, bar index) -> how many
         self.instruments: dict[tuple[str, int], None] = {}
         self.ours = False                             # written by clefcore
         self.kinds: dict[str, str] = {}
@@ -696,7 +707,7 @@ class _Scan:
                     self.nominal = self.meter.length
                     main = self.meters[self.index] if self.ids and self.index < len(self.meters) else self.meter
                     if replace(self.meter, symbol="") != replace(main, symbol=""):         # C is 4/4
-                        self.lost["meter of a later part", self.index] = None
+                        self.lost["meter of a later part", self.index] += 1
                 except (ValueError, ZeroDivisionError):
                     pass
         length = self._measure_length(measure, divisions, self.nominal)
@@ -710,7 +721,7 @@ class _Scan:
             kept.extend(attributes)
             self.first.append(kept)
         if measure.get("non-controlling") == "yes":
-            self.lost["bar line of one part", self.index] = None
+            self.lost["bar line of one part", self.index] += 1
         self._unrepresented(measure)
         self.index += 1
 
@@ -720,19 +731,15 @@ class _Scan:
             tag = x.tag
             kind = kinds.get(tag)
             if kind is None:
-                kind = kinds[tag] = "simplified" if tag in SIMPLIFIED else "" if represented(tag) else "lost"
+                kind = kinds[tag] = _loss_kind(tag)
             if not kind:
                 if tag == "virtual-library" and x.text == "clefcore":
                     self.ours = True
-            elif tag in ("display-step", "display-octave"):
-                pass                                  # the position of a rest: layout
-            elif kind == "simplified":
-                for detail in SIMPLIFIED[tag](x):
-                    self.lost[detail, index] = None
             elif tag in ("instrument", "instrument-change"):
                 self.instruments[_lost_name(tag), index] = None
             else:
-                self.lost[_lost_name(tag), index] = None
+                for name in _losses(x, kind):
+                    self.lost[name, index] += 1
 
     def report(self, header: ET.Element, first_number: int, report: ImportReport) -> None:
         for x in header.iter():
@@ -835,6 +842,17 @@ class _Scan:
         return typed if longest > nominal and typed >= nominal else longest
 
 
+def _loss_kind(tag: str) -> str:
+    """"simplified" for an element whose details may be lost, "lost" for one that is not read, "" for the others.
+    The position of a rest is layout."""
+    return "simplified" if tag in SIMPLIFIED else "" if represented(tag) or tag in ("display-step", "display-octave") else "lost"
+
+
+def _losses(x: ET.Element, kind: str) -> list[str]:
+    """The names, in the report, of what reading an element of that kind loses."""
+    return list(SIMPLIFIED[x.tag](x)) if kind == "simplified" else [_lost_name(x.tag)]
+
+
 def _lost_name(tag: str) -> str:
     return tag if element_class(tag) != "unknown" else f"{tag} (unknown)"
 
@@ -847,6 +865,9 @@ class _Reader:
         self.rounded = 0                     # lengths read as their notated value (see _duration)
         self.playback = 0                    # invisible notes without a written value, left out
         self.unusual = False                 # the part needs the check for lengths that cannot be written
+        self.sources = defaultdict(Counter)  # a kept text -> how many each bar of the file has, by bar index
+        self.keeping = False                 # the file holds elements that the score cannot represent
+        self.lost: Counter[tuple[str, int]] = Counter()      # how many the report names, by (element, bar index)
         self._lengths = iter(())             # _length of the notes of the part being read, from the first pass
 
     def ticks(self, quarters) -> int:
@@ -881,6 +902,7 @@ class _Reader:
         # bars from the first part
         bars, meters = self._bars(scan.first, scan.reach)
         scan.report(root, bars[0].number, report)
+        self.lost, self.keeping = scan.lost, bool(scan.lost)
         self.grid = lcm(scan.grid, *scan.divisions_used, *(m.beat.denominator for _, m in meters),
                         *(x.denominator for b in bars for x in (b.start, b.length)))
         bars = [replace(b, start=self.ticks(b.start), length=self.ticks(b.length)) for b in bars]
@@ -955,9 +977,39 @@ class _Reader:
             report.notes.append(f"{self.rounded} note lengths differ slightly from their written value "
                                 "(rounded by the exporter) and are read as written")
         # the score keeps the coarsest resolution that holds its times
-        return from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
+        score = from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
                                tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid))
+        if self.keeping:
+            self._name_kept(score)
+        return score
+
+    def _name_kept(self, score: Score) -> None:
+        """Move what the score keeps from "not represented" to "kept" in the report."""
+        have: Counter[tuple[str, int]] = Counter()
+        names: dict[str, list[str]] = {}             # a kept text -> what the report calls it
+        for x in items(score):
+            here, value = score.bar_of(x.at), x.value
+            of_file = self.sources[value]
+            index = here if of_file[here] else min((i for i, n in of_file.items() if n), key=lambda i: (abs(i - here), i), default=None)
+            if index is None:
+                continue
+            of_file[index] -= 1
+            if value not in names:
+                e = ET.fromstring(facts(value).xml)
+                names[value] = [name for y in e.iter() if (kind := _loss_kind(y.tag)) for name in _losses(y, kind)]
+                if e.tag == "dynamics":
+                    names[value] += [f"dynamics {y.tag} inside a note" for y in e]
+            for name in names[value]:
+                have[name, index] += 1
+        for (name, index), count in sorted(self.lost.items(), key=lambda row: row[0][1]):
+            number = score.bars[index].number
+            bars = self.report.not_represented.get(name, [])
+            if count <= have[name, index] and number in bars:
+                bars.remove(number)
+                self.report.keep(name, number)
+                if not bars:
+                    del self.report.not_represented[name]
 
     def _meta(self) -> dict[str, str]:
         root = self.root
@@ -1066,6 +1118,7 @@ class _Reader:
         directions: list[tuple[str, int, int, str]] = []
         spans: list[tuple[str, int, int, int, int] | tuple[str, int, int, int, int, int, int, bool, bool, str]] = []
         hairpins = []
+        self.of_chords = defaultdict(list)            # a chord symbol -> what is kept with it
         self.looks = {}                               # (kind, ...) of a line or direction -> its look
         self.stems, self.sides, self.brackets = {}, {}, {}      # by event id
         open_wedges: dict[tuple[str, int, str], tuple[str, int, int, str]] = {}
@@ -1093,6 +1146,12 @@ class _Reader:
             clock = _Clock(grid // divisions)
             for e in measure:
                 tag = e.tag
+                for staff, own in of_measure(e) if self.keeping and tag != "note" else ():
+                    at = bar.start + t + round(float(_text(e, "offset", "0") or 0)) * (grid // divisions)
+                    if tag == "barline":
+                        at = bar.start if e.get("location") == "left" else bar.end
+                    directions.append((KEPT, staff, min(max(at, bar.start), bar.end), own))
+                    self.sources[own][index] += 1
                 if tag == "attributes":
                     if e.find("divisions") is not None:
                         divisions = _whole(e, "divisions", "1") or 1
@@ -1182,6 +1241,11 @@ class _Reader:
                     symbol = self._harmony(e, bar.number)
                     if symbol:
                         directions.append(("chord", int(_text(e, "staff", "1") or 1), at, symbol))
+                        if self.keeping:
+                            own = of_harmony(e, symbol)
+                            self.of_chords[directions[-1]].append(own)
+                            for value in own:
+                                self.sources[value][index] += 1
                         self._keep_look(directions[-1], e, e.get("placement"))
                 elif tag == "figured-bass":
                     if figured[0] != t:                       # figures one after another under the same note
@@ -1320,7 +1384,9 @@ class _Reader:
         for kind, staff, at, value, *velocity in directions:
             made = Direction(_id(next_id, "d"), kind, min(staff, staves), at, value, *velocity)
             look = self.looks.get((kind, staff, at, value))
-            direction_objs.append(replace(made, look=look) if look else made)
+            made = replace(made, look=look) if look else made
+            own = self.of_chords[kind, staff, at, value].pop(0) if kind == "chord" and self.of_chords else None
+            direction_objs.append(replace(made, kept=own) if own else made)
         fixed_spans = spans
         span_objs = [Span(_id(next_id, "s"), kind, min(staff, staves), voice, s, e, *rest)
                      for kind, staff, voice, s, e, *rest in fixed_spans + slur_spans
@@ -1358,6 +1424,8 @@ class _Reader:
         if bad:
             part = _snap(part, bars, bad, next_id, self.report, name, grid)
         part = _slurs_on_notes(part, bars, self.report)
+        if self.keeping:
+            part = one_piece(part, self.first_piece)
         sounding_keys = [(index, key.fifths % 12) for index, key in keys]
         if base_transposition != (0, 0) or changes_read:
             # Convert written keys with the transposition active at each change.
@@ -1446,6 +1514,8 @@ class _Reader:
                 report.missing("second fermata", bar.number)
         for d in (e.findall("notations/dynamics/*") if has_notations else ()):
             report.missing(f"dynamics {d.tag} inside a note", bar.number)
+            self.lost[f"dynamics {d.tag} inside a note", _bar_of(self.view.bars, bar.start)] += 1
+            self.keeping = True
         if e.find("cue") is not None and rest is None:
             marks.append("cue")
         tremolo_lines: list[tuple[str, str]] = []
@@ -1536,6 +1606,9 @@ class _Reader:
             display = self.ticks(display if plain(display) else Q(1, 2))
         kind = "" if grace is None else "after" if grace.get("steal-time-previous") else \
             "acciaccatura" if grace.get("slash") == "yes" else "appoggiatura"
+        kept = of_note(e, None if pitch is None else pitch.midi) if self.keeping else ()
+        for value in kept:
+            self.sources[value][_bar_of(self.view.bars, bar.start)] += 1
         return _Note(staff, voice, onset, duration, pitch, tie, kind, display, tuple(marks),
                      rest is not None and (rest.get("measure") == "yes"), chord, tuple(lyrics), slurs,
                      _tmod(e, Q(_whole(e, "duration", "0"), divisions) if grace is None else None)
@@ -1552,7 +1625,8 @@ class _Reader:
                      tie_stop=any(x.get("type") in ("stop", "continue")
                                   for x in ties + tied),
                      beam=beam, stem=stem if stem in STEMS else "", sides=tuple(sides), bracket=bracket,
-                     look=(("color", tint),) if tint else ())
+                     look=(("color", tint),) if tint else (),
+                     kept=kept)
 
     def _keep_look(self, key: tuple, x, side: str | None = None) -> None:
         """Remember the side, the line and the colour of a direction, or of a line that starts here."""
@@ -1595,9 +1669,6 @@ class _Reader:
         if e.find("root") is None or kind not in KINDS and kind != "none":
             self.report.missing(f"harmony {kind or 'without a root'}", bar_number)
             return None
-        if e.find("inversion") is not None:
-            self.report.missing("inversion", bar_number)
-
         def alter(x: str) -> int:
             try:
                 value = whole(float(x or "0"))
@@ -1910,7 +1981,8 @@ class _Reader:
                     report.alter(f"part {name}: a chord with notes of different lengths keeps the first length")
                 if n.pitch.midi not in [h.pitch.midi for h in current.heads]:
                     head = Head(_id(next_id, "n"), n.pitch, n.tie, courtesy=n.courtesy, notehead=n.notehead,
-                                fingering=n.fingering, velocity=n.velocity, look=n.look)
+                                fingering=n.fingering, velocity=n.velocity, look=n.look,
+                                kept=of_chord_note(n.kept, current.heads) if n.kept else ())
                     if n.tie_stop:
                         incoming_ties.add(head.id)
                     updated = replace(current, heads=tuple(sorted(current.heads + (head,), key=lambda h: h.pitch.midi)),
@@ -1925,19 +1997,21 @@ class _Reader:
                 continue
             if n.grace and n.chord and current is not None and current.grace and n.pitch is not None:
                 head = Head(_id(next_id, "n"), n.pitch, n.tie, courtesy=n.courtesy, notehead=n.notehead,
-                            fingering=n.fingering, velocity=n.velocity, look=n.look)
+                            fingering=n.fingering, velocity=n.velocity, look=n.look, kept=n.kept)
                 updated = replace(current, heads=tuple(sorted(current.heads + (head,), key=lambda h: h.pitch.midi)))
                 _put_back(by_lane[(current.staff, current.voice)], current, updated)
                 current = updated
                 continue
             heads = (Head(_id(next_id, "n"), n.pitch, n.tie, courtesy=n.courtesy, notehead=n.notehead,
-                          fingering=n.fingering, velocity=n.velocity, look=n.look),) if n.pitch is not None else ()
+                          fingering=n.fingering, velocity=n.velocity, look=n.look, kept=n.kept),) if n.pitch is not None else ()
             if heads and n.tie_stop:
                 incoming_ties.add(heads[0].id)
             prefix = "e" if heads else "r"
             ev = Event(_id(next_id, prefix), staff, voice, n.onset, n.duration, heads,
                        n.marks if heads else tuple(m for m in n.marks if m in REST_MARKS), n.grace, n.display,
                        False, n.hidden and not heads, n.lyrics if heads else ())
+            if not heads and n.kept:
+                ev = replace(ev, kept=n.kept)
             if n.whole_bar or (not heads and not n.grace):
                 bi = _bar_of(bars, n.onset)
                 if bi is not None and n.onset == bars[bi].start and n.duration >= bars[bi].length:
@@ -2032,6 +2106,7 @@ class _Reader:
                 if not ev.grace:
                     end = ev.end
             events += fixed
+        self.first_piece = next_id[0]                 # the notes made from here on are pieces of a note
         events = _normalise(events, bars, next_id, report, name, incoming_ties, self.grid)
         beams = _BeamFilter(self.view, beam_marks) if beam_marks else None
         events = _fill(events, self.view, staves, next_id, report, name, voice_map, tuplet_spans, beams)
@@ -2248,7 +2323,7 @@ def _snap(part: Part, bars: list[Bar], bad, next_id, report: ImportReport, name:
                               for h in e.heads)
                 added.append(replace(e, id=e.id if k == 0 else _id(next_id, "e" if e.heads else "r"), onset=at,
                                      duration=d, heads=heads, marks=e.marks if k == 0 else (),
-                                     lyrics=e.lyrics if k == 0 else ()))
+                                     lyrics=e.lyrics if k == 0 else (), kept=e.kept if k == 0 else ()))
         # a dropped piece tied into the next note is not lost: that note carries on
         order = [e for e, _ in pieces if e is not None]
         for k in reversed(range(len(order))):
@@ -2398,7 +2473,7 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
                           for h in e.heads)
             out.append(replace(e, id=e.id if k == 0 else _id(next_id, "e" if e.heads else "r"), onset=at,
                                duration=d, heads=heads, marks=e.marks if k == 0 else (),
-                               lyrics=e.lyrics if k == 0 else ()))
+                               lyrics=e.lyrics if k == 0 else (), kept=e.kept if k == 0 else ()))
     lanes: dict[tuple[int, int], list[Event]] = defaultdict(list)
     for e in out:
         lanes[(e.staff, e.voice)].append(e)

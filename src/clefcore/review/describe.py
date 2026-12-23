@@ -18,6 +18,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from ..editing.cleftext import bar_shift
+from ..score.kept import KEPT, home, names as kept_names
 from ..score.model import Event, Score
 from ..score.notation import notate
 from ..score.pitch import Pitch
@@ -76,6 +77,7 @@ SPANS = {"slur": ("slur begins", "slur ends"), "cresc": ("crescendo begins", "cr
          "tremolo": ("two-note tremolo begins", "two-note tremolo ends"),
           "beam": ("beam begins", "beam ends")}
 NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven"]
+NOT_UNDERSTOOD = "also here, not understood: "        # before the names of what is kept from a file
 
 
 def pitch_words(p: Pitch) -> str:
@@ -237,6 +239,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
             if j.bar == index and j.kind in ("segno", "coda"):
                 s.append(JUMPS[j.kind])
         out_bar = [" ".join(_sentence(x) for x in s)]
+        closing: list[str] = []                   # what is kept from a file at the end of the bar
         for p in parts:
             steps, semis = p.transposition_at(bar.start) if concert else (0, 0)
             evs = score.bar_events(p.id)[index]
@@ -266,13 +269,17 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                         clefs_said[(p.id, staff)] = c
                 if first_lane:
                     for d in p.directions:
-                        if d.staff == staff and bar.start <= d.at < bar.end:
+                        if d.kind == KEPT and d.at == bar.end and (home(d) < d.at or d.at == score.end) and d.staff == staff:
+                            closing.append((f"{p.name or p.instrument}, " if len(parts) > 1 else "") + NOT_UNDERSTOOD + ", ".join(kept_names(d)))
+                        if d.staff == staff and bar.start <= d.at < bar.end and home(d) >= bar.start:
                             if d.kind == "dynamic":
                                 moments[d.at].append(DYNAMICS.get(d.value, d.value))
                             elif d.kind == "chord":
                                 moments[d.at].append(f"chord symbol {d.value}")
                             elif d.kind == "figured-bass":
                                 moments[d.at].append(f"figured bass {d.value}")
+                            elif d.kind == KEPT:
+                                moments[d.at].append(NOT_UNDERSTOOD + ", ".join(kept_names(d)))
                             else:
                                 moments[d.at].append(f"the words \"{d.value}\"")
                 for x in p.spans:
@@ -293,6 +300,8 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                     if e.is_rest and e.hidden:
                         continue
                     notes[e.onset].append(_event_words(e, score.tpq))
+                    if own := [n for x in (e, *e.heads) if x.kept for n in kept_names(x)]:
+                        notes[e.onset].append(NOT_UNDERSTOOD + ", ".join(own))
                 phrases = []
                 for at in sorted(set(moments) | set(notes)):
                     words = moments.get(at, []) + notes.get(at, [])
@@ -321,6 +330,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
         for j in score.jumps:
             if j.bar == index and j.kind not in ("segno", "coda"):
                 end.append(JUMPS.get(j.kind, j.kind))
+        end += closing
         if end:
             out_bar.append(_sentence("End of the bar: " + ", ".join(end)))
         out.append(" ".join(out_bar))

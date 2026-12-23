@@ -28,7 +28,7 @@ def score(lengths, lost=(), header=""):
 def test_a_lost_element_is_reported_in_its_bar(tmp_path, lengths, lost, bars):
     path = tmp_path / "a.musicxml"
     path.write_text(score(lengths, lost), encoding="utf-8")
-    found = ops.import_file(str(path), str(tmp_path / "a.clef"))["report"]["not_represented"]
+    found = ops.import_file(str(path), str(tmp_path / "a.clef"))["report"]["kept"]
     assert found == {"schleifer": bars}
     lines = ops.show_text(str(tmp_path / "a.clef"))["text"].splitlines()
     assert [lines[k].split(" ")[0] for k in lost] == [f"b{n}" for n in bars]
@@ -51,4 +51,4 @@ def test_movements_joined_from_one_file_count_on(tmp_path, second):
         z.writestr("1.musicxml", score([4, 4], [1]))
         z.writestr("2.musicxml", score(second, [0, 1]))
     joined, report = read_musicxml(path)
-    assert report.not_represented["schleifer"] == [joined.bars[k].number for k in (1, 2, 3)] == [2, 3, 4]
+    assert report.kept["schleifer"] == [joined.bars[k].number for k in (1, 2, 3)] == [2, 3, 4]

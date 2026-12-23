@@ -18,7 +18,9 @@ from ..score.model import (AUTOMATIC, Sound, TEMPO_LINES, JUMP_TEXT, META_FIELDS
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import CLEFS, Key, MusicError, Pitch, written_key
+from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line
 from ..score.look import SIDED_MARKS, chosen, usual_side
+from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
 from ..score.sound import USUAL_VOLUME, sounds_of
 
 Q = Fraction
@@ -265,7 +267,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
     out: list[str] = []
     directions_by_bar = defaultdict(list)
     for direction in part.directions:
-        directions_by_bar[score.bar_of(direction.at)].append(direction)
+        directions_by_bar[score.bar_of(home(direction))].append(direction)
     by_bar: dict[int, list[Event]] = defaultdict(list)
     for e in part.events:
         by_bar[score.bar_of(e.onset)].append(e)
@@ -341,6 +343,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 explicit_beams[bi, span.staff, span.voice].append(span)
         elif span.kind not in ("slur", "gliss", "trill", "tremolo"):
             other_spans.append(span)
+    numbers = _kept_numbers(part, other_spans) if has_kept(part) else {}
     printed_numbers = score.printed_numbers()
     instruments = dict(part.changes)
     played = _instruments(part)
@@ -395,6 +398,11 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                        '</virtual-instrument></instrument-change></sound>')
         volta_start = next((v for v in score.voltas if v.first == index), None)
         volta_end = next((v for v in score.voltas if v.last == index), None)
+        bar_lines: dict[str, list[str]] = {"left": [], "right": []}
+        for d in directions_by_bar.get(index, ()):
+            if d.kind == KEPT and d.value.startswith("<barline"):
+                bar_lines[on_bar_line(d.value)].append(d.value)
+        left = ""
         if bar.repeat_start or volta_start:
             left = '<barline location="left">'
             if bar.repeat_start:
@@ -404,13 +412,22 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 left += f'<ending number="{nums}" type="start">{nums}.</ending>'
             if bar.repeat_start:
                 left += '<repeat direction="forward"/>'
-            out.append(left + "</barline>")
+            left += "</barline>"
+        if bar_lines["left"]:
+            left = in_bar_line(left, bar_lines["left"])
+        if left:
+            out.append(left)
         cursor = bar.start
         # directions first, per staff, positioned with forward/backup
         timed: list[tuple[Q, int, str]] = []
         for d in directions_by_bar.get(index, ()):
+            if d.kind == KEPT:
+                if not d.value.startswith("<barline"):
+                    timed.append((d.at, d.staff, in_measure(d.value, d.staff, numbers.get((("d", d.id), d.value)))))
+                continue
             if d.kind == "chord":
-                timed.append((d.at, d.staff, _placed(harmony_xml(d.value, d.staff), d)))
+                xml = _placed(harmony_xml(d.value, d.staff), d)
+                timed.append((d.at, d.staff, in_harmony(xml, d.kept) if d.kept else xml))
                 continue
             if d.kind == "figured-bass":
                 timed.append((d.at, d.staff, _placed(figured_bass_xml(d.value, d.staff), d)))
@@ -522,13 +539,14 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     e = replace(e, whole_bar=False)
                 out += _note_xml(e, score.tpq, mvoice, part.staves > 1, dur, tuplet_of.get(e.id), beams.get(e.id), ids,
                                  starts.get(e.id, []), tied_into, accidentals, lines.get(e.id, []),
-                                 played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "")
+                                 played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers)
                 cursor = max(cursor, e.end)
             if host:
                 cursor = flush(cursor, staff, None)
             cursor = _move(out, cursor, bar.start, dur) if (staff, voice) != lanes_here[-1] else cursor
         if pending[0]:
             cursor = flush(cursor, 0, None)
+        right = ""
         if bar.barline != "regular" or bar.repeat_end or volta_end:
             style = "light-heavy" if bar.repeat_end or bar.barline == "final" else \
                 "light-light" if bar.barline == "double" else "regular"
@@ -539,9 +557,35 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             if bar.repeat_end:
                 times = f' times="{bar.repeat_end}"' if bar.repeat_end != 2 else ""
                 right += f'<repeat direction="backward"{times}/>'
-            out.append(right + "</barline>")
+            right += "</barline>"
+        if bar_lines["right"]:
+            right = in_bar_line(right, bar_lines["right"])
+        if right:
+            out.append(right)
         out.append("</measure>")
     return out
+
+
+def _kept_numbers(part: Part, spans: list) -> dict[tuple, dict[int, str]]:
+    """{(holder, value): {which end: number}}: the new numbers of kept lines that would clash with another line."""
+    own = [("dashes", s.start, s.end, k % 6 + 1) for k, s in enumerate(spans) if s.kind in TEMPO_LINES]
+    own += [("wavy-line" if s.kind == "trill" else "glissando", s.start, s.end, k % 6 + 1)
+            for k, s in enumerate(x for x in part.spans if x.kind in ("gliss", "trill"))]
+    out: dict[tuple, dict[int, str]] = defaultdict(dict)
+    for (holder, value, end), number in line_numbers(part, own).items():
+        out[holder, value][end] = number
+    return out
+
+
+def _with_kept(xml: str, e: Event, k: int, numbers: dict) -> str:
+    """The <note> of the k-th head of an event (0 for a rest) with its kept elements. What takes the place of a mark
+    of Clefcore goes on the first note, where the marks are."""
+    def with_marks(h, v) -> bool:
+        f = facts(v)
+        return f.replaces or bool(f.after) and not any(facts(o).name == f.after and not facts(o).replaces for o in h.kept)
+    rows = [(("n", h.id), v) for i, h in enumerate(e.heads) for v in h.kept if (k == 0 if with_marks(h, v) else i == k)]
+    rows += [(("r", e.id), v) for v in e.kept]
+    return in_note(xml, [v for _, v in rows], {i: numbers[row] for i, row in enumerate(rows) if row in numbers}) if rows else xml
 
 
 def _colour(x) -> str:
@@ -612,8 +656,9 @@ def _tuplet_xml(role: str, number: int, t, value, bracket: str = "") -> str:
 
 
 def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, beam, ids: bool, slurs, tied_into,
-              accidentals, lines=(), instrument: str = "") -> list[str]:
+              accidentals, lines=(), instrument: str = "", numbers=None) -> list[str]:
     out = []
+    kept = e.kept or any(h.kept for h in e.heads)
     if e.grace:
         n = plain(Q(e.display, tpq))
         type_, dots, mod = n.type, n.dots, None
@@ -718,7 +763,8 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
                 x.append(f'<lyric number="{lyr.verse}">{texts}'
                          + ("<extend/>" if lyr.extend else "") + "</lyric>")
         x.append("</note>")
-        out.append("".join(x))
+        xml = "".join(x)
+        out.append(_with_kept(xml, e, k, numbers or {}) if kept else xml)
     return out
 
 

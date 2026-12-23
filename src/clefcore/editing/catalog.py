@@ -111,7 +111,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('lyrics', ('lyrics',),
          '`lyrics soprano/b1.1 "Sun- light on the wa- ter"`'),
         ('remove a mark', ('remove',),
-         '`remove dyn b1.1`, `remove chord symbol b1.1`, `remove slur R1/b1.1`, `remove cresc b1.1`, `remove lyrics soprano/b5.1 --verse 2` (to the end of the voice), `remove lyric b5.1` (one syllable only), `remove rehearsal b9`, `remove group violin`, `remove repeat b1-b8`, `remove volta b7`, `remove jump b8 fine`; `remove s000025` removes the one mark, line or tuplet with that id in `clefcore view`'),
+         '`remove dyn b1.1`, `remove chord symbol b1.1`, `remove kept b1.1` (what an import kept there without understanding it), `remove slur R1/b1.1`, `remove cresc b1.1`, `remove lyrics soprano/b5.1 --verse 2` (to the end of the voice), `remove lyric b5.1` (one syllable only), `remove rehearsal b9`, `remove group violin`, `remove repeat b1-b8`, `remove volta b7`, `remove jump b8 fine`; `remove s000025` removes the one mark, line or tuplet with that id in `clefcore view`'),
     )),
     ('Bars and structure', (
         ('bars', ('insert',),

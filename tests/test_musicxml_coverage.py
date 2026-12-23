@@ -30,7 +30,7 @@ def read_table() -> dict[tuple[str, str, str, str], str]:
         for value in row["value"].split("|"):
             key = row["parent"], row["element"], row["attribute"], value
             assert key not in table, f"two rows for {key}"
-            assert row["outcome"] in SILENT | {"reported"} or set(row["outcome"].split("+")) <= VIEWS, row
+            assert row["outcome"] in SILENT | {"reported", "kept"} or set(row["outcome"].split("+")) <= VIEWS, row
             assert row["outcome"] != "gap" or row["note"], f"a gap says what is lost: {key}"
             table[key] = row["outcome"]
     return table
@@ -46,11 +46,11 @@ def row_of(context: tuple[str, str], attribute: str, value: str) -> tuple[str, s
 
 
 def covered() -> list[tuple[tuple[str, str], str, str]]:
-    """The items of the schema, without what stands inside an element that is reported as a whole."""
+    """The items of the schema, without what stands inside an element that is reported or kept as a whole."""
     paths = contexts()
 
     def reported(context) -> bool:
-        return TABLE.get((*context, "", "")) == "reported"
+        return TABLE.get((*context, "", "")) in ("reported", "kept")
 
     def inside(context) -> bool:
         path = paths[context][0]
@@ -81,6 +81,8 @@ def test_import_does_what_the_table_says(part, tmp_path):
         seen = outcome(files, tmp_path)
         if seen["reported"] or seen["all"] and not seen["views"] and not attribute:
             found = "reported"
+        elif seen["kept"]:
+            found = "kept" if seen["exported"] else "kept, but not written"
         else:
             found = "+".join(seen["views"]) or ("the export changes" if seen["exported"] else "silent")
         if found != ("silent" if expected in SILENT else expected):

@@ -395,8 +395,8 @@ def probe(context: tuple[str, str], attribute: str = "", value: str = "") -> tup
 
 
 def outcome(files: tuple[ET.Element, ET.Element], folder: Path) -> dict:
-    """What import does with the item: {"reported": what its report says because of the item, "all": what it says of
-    the file, "views": those that change, "exported": whether the export changes}."""
+    """What import does with the item: {"reported": what its report says is lost because of the item, "kept": what it says
+    is only kept, "all": what it says of the file, "views": those that change, "exported": whether the export changes}."""
     found = []
     for k, root in enumerate(files):
         path = folder / f"{k}.musicxml"
@@ -406,13 +406,14 @@ def outcome(files: tuple[ET.Element, ET.Element], folder: Path) -> dict:
         except MusicError:
             if k:
                 raise
-            return {"reported": [], "all": [], "views": ["import"], "exported": True}       # nothing is read without it
+            return {"reported": [], "kept": [], "all": [], "views": ["import"], "exported": True}       # nothing is read without it
         seen = views(score, ("text", "graphics", "audio"))
         found.append((report, {kind: json.dumps(v, sort_keys=True) for kind, v in seen.items()}, to_musicxml(score, ids=False)))
     (before, old, xml), (after, new, changed) = found
     lost = [name for name, bars in after.not_represented.items() if bars != before.not_represented.get(name)]
     lost += [n for n in after.notes if n not in before.notes]
-    return {"reported": lost, "all": [*after.not_represented, *after.notes], "views": [k for k in new if new[k] != old[k]], "exported": xml != changed}
+    kept = [name for name, bars in after.kept.items() if bars != before.kept.get(name)]
+    return {"reported": lost, "kept": kept, "all": [*after.not_represented, *after.notes], "views": [k for k in new if new[k] != old[k]], "exported": xml != changed}
 
 
 # attributes about where and how a sign is drawn, which import skips unless the table says something else

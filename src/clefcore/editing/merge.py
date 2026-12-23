@@ -11,9 +11,11 @@ part, is a structural change a bar-level merge cannot place, and is refused.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from collections import Counter
+from dataclasses import dataclass, field, replace
 
 from math import lcm
+from ..score.kept import home, open_ends, settle
 from ..score.model import Score, rescale
 from ..score.validate import errors, validate
 from .edit import _ev_music
@@ -35,6 +37,7 @@ class MergeResult:
     score: Score
     conflicts: tuple[Conflict, ...] = ()
     changed: tuple[int, ...] = ()
+    dropped: tuple[str, ...] = ()    # kept elements that no longer make sense together
 
     @property
     def clean(self) -> bool:
@@ -46,6 +49,7 @@ class Patch:
     grid: tuple
     tpq: int
     changes: dict  # (bar index, part id, field) -> (before, after)
+    alone: Counter = field(default_factory=Counter)       # lines with one end in either score (kept.py)
 
 
 def _grid(score):
@@ -85,7 +89,7 @@ def _sections(score):
         columns = (
             map(tuple, score.bar_events(part.id)),
             buckets(part.spans, lambda x: score.bar_of(x.start)),
-            buckets(part.directions, lambda x: score.bar_of(x.at)),
+            buckets(part.directions, lambda x: score.bar_of(home(x))),
             buckets(part.tuplets, lambda x: score.bar_of(x.start)),
             buckets(part.clefs, lambda x: score.bar_of(x[0])),
             buckets(part.changes, lambda x: score.bar_of(x[0])),
@@ -165,15 +169,16 @@ def three_way(base: Score, a: Score, b: Score) -> MergeResult:
             conflicts.setdefault(k, set()).add(pid or name)
         if not _equal(key, original, result[key]):
             changed.add(base.bars[key[0]].number)
-    return MergeResult(_assemble(base, result), tuple(
+    score, dropped = settle(base, _assemble(base, result), removed=False, alone=open_ends(a, b))
+    return MergeResult(score, tuple(
         Conflict(base.bars[k].number, tuple(sorted(conflicts[k])), "both sides changed this section differently")
-        for k in sorted(conflicts)), tuple(sorted(changed)))
+        for k in sorted(conflicts)), tuple(sorted(changed)), tuple(dropped))
 
 
 def diff(a: Score, b: Score) -> Patch:
     a, b = _common(a, b)
     x, y = _sections(a), _sections(b)
-    return Patch(_grid(a), a.tpq, {k: (v, y[k]) for k, v in x.items() if not _equal(k, v, y[k])})
+    return Patch(_grid(a), a.tpq, {k: (v, y[k]) for k, v in x.items() if not _equal(k, v, y[k])}, open_ends(a, b))
 
 
 def apply_patch(score: Score, patch: Patch, reverse: bool = False) -> Score:
@@ -187,4 +192,4 @@ def apply_patch(score: Score, patch: Patch, reverse: bool = False) -> Score:
         if not _equal(key, sections[key], pair[int(reverse)]):
             raise MergeError(f"the patch conflicts at bar {score.bars[key[0]].number}")
         sections[key] = pair[int(not reverse)]
-    return _assemble(score, sections)
+    return settle(score, _assemble(score, sections), alone=patch.alone)[0]

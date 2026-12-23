@@ -32,8 +32,9 @@ To write the repeats, voltas and jumps out in the score itself, in the order the
 To start from an existing score, `clefcore import score.musicxml song.clef` (MusicXML, MXL, or MIDI:
 notated MIDI is read as it is, a performance is quantised, `--quantize 1/16` forces it and
 `--quantize off` turns it off; ABC, `**kern` and MEI when music21 is installed). The result
-lists what the score cannot hold (chord inversions, …); `--strict` refuses
-such files instead.
+lists what the score cannot hold (notes without a pitch, …); `--strict` refuses
+such files instead. What it lists as `kept` (bowings, strings, brackets, …) is not lost: it moves with its notes and
+MusicXML export writes it back. An edit names under `dropped` what no longer fits, such as a string after a change of pitch.
 
 With a recording of the music as MIDI, `clefcore align song.clef take.mid` lists, bar by bar, the
 notes not played and the notes played but not written, with the tempo (the `[align]` extra).

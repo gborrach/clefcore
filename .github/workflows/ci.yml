@@ -67,7 +67,7 @@ jobs:
         env:
           PYTHONPATH: src
           CLEFCORE_NEEDS_SCHEMA: "1"
-        run: python -m pytest -q tests/test_xsd.py tests/test_musicxml_coverage.py
+        run: python -m pytest -q tests/test_xsd.py tests/test_musicxml_coverage.py tests/test_kept_details.py
 
   docs:
     name: Documentation and generated references

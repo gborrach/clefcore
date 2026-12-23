@@ -65,11 +65,10 @@ Simultaneous unisons in different voices or staves count as separate notes. MIDI
 unisons that start and end together, so a comparison with MIDI counts those once. `compare` reads
 written notes: a MIDI file that plays trills or grace notes differs from the score that holds the signs.
 Export with `--without-ornaments` a MIDI file to compare, or to read back as notation.
-Inspect the import report for elements the score model cannot represent. It also names the details
-that are dropped from a sign that is read, such as `turn slash`, `inverted-mordent long` or
-`wedge niente`, pitches rounded to a quarter tone (`microtone`), accidental signs of other
-microtonal systems, and the bars where one staff of a part has a key of its own. Bar lines, caesuras, breath
-marks and pedal signs of other kinds, tempo ranges, modes other than major and minor, and hidden or small notes
+Inspect the import report for elements the score model cannot represent. Those that Clefcore can write back are
+under `kept` (see [below](#what-clefcore-does-not-understand)), and the lost ones under `not_represented`. These include
+details of a sign that is read, such as `wedge niente`, pitches rounded to a quarter tone (`microtone`), accidental signs of other
+microtonal systems, and the bars where one staff of a part has a key of its own. Bar lines and pedal signs of other kinds, tempo ranges, modes other than major and minor, and hidden or small notes
 are named too, and so is what a file plays without a sign: `sound dynamics without a sign`, `swing` and
 `note time-only`. So are signs that are there but not printed, such as `hidden tempo`, and what the file
 says about the work and has no field in the score, such as its rights. A note with a triple sharp or flat keeps its sound and takes a simpler spelling.
@@ -79,7 +78,28 @@ MusicXML export writes them: the direction of a stem, the side of dynamics, word
 dashed and dotted lines, tuplet brackets, and the colour of notes, words and lines. A file gives a direction to
 every stem. Import keeps it only where it differs from what the pitches and the voices give, so that the other
 stems follow their notes when you edit. Fonts, positions and page layout are left out without naming them.
-Use `--strict` to refuse a lossy import. MIDI import defaults to
+
+### What Clefcore does not understand
+
+A MusicXML file can hold elements that the score has no place for: bowings, strings, bracket lines, fret diagrams, a
+delayed turn, the slash of a turn, or elements of a later version of the format. Import keeps them beside the notes,
+rests, chord symbols and places they stand at, and MusicXML export writes them back. They are not music to
+Clefcore: `view FILE text` and `describe` give their names, playback ignores them, and MIDI and kern do not have them.
+
+They move with their notes in edits, copies, merges and joins. Some no longer make sense after a change, and are dropped:
+
+- what depends on the pitch, such as a string, a fret or a harmonic, when the note gets another sounding pitch, and a fret
+  diagram when its chord symbol changes. A new spelling of the same pitch keeps them;
+- a line, such as a bracket or a hammer-on, when one of its ends goes. Half a line is not copied;
+- the details of a sign, when you remove the sign, and a sign on a bar line, when the bar line goes.
+
+A note split into tied notes keeps them once. The answer to an edit names what was dropped, for example
+`violin/b1: string: it does not fit the new pitch`. An excerpt and written-out repeats leave out lines that they cut,
+without naming them. `remove kept violin/b1.1` removes what is kept at an address.
+
+Notes without a pitch, keys written as single steps, bars without a meter, bookmarks and the page positions of elements are not kept.
+
+Use `--strict` to refuse an import that loses something; what is kept is not lost. MIDI import defaults to
 `--quantize auto` to distinguish notated MIDI from a performance. Use
 `off` to disable performance quantization or a grid such as `1/16` to quantize a performance.
 

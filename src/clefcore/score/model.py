@@ -134,6 +134,7 @@ class Head:
 
     tie_open: bool = False           # an explicit outgoing tie at the end of an excerpt
     look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
+    kept: tuple[str, ...] = ()       # elements of a file that Clefcore does not understand (kept.py)
 
     def __post_init__(self):
         if self.tie_open and not self.tie:
@@ -161,6 +162,7 @@ class Event:
     hidden: bool = False
     lyrics: tuple[Lyric, ...] = ()
     look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
+    kept: tuple[str, ...] = ()       # of a rest: elements of a file that Clefcore does not understand (kept.py)
     end: int = field(init=False, repr=False, compare=False)   # onset + duration, precomputed
 
     def __post_init__(self) -> None:
@@ -217,12 +219,14 @@ class Tuplet:
 @dataclass(frozen=True, slots=True)
 class Direction:
     id: int                          # written d000123
-    kind: str                        # dynamic | other-dynamics | text | expression | chord (a chord symbol)
+    kind: str                        # dynamic | other-dynamics | text | expression | chord (a chord symbol) | figured-bass
+                                     # | kept (an element of a file that Clefcore does not understand: `value` is its XML)
     staff: int
     at: int                          # ticks
     value: str
     velocity: int = 0                # of a dynamic: how loud it is played, 1 to 127; 0: the usual loudness of the sign
     look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
+    kept: tuple[str, ...] = ()       # of a chord symbol: elements that Clefcore does not understand (kept.py)
 
 
 @dataclass(frozen=True, slots=True)
@@ -725,7 +729,7 @@ def rescale(score: Score, factor: int, convert: bool = False, divisor: int = 1) 
 
     def event(e: Event) -> Event:                   # positional: much faster than replace()
         return Event(e.id, e.staff, e.voice, k(e.onset), k(e.duration), e.heads, e.marks, e.grace,
-                     None if e.display is None else k(e.display), e.whole_bar, e.hidden, e.lyrics, e.look)
+                     None if e.display is None else k(e.display), e.whole_bar, e.hidden, e.lyrics, e.look, e.kept)
 
     parts = tuple(replace(p, clefs=tuple((k(a), st, c) for a, st, c in p.clefs),
                           events=tuple(event(e) for e in p.events),
@@ -953,6 +957,11 @@ def _event_dict(e: Event, tpq: int) -> dict:
     return d
 
 
+def _kept_dict(p: Part, tpq: int) -> dict:
+    from .kept import has_kept, to_json
+    return to_json(p, id_text, lambda t: _t(t, tpq)) if has_kept(p) else {}
+
+
 def _part_dict(p: Part, ev, tpq: int) -> dict:
     return {
         "id": p.id, "name": p.name, "abbreviation": p.abbreviation, "instrument": p.instrument,
@@ -969,7 +978,8 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
         "directions": [{"id": id_text("d", d.id), "kind": d.kind, "staff": d.staff, "at": _t(d.at, tpq), "value": d.value,
                         **({"velocity": d.velocity} if d.velocity else {}),
                         **({"look": dict(d.look)} if d.look else {})}
-                       for d in p.directions],
+                       for d in p.directions if d.kind != "kept"],
+        **({"kept": kept} if (kept := _kept_dict(p, tpq)) else {}),
         **({"tuplets": [{"id": id_text("t", t.id), "staff": t.staff, "voice": t.voice, "start": _t(t.start, tpq),
                          "end": _t(t.end, tpq),
                          "actual": t.actual, "normal": t.normal} for t in p.tuplets]} if p.tuplets else {}),
@@ -1014,6 +1024,15 @@ def _score_dict(score: Score, part) -> dict:
     }
 
 
+def kept_notes(events: tuple[Event, ...], p: dict) -> tuple[Event, ...]:
+    """The events with what the JSON of their part keeps for them."""
+    notes = p.get("kept", {}).get("notes")
+    if not notes or not events:
+        return events
+    from .kept import with_notes
+    return with_notes(events, {id_number(k): tuple(v) for k, v in notes.items()})
+
+
 def from_dict(d: dict) -> Score:
     from .pitch import parse_pitch_cached as parse_pitch
 
@@ -1038,15 +1057,24 @@ def from_dict(d: dict) -> Score:
                      tuple(Lyric(x["verse"], x["text"], x.get("syllabic", "single"), x.get("extend", False))
                            for x in e.get("lyrics", [])), look_of(e))
 
+    def directions(p: dict) -> tuple[Direction, ...]:
+        kept = p.get("kept", {})
+        notes = {k: tuple(v) for k, v in kept.get("notes", {}).items()}
+        rows = [Direction(id_number(x["id"]), x["kind"], x["staff"], _f(x["at"]), x["value"], x.get("velocity", 0), look_of(x),
+                          notes.get(x["id"], ())) for x in p["directions"]]
+        if "places" in kept:
+            rows += [Direction(id_number(x["id"]), "kept", x["staff"], _f(x["at"]), x["xml"]) for x in kept["places"]]
+            rows.sort(key=lambda d: (d.at, d.staff, d.id))
+        return tuple(rows)
+
     parts = tuple(Part(p["id"], p["name"], p["abbreviation"], p["instrument"], p["staves"],
                        tuple((_f(c["at"]), c["staff"], c["clef"]) for c in p["clefs"]),
-                       tuple(ev(e) for e in p["events"]),
+                       kept_notes(tuple(ev(e) for e in p["events"]), p),
                        tuple(Span(id_number(s["id"]), s["kind"], s["staff"], s["voice"], _f(s["start"]), _f(s["end"]),
                                   s.get("end_staff", 0), s.get("end_voice", 0), s.get("from_grace", False),
                                   s.get("to_grace", False), s.get("text", ""), look_of(s))
                              for s in p["spans"]),
-                       tuple(Direction(id_number(x["id"]), x["kind"], x["staff"], _f(x["at"]), x["value"], x.get("velocity", 0), look_of(x))
-                             for x in p["directions"]),
+                       directions(p),
                        tuple(Tuplet(id_number(t["id"]), t["staff"], t["voice"], _f(t["start"]), _f(t["end"]), t["actual"],
                                     t["normal"]) for t in p.get("tuplets", [])),
                         tuple((_f(c["at"]), c["instrument"]) for c in p.get("changes", [])),
@@ -1093,7 +1121,7 @@ def _time_texts(d: dict):
         for s in p["spans"]:
             yield s["start"]
             yield s["end"]
-        for x in p["directions"]:
+        for x in (*p["directions"], *p.get("kept", {}).get("places", ())):
             yield x["at"]
         for t in p.get("tuplets", []):
             yield t["start"]
@@ -1206,10 +1234,10 @@ def _excerpt_changes(changes, first: int, last: int):
     return tuple(kept)
 
 
-def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties: bool) -> Part:
+def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties: bool, whole: bool = False) -> Part:
     """One part's bars start..end, onsets shifted to the excerpt's start. With `ties`, a tie that
     ran into the excerpt from before it is marked on the note that receives it (tie_stop), and a
-    tie that runs past the last bar keeps its start; without, ties are cut at the boundary."""
+    tie that runs past the last bar keeps its start; without, ties are cut at the boundary. `whole`: the excerpt ends where the score does."""
     index = main_at(part)
     incoming: dict[tuple[int, int], bool] = {}
     if ties:
@@ -1242,6 +1270,7 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
     changes = [(at - start, name) for at, name in part.changes if start <= at < end]
     if part.instrument_at(start) != part.instrument and not (changes and changes[0][0] == 0):
         changes.insert(0, (0, part.instrument_at(start)))          # the instrument in effect where it opens
+    from .kept import home
     spans = []
     for x in part.spans:                           # a span across the boundary is clipped to it
         a, b = max(x.start, start), min(x.end, end)
@@ -1255,7 +1284,7 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
                    changes=tuple(changes),
                    events=tuple(events),
                    spans=tuple(spans),
-                   directions=tuple(replace(d, at=d.at - start) for d in part.directions if start <= d.at < end),
+                   directions=tuple(replace(d, at=d.at - start) for d in part.directions if start <= home(d) < end or whole and d.at == end),
                    tuplets=tuple(replace(t, start=t.start - start, end=t.end - start)
                                  for t in part.tuplets if start <= t.start < end),
                    repeats=tuple((max(a, first) - first, min(a + n, last + 1) - max(a, first))
@@ -1285,8 +1314,9 @@ def excerpt(score: Score, first: int, last: int, ties: bool = False) -> Score:
     if before and not (inside and inside[0].at == start):   # the tempo in force where it opens
         tempos.append(replace(before[-1], at=0))
     tempos += [replace(t, at=t.at - start) for t in inside]
-    return replace(score,
-                   parts=tuple(_excerpt_part(p, start, end, i, j, ties) for p in score.parts),
+    from .kept import settle
+    return settle(score, replace(score,
+                   parts=tuple(_excerpt_part(p, start, end, i, j, ties, j == len(score.bars) - 1) for p in score.parts),
                    bars=tuple(replace(b, start=b.start - start) for b in score.bars[i:j + 1]),
                    meters=_excerpt_changes(score.meters, i, j),
                    keys=_excerpt_changes(score.keys, i, j),
@@ -1295,4 +1325,4 @@ def excerpt(score: Score, first: int, last: int, ties: bool = False) -> Score:
                    jumps=tuple(replace(x, bar=x.bar - i) for x in score.jumps if i <= x.bar <= j),
                    rehearsal=tuple((k - i, v) for k, v in score.rehearsal if i <= k <= j),
                    movements=tuple(replace(m, first=m.first - i) for m in score.movements
-                                   if i <= m.first <= j))
+                                   if i <= m.first <= j)), pieces=False)[0]
