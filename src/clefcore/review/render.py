@@ -46,7 +46,7 @@ def verovio_version() -> str:
 def _load(score: Score, parts: list[str] | None, pages: bool = False):
     score = _to_draw(only_parts(score, parts))
     tk = _toolkit(pages)
-    if not tk.loadData(to_musicxml(score, ids=True, headings=True)):
+    if not tk.loadData(to_musicxml(score, ids=True, drawing=True)):
         raise MusicError("Verovio could not read the score: " + tk.getLog().strip()[:300])
     if keys := _keys_by_staff(score):
         mei = _with_keys(tk.getMEI(), keys)
@@ -106,7 +106,7 @@ def _with_keys(text: str, keys: dict[int, dict[int, Key]]) -> str:
                 for n, key in sorted(keys[index].items()):
                     staff = ET.SubElement(group, MEI + "staffDef", {"n": str(n), "lines": lines.get(str(n), "5")})
                     ET.SubElement(staff, MEI + "keySig", {"sig": f"{abs(key.fifths)}{'s' if key.fifths > 0 else 'f'}" if key.fifths else "0",
-                                                          "mode": key.mode, **({"visible": "false"} if key.hidden else {})})
+                                                          "mode": key.mode, "cancelaccid": "before", **({"visible": "false"} if key.hidden else {})})
                 if not waiting:
                     parent = above[x]
                     parent.insert(list(parent).index(x), holder)
@@ -248,7 +248,7 @@ def musescore_drawing(score: Score, out: str, parts: list[str] | None = None, tr
     target = Path(out)
     with tempfile.TemporaryDirectory(prefix="clefcore-") as tmp:
         source = Path(tmp) / "score.musicxml"
-        source.write_text(to_musicxml(_to_draw(only_parts(score, parts)), ids=False, headings=True), encoding="utf-8")
+        source.write_text(to_musicxml(_to_draw(only_parts(score, parts)), ids=False, drawing=True), encoding="utf-8")
         env = dict(os.environ)
         if sys.platform.startswith("linux") and not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
             env.setdefault("QT_QPA_PLATFORM", "offscreen")  # a server without a display
@@ -256,6 +256,10 @@ def musescore_drawing(score: Score, out: str, parts: list[str] | None = None, tr
         try:
             options = ["-r", "254"] if target.suffix == ".png" else []   # A4 about 2,100 pixels across
             options += ["-T", "40"] if trim else []
+            style = Path(tmp) / "naturals.mss"               # MuseScore leaves them out unless its style asks for them
+            style.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<museScore version="4.20"><Style><keySigNaturals>1</keySigNaturals></Style></museScore>\n',
+                             encoding="utf-8")
+            options += ["-S", str(style)]
             done = subprocess.run([program, *options, "-o", str(drawn), str(source)], capture_output=True, text=True,
                                   timeout=timeout, env=env, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
         except subprocess.TimeoutExpired:
