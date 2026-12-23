@@ -66,6 +66,7 @@ class Operation:
 
 
 MESSAGE = Param("message", help="the version's message", default="", short="-m")
+KEEP_SIGNS = Param("keep_signs", "bool", "keep a meter, key, tempo or clef that says what is in force already", False)
 DRY_RUN = Param("dry_run", "bool", "report what would change and change nothing", False)
 AT = Param("version", "int", "an earlier version (default: the current one)", cli="--at")
 PARTS = Param("parts", help="part ids separated by commas (default all)", default="")
@@ -206,12 +207,12 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("check", "validate the score", ops.check),
     Operation("repair", "preview or apply targeted repairs for score diagnostics", ops.repair, (
         Param("codes", help="repairs to make, separated by commas: open-tie, empty-voice, overlap, overlapping-mark, "
-                            "repeat-start (default: every repairable diagnostic)", default="", positional=True,
+                            "repeat-start, repeated-sign (default: all but repeated-sign, which an edition may print on purpose)", default="", positional=True,
               optional_positional=True),
         DRY_RUN, MESSAGE,
     ), author=True,
         tool_summary="Preview or apply targeted repairs for score diagnostics (empty voices, open ties, "
-                     "overlapping events or hairpins, repeats with no start sign): each repair names the problem and the proposed change, and only the "
+                     "overlapping events or hairpins, repeats with no start sign, and on request signs that say what is in force already): each repair names the problem and the proposed change, and only the "
                      "selected ones are made."),
     Operation("render", "draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids",
               ops.render, (
@@ -265,7 +266,7 @@ OPERATIONS: tuple[Operation, ...] = (
               mcp="output"),
         DRY_RUN,
         Param("strict", "bool", "refuse to write when any bar conflicts", False),
-        MESSAGE,
+        KEEP_SIGNS, MESSAGE,
     ), project=False, author=True,
         tool_summary="Merge two descendants of one score bar by bar: a bar one side changed "
                      "takes that side, a bar both changed differently is a conflict left at the base."),
@@ -282,7 +283,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("b", help="the second score (.clef), following the first", required=True, positional=True),
         Param("output", help="write the joined score to a new project (.clef)", default="", cli="--output",
               mcp="output"),
-        DRY_RUN, MESSAGE,
+        DRY_RUN, KEEP_SIGNS, MESSAGE,
     ), project=False, author=True,
         tool_summary="Join two independent scores end to end: the second follows the first as one piece. "
                      "Reports the part mapping, join location and key/meter/tempo changes, and writes only "

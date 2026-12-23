@@ -130,6 +130,11 @@ clefcore join song.clef merged.clef --output long.clef
 clefcore overlay song.clef merged.clef --output together.clef
 ```
 
+When the second score opens with the meter, key, tempo or clef that is in force already, `join` leaves the sign out and
+says so. `merge` does the same when the changes of the two sides repeat each other. `--keep-signs` keeps them. Signs
+that were repeated inside a score before stay, because an edition may print them on purpose.
+`clefcore repair long.clef repeated-sign` removes those too.
+
 ## Make the file smaller
 
 `compact` joins old versions into one record. It keeps version 0, the tagged versions and the latest ones, 20 unless

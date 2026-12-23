@@ -31,7 +31,7 @@ SETUP = {
     "swap voices R1 R2 in b1-b4": ["write b1 | R2: 1 C4 1"],
     "paste b7": ["copy b1-b2"], "paste b7 --octave up": ["copy b1-b2"],
     "remove dyn b1.1": ["dyn b1.1 p"], "remove slur R1/b1.1": ["slur R1/b1.1 b2.1"],
-    "remove rehearsal b3": ["rehearsal b3 A"],
+    "remove rehearsal b3": ["rehearsal b3 A"], "remove key b3": ["key b3 G"], "remove clef L/b3": ["clef L/b3 treble"],
     "remove lyrics R1/b1.1 --verse 1": ['lyrics R1/b1.1 "la la"'],
     "meta composer": ['meta composer "Anon."'],
     "jump b8 ds-al-coda": ["jump b1 segno"],

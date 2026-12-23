@@ -321,7 +321,7 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
             details["errors"] = exc.problems[:20]
         raise ClefcoreError(1 if exc.invalid else 2, str(exc), **details) from None
     data = {"changed": result.changed, "bars": result.bars, "warnings": [str(w) for w in result.warnings],
-            "dropped": list(result.dropped)}
+            "dropped": list(result.dropped), "left_out": list(result.left_out)}
     clip_changed = result.clipboard != project.clipboard
     if clip_changed and not dry_run:
         project.clipboard = result.clipboard
@@ -499,21 +499,22 @@ def check(path: str) -> dict:
 @_operation
 def repair(path: str, codes: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
     """Preview or apply targeted repairs for score diagnostics: empty voices, open ties and
-    overlapping events or hairpins, and repeats with no start sign. Each repair names the problem and the proposed change; only the selected ones are
+    overlapping events or hairpins, repeats with no start sign, and, only when named, signs that say what is in
+    force already. Each repair names the problem and the proposed change; only the selected ones are
     made, and the repaired score must be valid to be committed as a new version."""
-    from ..score.repair import CODES, apply, find
+    from ..score.repair import CODES, ON_REQUEST, apply, find
     project = _open(path)
     before = project.score
-    repairs = find(before)
     selected = tuple(dict.fromkeys(c.strip() for c in codes.split(",") if c.strip()))
     for c in selected:
         if c not in CODES:
             raise ClefcoreError(2, f"unknown repair {c!r}; choose from: {', '.join(CODES)}")
-    chosen = [r for r in repairs if not selected or r.code in selected]
+    chosen = find(before, selected)
     if not chosen:
+        more = {} if selected else {r.code: 0 for r in find(before, ON_REQUEST)}
+        note = "none of the selected repairs apply" if selected and find(before) else "the score has no repairable diagnostics"
         return _ok(version=project.version, changed=False,
-                   note="the score has no repairable diagnostics" if not repairs
-                   else "none of the selected repairs apply")
+                   note=note + "".join(f"; `repair {code}` removes signs that say what is in force already" for code in more))
     shown = [{"code": r.code, "where": r.where, "problem": r.problem, "fix": r.fix} for r in chosen]
     if dry_run:
         return _ok(version=project.version, dry_run=True, changed=True, repairs=shown)
@@ -739,7 +740,7 @@ def diff(path: str, a: int, b: int | None = None) -> dict:
 
 @_operation
 def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, strict: bool = False,
-          author: str = "user", message: str = "") -> dict:
+          author: str = "user", message: str = "", keep_signs: bool = False) -> dict:
     """Merge two descendants of one score bar by bar. A bar only one side changed takes that side; a
     bar both changed the same way takes either; a bar both changed differently is a conflict, left at
     the base so the unresolved edit is not applied. Writes the merged score to OUTPUT."""
@@ -748,13 +749,14 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
     a_score = _open(a).score
     b_score = _open(b).score
     try:
-        result = three_way(base_score, a_score, b_score)
+        result = three_way(base_score, a_score, b_score, keep_signs)
     except MergeError as exc:
         raise ClefcoreError(2, str(exc)) from None
     conflicts = [{"bar": c.bar, "parts": list(c.parts), "detail": c.detail} for c in result.conflicts]
     bars = list(result.changed)
     if dry_run:
         return _ok(dry_run=True, clean=result.clean, conflicts=conflicts, bars=bars, dropped=list(result.dropped),
+                   left_out=list(result.left_out),
                    preview=show(result.score, min(bars), max(bars)) if bars else "")
     if strict and result.conflicts:
         raise ClefcoreError(5, f"{len(result.conflicts)} bar(s) changed on both sides; resolve them by hand "
@@ -766,7 +768,7 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=output, version=project.version, clean=result.clean, conflicts=conflicts, bars=bars,
-               dropped=list(result.dropped))
+               dropped=list(result.dropped), left_out=list(result.left_out))
 
 
 @_operation
@@ -806,7 +808,8 @@ def invert(path: str, to: int, output: str = "", dry_run: bool = False, author: 
 
 
 @_operation
-def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
+def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = "user", message: str = "",
+         keep_signs: bool = False) -> dict:
     """Join two independent scores end to end: the second follows the first as one continuous piece.
     Reports the proposed part mapping, the join location and any key, meter or tempo change at the
     boundary, and writes a new project only when the join is valid. Both inputs are left unchanged."""
@@ -814,7 +817,7 @@ def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = 
     a_score = _open(a).score
     b_score = _open(b).score
     try:
-        result = do_join(a_score, b_score)
+        result = do_join(a_score, b_score, keep_signs)
     except JoinError as exc:
         raise ClefcoreError(2, str(exc)) from None
     conflicts = [{"kind": c.kind, "parts": list(c.parts), "detail": c.detail} for c in result.conflicts]
@@ -822,7 +825,7 @@ def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = 
     if dry_run:
         preview = show(result.score, result.join_bar, result.score.bars[-1].number) if result.score else ""
         return _ok(dry_run=True, valid=result.valid, join_bar=result.join_bar, mapping=mapping,
-                   changes=list(result.changes), conflicts=conflicts, preview=preview)
+                   changes=list(result.changes), left_out=list(result.left_out), conflicts=conflicts, preview=preview)
     if not result.valid:
         raise ClefcoreError(5, f"the join is not valid ({len(result.conflicts)} conflict(s)); resolve them "
                                "and join again", conflicts=conflicts)
@@ -833,7 +836,7 @@ def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = 
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=output, version=project.version, valid=True, join_bar=result.join_bar, mapping=mapping,
-               changes=list(result.changes), bars=len(result.score.bars))
+               changes=list(result.changes), left_out=list(result.left_out), bars=len(result.score.bars))
 
 
 @_operation

@@ -69,7 +69,8 @@ def test_commands_on_whole_scores_print_text(score, tmp_path, capsys):
     assert "conflict at bar 1, left as it was: " in said("merge", base, a, b, "--output", out + "2.clef")[1]
     assert said("invert", a, "0") == ["version 2: changed bars 1"]
     assert said("join", base, other, "--output", out + "3.clef") == \
-        [f"wrote {out}3.clef (version 0): 6 bars", "the second score starts at b5", "part violin: new"]
+        [f"wrote {out}3.clef (version 0): 6 bars", "the second score starts at b5", "part violin: new",
+         "left out meter b5 4/4: already in force", "left out key b5 C: already in force"]
     assert said("overlay", base, other, "--output", out + "4.clef")[:3] == \
         [f"wrote {out}4.clef (version 0): 4 bars", "part piano: piano, from the first score", "part violin: violin, from the second score"]
     assert said("unfold", base)[0].startswith("nothing changed: the score has no repeats")

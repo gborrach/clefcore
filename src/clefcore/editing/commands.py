@@ -1037,7 +1037,15 @@ def cmd_remove(score: Score, args: list[str]) -> Score:
 
 
 def remove_instrument(score: Score, args: list[str]) -> Score:
-    _need(args, 1, "remove instrument ID")
+    """remove instrument ID: a part and its music; remove instrument ID/bN: the change of instrument there."""
+    _need(args, 1, "remove instrument ID or ID/bN")
+    if "/" in args[0]:
+        pid, _, bar = args[0].partition("/")
+        part, at = score.part(pid), score.bars[_edit._bar_of(score, bar, "an instrument changes")].start
+        if at not in dict(part.changes):
+            raise MusicError(f"no instrument change at {args[0]}; {part.instrument_at(at)} plays there")
+        changes = tuple(c for c in part.changes if c[0] != at)
+        return score.with_part(tidy_part(replace(part, changes=changes)))
     part = score.part(args[0])
     order = [p.id for p in score.parts if p.id != part.id]
     groups = regroup(score, order)

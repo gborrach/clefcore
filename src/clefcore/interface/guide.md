@@ -16,6 +16,8 @@ Over MCP, call `guide` with `list` or `topic`.
 4. `clefcore show song.clef` (add `--marks` for marks) to read back what you wrote; `clefcore check` to validate.
    When check finds a problem it can fix, `clefcore repair song.clef --dry-run` previews the named repairs and
    `clefcore repair song.clef open-tie,empty-voice,overlap,overlapping-mark,repeat-start` applies the ones you choose.
+   `clefcore repair song.clef repeated-sign` takes out meters, keys, tempos, clefs and instrument changes that say
+   what is in force already. It must be named, because an edition may print such signs on purpose.
    When you have a reference (a MusicXML file, a MIDI file or another project), `clefcore compare song.clef
    reference.mid` lists, bar by bar, the missing, extra and wrong-length notes, at sounding pitch,
    in the bars whose written notes differ.
@@ -65,7 +67,8 @@ To combine projects, always into a new file: `clefcore merge base.clef mine.clef
 merged.clef` takes the bars each copy changed since `base.clef` and lists as conflicts those both changed;
 `clefcore join first.clef second.clef --output both.clef` puts one score after the other;
 `clefcore overlay violin.clef piano.clef --output duo.clef` puts them together as separate parts. Each
-previews with `--dry-run`. `clefcore invert song.clef N` takes back the changes made since version N as a
+previews with `--dry-run`. `merge` and `join` leave out a meter, key, tempo or clef that they made repeat the one in
+force, and say so; `--keep-signs` keeps it. `clefcore invert song.clef N` takes back the changes made since version N as a
 new version. `clefcore upgrade song.clef` rewrites the history of an older project in the current format.
 
 ## See and change one thing

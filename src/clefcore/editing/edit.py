@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import shlex
 from bisect import bisect_right
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
@@ -21,12 +22,14 @@ from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_k
 from ..score.kept import KEPT, has_kept, home, settle
 from ..score.look import BRACKETS, LINED_SPANS, LINES, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS, choose, colour, usual_side
 from ..score.sound import usual_velocity
+from ..score.signs import KEY, METER, Sign, Tidy, leave_out
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_item, parse_lane,
                      parse_line, parse_range, parse_whole, split_items, unknown_mark)
 from ..score.validate import Issue, errors, validate
 
 Q = Fraction
 MAX_BARS = 10000
+MOVED: ContextVar = ContextVar("moved", default=None)      # where the command that runs took the signs, when it says so
 
 
 class EditError(MusicError):
@@ -49,6 +52,7 @@ class BatchResult:
     records: list[dict]
     clipboard: dict | None = None
     dropped: tuple[str, ...] = ()    # what the batch took from the elements that Clefcore keeps without understanding them
+    left_out: tuple[str, ...] = ()   # signs that the batch made say what is in force already
 
 
 # ---- helpers ---------------------------------------------------------------------------------
@@ -1002,28 +1006,27 @@ def cmd_meter(score: Score, args: list[str]) -> Score:
     a = parse_address(args[0])
     if args[2:] not in ([], ["--keep-bars"], ["--pad-bars"]):
         raise MusicError("meter bN METER [--keep-bars | --pad-bars]")
-    meter = parse_meter(args[1])
     _bar_of(score, args[0], "a meter changes")
+    return _set_meter(score, a, parse_meter(args[1]), args[2:])
+
+
+def _set_meter(score: Score, a: Address, meter, flags: list[str]) -> Score:
+    """The meter from a bar to the next meter change. The batch takes out the signs that then say what is in
+    force already."""
     full = score.ticks(meter.length)
     score.ticks(meter.beat)                         # a beat of every meter is whole ticks
     index = score.bar_index(a.bar)
     if index == 0 and score.bars[0].length < score.ticks(score.meter_at(0).length) and len(score.bars) > 1:
         index = 1 if a.bar != score.bars[0].number else 0
-    if args[2:]:
+    if flags:
         stop = next((i for i, _ in score.meters if i > index), len(score.bars))
         for bar in score.bars[index:stop]:
             if bar.length > full:
-                raise MusicError(f"b{bar.number} is longer than {meter.text}; omit {args[2]} to rebar")
+                raise MusicError(f"b{bar.number} is longer than {meter.text}; omit {flags[0]} to rebar")
         meters = dict(score.meters)
         meters[index] = meter
-        # Only the two boundaries of this edit can become redundant.
-        # MusicXML import coalesces equal consecutive meters too.
-        if index and score.meter_at(index - 1) == meter:
-            del meters[index]
-        if meters.get(stop) == meter:
-            del meters[stop]
         changed = replace(score, meters=tuple(sorted(meters.items())))
-        if args[2] == "--pad-bars":
+        if flags[0] == "--pad-bars":
             return _pad_bars(changed, max(index, int(score.has_pickup)), stop, full)
         return changed
     start = score.bars[index].start
@@ -1337,6 +1340,63 @@ def cmd_tempo(score: Score, args: list[str]) -> Score:
     mark = replace(old, text=text) if old and (old.bpm, old.unit) == (bpm, unit) else Tempo(at, bpm, unit, text)
     tempos = tuple(t for t in score.tempos if t.at != at) + (mark,)
     return replace(score, tempos=tuple(sorted(tempos, key=lambda t: t.at)))
+
+
+def remove_meter(score: Score, args: list[str]) -> Score:
+    """remove meter bN: the meter before it holds on, and the bars are laid out again in it."""
+    if not args or args[1:] not in ([], ["--keep-bars"], ["--pad-bars"]):
+        raise MusicError("usage: remove meter bN [--keep-bars | --pad-bars]")
+    index = _bar_of(score, args[0], "a meter changes")
+    _sign_there([k for k, _ in score.meters], index, "meter", args[0], f"meter {args[0]} 4/4", score.meter_at(index).text)
+    before = score.meter_at(index - 1)
+    if score.meter_at(index) == before:
+        return leave_out(score, [Sign(METER, index, before)])
+    return _set_meter(score, parse_address(args[0]), before, args[1:])
+
+
+def _sign_there(places, at: int, kind: str, address: str, instead: str, value: str) -> None:
+    """Refuse to remove a sign that is not at a place, or the one that every score has at its start."""
+    if at not in places:
+        raise MusicError(f"no {kind} starts at {address}; {value} is in force there")
+    if at == 0:
+        raise MusicError(f"a score has a {kind} at its start; change it, e.g. `{instead}`")
+
+
+def remove_key(score: Score, args: list[str]) -> Score:
+    """remove key bN, or remove key PART/bN for a key of that part alone: the key before it holds on."""
+    if len(args) != 1:
+        raise MusicError("usage: remove key [PART/]bN")
+    pid, _, bar = args[0].rpartition("/")
+    index = _bar_of(score, bar, "a key changes")
+    if pid:
+        part = score.part(pid)
+        if index not in dict(part.keys):
+            raise MusicError(f"{part.id} has no key of its own that starts at {bar}")
+        return score.with_part(replace(part, keys=tidy_keys(x for x in part.keys if x[0] != index)))
+    _sign_there([k for k, _ in score.keys], index, "key", bar, f"key {bar} C", score.key_at(index).name)
+    return replace(score, keys=tuple(x for x in score.keys if x[0] != index))
+
+
+def remove_clef(score: Score, args: list[str]) -> Score:
+    """remove clef [PART.STAFF/]bN[.BEAT]: the clef before it holds on."""
+    if len(args) != 1:
+        raise MusicError("usage: remove clef [PART.STAFF/]bN[.BEAT]")
+    a = parse_address(args[0])
+    part, staff, _ = _lane(score, a.lane or Lane(a.part, 1, None))
+    at = position(score, a)
+    _sign_there([x for x, s, _ in part.clefs if s == staff], at, "clef", args[0], f"clef {args[0]} treble", part.clef_at(staff, at))
+    clefs = tuple(c for c in part.clefs if c[:2] != (at, staff))
+    return score.with_part(replace(part, clefs=clefs))
+
+
+def remove_tempo(score: Score, args: list[str]) -> Score:
+    if len(args) != 1:
+        raise MusicError("usage: remove tempo bN[.BEAT]")
+    at = position(score, parse_address(args[0]))
+    tempos = tuple(t for t in score.tempos if t.at != at)
+    if len(tempos) == len(score.tempos):
+        raise MusicError(f"no tempo mark at {args[0]}; `clefcore info` lists them")
+    return replace(score, tempos=tempos)
 
 
 def cmd_rehearsal(score: Score, args: list[str]) -> Score:
@@ -1658,6 +1718,11 @@ def cmd_delete_bars(score: Score, args: list[str]) -> Score:
             if e.end == start and any(h.tie for h in e.heads):
                 score = _replace_event(score, part, e, replace(e, heads=tuple(replace(h, tie=False) for h in e.heads)))
                 part = score.part(p.id)
+
+    def moved(kind: str, at: int) -> int:
+        bars = kind in (METER, KEY)
+        return at - (count if bars else delta) if at > (j if bars else end - 1) else at
+    MOVED.set(moved)
     return score
 
 
@@ -1756,7 +1821,7 @@ def cmd_remove(score: Score, args: list[str]) -> Score:
     an id names, `remove s000025`."""
     if len(args) == 1 and re.match(r"^[dst]\d{6,}$", args[0]):
         return _remove_by_id(score, args[0])
-    _need(args, 2, "remove dyn|text|chord symbol|figured-bass|kept|slur|cresc|dim|pedal|grace|lyrics|lyric|rehearsal|group|repeat|volta|jump|movement ...")
+    _need(args, 2, "remove KIND ADDRESS, e.g. remove slur b1.1; `clefcore guide remove` lists the kinds")
     if args[0] in STRUCTURE_REMOVERS:
         return STRUCTURE_REMOVERS[args[0]](score, args[1:])
     if args[:2] == ["chord", "symbol"]:                    # remove chord symbol b1.1
@@ -2072,6 +2137,7 @@ def _clip_volta(v: Volta, i: int, j: int, count: int) -> Volta:
 
 STRUCTURE_REMOVERS = {
     "lyrics": remove_lyrics, "lyric": remove_lyric, "grace": remove_grace, "rehearsal": remove_rehearsal, "group": remove_group, "repeat": lambda s, a: cmd_repeat(s, a, remove=True),
+    "meter": remove_meter, "key": remove_key, "clef": remove_clef, "tempo": remove_tempo,
     "volta": remove_volta, "jump": remove_jump, "tuplet": remove_tuplet, "movement": remove_movement,
 }
 
@@ -2137,10 +2203,13 @@ def _apply_batch(score: Score, commands: list[str]) -> BatchResult:
 def _run_batch(score: Score, commands: list[str], keeps: bool) -> BatchResult:
     from .commands import CLIPBOARD
     before, clipboard = score, CLIPBOARD.get()
-    records, dropped = [], []
+    records, dropped, tidy = [], [], Tidy()
     for k, line in enumerate(c for c in commands if c.strip() and not c.strip().startswith("#")):
         try:
+            MOVED.set(None)
             new = _step(score, line)
+            if line.split(" ", 1)[0].lower() != "unfold":         # the signs of the bars played again
+                tidy.step(score, new, MOVED.get())
             if keeps:
                 new, lost = settle(score, new, removed=line.lower().split()[:2] != ["remove", "kept"])
                 dropped += lost
@@ -2154,6 +2223,7 @@ def _run_batch(score: Score, commands: list[str], keeps: bool) -> BatchResult:
                 raise
             raise EditError(str(exc), k + 1, line, _suggest(str(exc))) from None
         records.append({"op": line.split(" ", 1)[0], "command": line})
+    score, left_out = tidy.finish(score)
     issues = validate(score)
     bad = errors(issues)
     if bad:
@@ -2172,7 +2242,7 @@ def _run_batch(score: Score, commands: list[str], keeps: bool) -> BatchResult:
         score = before  # keep the ids and the resolution of the unchanged score
     return BatchResult(score, changed, touched_bars(seen, score) if changed else [],
                        [i for i in issues if i.level == "warning"], records, CLIPBOARD.get(),
-                       tuple(dropped) if changed else ())
+                       tuple(dropped) if changed else (), left_out)
 
 
 def _ev_music(e: Event) -> tuple:
