@@ -9,6 +9,8 @@ import re
 from functools import lru_cache
 from struct import pack
 
+from ..collector import resume
+
 _TEXT = re.compile(r'<tspan font-family="(\w+)"[^>]*>([^<]*[\ue000-\uf8ff][^<]*)</tspan>')
 _STEPS = 4                          # quadratic curves for a cubic one: the difference is under a thousandth of the size
 _SIDE = 60                          # the space after a sign, in thousandths of the size
@@ -29,6 +31,7 @@ def _font(name: str, signs: str) -> bytes:
 
 
 def _outlines(name: str, signs: str) -> dict[str, list]:
+    resume()
     import verovio  # noqa: PLC0415
     notes = "".join(f'<note xml:id="k{i}" pname="c" oct="5" dur="4"/>' for i in range(len(signs)))
     marks = "".join(f'<fermata startid="#k{i}" glyph.num="U+{ord(c):04X}"/>' for i, c in enumerate(signs))

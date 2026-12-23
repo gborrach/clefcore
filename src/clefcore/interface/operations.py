@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from . import ops
+from ..collector import paused
 from ..score.model import PRINTED_META
 
 
@@ -408,6 +409,5 @@ def call(op: Operation, path: str | None, values: dict, author: str) -> dict:
     kwargs = {p.arg: values.get(p.arg, p.default) for p in op.params}
     if op.author:
         kwargs["author"] = author
-    if op.project:
-        return op.fn(path, **kwargs)
-    return op.fn(**kwargs)
+    with paused():
+        return op.fn(path, **kwargs) if op.project else op.fn(**kwargs)

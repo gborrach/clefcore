@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..collector import resume
 from ..adapters.extras import MissingComponent
 from ..score.model import Score, excerpt, only_parts
 from ..formats.musicxml import to_musicxml
@@ -20,6 +21,7 @@ PAGE_WIDTH, PAGE_HEIGHT = 2100, 2970   # A4 in Verovio units (tenths of a millim
 
 def _toolkit(pages: bool = False):
     """Bars: one page as wide as the music. Pages (a proof): A4 pages with page numbers."""
+    resume()
     try:
         import verovio  # noqa: PLC0415
     except ImportError:
@@ -94,6 +96,7 @@ def proof_svg(score: Score, parts: list[str] | None = None) -> list[str]:
 
 def to_png(svg: str) -> bytes:
     """A PNG of an SVG page, on white, at the SVG's size (about 2,100 pixels for an A4 width)."""
+    resume()
     try:
         import resvg_py  # noqa: PLC0415
     except ImportError:

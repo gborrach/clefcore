@@ -10,6 +10,7 @@ from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
+from ..collector import resume
 from ..score.model import Score, sorted_events
 from ..score.pitch import MusicError
 
@@ -23,6 +24,7 @@ class MissingComponent(Exception):
 
 
 def _music21():
+    resume()
     try:
         import music21  # noqa: PLC0415
     except ImportError:
