@@ -72,7 +72,7 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
 | `Event` | staff, voice (1–4), onset, duration (0 for a grace note), written grace length (`display`), heads (none for a rest), marks, grace type (`acciaccatura` or `appoggiatura` before the note at the same onset, `after` after it), whole-bar and hidden flags, lyrics |
 | `Head` | pitch, or percussion sound (`Stroke`: a MIDI key with a name), tie (also into another staff or voice), cautionary, editorial or plain accidental that is not needed, notehead (`diamond`, `cross`, `x`, `slash`, `triangle`, `circle-x`, `paren`), finger (0–5), velocity (1–127; 0 when the dynamics decide) |
 | `Span` | from a position to a position of a staff: slur (also across staves and voices, and from or to grace notes), crescendo and diminuendo hairpins, pedal, octave lines (`8va`, `8vb`, `15ma`, `15mb`), `rit`, `accel` and `rall` lines, `dashes` (words that a dashed line follows), glissando, slide, trill line, two-note tremolo and beam (note to note in one voice) |
-| `Direction` | at a position of a staff: a dynamic, text, or a chord symbol (root, kind and bass); a dynamic may have a velocity of its own (1–127; 0 for the usual one) |
+| `Direction` | at a position of a staff: a dynamic, text, or a chord symbol (root, kind, degrees and bass, always in one spelling: `Cmi7` is held as `Cm7`, with a look); a dynamic may have a velocity of its own (1–127; 0 for the usual one) |
 | `Tuplet` | an explicit ratio over a stretch of one voice, for groupings that lengths cannot express (2:3, 4:3); others are inferred from lengths. Tuplets nest to any depth |
 | `Lyric` | verse, syllable text, syllabic (`single`, `begin`, `middle`, `end`), melisma line |
 
@@ -112,6 +112,7 @@ choice that is not there is automatic: the program that draws the score decides.
 | `Span`, `Direction` | `placement` | `above`, `below` |
 | `Span`: slur, hairpin, glissando, slide | `line` | `solid`, `dashed`, `dotted`, `wavy` |
 | `Span`: pedal | `line` | `line`, `signs`, `sign`, `sign-line` |
+| `Direction`: chord symbol | `spelling` | what is printed after the root, such as `mi7`; for `N.C.`, in its place |
 | `Direction`: text, `Span`: a line with words | `font` | `bold`, `italic`, `bold-italic` |
 | `Direction`: text, `Span`: a line with words | `frame` | `rectangle`, `circle` and the other MusicXML enclosures |
 

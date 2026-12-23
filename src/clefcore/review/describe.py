@@ -19,7 +19,8 @@ from fractions import Fraction
 
 from ..editing.cleftext import bar_shift
 from ..score.kept import KEPT, home, names as kept_names
-from ..score.look import ORNAMENT_ACCIDENTALS
+from ..score.harmony import NO_CHORD, inversion
+from ..score.look import ORNAMENT_ACCIDENTALS, chosen
 from ..score.model import BREATHS, CAESURAS, Event, Score
 from ..score.notation import notate
 from ..score.pitch import Pitch
@@ -290,7 +291,10 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                             if d.kind == "dynamic":
                                 moments[d.at].append(DYNAMICS.get(d.value, d.value))
                             elif d.kind == "chord":
-                                moments[d.at].append(f"chord symbol {d.value}")
+                                spelled = chosen(d.look, "spelling")
+                                place = ("first", "second", "third", "fourth", "fifth", "sixth")[inversion(d.value) - 1] if inversion(d.value) else ""
+                                moments[d.at].append(f"chord symbol {d.value}" + (f", {place} inversion" if place else "")
+                                                     + (f', written "{spelled.strip()}"' if spelled and d.value == NO_CHORD else ""))
                             elif d.kind == "figured-bass":
                                 moments[d.at].append(f"figured bass {d.value}")
                             elif d.kind == KEPT:

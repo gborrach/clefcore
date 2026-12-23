@@ -513,7 +513,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     timed.append((d.at, d.staff, in_measure(d.value, d.staff, numbers.get((("d", d.id), d.value)))))
                 continue
             if d.kind == "chord":
-                xml = _placed(harmony_xml(d.value, d.staff), d)
+                xml = _placed(harmony_xml(d.value, d.staff, chosen(d.look, "spelling"), not any("<inversion" in v for v in d.kept)), d)
                 timed.append((d.at, d.staff, in_harmony(xml, d.kept) if d.kept else xml))
                 continue
             if d.kind == "figured-bass":

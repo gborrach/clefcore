@@ -64,7 +64,8 @@ def test_degrees_survive_transposition():
 def test_harmony_xml_emits_degrees():
     xml = harmony_xml("C7b9", 1)
     assert "<degree><degree-value>9</degree-value><degree-alter>-1</degree-alter>" in xml
-    assert "<degree-type>alter</degree-type></degree>" in xml
+    assert "<degree-type>add</degree-type></degree>" in xml                  # a seventh chord has no ninth to alter
+    assert "<degree-type>alter</degree-type></degree>" in harmony_xml("C9#5b9", 1)
 
 
 def test_degree_round_trips_through_musicxml(tmp_path):
@@ -168,21 +169,22 @@ def test_a_bad_figured_bass_fails_validation():
 def test_every_chord_reads_back_the_same_or_is_reported(tmp_path):
     """C major with a sharp fifth became the text C#5, a chord on C sharp."""
     from clefcore.formats.musicxml_reader import ImportReport, _Reader
-    from clefcore.score.harmony import KINDS
+    from clefcore.score.harmony import KINDS, TONES
     import xml.etree.ElementTree as ET
     same = {("minor-seventh", ((5, -1, "alter"),)): ("half-diminished", ()), ("major", ((5, 1, "alter"),)): ("augmented", ())}
     for kind in KINDS:
         for value in (2, 4, 5, 6, 7, 9, 11, 13):
             for alter in (-1, 0, 1):
-                for how in ("add", "alter"):
-                    degrees = ((value, alter, how),) if alter or how == "add" else ()       # an alteration by 0 changes nothing
+                for how in ("add", "alter", "subtract"):
+                    if how == "subtract" and alter:
+                        continue
+                    degrees = ((value, alter, how),) if alter or how != "alter" else ()       # an alteration by 0 changes nothing
                     report = ImportReport()
-                    text = _Reader(None, report)._harmony(ET.fromstring(
+                    text, _ = _Reader(None, report)._harmony(ET.fromstring(
                         f"<harmony><root><root-step>C</root-step></root><kind>{kind}</kind><degree><degree-value>{value}"
                         f"</degree-value><degree-alter>{alter}</degree-alter><degree-type>{how}</degree-type></degree></harmony>"), 1)
                     root, root_alter, found, bass, _, back = parse_symbol(text)
                     assert (root, root_alter, bass) == ("C", 0, None)
-                    if report.lossless:
-                        assert (found, back) == same.get((kind, degrees), (kind, degrees)), text
-                    else:
-                        assert (found, back) == (kind, ())
+                    if degrees and how == "add" and alter and KINDS[kind] and value not in TONES[kind]:
+                        degrees = ((value, alter, "alter"),)                    # C7b9 says it
+                    assert report.lossless and (found, back) == same.get((kind, degrees), (kind, degrees)), text

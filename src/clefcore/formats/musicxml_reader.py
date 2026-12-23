@@ -25,7 +25,7 @@ from .coverage import SIMPLIFIED, element_class, represented
 from .musicxml import AccidentalState
 from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornament_accidentals
 from ..score.kept import KEPT, facts, items, one_piece
-from ..score.harmony import KINDS, figures_text, symbol_text
+from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
@@ -1505,15 +1505,20 @@ class _Reader:
                     notes.append(n)
                 elif tag == "harmony":
                     at = min(max(bar.start + t + round(float(_text(e, "offset", "0"))) * (grid // divisions), bar.start), bar.end)
-                    symbol = self._harmony(e, bar.number)
+                    symbol, spelling = self._harmony(e, bar.number)
                     if symbol:
                         directions.append(("chord", int(_text(e, "staff", "1") or 1), at, symbol))
                         if self.keeping:
                             own = of_harmony(e, symbol)
+                            if (turn := _text(e, "inversion").strip()) and turn == str(inversion(symbol)):       # its bass says it
+                                own = tuple(v for v in own if facts(v).name != "inversion")
+                                self.lost["inversion", index] -= 1
                             self.of_chords[directions[-1]].append(own)
                             for value in own:
                                 self.sources[value][index] += 1
                         self._keep_look(directions[-1], e, e.get("placement"))
+                        if spelling:
+                            self.looks[directions[-1]] = choose(self.looks.get(directions[-1], ()), "spelling", spelling[:60])
                 elif tag == "figured-bass":
                     if figured[0] != t:                       # figures one after another under the same note
                         figured = [t, 0]
@@ -1995,12 +2000,12 @@ class _Reader:
         if filled and kind is not None and (filled == "yes") == (kind.text in ("half", "whole", "breve", "long", "maxima")):
             report.missing(f"notehead filled {filled}", bar)
 
-    def _harmony(self, e, bar_number: int) -> str | None:
-        """The chord symbol of a <harmony>, or None (reported) when clefcore cannot hold it."""
-        kind = _text(e, "kind")
+    def _harmony(self, e, bar_number: int) -> tuple[str | None, str]:
+        """The chord symbol of a <harmony> and its spelling, or None (reported) when clefcore cannot hold it."""
+        kind = {"minor-major": "major-minor"}.get(_text(e, "kind"), _text(e, "kind"))
         if e.find("root") is None or kind not in KINDS and kind != "none":
             self.report.missing(f"harmony {kind or 'without a root'}", bar_number)
-            return None
+            return None, ""
         def alter(x: str) -> int:
             try:
                 value = whole(float(x or "0"))
@@ -2023,26 +2028,28 @@ class _Reader:
                 continue
             if dtype == "alter" and degree_alter == 0:
                 continue                                     # it changes nothing
-            if dtype in ("add", "alter") and degree_alter in (-1, 0, 1):
+            if dtype == "subtract":
+                degrees.append((int(value), 0, dtype))
+            elif dtype in ("add", "alter") and degree_alter in (-1, 0, 1):
                 degrees.append((int(value), degree_alter, dtype))
             else:
                 self.report.missing("degree", bar_number)
         bass = _text(e, "bass/bass-step") or None
         if kind == "major":                          # in a symbol, C#5 would be a chord on C sharp
             degrees.sort(key=lambda d: d[2] != "add")
-        while kind == "major" and degrees and degrees[0][2] == "alter":
-            if degrees[0][:2] == (5, 1):
+            if degrees and degrees[0] == (5, 1, "alter"):
                 kind = "augmented"
-            else:
-                self.report.missing("harmony major with an altered degree", bar_number)
-            del degrees[0]
+                del degrees[0]
         root, root_alter = _text(e, "root/root-step", "C"), alter(_text(e, "root/root-alter"))
-        written = (e.find("kind").get("text") or "").strip()
-        if written and kind != "none":               # the text of the chord without its root, as clefcore writes it
-            own = [symbol_text(root, 0, kind, degrees=x)[1:].casefold() for x in ((), tuple(degrees))]
-            if written.casefold() not in own:
-                self.report.missing(f"chord symbol written {written}", bar_number)
-        return symbol_text(root, root_alter, kind, bass, alter(_text(e, "bass/bass-alter")), tuple(degrees))
+        symbol = symbol_text(root, root_alter, kind, bass, alter(_text(e, "bass/bass-alter")), tuple(degrees))
+        written = e.find("kind").get("text")
+        if e.find("kind").get("use-symbols") == "yes" and not set(written or "") & set("-+°oø△Δ("):
+            written = SYMBOLS.get(kind, written)               # the text is for programs without the symbols
+        if written is None:
+            return symbol, ""
+        written = written.strip()
+        usual = ("N.C.",) if kind == "none" else [symbol_text(root, 0, kind, degrees=x)[1:] for x in ((), tuple(degrees))]
+        return symbol, "" if written in usual else written or " "
 
     def _figured_bass(self, e, bar_number: int) -> str | None:
         """The figured bass of a <figured-bass>, or None (reported) when clefcore cannot hold it."""

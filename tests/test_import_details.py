@@ -84,7 +84,6 @@ def ornament(text):
     (note("G").replace("<note>", '<note pizzicato="yes">') + note("A"), ["note pizzicato"]),
     (note("G").replace("<type>", '<type size="large">') + note("A"), ["note size large"]),
     (note("G").replace("</type>", '</type><notehead filled="yes">normal</notehead>') + note("A"), ["notehead filled yes"]),
-    (chord("major-seventh", "\u0394"), ["chord symbol written \u0394"]),
     (note("G", "<dynamics><p/></dynamics>") + note("A"), ["dynamics p inside a note"]),
     (note("G", '<fermata/><fermata type="inverted"/>') + note("A"), ["second fermata"]),
     ("<note><rest/><duration>2</duration><voice>1</voice><type>half</type><lyric><text>la</text></lyric></note>" + note("A"),

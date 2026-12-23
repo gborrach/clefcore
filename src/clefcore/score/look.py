@@ -55,7 +55,7 @@ def choose(look: Look, name: str, value: str) -> Look:
 EVENT_LOOK = {"stem": STEMS, "bracket": BRACKETS, "tuplet": SIDES, "tuplet-number": TUPLET_NUMBERS, "tuplet-note": TUPLET_NOTES,
               "point": ("down",), **dict.fromkeys(ORNAMENT_ACCIDENTALS, tuple(ACCIDENTALS)), "size": SIZES, "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
 HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "position": (), **dict.fromkeys(HEAD_SIDES, SIDES)}      # position: of one percussion note
-MARK_LOOK = {"color": (), "placement": SIDES, "line": LINES, "font": FONTS, "frame": FRAMES}
+MARK_LOOK = {"color": (), "spelling": (), "placement": SIDES, "line": LINES, "font": FONTS, "frame": FRAMES}
 PEDAL_LOOK = {**MARK_LOOK, "line": PEDALS}
 
 
@@ -79,6 +79,8 @@ def look_problem(look: Look, known: dict[str, tuple[str, ...]]) -> str | None:
     for name, value in look:
         if name == "position" and name in known and (_PLACE if known is HEAD_LOOK else _HEIGHT).fullmatch(value):
             continue
+        if name == "spelling" and name in known and value and value == value.replace("\n", " ") and len(value) <= 60:
+            continue            # of a chord symbol: what is printed after its root
         if name not in known or (value not in known[name] if known[name] else colour(value) != value or not value):
             return f"unknown look {name} {value!r}"
     return None

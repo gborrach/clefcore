@@ -109,8 +109,9 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          '`slur R1/b1.1 b2.3` (first and last note of one voice); `slur R1/b4.1 L1/b4.3` ends in another staff or voice. Use `from-grace` or `to-grace` for a preceding grace group'),
         ('chord symbol', ('chord',),
          '`chord symbol b1.1 Dm7`, `chord symbol b2.3 Bb7/D`, `chord symbol b5.1 C7b9`, `chord symbol b5.2 N.C.` '
-         '(root, then m, 7, maj7, m7, dim, dim7, m7b5, aug, 6, m6, 9, sus2, sus4, ...), then added or altered '
-         'degrees (add9, b9, #11), then /BASS'),
+         '(root, then m, 7, maj7, m7, dim, dim7, m7b5, aug, 6, m6, 9, sus2, sus4, ...), then added, altered or missing '
+         'degrees (add9, b9, #11, no3), then /BASS. Other spellings (`Cmi7`, `CM7`, `C+`, `C7sus`) are the same chords and are printed as you write them'),
+        ('spelling of a chord symbol', ('spelling',), '`spelling chord b1.1 "mi7"` prints Dmi7 for a Dm7, `spelling chord b1.1 auto` Dm7 again'),
         ('figured bass', ('figured-bass',),
          '`figured-bass b1.1 6 #4` (figures below the staff: each number is the interval above the bass '
          'note, optionally prefixed with #, b or n)'),

@@ -57,6 +57,9 @@ dashed and dotted lines, tuplet brackets, and the colour of notes, words and lin
 every stem. Import keeps it only where it differs from what the pitches and the voices give, so that the other
 stems follow their notes when you edit.
 
+A chord symbol keeps its spelling: *Cmi7*, *C-7* and *Cm7* are the same chord, printed as in the file. The number of an
+inversion is written when the bass is a note of the chord; another number of a file is kept as it is.
+
 A meter or a key that a file prints again where it is in force already stays, as if written with `--force`.
 
 A dashed line after words comes in with its words: *cresc.*, *poco dim.* and the like as `cresc` and `dim`, *rit.*, *accel.*
