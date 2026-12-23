@@ -66,7 +66,7 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
 
 | Value | Holds |
 |:---|:---|
-| `Score` | metadata (title, subtitle, composer, arranger, lyricist), parts, bars, meters and keys at bar indices, tempos, rehearsal marks, part groups, voltas, segno, coda and jumps, the id counter |
+| `Score` | texts of the first page (title, subtitle, composer, arranger, lyricist, poet, translator, copyright), information about the work (work and movement number, movement title, source), parts, bars, meters and keys at bar indices, tempos, rehearsal marks, part groups, voltas, segno, coda and jumps, the id counter |
 | `Bar` | number (the address `bN`), start, actual length (a pickup is shorter), bar line (`regular`, `double`, `final`, `dashed`, `dotted`, `heavy`, `heavy-heavy`, `heavy-light`, `short`, `tick`, `none`), repeat start, repeat end (times played), printed numbering, independent system and page breaks |
 | `Part` | id, name, abbreviation, instrument (a key of `score/instruments.py`), one or two staves, clef changes, events, spans, directions, explicit tuplets, measure-repeat signs (visual only; the music stays written out), keys of that part alone, transpositions other than the instrument's, sounds (program, volume and pan) other than the usual ones, number of staff lines, and the kit: where percussion sounds stand and their note heads, where they are not the usual ones |
 | `Event` | staff, voice (1–4), onset, duration (0 for a grace note), written grace length (`display`), heads (none for a rest), marks, grace type (`acciaccatura` or `appoggiatura` before the note at the same onset, `after` after it), whole-bar and hidden flags, lyrics |

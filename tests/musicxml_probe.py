@@ -158,7 +158,7 @@ _SPECIAL = {("note", "dynamics"): "55", ("sound", "tempo"): "96", ("sound", "dyn
 # elements whose shortest content says nothing
 _FULL = {"figure": [("figure-number", "6")], "metronome": [("beat-unit", "quarter"), ("per-minute", "96")],
          "credit": [("credit-words", "Printed words")]}
-_VALUES = {("creator", "type"): "translator", ("measure", "number"): "12", ("ending", "number"): "1, 2"}
+_VALUES = {("creator", "type"): "editor", ("measure", "number"): "12", ("ending", "number"): "1, 2"}
 _LINES = {"slur", "slide", "glissando", "wavy-line", "tuplet", "wedge", "dashes", "bracket", "pedal", "octave-shift", "ending",
           "hammer-on", "pull-off", "part-group", "measure-repeat", "beat-repeat", "slash", "tremolo", "principal-voice", "grouping"}
 _DIRECTIONS = {"wedge", "dashes", "bracket", "pedal", "octave-shift", "principal-voice"}

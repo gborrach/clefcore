@@ -107,7 +107,7 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 | Bars and lines | Bar lines inside a bar or at its start, pedal signs of other kinds, details of a sign that is read, such as `wedge niente` |
 | Playback without a sign | `sound dynamics without a sign`, `swing`, `note time-only` |
 | Tempo | Tempo ranges, and signs that are there but not printed, such as `hidden tempo` |
-| The work | What the file says about the work and the score has no field for, such as its rights |
+| The work | What the file says about the work and the score has no field for, such as its editor |
 
 </div>
 

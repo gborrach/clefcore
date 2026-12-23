@@ -155,7 +155,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          'numbered from 1; each pass sings the verse matching it, falling back to the last verse at or '
          'before the pass)'),
         ('score text', ('meta',),
-         '`meta title "Waltz"`, `meta composer "Anon."` (title, subtitle, composer, arranger, lyricist)'),
+         '`meta title "Waltz"`, `meta composer "Anon."` (printed on the first page: title, subtitle, composer, arranger, lyricist, poet, translator, copyright; information about the work: work-number, movement-number, movement-title, source)'),
     )),
     ('Instruments', (
         ('transposition', ('transposition',),

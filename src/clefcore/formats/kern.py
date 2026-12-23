@@ -66,8 +66,9 @@ def _clef(name: str) -> str:
     return f"*clef{sign}{'v' * -octave or '^' * octave}{line}"
 
 
-REFERENCE = (("title", "OTL"), ("subtitle", "OMD"), ("composer", "COM"), ("lyricist", "LYR"),
-             ("arranger", "ARR"))
+REFERENCE = (("title", "OTL"), ("subtitle", "OTA"), ("work-number", "OPS"), ("movement-number", "OMV"), ("movement-title", "OMD"),
+             ("composer", "COM"), ("lyricist", "LYR"), ("poet", "LYR"), ("translator", "TRN"), ("arranger", "LAR"),
+             ("copyright", "YEM"))
 SYLLABLE = {"single": "{}", "begin": "{}-", "middle": "-{}-", "end": "-{}"}
 
 

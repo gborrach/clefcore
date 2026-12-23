@@ -85,7 +85,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | Tool | Required | Optional |
 |:---|:---|:---|
 | `guide` | — | `topic` (string), `list` (boolean) |
-| `new` | `path` (string) | `meter` (string), `key` (string), `bars` (integer), `parts` (string), `pickup` (string), `tempo` (string), `title` (string), `subtitle` (string), `composer` (string), `arranger` (string), `lyricist` (string) |
+| `new` | `path` (string) | `meter` (string), `key` (string), `bars` (integer), `parts` (string), `pickup` (string), `tempo` (string), `title` (string), `subtitle` (string), `composer` (string), `arranger` (string), `lyricist` (string), `poet` (string), `translator` (string), `copyright` (string) |
 | `open` | `path` (string) | — |
 | `import` | `source` (string), `path` (string) | `strict` (boolean), `quantize` (string) |
 | `info` | — | — |

@@ -302,11 +302,11 @@ def test_information_about_the_work_that_is_not_kept_is_named(tmp_path):
     read(tmp_path, (("", ""), [BAR]))
     path = tmp_path / "a.musicxml"
     about = '<movement-number>3</movement-number><identification><creator type="composer">A</creator>' \
-            '<creator type="translator">B</creator><rights>C</rights></identification><part-list>'
+            '<creator type="editor">B</creator><rights>C</rights></identification><part-list>'
     path.write_text(path.read_text(encoding="utf-8").replace("<part-list>", about), encoding="utf-8")
     score, report = read_musicxml(path)
-    assert dict(score.meta)["composer"] == "A"
-    assert report.lossless and "not kept: creator translator, rights, movement-number" in report.notes
+    assert dict(score.meta) == {"composer": "A", "copyright": "C", "movement-number": "3"}
+    assert report.lossless and "not kept: creator editor" in report.notes
 
 
 def test_figured_basses_under_one_note_follow_one_another(tmp_path):

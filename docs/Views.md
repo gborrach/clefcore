@@ -75,6 +75,9 @@ them with `bar b5 system-break on` and `bar b9 page-break on`; see [Visual outpu
 A percussion note has the name of its sound as `pitch` in text, such as `snare`. Graphics gives its place on the staff and
 its note head, with `staff_lines` for a part that has not five lines, and audio its MIDI key and `sound`.
 
+`heading` in graphics has the texts printed on the first page: title, subtitle, composer, arranger, lyricist, poet,
+translator and copyright. `meta` in text has these and what is not printed: work number, movement number and title, source.
+
 Positions on the page are in the SVG that `render` draws.
 
 <!-- pages -->
