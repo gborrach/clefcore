@@ -67,3 +67,20 @@ indexes. Two descendants carry independent dynamics in the first and last bars.
 Merge combines both edits, diff compares the base to the first descendant,
 join doubles the length and overlay doubles the parts. File I/O and input
 preparation are outside the timed interval. Peak process RSS includes setup.
+
+## What an agent spends
+
+`python benchmarks/scenarios.py` makes nine scores, for piano, string quartet and orchestra with 150, 500 and 1000 bars, and measures
+21 operations on each as calls to the MCP server: time, peak Python memory, and the tokens sent and received. Tokens are an estimate with a fixed
+rule, good to compare two versions.
+
+The scores hold chords, ties, triplets, grace notes, percussion, transposing instruments, changes of meter and key, repeats, lyrics,
+slurs, dynamics and more. Nine checks look at what the operations leave behind, and the exit code is 1 when one fails.
+
+```sh
+python benchmarks/scenarios.py --json before.json
+python benchmarks/scenarios.py --json after.json          # with the change
+python benchmarks/scenarios.py --compare before.json after.json
+```
+
+`--scores piano --bars 150` measures one score, in a few seconds. The largest orchestra takes some minutes.
