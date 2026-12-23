@@ -1,36 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.0a1
 
-- MusicXML files ordered by measure (`score-timewise`) with more than one bar are read. Import refused
-  them, saying that a part had 0 measures.
-- MusicXML import reads one measure at a time and counts in whole ticks. A large piano score takes about
-  a fifth less time and a little over half the memory at its peak. Scores and reports are the same.
-- Notes with a triple sharp or flat keep their sound with a simpler spelling, and the import report names
-  them. MusicXML export of such a score stopped with an internal error.
-- The import report names more of what the score cannot hold: bar lines inside a bar, other pedal
-  signs, tempo ranges and equivalences, modes, bracket lines, dashed lines, hidden and small notes,
-  lyrics on rests, dynamics inside notes, and other details. It also names repeats, tempos, rehearsal marks and
-  meters that only a later part has, and what applies to one staff only. A part with more than two staves is no
-  longer called lossless. `--strict` refuses these files, which it accepted before.
-- A major chord with an altered degree is no longer read as another chord: C major with a sharp fifth became
-  C#5, a chord on C sharp. It is read as an augmented chord, and other alterations are reported.
-- MusicXML import reads whole numbers written as decimals, such as a duration of `2.0`. These, a tempo of 0 and
-  invalid numbers stopped import with an internal error.
-- A part can have a sound of its own: `sound violin program 49 volume 80 pan -30`, also from a bar on, and
-  `sound violin auto` for the usual one. A dynamic can have a loudness of its own: `dyn b1.1 p=40`. MusicXML
-  and MIDI import keep these values, which they ignored before, and export writes them. The import report names
-  a loudness without a sign, swing and notes for one pass of a repeat only. Earlier versions read
-  these projects without the sounds.
-- A score can hold choices about its look: `stem b3.1 up`, `place dyn b1.1 above`, `line slur b1.1 dashed`,
-  `color b3.1 #C00000` and `bracket b4.1 no`, with `auto` to undo each. MusicXML import keeps those that differ
-  from the usual look, which it ignored or reported before, and export writes them. Earlier versions read these
-  projects without the choices.
-- The view of what is seen is called `graphics`. `image`, its old name, works until 1.0.
-- The import report names what MusicXML import still dropped without saying so: signs that are not printed, pedals and
-  other effects that only `<sound>` asks for, the attack and release of notes, parentheses around note heads of other shapes, lines after
-  figured basses, jumps in the printed bar numbers, and rights, sources and creators that have no field. `--strict`
-  refuses files with such signs, sounds or lines.
+### What a MusicXML file keeps
+
 - MusicXML import keeps what Clefcore does not understand, such as bowings, strings, bracket lines, fret diagrams and
   elements it has never seen, and MusicXML export writes it back in its place. It moves with its notes. An edit
   drops only what no longer makes sense, such as a string number after a change of pitch or half a line, and its answer
@@ -40,22 +13,63 @@
   `breath b4.4 tick`, `caesura b8.4 thick`, and `breath-tick` or `caes-thick` in a bar. Kern export writes the bar lines
   too. `unmark b8.4 caesura` removes any shape, as it now does for breath marks and fermatas. Earlier versions open a
   project that uses the new kinds, but refuse to edit it, and their MusicXML leaves those signs out.
-- PNG and PDF images show the note of a metronome mark, the accidentals of chord symbols and dynamics inside words. They were
-  empty boxes, or missing.
+- A score can hold choices about its look: `stem b3.1 up`, `place dyn b1.1 above`, `line slur b1.1 dashed`,
+  `color b3.1 #C00000` and `bracket b4.1 no`, with `auto` to undo each. MusicXML import keeps those that differ
+  from the usual look, which it ignored or reported before, and export writes them. Earlier versions read these
+  projects without the choices.
+- A part can have a sound of its own: `sound violin program 49 volume 80 pan -30`, also from a bar on, and
+  `sound violin auto` for the usual one. A dynamic can have a loudness of its own: `dyn b1.1 p=40`. MusicXML
+  and MIDI import keep these values, which they ignored before, and export writes them. The import report names
+  a loudness without a sign, swing and notes for one pass of a repeat only. Earlier versions read
+  these projects without the sounds.
+- Figured basses that follow one another under one note keep their places. They were all read at the start of the note.
+
+### Import report
+
+- The import report names more of what the score cannot hold: bar lines inside a bar, other pedal
+  signs, tempo ranges and equivalences, modes, bracket lines, dashed lines, hidden and small notes,
+  lyrics on rests, dynamics inside notes, and other details. It also names repeats, tempos, rehearsal marks and
+  meters that only a later part has, and what applies to one staff only. A part with more than two staves is no
+  longer called lossless. `--strict` refuses these files, which it accepted before.
+- The import report names what MusicXML import still dropped without saying so: signs that are not printed, pedals and
+  other effects that only `<sound>` asks for, the attack and release of notes, parentheses around note heads of other shapes, lines after
+  figured basses, jumps in the printed bar numbers, and rights, sources and creators that have no field. `--strict`
+  refuses files with such signs, sounds or lines.
+- Notes with a triple sharp or flat keep their sound with a simpler spelling, and the import report names
+  them. MusicXML export of such a score stopped with an internal error.
+
+### Views, editing and output
+
+- The view of what is seen is called `graphics`. `image`, its old name, works until 1.0.
+- `view FILE audio` counts MIDI programs from 1 to 128, as `sound` and MusicXML do. It counted from 0. It also
+  gives the volume and pan of a part when they are set.
 - `diff` shows changes of bar lines, keys, tempos, rehearsal marks, clefs, instruments, sounds, looks and the texts of the
   score, as edit commands. It said "no differences" for them. `edit`, `log` and `blame` name the bars where they are.
 - `merge`, `invert`, `join`, `overlay` and `unfold` print text on the command line, as the other commands do. `--json` gives
   the same data as before.
-- The README shows how bar text becomes notes, a rejected edit and a diff, and lists the use cases, how the core works and what
-  Clefcore leaves to other programs.
-- The documentation has a home that lists every page, the pages [History](docs/History.md) and [Views](docs/Views.md),
-  figures, and a menu on the wiki.
+- PNG and PDF images show the note of a metronome mark, the accidentals of chord symbols and dynamics inside words. They were
+  empty boxes, or missing.
+- `let-ring` is another name of `lv`, and `remove glissando` works as `remove gliss` does.
+
+### Fixes and speed
+
+- MusicXML files ordered by measure (`score-timewise`) with more than one bar are read. Import refused
+  them, saying that a part had 0 measures.
+- A major chord with an altered degree is no longer read as another chord: C major with a sharp fifth became
+  C#5, a chord on C sharp. It is read as an augmented chord, and other alterations are reported.
+- MusicXML import reads whole numbers written as decimals, such as a duration of `2.0`. These, a tempo of 0 and
+  invalid numbers stopped import with an internal error.
+- MusicXML import reads one measure at a time and counts in whole ticks. A large piano score takes about
+  a fifth less time and a little over half the memory at its peak. Scores and reports are the same.
+
+### Documentation
+
 - New guides: [workflows](docs/Workflows.md) to correct a score, review a scan and edit many files, and
   [work with music21, Verovio and partitura](docs/Other-libraries.md).
-- Figured basses that follow one another under one note keep their places. They were all read at the start of the note.
-- `let-ring` is another name of `lv`, and `remove glissando` works as `remove gliss` does.
-- `view FILE audio` counts MIDI programs from 1 to 128, as `sound` and MusicXML do. It counted from 0. It also
-  gives the volume and pan of a part when they are set.
+- The documentation has a home that lists every page, the pages [History](docs/History.md) and [Views](docs/Views.md),
+  figures, and a menu on the wiki.
+- The README shows how bar text becomes notes, a rejected edit and a diff, and lists the use cases, how the core works and what
+  Clefcore leaves to other programs.
 
 ## 0.2.0a1
 
