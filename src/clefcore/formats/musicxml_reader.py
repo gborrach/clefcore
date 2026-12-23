@@ -25,7 +25,7 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from .coverage import SIMPLIFIED, element_class, represented
-from .musicxml import AccidentalState
+from .musicxml import needed_accidentals
 from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornament_accidentals
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, parse_symbol, read_symbol, symbol_text
@@ -34,7 +34,7 @@ from ..score.model import (LONGEST_MARK, mark_number, AUTOMATIC, BARLINES, JUMP_
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
-from ..score.look import (drawn_staff, BRACKETS, FRAMES, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, TUPLET_LOOKS, TUPLET_NOTES, TUPLET_NUMBERS, WORDED,
+from ..score.look import (BRACKETS, FRAMES, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, TUPLET_LOOKS, TUPLET_NOTES, TUPLET_NUMBERS, WORDED,
                           Look, choose, chosen, colour, settle, usual_side)
 from ..score.sound import own_sound, usual_velocity
 from ..score.drums import DRUMS, drum_name, usual
@@ -932,18 +932,15 @@ def _plain_accidentals(score: Score) -> Score:
     """The score without the mark on plain accidentals that are written anyway, which are nearly all of them."""
     parts = []
     for part in score.parts:
-        changed, lane, states = {}, None, {}
+        changed = {}
         if any(h.courtesy == "plain" for e in part.events for h in e.heads):
-            for e in part.events:                    # sorted by staff, voice and onset
-                index = score.bar_of(e.onset)
-                if lane != (e.staff, e.voice, index):
-                    lane = e.staff, e.voice, index
-                    states = {s: AccidentalState(score.written_key(part, index)) for s in range(1, part.staves + 1)}
-                state = states[drawn_staff(part, e)]
-                needed = [not h.pitch.drum and state.show(h.pitch) is not None for h in e.heads]
-                if any(there and h.courtesy == "plain" for there, h in zip(needed, e.heads)):
-                    changed[e.id] = replace(e, heads=tuple(replace(h, courtesy="") if there and h.courtesy == "plain" else h
-                                                          for there, h in zip(needed, e.heads)))
+            for index, events in enumerate(score.bar_events(part.id)):
+                if not any(h.courtesy == "plain" for e in events for h in e.heads):
+                    continue
+                needed = needed_accidentals(part, score.written_key(part, index), events)
+                for e in events:
+                    if any(h.courtesy == "plain" and h.id in needed for h in e.heads):
+                        changed[e.id] = replace(e, heads=tuple(replace(h, courtesy="") if h.courtesy == "plain" and h.id in needed else h for h in e.heads))
         parts.append(replace(part, events=tuple(changed.get(e.id, e) for e in part.events)) if changed else part)
     return replace(score, parts=tuple(parts))
 

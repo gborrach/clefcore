@@ -36,6 +36,8 @@
 - Humdrum export writes sounding pitches for transposing instruments, as Humdrum asks, with chord symbols at the same pitch. Before, the notes
   were those that the player reads, and other programs played them at the wrong pitch. Slurs that overlap, a tie from before `--bars` and grace
   notes without a slash are written too.
+- An accidental now holds for every voice of a staff, as a player reads it: a natural after the sharp of another voice is drawn, in MusicXML,
+  in the drawn score and in the `graphics` view.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

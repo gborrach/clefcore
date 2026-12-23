@@ -17,7 +17,7 @@ from fractions import Fraction
 
 from ..editing.cleftext import _bare, address_text, kept_address, tie_text
 from ..formats.midi import sounding, sounding_pitch, tempo_points
-from ..formats.musicxml import ACCIDENTAL_NAMES, AccidentalState, _beam_groups
+from ..formats.musicxml import ACCIDENTAL_NAMES, _beam_groups, needed_accidentals
 from ..score.harmony import transpose_symbol, inversion
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.look import drawn_staff, ORNAMENT_ACCIDENTALS, chosen, head_look, is_side
@@ -207,8 +207,11 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
         notes, rests = [], []
         beam_spans = [s for s in p.spans if s.kind == "beam"]
         lanes: dict[tuple[int, int, int], list] = {}
+        by_bar: dict[int, list] = {}
         for index, e in _in_bars(score, p, lo, hi):
             lanes.setdefault((index, e.staff, e.voice), []).append(e)
+            by_bar.setdefault(index, []).append(e)
+        accidentals = {index: needed_accidentals(p, score.written_key(p, index), events) for index, events in by_bar.items()}
         for (index, staff, voice), events in lanes.items():
             bar = bars[index]
             tuplets, _ = lane_groups(events, [t for t in p.tuplets if (t.staff, t.voice) == (staff, voice)
@@ -217,11 +220,9 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                                  [s for s in beam_spans if (s.staff, s.voice) == (staff, voice)
                                   and s.start < bar.end and s.end >= bar.start])
             transposition = p.transposition_at(bar.start)
-            shown = {s: AccidentalState(score.written_key(p, index)) for s in range(1, p.staves + 1)}
             for e in events:
                 shape = _shape(score, e, tuplets.get(e.id))
                 on = drawn_staff(p, e)
-                accidentals = shown[on]
                 place = {**_place(score, index, e), **_given(drawn_on_staff=on if on != e.staff else 0), **shape}
                 if not e.heads:
                     if not e.hidden:
@@ -229,7 +230,6 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                     continue
                 staff_place, part_place = _staff_place(p, on, e.onset), p.place
                 for k, h in enumerate(e.heads):
-                    needed = "" if h.pitch.drum else accidentals.show(h.pitch)
                     notes.append({"id": id_text("n", h.id), **place, "pitch": h.pitch.name,
                                   "staff_position": staff_place(part_place(h)), **_given(
                         beam=beams.get(e.id) if not k else "", small=bool(e.grace) or "cue" in e.marks or bool(chosen(e.look, "size")),
@@ -237,7 +237,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                         signs=[m for m in e.marks if m != "cue"] if not k else [],
                         lyrics=[{"verse": x.verse, "text": x.text + ("-" if x.syllabic in ("begin", "middle") else ""),
                                  **_given(line=x.extend)} for x in e.lyrics] if not k else [],
-                        accidental=ACCIDENTAL_NAMES[h.pitch.alter] if h.courtesy else needed, courtesy=h.courtesy,
+                        accidental=ACCIDENTAL_NAMES[h.pitch.alter] if h.courtesy else accidentals[index].get(h.id, ""), courtesy=h.courtesy,
                         notehead=p.shape(h), fingering=h.fingering, stem=chosen(e.look, "stem"), color=chosen(h.look, "color"),
                         **{name.replace("-", "_"): chosen(e.look, name) for name in ("bracket", "tuplet-number", "tuplet-note", "point") if e.look and not k}, **(_ornament_accidentals(e) if not k else {}),
                         sides={m: side for m, side in ((*e.look, *head_look(h)) if not k else head_look(h)) if is_side(m)})})
