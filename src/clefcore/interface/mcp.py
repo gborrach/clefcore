@@ -1,6 +1,6 @@
 """MCP server over stdio: JSON-RPC 2.0, one UTF-8 message per line, no SDK and no
 network listener. Each tool calls the same operation as the matching `clefcore` command with --json.
-One project per session: `new` or `open` chooses it. Nothing is cached between calls.
+One project per session: `new` or `open` chooses it. It stays in memory while its file does not change (ops.Session).
 """
 from __future__ import annotations
 
@@ -107,6 +107,7 @@ def _error(mid: Any, code: int, message: str) -> dict:
 class Server:
     def __init__(self, author: str = "") -> None:
         self.project: str | None = None
+        self.session = ops.Session()
         self.author = author or os.environ.get("CLEFCORE_AUTHOR", "agent:mcp")
 
     def _need(self) -> str:
@@ -122,7 +123,10 @@ class Server:
         if op.name == "guide":
             return guide(**values)
         path = self._need() if op.project else None
-        result = call(op, path, values, self.author)
+        # reading never changes a project, not even when it fails; `export` and the images write other files
+        reads = op.effect == "reads" or op.name in ("export", "render", "proof")
+        with self.session.call(path or str(values.get(op.opens) or ""), reads):
+            result = call(op, path, values, self.author)
         if op.opens:
             self.project = values[op.opens]
         return result
