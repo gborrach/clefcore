@@ -20,14 +20,14 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
-from .model import Direction, Event, Head, Part, Score, main_at, tie_target
+from .model import BREATHS, CAESURAS, Direction, Event, Head, Part, Score, main_at, tie_target
 
 KEPT = "kept"                        # the kind of a direction that holds an element
 PITCHED = {"string", "fret", "harmonic", "open-string", "accidental-mark", "hole", "pluck", "bend", "handbell", "arrow"}
 # the marks that each sign stands for, when it takes the place of Clefcore's own
 SIGNS = {"turn": ("turn",), "inverted-turn": ("inverted-turn",), "mordent": ("mordent",), "inverted-mordent": ("upper-mordent",),
-         "trill-mark": ("trill",), "fermata": ("fermata", "fermata-short", "fermata-long"), "breath-mark": ("breath",),
-         "caesura": ("caesura",)}
+         "trill-mark": ("trill",), "fermata": ("fermata", "fermata-short", "fermata-long"), "breath-mark": BREATHS,
+         "caesura": CAESURAS}
 NUMBERED = {"bracket", "dashes", "slide", "glissando", "hammer-on", "pull-off", "wavy-line"}       # lines that can have a number
 _PATH = re.compile(r"(=?)(|notations(?:/(?:technical|articulations|ornaments))?)(?::([^@|/]+))?")
 # what Clefcore writes itself, which a damaged project could hold as kept

@@ -120,10 +120,10 @@ _ALL = (
     Command("beam", "beam notes together", (
         ("beam START END", "override the meter's grouping within one bar and voice; it replaces beams it overlaps"),),
         ("beam b3.1 b3.2",), values=(START_END,)),
-    Command("breath", "add a breath mark", (("breath ADDRESS", "after that note or rest"),), ("breath b1.4",),
-            values=(ADDRESS,)),
-    Command("caesura", "add a caesura", (("caesura ADDRESS", "after that note or rest"),), ("caesura b1.4",),
-            values=(ADDRESS,)),
+    Command("breath", "add a breath mark", (("breath ADDRESS [SHAPE]", "after that note or rest"),), ("breath b1.4", "breath b1.4 tick"),
+            values=(ADDRESS, ("SHAPE", "comma (the usual one), tick, upbow, salzedo"))),
+    Command("caesura", "add a caesura", (("caesura ADDRESS [SHAPE]", "after that note or rest"),), ("caesura b1.4", "caesura b1.4 curved"),
+            values=(ADDRESS, ("SHAPE", "normal (the usual one), thick, short, curved, single"))),
     Command("lv", "let a note ring", (("lv ADDRESS", "a tie into nothing"),), ("lv b1.1",), values=(NOTE,)),
     Command("let-ring", "the long name of `lv`", (("let-ring ADDRESS", "a tie into nothing"),), ("let-ring b1.1",), values=(NOTE,)),
     # ---- how it looks ----
@@ -304,7 +304,7 @@ _ALL = (
     Command("rehearsal", "add a rehearsal mark", (("rehearsal bN TEXT", "at the start of the bar"),),
             ("rehearsal b3 A",), values=(BAR,)),
     Command("barline", "set the line at the end of a bar", (("barline bN STYLE", ""),),
-            ("barline b2 double", "barline b8 final"), values=(BAR, ("STYLE", _one_of(BARLINES)))),
+            ("barline b2 double", "barline b8 final", "barline b3 dashed"), values=(BAR, ("STYLE", _one_of(BARLINES)))),
     Command("bar", "set the length, number or layout of a bar", (
         ("bar bN length LENGTH", "a short bar; what it cuts must be rests"),
         ("bar bN count SWITCH", "count the bar in the printed numbers"),

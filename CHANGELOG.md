@@ -36,6 +36,10 @@
   drops only what no longer makes sense, such as a string number after a change of pitch or half a line, and its answer
   names it under `dropped`. The import report lists these elements under `kept`, `--strict` accepts them, `view` and
   `describe` name them, and `remove kept b1.1` takes them away. Earlier versions read these projects without them.
+- Every kind of bar line, breath mark and caesura of MusicXML can be written, read and exported: `barline b4 dashed`,
+  `breath b4.4 tick`, `caesura b8.4 thick`, and `breath-tick` or `caes-thick` in a bar. Kern export writes the bar lines
+  too. `unmark b8.4 caesura` removes any shape, as it now does for breath marks and fermatas. Earlier versions open a
+  project that uses the new kinds, but refuse to edit it, and their MusicXML leaves those signs out.
 - Figured basses that follow one another under one note keep their places. They were all read at the start of the note.
 - `let-ring` is another name of `lv`, and `remove glissando` works as `remove gliss` does.
 - `view FILE audio` counts MIDI programs from 1 to 128, as `sound` and MusicXML do. It counted from 0. It also

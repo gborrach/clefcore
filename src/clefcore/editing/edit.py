@@ -15,7 +15,7 @@ from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_t
                             set_events as _set_events, splice_lane)
 from ..score.harmony import parse_figures, parse_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
+from ..score.model import BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
@@ -637,10 +637,11 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
     if not remove and len(e.heads) < 2 and any(m.startswith("arpeggio") for m in marks):
         raise MusicError("an arpeggio needs a chord")
     if remove:
-        new = tuple(m for m in e.marks if m not in marks)
+        shapes = [m for m in marks if m in ("fermata", "breath", "caesura")]          # the plain name takes any shape
+        new = tuple(m for m in e.marks if m not in marks and m.split("-")[0] not in shapes)
     else:
-        # one tremolo, one arpeggio sign and one fermata at a time: a new one replaces the old
-        families = {m.rstrip("1234").split("-")[0] for m in marks if m.startswith(("tremolo", "arpeggio", "fermata"))}
+        # one tremolo, arpeggio sign, fermata, breath mark and caesura at a time: a new one replaces the old
+        families = {m.rstrip("1234").split("-")[0] for m in marks if m.startswith(("tremolo", "arpeggio", "fermata", "breath", "caesura"))}
         kept = tuple(m for m in e.marks if m.rstrip("1234").split("-")[0] not in families or m in marks)
         new = ordered_marks(kept + tuple(m for m in marks if m not in kept))
     look = tuple(row for row in e.look if row[0] not in SIDED_MARKS or row[0] in new)
@@ -1365,10 +1366,10 @@ def remove_movement(score: Score, args: list[str]) -> Score:
 
 
 def cmd_barline(score: Score, args: list[str]) -> Score:
-    _need(args, 2, "barline bN regular|double|final (the line at the end of bar N)")
+    _need(args, 2, f"barline bN {'|'.join(BARLINES)} (the line at the end of bar N)")
     index = _bar_of(score, args[0], "a bar line stands")
-    if args[1] not in ("regular", "double", "final"):
-        raise MusicError("barline styles: regular, double, final")
+    if args[1] not in BARLINES:
+        raise MusicError(f"barline styles: {', '.join(BARLINES)}")
     bars = list(score.bars)
     bars[index] = replace(bars[index], barline=args[1])
     return replace(score, bars=tuple(bars))
@@ -1809,8 +1810,10 @@ COMMANDS = {
     "tremolo": cmd_tremolo,
     "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, "bracket": cmd_bracket,
     "beam": cmd_beam,
-    "breath": _mark_alias("breath", usage="breath ADDRESS, e.g. breath b4.4 (after that note or rest)"),
-    "caesura": _mark_alias("caesura", usage="caesura ADDRESS, e.g. caesura b8.4 (after that note or rest)"),
+    "breath": _mark_alias("", {"": "breath", "comma": "breath", **{m.split("-")[1]: m for m in BREATHS[1:]}},
+                          "breath ADDRESS [comma|tick|upbow|salzedo], e.g. breath b4.4 (after that note or rest)"),
+    "caesura": _mark_alias("", {"": "caesura", "normal": "caesura", **{m.split("-")[1]: m for m in CAESURAS[1:]}},
+                           "caesura ADDRESS [normal|thick|short|curved|single], e.g. caesura b8.4 (after that note or rest)"),
     "lv": _mark_alias("lv", usage="lv ADDRESS, e.g. lv b2.1 (let ring: a tie into nothing)"),
     "let-ring": _mark_alias("lv", usage="let-ring ADDRESS, e.g. let-ring b2.1 (a tie into nothing)"),
     "meter": cmd_meter, "key": cmd_key, "clef": cmd_clef, "tempo": cmd_tempo, "rehearsal": cmd_rehearsal,

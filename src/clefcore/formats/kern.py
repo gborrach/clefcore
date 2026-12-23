@@ -18,15 +18,19 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from fractions import Fraction
 
-from ..score.model import FERMATAS, Event, Score, main_at, tie_target
+from ..score.model import BREATHS, FERMATAS, Event, Score, main_at, tie_target
 from ..score.notation import notate
 from ..score.pitch import CLEFS, SHARP_ORDER, Pitch
 
 Q = Fraction
 ARTIC = {"staccato": "'", "staccatissimo": "`", "tenuto": "~", "accent": "^", "marcato": "^^", **dict.fromkeys(FERMATAS, ";"),
          # ornaments with a whole-tone interval (the model does not keep the interval), breath, arpeggio
-         "trill": "T", "mordent": "M", "upper-mordent": "W", "turn": "S", "inverted-turn": "$", "breath": ",",
+         "trill": "T", "mordent": "M", "upper-mordent": "W", "turn": "S", "inverted-turn": "$", **dict.fromkeys(BREATHS, ","),
          "arpeggio": ":", "arpeggio-up": ":", "arpeggio-down": ":"}
+
+
+STYLES = {"regular": "", "double": "||", "final": "|!", "dashed": ":", "dotted": ".", "heavy": "!", "heavy-heavy": "!!",
+          "heavy-light": "!|", "short": "'", "tick": "`", "none": "-"}
 
 
 def _shown(h) -> str:
@@ -334,7 +338,7 @@ def to_kern(score: Score) -> str:
     for col, token in interp.get(None, []):  # a pedal that lifts at the end
         line("interp", {col: token})
     last = score.bars[-1]
-    final = "=:|!" if last.repeat_end else "=||" if last.barline == "double" else "=="
+    final = "=:|!" if last.repeat_end else "==" if last.barline in ("regular", "final") else "=" + STYLES[last.barline]
     line("data", {i: final for i in range(width)})
     line("interp", {i: "*-" for i in range(width)})
     return "\n".join(head + ["\t".join(r) for r in rows]) + "\n"
@@ -344,8 +348,7 @@ def _barline(before, bar) -> str:
     """The style of the bar line between two bars (empty: a plain line)."""
     if bar.repeat_start:
         return ":|!|:" if before.repeat_end else "!|:"
-    return ":|!" if before.repeat_end else "||" if before.barline == "double" else \
-        "|!" if before.barline == "final" else ""
+    return ":|!" if before.repeat_end else STYLES[before.barline]
 
 
 def _decoration(score: Score, staff_number) -> str:
@@ -373,7 +376,7 @@ def _token(e: Event, tpq: int, tied_into: set, opens: int = 0, closes: int = 0) 
         return "(" * opens + " ".join(f"{dur}{_shown(h)}q" for h in e.heads) + ")" * closes
     dur = recip(Q(e.duration, tpq))
     if e.is_rest:
-        return dur + "r" + (";" if any(m in FERMATAS for m in e.marks) else "") + ("," if "breath" in e.marks else "") \
+        return dur + "r" + (";" if any(m in FERMATAS for m in e.marks) else "") + ("," if any(m in BREATHS for m in e.marks) else "") \
             + ("yy" if e.hidden else "")
     marks = "".join(ARTIC[m] for m in e.marks if m in ARTIC)
     out = []
