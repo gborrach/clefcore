@@ -57,6 +57,8 @@ def recognise(path: str | Path, timeout: int = 1800) -> tuple[bytes, dict]:
     source = Path(path)
     if "://" in str(path):
         raise MusicError("a scan is a local file, not an address")
+    if source.is_dir():
+        raise IsADirectoryError(21, "is a folder", str(path))
     if not source.is_file():
         raise FileNotFoundError(2, "no such file", str(path))
     if not is_scan(source):
