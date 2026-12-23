@@ -218,6 +218,19 @@ class Direction:
     staff: int
     at: int                          # ticks
     value: str
+    velocity: int = 0                # of a dynamic: how loud it is played, 1 to 127; 0: the usual loudness of the sign
+
+
+@dataclass(frozen=True, slots=True)
+class Sound:
+    """How a part is played where a file or the user says so; None (0 for the program) leaves it to
+    Clefcore: the program of the instrument, and the usual volume and pan of the player."""
+    program: int = 0                 # General MIDI, counted from 1 to 128 as in MusicXML
+    volume: int | float | None = None        # 0 to 100, a percentage of the full volume
+    pan: int | float | None = None   # -90 (left) to 90 (right); 0 is the middle, up to 180 behind
+
+
+AUTOMATIC = Sound()
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,6 +249,7 @@ class Part:
     repeats: tuple[tuple[int, int], ...] = ()   # (bar index, number of bars) of a measure-repeat sign, sorted: a visual repeat, the music stays written out
     keys: tuple[tuple[int, Key | None], ...] = ()   # (bar index, concert key), sorted: a key of this part alone from that bar on; None follows the score's keys again
     transpositions: tuple[tuple[int, tuple[int, int]], ...] = ()   # (position in ticks, (steps, semitones) from written to sounding), sorted: another transposition than the instrument's, until the next one or a change of instrument
+    sounds: tuple[tuple[int, Sound], ...] = ()   # (position in ticks, sound), sorted: how the part is played, until the next one or a change of instrument
     _lanes: dict | None = field(default=None, init=False, repr=False, compare=False)   # built on first use
 
     def lane(self, staff: int, voice: int) -> tuple[Event, ...]:
@@ -292,6 +306,14 @@ class Part:
                 return self.transpositions[i - 1][1]
         instrument = INSTRUMENTS.get(self.instrument_at(pos))
         return instrument.transposition if instrument else (0, 0)
+
+    def sound_at(self, pos: int) -> Sound:
+        """The sound the part has of its own at a position."""
+        i = bisect_right(self.sounds, pos, key=lambda row: row[0]) if self.sounds else 0
+        if not i:
+            return AUTOMATIC
+        j = bisect_right(self.changes, pos, key=lambda row: row[0])
+        return self.sounds[i - 1][1] if not j or self.changes[j - 1][0] <= self.sounds[i - 1][0] else AUTOMATIC
 
     def own_key(self, index: int) -> Key | None:
         """The key this part alone has in a bar, or None when it follows the score's."""
@@ -707,7 +729,8 @@ def rescale(score: Score, factor: int, convert: bool = False, divisor: int = 1) 
                           directions=tuple(replace(d, at=k(d.at)) for d in p.directions),
                           tuplets=tuple(replace(t, start=k(t.start), end=k(t.end)) for t in p.tuplets),
                           changes=tuple((k(a), i) for a, i in p.changes),
-                          transpositions=tuple((k(a), t) for a, t in p.transpositions))
+                          transpositions=tuple((k(a), t) for a, t in p.transpositions),
+                          sounds=tuple((k(a), x) for a, x in p.sounds))
                   for p in score.parts)
     return replace(score, parts=parts, bars=tuple(replace(b, start=k(b.start), length=k(b.length)) for b in score.bars),
                    tempos=tuple(replace(t, at=k(t.at)) for t in score.tempos), tpq=score.tpq * factor // divisor)
@@ -731,7 +754,7 @@ def from_quarters(score: Score) -> Score:
         times += [e.display for e in p.events if e.display is not None]
         times += [x for s in p.spans for x in (s.start, s.end)] + [d.at for d in p.directions]
         times += [x for t in p.tuplets for x in (t.start, t.end)]
-        times += [a for a, _ in p.changes] + [a for a, _ in p.transpositions]
+        times += [a for a, _ in p.changes] + [a for a, _ in p.transpositions] + [a for a, _ in p.sounds]
     times += [m.beat for _, m in score.meters]      # a beat of every meter is whole ticks
     tpq = needed_tpq(1, times)
     out = rescale(replace(score, tpq=1), tpq, convert=True)
@@ -754,6 +777,7 @@ def from_grid(score: Score) -> Score:
         times.update(x for t in p.tuplets for x in (t.start, t.end))
         times.update(a for a, _ in p.changes)
         times.update(a for a, _ in p.transpositions)
+        times.update(a for a, _ in p.sounds)
     step = gcd(score.tpq, *times)
     tpq = needed_tpq(score.tpq // step, [m.beat for _, m in score.meters])      # a beat of every meter is whole ticks
     out = rescale(score, tpq, convert=True, divisor=score.tpq)
@@ -811,6 +835,8 @@ def check_ticks(score: Score) -> list[str]:
             put(f"{p.id} {x.id}", x.start), put(f"{p.id} {x.id}", x.end)
         for d in p.directions:
             put(f"{p.id} {d.id}", d.at)
+        for a, _ in p.sounds:
+            put(f"{p.id} sound", a)
         for t in p.tuplets:
             put(f"{p.id} {t.id}", t.start), put(f"{p.id} {t.id}", t.end)
     if type(score.tpq) is not int or score.tpq < 1:
@@ -927,7 +953,8 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
                    **({"from_grace": True} if s.from_grace else {}),
                    **({"to_grace": True} if s.to_grace else {}),
                    **({"text": s.text} if s.text else {})} for s in p.spans],
-        "directions": [{"id": id_text("d", d.id), "kind": d.kind, "staff": d.staff, "at": _t(d.at, tpq), "value": d.value}
+        "directions": [{"id": id_text("d", d.id), "kind": d.kind, "staff": d.staff, "at": _t(d.at, tpq), "value": d.value,
+                        **({"velocity": d.velocity} if d.velocity else {})}
                        for d in p.directions],
         **({"tuplets": [{"id": id_text("t", t.id), "staff": t.staff, "voice": t.voice, "start": _t(t.start, tpq),
                          "end": _t(t.end, tpq),
@@ -937,6 +964,7 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
         **({"keys": [{"bar": i, **({"fifths": k.fifths, "mode": k.mode} if k else {})} for i, k in p.keys]} if p.keys else {}),
         **({"transpositions": [{"at": _t(a, tpq), "steps": steps, "semitones": semis} for a, (steps, semis) in p.transpositions]}
            if p.transpositions else {}),
+        **({"sounds": [{"at": _t(a, tpq), **sound_dict(x)} for a, x in p.sounds]} if p.sounds else {}),
     }
 
 
@@ -1003,7 +1031,7 @@ def from_dict(d: dict) -> Score:
                                   s.get("end_staff", 0), s.get("end_voice", 0), s.get("from_grace", False),
                                   s.get("to_grace", False), s.get("text", ""))
                              for s in p["spans"]),
-                       tuple(Direction(id_number(x["id"]), x["kind"], x["staff"], _f(x["at"]), x["value"])
+                       tuple(Direction(id_number(x["id"]), x["kind"], x["staff"], _f(x["at"]), x["value"], x.get("velocity", 0))
                              for x in p["directions"]),
                        tuple(Tuplet(id_number(t["id"]), t["staff"], t["voice"], _f(t["start"]), _f(t["end"]), t["actual"],
                                     t["normal"]) for t in p.get("tuplets", [])),
@@ -1011,7 +1039,8 @@ def from_dict(d: dict) -> Score:
                         tuple((r["bar"], r["bars"]) for r in p.get("repeats", [])),
                        tuple((k["bar"], Key(k["fifths"], k["mode"]) if "fifths" in k else None)
                              for k in p.get("keys", [])),
-                       tuple((_f(t["at"]), (t["steps"], t["semitones"])) for t in p.get("transpositions", [])))
+                       tuple((_f(t["at"]), (t["steps"], t["semitones"])) for t in p.get("transpositions", [])),
+                       tuple((_f(x["at"]), Sound(x.get("program", 0), x.get("volume"), x.get("pan"))) for x in p.get("sounds", [])))
                   for p in d["parts"])
     return Score(
         tuple(sorted(d["meta"].items())), parts,
@@ -1120,9 +1149,25 @@ def tidy_keys(keys) -> tuple[tuple[int, Key | None], ...]:
     return tuple(out)
 
 
-def tidy_transpositions(part: Part) -> Part:
-    """The part with its transpositions in order, the last one given for a position counting, without
-    those that change nothing."""
+def sound_dict(sound: Sound) -> dict:
+    return {**({"program": sound.program} if sound.program else {}),
+            **({"volume": sound.volume} if sound.volume is not None else {}),
+            **({"pan": sound.pan} if sound.pan is not None else {})}
+
+
+def tidy_part(part: Part) -> Part:
+    """The part with its transpositions and sounds in order, the last one given for a position
+    counting, without those that change nothing."""
+    if part.sounds:
+        rows, changed, now, kept = dict(part.sounds), {at for at, _ in part.changes}, AUTOMATIC, []
+        for at in sorted(rows.keys() | changed):
+            if at in changed:
+                now = AUTOMATIC
+            if at in rows and rows[at] != now:
+                now = rows[at]
+                kept.append((at, now))
+        if tuple(kept) != part.sounds:
+            part = replace(part, sounds=tuple(kept))
     if not part.transpositions:
         return part
     rows, changes = dict(part.transpositions), dict(part.changes)
@@ -1189,8 +1234,9 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
         if a < b:
             spans.append(replace(x, start=a - start, end=b - start))
     transpositions = [(max(at, start) - start, part.transposition_at(max(at, start))) for at, _ in part.transpositions if at < end]
-    return tidy_transpositions(replace(part,
+    return tidy_part(replace(part,
                    transpositions=tuple(transpositions),
+                   sounds=tuple((max(at, start) - start, part.sound_at(max(at, start))) for at, _ in part.sounds if at < end),
                    clefs=tuple(sorted(clefs)),
                    changes=tuple(changes),
                    events=tuple(events),

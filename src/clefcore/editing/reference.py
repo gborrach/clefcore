@@ -190,9 +190,11 @@ _ALL = (
     # ---- marks and text ----
     Command("dyn", "add a dynamic", (
         ("dyn ADDRESS VALUE", "replaces the dynamic there, on that staff"),
-        ("dyn ADDRESS --text WORDS", "a dynamic in words; it does not change playback")),
-        ("dyn b1.1 p", "dyn piano.L/b3.1 sfz", 'dyn b1.1 --text "sotto voce"'),
-        options=(("--text WORDS", "words instead of a dynamic sign"),),
+        ("dyn ADDRESS VALUE=N", "played at velocity N, 1 to 127, instead of the usual one"),
+        ("dyn ADDRESS --text WORDS [--velocity N]", "a dynamic in words; it changes playback only with a velocity")),
+        ("dyn b1.1 p", "dyn b1.1 p=40", "dyn piano.L/b3.1 sfz", 'dyn b1.1 --text "sotto voce"'),
+        options=(("--text WORDS", "words instead of a dynamic sign"),
+                 ("--velocity N", "how loud the words are played, 1 to 127")),
         values=(ADDRESS, ("VALUE", _one_of(DYNAMICS)))),
     _line("cresc", "draw a crescendo hairpin", "cresc b1.1 b2.3"),
     _line("dim", "draw a diminuendo hairpin", "dim b3.1 b4.end"),
@@ -309,6 +311,14 @@ _ALL = (
         ("transposition violin Bb", "transposition violin down M9", "transposition violin/b3 A"),
         values=(PART, BAR, ("PITCH", "a step with # or b, no octave: the one nearest to the usual sound of the instrument"),
                 ("INTERVAL", "e.g. m3, P5, M9"))),
+    Command("sound", "say how a part is played, where its instrument does not", (
+        ("sound PART program N", "the General MIDI program, from 1 to 128"),
+        ("sound PART volume N", "from 0 to 100"),
+        ("sound PART pan N", "in degrees: -90 is left, 0 the middle, 90 right"),
+        ("sound PART auto", "as Clefcore plays the instrument; also for one value, as in volume auto"),
+        ("sound PART/bN ...", "any of these from a bar on")),
+        ("sound violin program 49 volume 80 pan -30", "sound violin volume auto", "sound violin/b3 program 46"),
+        values=(PART, BAR)),
     Command("move", "reorder instruments", (
         ("move instrument ID before OTHER", ""), ("move instrument ID after OTHER", "")),
         ("move instrument violin after piano",), values=(PART, ("OTHER", "another part id"))),

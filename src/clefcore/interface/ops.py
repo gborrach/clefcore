@@ -257,6 +257,7 @@ def view(path: str, kinds: str, bars: str = "", part: str = "", version: int | N
 @_operation
 def info(path: str) -> dict:
     from ..review.views import transposition_rows
+    from ..score.model import sound_dict
     project = _open(path)
     s = project.score
     return _ok(version=project.version, meta=dict(s.meta),
@@ -264,7 +265,8 @@ def info(path: str) -> dict:
                        "clefs": [f"staff {st} {c}" for _, st, c in p.clefs],
                        **({"keys": [f"b{s.bars[i].number} {k.name if k else 'off'}" for i, k in p.keys]} if p.keys else {}),
                        **({"transposition": [f"b{s.bars[s.bar_of(at)].number} C4 sounds {sound}" for at, sound in rows]}
-                          if (rows := transposition_rows(p)) else {})}
+                          if (rows := transposition_rows(p)) else {}),
+                       **({"sound": [{"bar": s.bars[s.bar_of(at)].number, **sound_dict(x)} for at, x in p.sounds]} if p.sounds else {})}
                       for p in s.parts],
                bars={"count": len(s.bars), "first": s.bars[0].number, "last": s.bars[-1].number,
                      "pickup": s.has_pickup, "not_counted": [f"b{b.number}" for b in s.bars if not b.counted]},

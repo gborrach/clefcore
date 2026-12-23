@@ -14,10 +14,11 @@ from pathlib import Path
 from .. import __version__
 from ..score.harmony import figured_bass_xml, harmony_xml
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
-from ..score.model import (TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
+from ..score.model import (AUTOMATIC, Sound, TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import CLEFS, Key, MusicError, Pitch, written_key
+from ..score.sound import USUAL_VOLUME, sounds_of
 
 Q = Fraction
 ARTICULATION = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "tenuto", "accent": "accent",
@@ -197,7 +198,9 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
                    + "".join(f'<score-instrument id="{xid}"><instrument-name>{escape(name)}</instrument-name>'
                              f"<virtual-instrument><virtual-library>clefcore</virtual-library><virtual-name>{p.instrument if xid == p.id + '-I1' else key}"
                              "</virtual-name></virtual-instrument></score-instrument>"
-                             for (key, _), (xid, name) in _instruments(p).items()) + "</score-part>")
+                             for (key, _), (xid, name) in _instruments(p).items())
+                   + "".join(_midi_instrument(xid, sound) for xid, sound in _declared_sounds(p).items() if sound != AUTOMATIC)
+                   + "</score-part>")
         for g in reversed(score.groups):
             if g.last == p.id:
                 out.append(f'<part-group type="stop" number="{numbers[id(g)]}"/>')
@@ -224,8 +227,40 @@ def _instruments(part: Part) -> dict[tuple[str, tuple[int, int]], tuple[str, str
     return out
 
 
+def _declared_sounds(part: Part) -> dict[str, Sound]:
+    """The sound of each instrument of the part where it is first played."""
+    ids, out = _instruments(part), {}
+    for at, _, own in sounds_of(part):
+        out.setdefault(ids[part.instrument_at(at), part.transposition_at(at)][0], own)
+    return out
+
+
+def _midi_instrument(xml_id: str, sound: Sound) -> str:
+    return (f'<midi-instrument id="{xml_id}">' + (f"<midi-program>{sound.program}</midi-program>" if sound.program else "")
+            + (f"<volume>{sound.volume}</volume>" if sound.volume is not None else "")
+            + (f"<pan>{sound.pan}</pan>" if sound.pan is not None else "") + "</midi-instrument>")
+
+
+def _sound_changes(part: Part) -> list[tuple[int, str]]:
+    """(position, XML) where the sound differs from the last one that a reader has."""
+    if not part.sounds:
+        return []
+    ids, declared, out = _instruments(part), _declared_sounds(part), []
+    changes, now = {at for at, _ in part.changes}, None
+    for at, program, own in sounds_of(part):
+        xml_id = ids[part.instrument_at(at), part.transposition_at(at)][0]
+        if at in changes or now is None:
+            now = declared[xml_id]
+        if own != now:
+            given = Sound(program, USUAL_VOLUME if own.volume is None else own.volume, own.pan or 0)
+            out.append((at, f"<sound>{_midi_instrument(xml_id, given)}</sound>"))
+            now = own
+    return out
+
+
 def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool = True) -> list[str]:
     transposition = part.transposition_at(0)
+    sound_changes = _sound_changes(part)
     out: list[str] = []
     directions_by_bar = defaultdict(list)
     for direction in part.directions:
@@ -385,7 +420,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 body = f"<words>{escape(d.value)}</words>"
             place = "below" if d.kind in ("dynamic", "other-dynamics") else "above"
             timed.append((d.at, d.staff, f'<direction placement="{place}"><direction-type>{body}</direction-type>'
-                          f"<staff>{d.staff}</staff></direction>"))
+                          f"<staff>{d.staff}</staff>{_loudness(d)}</direction>"))
         for k, s in enumerate(other_spans):
             n = wedge_numbers.get(s.id, k % 6 + 1)
             for at, typ in ((s.start, "start"), (s.end, "stop")):
@@ -412,6 +447,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     place = "below"
                 timed.append((at, s.staff, f'<direction placement="{place}"><direction-type>{body}</direction-type>'
                               f"<staff>{s.staff}</staff></direction>"))
+        timed += [(at, 1, x) for at, x in sound_changes if bar.start <= at < bar.end]
         if first_part:
             for t in score.tempos:
                 if bar.start <= t.at < bar.end:
@@ -502,6 +538,10 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             out.append(right + "</barline>")
         out.append("</measure>")
     return out
+
+
+def _loudness(d) -> str:
+    return f'<sound dynamics="{float(round(Fraction(d.velocity * 100, 90), 2)):g}"/>' if d.velocity else ""
 
 
 def _num(x: Q) -> str:

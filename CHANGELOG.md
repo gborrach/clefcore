@@ -17,6 +17,13 @@
   C#5, a chord on C sharp. It is read as an augmented chord, and other alterations are reported.
 - MusicXML import reads whole numbers written as decimals, such as a duration of `2.0`. These, a tempo of 0 and
   invalid numbers stopped import with an internal error.
+- A part can have a sound of its own: `sound violin program 49 volume 80 pan -30`, also from a bar on, and
+  `sound violin auto` for the usual one. A dynamic can have a loudness of its own: `dyn b1.1 p=40`. MusicXML
+  and MIDI import keep these values, which they ignored before, and export writes them. The import report names
+  a loudness without a sign, swing and notes for one pass of a repeat only. Earlier versions read
+  these projects without the sounds.
+- `view FILE audio` counts MIDI programs from 1 to 128, as `sound` and MusicXML do. It counted from 0. It also
+  gives the volume and pan of a part when they are set.
 
 ## 0.2.0a1
 

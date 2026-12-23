@@ -133,6 +133,10 @@ def part_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...]]:
     if any(not 0 <= at < score.end for at, _ in part.transpositions) \
             or any(a[0] >= b[0] for a, b in zip(part.transpositions, part.transpositions[1:])):
         err(part.id, "a transposition needs a position inside the score, in order")
+    if any(not 0 <= at < score.end for at, _ in part.sounds) or any(a[0] >= b[0] for a, b in zip(part.sounds, part.sounds[1:])):
+        err(part.id, "a sound needs a position inside the score, in order")
+    if any(not 0 <= x.program <= 128 or not 0 <= (x.volume or 0) <= 100 or not -180 <= (x.pan or 0) <= 180 for _, x in part.sounds):
+        err(part.id, "a sound has a program from 1 to 128, a volume from 0 to 100 and a pan from -180 to 180")
     _mark_checks(score, part, onsets, graces, err)
     return issues, order
 
@@ -413,6 +417,8 @@ def _mark_checks(score: Score, part, onsets: set, graces: set, err) -> None:
                 or s.end > score.end:
             err(where, "the span must start before it ends, inside the score and on an existing staff")
     for d in part.directions:
+        if not 0 <= d.velocity <= 127:
+            err(f"{part.id} {d.id}", f"velocity {d.velocity}: use 1 to 127")
         if d.kind == "dynamic" and d.value not in DYNAMICS:
             err(f"{part.id} {d.id}", f"unknown dynamic {d.value!r}")
         if d.kind == "chord":

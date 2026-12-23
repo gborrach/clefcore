@@ -69,7 +69,7 @@ A project keeps one score. `view` computes from it the kinds of information you 
 |---|---|
 | text | what is written, also when it is not printed, at sounding pitch: pitches and values, grace notes, rests, ties, marks, lyrics, dynamics, words, slurs, tuplets, keys, meters, tempos, repeats |
 | image | what is seen, at the pitch each player reads: note types and dots, places on the staff, accidentals, note heads, beams, signs, lyrics, words, slurs and other lines, clefs, key signatures as printed, bar lines, brackets, breaks |
-| audio | what is heard: MIDI pitches, start and length in quarters and seconds, velocities, the notes of grace notes and ornaments, tempo, programs, pedal |
+| audio | what is heard: MIDI pitches, start and length in quarters and seconds, velocities, the notes of grace notes and ornaments, tempo, pedal, the program of each part (1 to 128), and its volume and pan when they are given |
 
 A horn in F that plays the D above middle C, in a piece in D major, reads an A with three sharps:
 
