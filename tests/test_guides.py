@@ -47,7 +47,7 @@ def section(page, title):
     return text.partition(f"\n## {title}\n")[2].partition("\n## ")[0].partition("<!-- pages -->")[0]
 
 
-@pytest.mark.parametrize("title", ["Correct a score", "Edit many files"])
+@pytest.mark.parametrize("title", ["Correct a score", "Write a cadenza", "Edit many files"])
 def test_workflows(title, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert run(section("Workflows", title))
@@ -104,7 +104,7 @@ def test_every_page_follows_the_one_before():
 
 def test_every_section_with_code_is_run():
     text = (DOCS / "Workflows.md").read_text(encoding="utf-8")
-    assert re.findall(r"^## (.+)$", text, re.M) == ["Correct a score", "Review a scan", "Edit many files"]
+    assert re.findall(r"^## (.+)$", text, re.M) == ["Correct a score", "Review a scan", "Write a cadenza", "Edit many files"]
 
 
 def test_readme(tmp_path, monkeypatch):

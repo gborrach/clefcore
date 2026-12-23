@@ -21,7 +21,7 @@ from ..score.model import BARLINES, BREATHS, CAESURAS, Resolution, rescale, same
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
-from ..score.look import (BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINED_SPANS, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS, TUPLET_NOTES,
+from ..score.look import (BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINED_SPANS, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, SIZES, STEMS, TUPLET_NOTES,
                           TUPLET_NUMBERS, WORDED, choose, chosen, colour, usual_side)
 from ..score.sound import usual_velocity
 from ..score.signs import KEY, METER, Sign, Tidy, leave_out
@@ -169,7 +169,7 @@ def extend_bars(score: Score, count: int) -> Score:
     last = score.bars[-1]
     full = score.ticks(score.meter_at(len(score.bars) - 1).length)
     bars = list(score.bars)
-    if last.length < full and len(bars) > 1:
+    if last.length < full and len(bars) > 1 and not score.meter_at(len(bars) - 1).free:
         raise MusicError("the last bar is short (it balances the pickup); lengthen it before adding bars")
     first_new = len(bars)
     start = last.end
@@ -284,6 +284,28 @@ def write_bar(score: Score, number: int, lane: Lane, items: list[tuple[tuple[int
     return score
 
 
+def _fit_free_bar(score: Score, number: int, blocks) -> Score:
+    """In a free meter, the bar made as long as the notes about to be written, or as the longest voice that stays."""
+    if not score.bars:
+        return score
+    if number > score.bars[-1].number and score.meter_at(len(score.bars) - 1).free:
+        score = extend_bars(score, number - score.bars[-1].number)
+    if number > score.bars[-1].number or not score.meter_at(index := score.bar_index(number)).free:
+        return score
+    bar, unit = score.bars[index], score.meter_at(index).beat
+    lanes = {(part.id, staff, voice) for lane, _ in blocks for part, staff, voice in [_lane(score, lane)]}
+    ends = [score.ticks((beat[0] - 1) * unit + 4 * beat[1] + item.duration) for _, items in blocks for beat, item in items
+            if beat is not None and not item.whole_bar and not item.grace]
+    ends += [e.end - bar.start for p in score.parts for e in p.events
+             if e.heads and bar.start <= e.onset < bar.end and (p.id, e.staff, e.voice) not in lanes]
+    length = max(ends, default=bar.length)
+    if length == bar.length:
+        return score
+    emptied = tuple(replace(p, events=tuple(e for e in p.events if not (bar.start <= e.onset < bar.end and (p.id, e.staff, e.voice) in lanes)))
+                    for p in score.parts)
+    return _set_bar_length(replace(score, parts=emptied), index, length)
+
+
 def append(score: Score, lane: Lane, items: list[Item], start: Address | None = None) -> Score:
     part, staff, voice = _lane(score, lane)
     lane_events = list(part.lane(staff, voice))
@@ -298,6 +320,8 @@ def append(score: Score, lane: Lane, items: list[Item], start: Address | None = 
             score.ticks(i.display)
     total = score.ticks(sum((i.duration for i in items), Q(0)))
     end = t + total
+    if any(score.meter_at(k).free for k in range(score.bar_of(min(t, score.end - 1)), score.bar_of(min(end, score.end) - 1) + 1)):
+        raise MusicError("there is no meter there to divide the notes into bars; use `write`, whose bar becomes as long as its notes")
     if end > score.end:
         need, extra = end - score.end, 0
         meter = score.ticks(score.meter_at(len(score.bars) - 1).length)
@@ -414,6 +438,7 @@ def _apply_command(score: Score, line: str) -> Score:
         if rest.startswith("--fill"):
             fill, rest = True, rest[6:].strip()
         number, blocks = parse_line(rest)
+        score = _fit_free_bar(score, number, blocks)
         for lane, items in blocks:
             score = write_bar(score, number, lane, items, fill)
         return score
@@ -810,6 +835,22 @@ def cmd_point(score: Score, args: list[str]) -> Score:
     return _replace_event(score, part, e, replace(e, look=choose(e.look, "point", value)))
 
 
+def cmd_size(score: Score, args: list[str]) -> Score:
+    """size ADDRESS|RANGE small|auto: small notes that are played, as in a cadenza."""
+    usage = "size ADDRESS|RANGE small|auto, e.g. size violin/b5-b6 small (notes and rests drawn small, and played)"
+    _need(args, 2, usage)
+    value = _choice(args[1], SIZES, usage) if len(args) == 2 else _choice("", (), usage)
+    if "." in args[0].rpartition("/")[2]:
+        (part, e), = _events_at(score, parse_address(args[0]), need_notes=False)
+        return _replace_event(score, part, e, replace(e, look=choose(e.look, "size", value)))
+    pid, staff, voice, a, b = parse_range(args[0])
+    start, end = score.bars[score.bar_index(a)].start, score.bars[score.bar_index(b)].end
+    parts = tuple(p if pid not in (None, p.id) else replace(p, events=tuple(
+        replace(e, look=choose(e.look, "size", value)) if start <= e.onset < end and staff in (None, e.staff) and voice in (None, e.voice)
+        and not e.grace and not e.whole_bar else e for e in p.events)) for p in score.parts)
+    return replace(score, parts=parts)
+
+
 def cmd_tuplet_look(score: Score, args: list[str], name: str) -> Score:
     """bracket ADDRESS yes|no|auto, tuplet-number ADDRESS none|actual|both|auto, tuplet-note ADDRESS actual|both|auto."""
     values = {"bracket": BRACKETS, "tuplet-number": TUPLET_NUMBERS, "tuplet-note": TUPLET_NOTES}[name]
@@ -1055,10 +1096,16 @@ def cmd_courtesy(score: Score, args: list[str]) -> Score:
 def cmd_meter(score: Score, args: list[str]) -> Score:
     _need(args, 2, "meter bN METER, e.g. meter b1 3/4 (written bars are laid out again up to the next meter change)")
     a = parse_address(args[0])
-    if args[2:] not in ([], ["--keep-bars"], ["--pad-bars"]):
-        raise MusicError("meter bN METER [--keep-bars | --pad-bars]")
-    _bar_of(score, args[0], "a meter changes")
-    return _set_meter(score, a, parse_meter(args[1]), args[2:])
+    hidden, flags = "--hidden" in args, [x for x in args[2:] if x != "--hidden"]
+    if flags not in ([], ["--keep-bars"], ["--pad-bars"]) or args[1].startswith("--"):
+        raise MusicError("meter bN METER [--keep-bars | --pad-bars] [--hidden]")
+    index = _bar_of(score, args[0], "a meter changes")
+    meter, now = replace(parse_meter(args[1]), hidden=hidden), score.meter_at(index)
+    if meter.free and (hidden or flags):
+        raise MusicError("without a meter every bar keeps its length and nothing is printed: use `free`, or `X` for a large X, alone")
+    if not flags and meter != now and replace(meter, hidden=now.hidden, symbol=now.symbol) == now and meter.free == now.free:
+        return replace(score, meters=tuple(sorted({**dict(score.meters), index: meter}.items())))      # only the sign changes
+    return _set_meter(score, a, meter, flags)
 
 
 def _set_meter(score: Score, a: Address, meter, flags: list[str]) -> Score:
@@ -1067,7 +1114,9 @@ def _set_meter(score: Score, a: Address, meter, flags: list[str]) -> Score:
     full = score.ticks(meter.length)
     score.ticks(meter.beat)                         # a beat of every meter is whole ticks
     index = score.bar_index(a.bar)
-    if index == 0 and score.bars[0].length < score.ticks(score.meter_at(0).length) and len(score.bars) > 1:
+    if meter.free:                                  # the bars stay as they are
+        return replace(score, meters=tuple(sorted({**dict(score.meters), index: meter}.items())))
+    if score.has_pickup and index == 0:
         index = 1 if a.bar != score.bars[0].number else 0
     if flags:
         stop = next((i for i, _ in score.meters if i > index), len(score.bars))
@@ -1512,8 +1561,14 @@ def cmd_bar(score: Score, args: list[str]) -> Score:
     bar = score.bars[index]
     nominal = score.ticks(score.meter_at(index).length)
     length = nominal if args[2] == "full" else score.ticks(parse_whole(args[2]))
-    if not 0 < length <= nominal:
+    if length <= 0 or length > nominal and not score.meter_at(index).free:
         raise MusicError(f"a bar is at most a full bar of {score.meter_at(index).text}")
+    return _set_bar_length(score, index, length)
+
+
+def _set_bar_length(score: Score, index: int, length: int) -> Score:
+    """A bar with another length in ticks. What it cuts must be rests; what it adds is filled with rests."""
+    bar = score.bars[index]
     delta = length - bar.length
     if not delta:
         return score
@@ -1524,8 +1579,9 @@ def cmd_bar(score: Score, args: list[str]) -> Score:
         if any(cut <= x.start < bar.end or cut < x.end < bar.end for x in p.spans) or \
                 any(cut <= d.at < bar.end for d in p.directions):
             raise MusicError(f"b{bar.number} holds marks after the new bar line; remove them first")
-    # the bar's rests go; the rest of the score moves; the bar is filled again
-    parts = tuple(replace(p, events=tuple(e for e in p.events if not (e.is_rest and bar.start <= e.onset < bar.end)))
+    # the bar's rests go, except whole-bar rests; the rest of the score moves; the bar is filled again
+    parts = tuple(replace(p, events=tuple(replace(e, duration=length) if e.whole_bar and e.onset == bar.start else e
+                                          for e in p.events if e.whole_bar or not (e.is_rest and bar.start <= e.onset < bar.end)))
                   for p in score.parts)
     score = _shift_all(replace(score, parts=parts), bar.end, delta)
     bars = score.bars[:index] + (replace(bar, length=length),) + tuple(
@@ -1933,7 +1989,7 @@ COMMANDS = {
                             "arpeggio ADDRESS [up|down], e.g. arpeggio b3.1"),
     "tremolo": cmd_tremolo,
     "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
-    **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point,
+    **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point, "size": cmd_size,
     "beam": cmd_beam,
     "breath": _mark_alias("", {"": "breath", "comma": "breath", **{m.split("-")[1]: m for m in BREATHS[1:]}},
                           "breath ADDRESS [comma|tick|upbow|salzedo], e.g. breath b4.4 (after that note or rest)"),

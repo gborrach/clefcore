@@ -18,6 +18,7 @@ STEMS = ("up", "down", "none", "double")
 SIDES = ("above", "below")
 LINES = ("solid", "dashed", "dotted", "wavy")
 PEDALS = ("line", "signs", "sign", "sign-line")        # a line, Ped. and a star, Ped. alone, Ped. and a line
+SIZES = ("small",)                                      # smaller than usual, and played: a cadenza
 BRACKETS = ("yes", "no")
 TUPLET_NUMBERS = ("none", "actual", "both")            # nothing, 3, 3:2
 TUPLET_NOTES = ("actual", "both")                      # the note value beside the number, or on both sides of the ratio
@@ -48,7 +49,7 @@ def choose(look: Look, name: str, value: str) -> Look:
 
 # "tuplet" is the side of its number; "point" is where a marcato points; "position" of a rest is in steps from the middle line
 EVENT_LOOK = {"stem": STEMS, "bracket": BRACKETS, "tuplet": SIDES, "tuplet-number": TUPLET_NUMBERS, "tuplet-note": TUPLET_NOTES,
-              "point": ("down",), "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
+              "point": ("down",), "size": SIZES, "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
 HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "position": (), **dict.fromkeys(HEAD_SIDES, SIDES)}      # position: of one percussion note
 MARK_LOOK = {"color": (), "placement": SIDES, "line": LINES, "font": FONTS, "frame": FRAMES}
 PEDAL_LOOK = {**MARK_LOOK, "line": PEDALS}
@@ -242,6 +243,9 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
             steps = _STEP[place[0]] + 7 * int(place[1:]) - clef_place(part.clef_at(e.staff, e.onset)) - 4
             alone = not voices.get((bisect_right(starts, e.onset) - 1, e.staff), set()) - {e.voice}
             changed[e.id] = choose(changed.get(e.id, ()), "position", "" if alone and not steps or abs(steps) > 99 else height(steps))
+    for e in part.events if changed else ():
+        if e.id in changed and e.look and (size := chosen(e.look, "size")):
+            changed[e.id] = choose(changed[e.id], "size", size)
     if tied:
         part = replace(part, events=tuple(replace(e, heads=tied[e.id]) if e.id in tied else e for e in part.events))
     if changed:

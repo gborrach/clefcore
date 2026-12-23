@@ -114,7 +114,7 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
         "meta": dict(score.meta), "pitch": "written" if written else "sounding",
         "bars": [{"bar": b.number, "start": _quarters(score, b.start), "length": _quarters(score, b.length),
                   **_given(repeat_start=b.repeat_start, repeat_end=b.repeat_end)} for b in bars[lo:hi + 1]],
-        "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text}),
+        "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text, **_given(hidden=m.hidden)}),
         **({} if written else {"keys": _in_force(score.keys, lo, hi, lambda i, k: {"bar": number(i), "key": k.name})}),
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
                     "unit": format_whole(t.unit), **_given(text=t.text, not_printed=t.playback_only)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
@@ -192,7 +192,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
         "bars": [{"bar": b.number, "printed_number": printed[lo + k], "barline": b.barline,
                   **_given(repeat_start=b.repeat_start, repeat_end=b.repeat_end, system_break=b.system_break,
                            page_break=b.page_break)} for k, b in enumerate(bars[lo:hi + 1])],
-        "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text}),
+        "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text, **_given(hidden=m.hidden)}),
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
                     "unit": format_whole(t.unit), **_given(text=t.text)}
                    for t in score.tempos if bars[lo].start <= t.at < bars[hi].end and not t.playback_only],
@@ -226,14 +226,14 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                 place = {**_place(score, index, e), **shape}
                 if not e.heads:
                     if not e.hidden:
-                        rests.append({"id": event_id(e), **place, **_given(signs=list(e.marks), position=chosen(e.look, "position"))})
+                        rests.append({"id": event_id(e), **place, **_given(signs=list(e.marks), position=chosen(e.look, "position"), small=bool(chosen(e.look, "size")))})
                     continue
                 staff_place, part_place = _staff_place(p, e.staff, e.onset), p.place
                 for k, h in enumerate(e.heads):
                     needed = "" if h.pitch.drum else accidentals.show(h.pitch)
                     notes.append({"id": id_text("n", h.id), **place, "pitch": h.pitch.name,
                                   "staff_position": staff_place(part_place(h)), **_given(
-                        beam=beams.get(e.id) if not k else "", small=bool(e.grace) or "cue" in e.marks,
+                        beam=beams.get(e.id) if not k else "", small=bool(e.grace) or "cue" in e.marks or bool(chosen(e.look, "size")),
                         slash=e.grace == "acciaccatura", tie=h.tie or h.tie_open,
                         signs=[m for m in e.marks if m != "cue"] if not k else [],
                         lyrics=[{"verse": x.verse, "text": x.text + ("-" if x.syllabic in ("begin", "middle") else ""),

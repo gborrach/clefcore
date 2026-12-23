@@ -326,7 +326,7 @@ def show_settings(score: Score) -> str:
         return f"b{score.bars[index].number}"
     lines = [f"meta {name} {_quote(value)}" for name, value in score.meta]
     lines += [f"barline b{b.number} {b.barline}" for b in score.bars if b.barline != "regular"]
-    lines += [f"meter {bar(i)} {m.text}" for i, m in score.meters] + [f"key {bar(i)} {k.name}" for i, k in score.keys]
+    lines += [f"meter {bar(i)} {m.command}" for i, m in score.meters] + [f"key {bar(i)} {k.name}" for i, k in score.keys]
     lines += [f"rehearsal {bar(i)} {_quote(text)}" for i, text in score.rehearsal]
     for t in score.tempos:
         lines.append(f"tempo {_bare(address_text(score, score.parts[0].id, 1, t.at))} {t.bpm} {format_whole(t.unit)}"

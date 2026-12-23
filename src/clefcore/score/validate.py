@@ -68,7 +68,7 @@ def validate(score: Score) -> list[Issue]:
             err("meter", f"the beat of {m.text} is not a whole number of ticks")
     # 1. bars
     for i, b in enumerate(bars):
-        nominal = score.meter_at(i).length * score.tpq            # ticks (a Fraction if the grid is too coarse)
+        nominal = score.full_bar(i)            # ticks (a Fraction if the grid is too coarse)
         if i and b.start != bars[i - 1].end:
             err(f"b{b.number}", "bars are not contiguous")
         if b.barline not in BARLINES:

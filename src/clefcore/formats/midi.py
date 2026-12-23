@@ -230,7 +230,7 @@ def _beats(score: Score, start: int, stop: int) -> list:
     for index in range(score.bar_of(start), score.bar_of(stop) + 1):
         bar = score.bars[index]
         meter = score.meter_at(index)
-        full = meter.length * score.tpq
+        full = score.full_bar(index)
         shift = full - bar.length if index == 0 and bar.length < full else 0   # a pickup
         pulse = meter.pulse * score.tpq
         k = 0
@@ -316,6 +316,19 @@ def _percussion(part: Part) -> bool:
     return INSTRUMENTS[part.instrument].percussion if part.instrument in INSTRUMENTS else False
 
 
+def _written_meters(score: Score):
+    """The meters for the time signatures of the file: where there is none, one for each length of a bar."""
+    before = None
+    for i, bar in enumerate(score.bars):
+        meter = score.meter_at(i)
+        if meter.free:
+            beats = Q(bar.length, score.tpq)
+            meter = next((Meter(int(beats * d / 4), d) for d in (4, 8, 16, 32) if (beats * d / 4).denominator == 1), Meter(4, 4))
+        if before is None or meter != before or any(k == i for k, _ in score.meters):
+            yield i, meter
+        before = meter
+
+
 def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas: bool = True) -> bytes:
     """The score as a Standard MIDI File. Repeats, voltas and jumps are played as a performer
     plays them (score/unfold.py); with unfold=False, the music once, as written. Without `ornaments`,
@@ -331,7 +344,7 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
         conductor.append((0, 0, _meta(0x03, title.encode("utf-8"))))
     if rights := dict(score.meta).get("copyright"):
         conductor.append((0, 0, _meta(0x02, rights.encode("utf-8"))))
-    for i, m in score.meters:
+    for i, m in _written_meters(score):
         den = m.denominator.bit_length() - 1
         # MIDI counts at most 255 beats in a bar: a longer one is written as shorter equal bars
         beats = next(n for n in range(min(m.numerator, 255), 0, -1) if m.numerator % n == 0)

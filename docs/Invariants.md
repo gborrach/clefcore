@@ -20,7 +20,7 @@ flowchart LR
 ## Musical checks
 
 - every time is an `int` number of ticks, and a beat of every meter is whole ticks;
-- bars are contiguous and fit their meter; short bars may occur anywhere;
+- bars are contiguous and fit their meter; short bars may occur anywhere, and a bar without a meter has any length;
 - voice 1 fills every bar, and any other voice fills the bars it appears in, without gaps or
   overlaps;
 - every length can be written as one note value, with dots and nested tuplets to any depth,

@@ -184,6 +184,10 @@ _ALL = (
     Command("point", "turn a marcato upside down", (
         ("point ADDRESS down", "the marcato on the note there"), ("point ADDRESS auto", "pointing up")),
         ("point b1.1 down",), values=(NOTE,)),
+    Command("size", "draw notes small, and play them", (
+        ("size ADDRESS small", "one note, chord or rest"), ("size RANGE small", "all of a passage, such as a cadenza"),
+        ("size ... auto", "the usual size")),
+        ("size b1.1 small", "size b1-b2 small", "size b1-b2 auto"), values=(NOTE, RANGE)),
     Command("fingering", "set a finger number", (("fingering ADDRESS[:PITCH] FINGER", "set or remove it"),),
             ("fingering b1.1:E4 2", "fingering b1.1 off"), values=(NOTE, ("FINGER", "0 to 5, or off"))),
     Command("velocity", "set how loud a note is played", (
@@ -319,11 +323,13 @@ _ALL = (
         ("insert bars COUNT after bN", ""), ("insert bars COUNT before bN", ""), ("insert bars COUNT at end", "")),
         ("insert bars 2 after b2", "insert bars 1 before b1", "insert bars 4 at end"), values=(BAR,)),
     Command("meter", "change the meter from a bar on", (
-        ("meter bN METER [--keep-bars | --pad-bars]", "lays the bars out again up to the next meter change"),),
-        ("meter b1 2/4", "meter b1 5/4 --pad-bars"),
+        ("meter bN METER [--keep-bars | --pad-bars] [--hidden]", "lays the bars out again up to the next meter change"),
+        ("meter bN free", "no meter from there on: each bar becomes as long as the notes written in it"),
+        ("meter bN X", "the same, with a large X printed in place of the meter"),),
+        ("meter b1 2/4", "meter b1 5/4 --pad-bars", "meter b1 free"),
         options=(("--keep-bars", "keep the length of every bar"),
-                 ("--pad-bars", "fill short bars with rests and keep the pickup")),
-        values=(BAR, ("METER", "e.g. 3/4, 6/8, C, C| or additive groups such as 3+2/8"))),
+                 ("--hidden", "in force, but not printed"), ("--pad-bars", "fill short bars with rests and keep the pickup")),
+        values=(BAR, ("METER", "e.g. 3/4, 6/8, C, C|, additive groups such as 3+2/8, free or X"))),
     Command("key", "change the key from a bar on", (
         ("key bN KEY", "for every part, at concert pitch"),
         ("key PART/bN KEY", "for that part alone, at concert pitch, whatever the others change to"),

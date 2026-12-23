@@ -513,6 +513,11 @@ class Score:
     def _key_positions(self) -> tuple[int, ...] | None:
         return _change_positions(self.keys)
 
+    def full_bar(self, index: int) -> Q:
+        """The length of a full bar there in ticks (a Fraction if the grid is too coarse): in a free meter, of the bar itself."""
+        meter = self.meter_at(index)
+        return self.bars[index].length if meter.free else meter.length * self.tpq
+
     def meter_at(self, index: int) -> Meter:
         if len(self.meters) == 1:
             return self.meters[0][1]
@@ -601,7 +606,7 @@ class Score:
     def has_pickup(self) -> bool:
         """The first bar is shorter than its meter. It is usually numbered 0, but keeps the number
         its source printed (often 1)."""
-        return len(self.bars) > 1 and self.bars[0].length < self.meter_at(0).length * self.tpq
+        return len(self.bars) > 1 and self.bars[0].length < self.full_bar(0)
 
     def printed_numbers(self) -> list[int | None]:
         """The number printed over each bar: bars not counted print none, and the count goes on
@@ -1046,7 +1051,7 @@ def _score_dict(score: Score, part) -> dict:
         "voltas": [{"first": v.first, "last": v.last, "numbers": list(v.numbers),
                     **({"open_end": True} if v.open_end else {})} for v in score.voltas],
         "jumps": [{"bar": j.bar, "kind": j.kind} for j in score.jumps],
-        "meters": [{"bar": i, "meter": f"{m.numerator}/{m.denominator}", **({"symbol": m.symbol} if m.symbol else {}),
+        "meters": [{"bar": i, "meter": f"{m.numerator}/{m.denominator}", **({"symbol": m.symbol} if m.symbol else {}), **({"hidden": True} if m.hidden else {}),
                     **({"groups": list(m.groups)} if len(m.groups) > 1 else {})}
                    for i, m in score.meters],
         "keys": [{"bar": i, "fifths": k.fifths, "mode": k.mode} for i, k in score.keys],
@@ -1076,7 +1081,7 @@ def from_dict(d: dict) -> Score:
     if d.get("format") != "clefcore/1":
         raise MusicError(f"unsupported score format {d.get('format')!r}")
     num_den = lambda s: tuple(int(x) for x in s.split("/"))  # noqa: E731
-    meters = tuple((m["bar"], Meter(*num_den(m["meter"]), m.get("symbol", ""), tuple(m.get("groups", ()))))
+    meters = tuple((m["bar"], Meter(*num_den(m["meter"]), m.get("symbol", ""), tuple(m.get("groups", ())), m.get("hidden", False)))
                    for m in d["meters"])
     tpq = needed_tpq(1, chain((_fraction(x) for x in _time_texts(d)), (m.beat for _, m in meters)))
 

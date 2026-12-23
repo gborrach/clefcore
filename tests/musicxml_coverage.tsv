@@ -248,7 +248,8 @@ note	level			kept
 note	voice			usual
 note	type			usual	the length decides
 *	type	size	full	usual
-*	type	size	cue|grace-cue|large	reported
+*	type	size	cue	graphics
+*	type	size	grace-cue|large	reported
 note	dot			usual	the length decides
 note	accidental			graphics	one that the key and the bar do not ask for; for the others the pitch decides
 note	accidental		flat-up|arrow-up|double-slash-flat|flat-2|sharp-down|double-sharp-down|sharp-1|flat-3|sharp-up|double-sharp-up|sharp-2|flat-4|natural-down|flat-flat-down|slash-quarter-sharp|sharp-3|sori|natural-up|flat-flat-up|slash-sharp|sharp-5|koron|flat-down|arrow-down|slash-flat|flat-1|other	reported
@@ -324,7 +325,7 @@ attributes	key			usual
 attributes	time			text+graphics
 *	time	number		usual	the staff; a different meter of one staff is reported
 *	time	print-object	yes	usual
-*	time	print-object	no	reported
+*	time	print-object	no	text+graphics
 *	time	separator		layout
 *	time	symbol	note|dotted-note|single-number	reported
 *	time	symbol	normal	usual
@@ -555,7 +556,7 @@ key	key-octave			reported
 time	beats			text+graphics
 time	beat-type			text+graphics
 time	interchangeable			reported
-time	senza-misura			reported
+time	senza-misura			reported	this is for other texts: an empty one and X are kept, as a free meter
 clef	sign			usual
 clef	sign		TAB|jianpu|none	reported
 clef	sign		F|C|percussion	graphics

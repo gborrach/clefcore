@@ -69,7 +69,7 @@ def _bar_frame(score: Score, index: int) -> tuple[Q, Q, int]:
     meter = score.meter_at(index)
     bar = score.bars[index]
     length = Q(bar.length, score.tpq)
-    shift = meter.length - length if index == 0 and length < meter.length else Q(0)
+    shift = meter.length - length if index == 0 and not meter.free and length < meter.length else Q(0)
     return meter.beat, shift, score.tpq
 
 

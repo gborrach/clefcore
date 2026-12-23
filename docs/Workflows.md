@@ -4,8 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-Three jobs from start to end: [correct a score](#correct-a-score), [review a scan](#review-a-scan) and
-[edit many files](#edit-many-files). Run the steps of a job in order, in an empty directory.
+Four jobs from start to end: [correct a score](#correct-a-score), [review a scan](#review-a-scan),
+[write a cadenza](#write-a-cadenza) and [edit many files](#edit-many-files). Run the steps of a job in order, in an empty directory.
 
 ## Correct a score
 
@@ -158,6 +158,28 @@ tagged version 2 as reviewed
 ```
 
 The recognised score stays in version 0, so `clefcore diff scan.clef 0` always shows what the review changed.
+
+## Write a cadenza
+
+After `meter b2 free` a bar is as long as its notes, and nothing is printed in place of the meter. The accompaniment rests
+for as long as the solo plays.
+
+```python
+from clefcore import Project
+
+concerto = Project.new("concerto.clef", parts="violin,piano", bars=3)
+concerto.edit([
+    "meter b2 free",
+    "write b2 | violin.11: 1 G5 1/8; 1+1/8 A5 1/8; 2 B5 1/8; 2+1/8 C6 1/8; 3 D6 1/2; 5 E6 1/4; 6 A5 1/1 tr",
+    "size violin/b2 small",          # small notes that are played
+    'text violin/b2.1 "Cadenza"',
+    "meter b3 4/4",                  # the meter is printed again
+])
+print(concerto.show("b2"))
+```
+
+`meter b2 X` prints a large X instead of nothing. MusicXML holds it, but MuseScore and Verovio do not draw it. To print no
+meter and still count in one, use `meter b2 7/4 --hidden`.
 
 ## Edit many files
 

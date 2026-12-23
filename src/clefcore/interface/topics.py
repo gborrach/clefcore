@@ -16,6 +16,7 @@ from .ops import ClefcoreError
 CHAPTERS = {
     "workflow": ("## Workflow", "from an empty project to an exported score"),
     "view-and-change": ("## See and change one thing", "what the project holds, and the command that changes each thing"),
+    "free-meter": ("## Music without a meter", "no meter, a hidden meter, and cadenzas in small notes"),
     "bar-text": ("## Bar text (cleftext)", "how bars are written and read: voices, beats, notes, lengths, marks"),
     "writing-faster": ("## Writing faster", "many bars or commands in one call"),
     "addresses": ("## Edit commands (`clefcore edit FILE 'command' ...`)", "how to name bars, beats, notes and ranges"),
@@ -24,6 +25,7 @@ CHAPTERS = {
 SYNONYMS = {**dict.fromkeys(("system-break", "page-break", "line-break", "break", "breaks", "new-line", "new-system", "new-page",
                              "layout"), "bar"),
             **dict.fromkeys(("draw", "image", "engraving", "musescore", "verovio"), "proof"),
+            **dict.fromkeys(("cadenza", "unmetered", "senza-misura", "hidden-meter", "no-meter"), "free-meter"),
             **dict.fromkeys(("percussion", "drum", "drums", "unpitched", "sounds"), "kit")}
 KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings", "version": "integer or string"}
 

@@ -102,8 +102,8 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 
 | Group | Named in the report |
 |:---|:---|
-| Notes | Notes with neither a pitch nor a percussion sound, pitches rounded to a quarter tone (`microtone`), accidental signs of other microtonal systems, small or hidden notes |
-| Keys and meters | Keys written as single steps, modes other than major and minor, bars without a meter, bars where one staff of a part has a key of its own |
+| Notes | Notes with neither a pitch nor a percussion sound, pitches rounded to a quarter tone (`microtone`), accidental signs of other microtonal systems, hidden notes, notes larger than usual |
+| Keys and meters | Keys written as single steps, modes other than major and minor, bars where one staff of a part has a key of its own |
 | Bars and lines | Bar lines inside a bar or at its start, pedal signs of other kinds, details of a sign that is read, such as `wedge niente` |
 | Playback without a sign | `sound dynamics without a sign`, `swing`, `note time-only` |
 | Tempo | Tempo ranges, and signs that are there but not printed, such as `hidden tempo` |
