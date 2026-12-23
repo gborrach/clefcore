@@ -6,7 +6,6 @@ import io
 import json
 import re
 import shlex
-import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -101,17 +100,6 @@ def test_every_page_follows_the_one_before():
     assert sorted(seen) == sorted(p.stem for p in DOCS.glob("*.md"))
     listed = re.findall(r"^\| \[[^]]+\]\(([\w-]+)\.md\) \|", (DOCS / "Home.md").read_text(encoding="utf-8"), re.M)
     assert sorted([*listed, "Home"]) == sorted(seen)
-
-
-def test_figures_can_be_drawn_again():
-    import runpy
-    for library in ("verovio", "resvg_py", "PIL"):
-        pytest.importorskip(library)
-    figures = runpy.run_path(str(ROOT / "tools/generate_figures.py"))
-    with tempfile.TemporaryDirectory() as folder:
-        figures["draw_all"](Path(folder))
-        drawn = {p.name for p in Path(folder).iterdir()}
-    assert drawn == {p.name for p in (ROOT / "docs/assets/figures").glob("*.png")}
 
 
 def test_every_section_with_code_is_run():

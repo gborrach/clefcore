@@ -69,14 +69,8 @@ in `src/clefcore/interface/`. Keep explanatory text outside the reference marker
 Run `python tools/generate_commands.py` to refresh the edit, CLI, Python and MCP tables.
 Use `python tools/generate_commands.py --check` to detect stale tables without changing them.
 
-The [illustrated examples](docs/Examples.md) are the source for their PNGs. In a trusted
-checkout with the render extra installed, run `python tools/generate_examples.py`.
-It runs the Python snippets in temporary directories. Add `--check` to compare pixels
-without writing. Use the same renderer and fonts for pixel comparisons. Inspect any
-differences when upgrading the renderer.
-
-`python tools/generate_figures.py` draws the figures of the README and the documentation from real scores, with the same
-extra and the same `--check`. `docs/assets/figures/social-preview.png` is uploaded by hand in the repository settings.
+The images in `docs/assets` are drawn by the maintainer. They show music, not commands or output. When you change an
+example that has an image, say so in the pull request, so that the image is drawn again.
 
 Run `python -m pytest -q tests/test_docs.py tests/test_docs_api.py tests/test_wiki_sync.py`
 after updating examples, navigation or the wiki mirror. The tests execute the documented

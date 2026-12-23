@@ -20,7 +20,7 @@ def test_local_links_and_anchors(page):
     text = page.read_text(encoding="utf-8")
     assert text.count("```") % 2 == 0
     assert "[[" not in text
-    for link in re.finditer(r'\]\(([^)]+)\)|(?:src|href)="([^"]+)"', text):
+    for link in re.finditer(r'\]\(([^)]+)\)|(?:src|srcset|href)="([^"]+)"', text):
         url = link[1] or link[2]
         if "://" in url:
             continue
@@ -34,10 +34,11 @@ def test_local_links_and_anchors(page):
 
 def test_bar_text_example(tmp_path):
     text = (DOCS / "Bar-text.md").read_text(encoding="utf-8")
-    line = text.split("```")[1].strip()
-    project = Project.new(tmp_path / "bar.clef", bars=1, parts="piano")
-    project.write(line)
-    assert project.show()["text"].strip() == line
+    waltz, marks = (text.split("```")[i].strip() for i in (1, 3))
+    for name, line, meter in (("waltz", waltz, "3/4"), ("marks", marks, "4/4")):
+        project = Project.new(tmp_path / f"{name}.clef", bars=1, parts="piano", meter=meter)
+        project.write(line)
+        assert project.show()["text"].strip() == line
 
 
 def test_protocol_example(tmp_path, monkeypatch):
@@ -81,32 +82,9 @@ def test_documented_workflows(page, tmp_path, monkeypatch, capsys):
     assert executed
 
 
-def test_gallery_can_be_regenerated(tmp_path, monkeypatch):
-    import runpy
-    import sys
-
-    pytest.importorskip("verovio")
-    pytest.importorskip("resvg_py")
-    pytest.importorskip("PIL")
-    script = tmp_path / "tools/generate_examples.py"
-    script.parent.mkdir()
-    script.write_bytes((ROOT / "tools/generate_examples.py").read_bytes())
-    monkeypatch.setattr(sys, "path", sys.path.copy())
-    gallery = runpy.run_path(str(script))
-    local_docs = tmp_path / "docs"
-    local_docs.mkdir()
-    (local_docs / "Examples.md").write_bytes((DOCS / "Examples.md").read_bytes())
-    monkeypatch.setattr(sys, "argv", [str(script)])
-    assert gallery["main"]() == 0
-    monkeypatch.setattr(sys, "argv", [str(script), "--check"])
-    assert gallery["main"]() == 0
-    saved = DOCS / "assets/examples"
-    assert {p.name for p in saved.glob("*.png")} == {n for _, n in gallery["examples"]()}
-
-
 def test_readme_links_resolve_from_package_description():
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    for match in re.finditer(r'\]\(([^)]+)\)|(?:src|href)="([^"]+)"', text):
+    for match in re.finditer(r'\]\(([^)]+)\)|(?:src|srcset|href)="([^"]+)"', text):
         url = match[1] or match[2]
         assert url.startswith(("https://", "#")), url
         for prefix in ("https://raw.githubusercontent.com/gborrach/clefcore/main/",
