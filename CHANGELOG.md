@@ -45,6 +45,9 @@
 - `describe` says the key that each part reads, or with `--concert` the chord symbols as they sound, the beat of a tempo inside a bar, the
   written values of tuplets with a ratio of their own, the end of a line that ends with the score, and what belongs to a staff whose first
   voice is hidden.
+- Scans. `compare`, `reference` and `apply-structure` give the notes and warnings of Audiveris, as `import` does. The report has the number of
+  pages of a scan with one page, and the warnings in their order, with how many are left out. After the time limit, programs that Audiveris
+  started are stopped too.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

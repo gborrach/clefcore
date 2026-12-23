@@ -11,9 +11,11 @@ lyrics), only the music.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 from pathlib import Path
@@ -74,26 +76,53 @@ def recognise(path: str | Path, timeout: int = 1800) -> tuple[bytes, dict]:
         out = work / "out"
         out.mkdir()
         try:
-            done = subprocess.run([program, "-batch", "-export", "-output", str(out), str(copy)],
-                                  capture_output=True, text=True, timeout=timeout, env=env,
-                                  stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+            code, log = _run([program, "-batch", "-export", "-output", str(out), str(copy)], env, timeout)
         except subprocess.TimeoutExpired:
             raise MusicError(f"Audiveris did not finish in {timeout} s") from None
-        log = (done.stdout or "") + (done.stderr or "")
         books = sorted(out.rglob("*.mxl")) or sorted(out.rglob("*.xml"))
-        if done.returncode != 0 or not books:
+        if code != 0 or not books:
             tail = [x for x in log.strip().splitlines() if "ERROR" in x or "WARN" in x][-3:] or log.strip().splitlines()[-3:]
             raise MusicError("Audiveris recognised no music in " + source.name
                              + (": " + " / ".join(t.strip()[:160] for t in tail) if tail else ""))
         data = books[0].read_bytes()
+    counted = re.search(r"\b(\d+) sheets?(?:\(s\))? in\b", log)             # sheets have numbers only when there are several
     sheets = {int(m) for m in re.findall(r"Sheet#(\d+)", log)}
     said = {
-        "pages": len(sheets) or None,
+        "pages": int(counted[1]) if counted else len(sheets) or None,
         "movements": len(books),
-        "warnings": sorted({_clean(x) for x in log.splitlines() if " WARN " in f" {x} "})[:20],
-        "errors": sorted({_clean(x) for x in log.splitlines() if " ERROR " in f" {x} "})[:20],
+        "warnings": _said(log, "WARN"),
+        "errors": _said(log, "ERROR"),
     }
     return data, said
+
+
+def _run(command: list[str], env: dict, timeout: int) -> tuple[int, str]:
+    """(exit code, what it said) of a program. When it does not finish in time, or the user stops clefcore, it is stopped with
+    every program that it started: the one on PATH may be a script that starts another."""
+    posix = os.name == "posix"
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                          text=True, encoding="utf-8", errors="replace", start_new_session=posix) as program:
+        try:
+            said, _ = program.communicate(timeout=timeout)
+        except BaseException:
+            if posix:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(program.pid, signal.SIGKILL)
+            else:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(program.pid)], capture_output=True)
+            program.kill()
+            raise
+    return program.returncode, said or ""
+
+
+MOST_LINES = 20
+
+
+def _said(log: str, level: str) -> list[str]:
+    """The different lines of a level, in the order of the log; of many, the first ones and how many more there are."""
+    lines = list(dict.fromkeys(_clean(x) for x in log.splitlines() if f" {level} " in f" {x} "))
+    more = len(lines) - MOST_LINES
+    return lines if more <= 0 else [*lines[:MOST_LINES], f"{more} more {'warnings' if level == 'WARN' else 'errors'}"]
 
 
 def _clean(line: str) -> str:
