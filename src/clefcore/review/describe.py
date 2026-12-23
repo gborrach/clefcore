@@ -166,6 +166,8 @@ def _event_words(e: Event, tpq: int) -> str:
             w += f" (finger {h.fingering})"
         if h.tie and len(e.heads) > 1 and not all(x.tie for x in e.heads):
             w += " tied to the next"
+        if h.tie_stop:
+            w += " (tied from before)"
         heads.append(w)
     notes = heads[0] if len(heads) == 1 else "chord of " + ", ".join(heads[:-1]) + " and " + heads[-1]
     if e.grace:
@@ -250,10 +252,10 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
             s.append("repeat begins")
         if index in volta_at:
             v = volta_at[index]
-            s.append(f"ending {' and '.join(str(n) for n in v.numbers)} begins")
+            s.append(f"ending {' and '.join(str(n) for n in v.numbers)} begins" + (f", {v.text}" if v.text else ""))
         for j in score.jumps:
             if j.bar == index and j.kind in ("segno", "coda"):
-                s.append(JUMPS[j.kind])
+                s.append(f"{JUMPS[j.kind]} {j.name}".rstrip())
         out_bar = [" ".join(_sentence(x) for x in s)]
         closing: list[str] = []                   # what is kept from a file at the end of the bar
         for p in parts:
@@ -348,7 +350,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
             end.append("ending closes")
         for j in score.jumps:
             if j.bar == index and j.kind not in ("segno", "coda"):
-                end.append(JUMPS.get(j.kind, j.kind))
+                end.append(f"{JUMPS.get(j.kind, j.kind)} {j.name}".rstrip())
         end += closing
         if end:
             out_bar.append(_sentence("End of the bar: " + ", ".join(end)))

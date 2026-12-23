@@ -142,7 +142,7 @@ class Head:
     notehead: str = ""               # "" (normal) or one of NOTEHEADS
     fingering: str = ""              # "" or a finger, 0 to 5
     velocity: int = 0                # how loud it is played, 1 to 127 as in MIDI; 0: from the dynamics
-    tie_stop: bool = False           # an incoming tie with no source in the score (an excerpt opening)
+    tie_stop: bool = False           # an incoming tie from a note that is not the one before: at the opening of an excerpt, or over a repeat
 
     tie_open: bool = False           # an explicit outgoing tie at the end of an excerpt
     look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
@@ -401,12 +401,14 @@ class Volta:
     last: int
     numbers: tuple[int, ...]
     open_end: bool = False           # no hook at the end (usually the last ending)
+    text: str = ""                   # what it says, when not its numbers
 
 
 @dataclass(frozen=True, slots=True)
 class Jump:
     bar: int                         # bar index
     kind: str                        # MARKERS at the bar start, JUMPS at its end
+    name: str = ""                   # of a segno or coda where there are more, and of the one that a D.S. or To Coda goes to
 
 
 @dataclass(frozen=True, slots=True)
@@ -1060,8 +1062,8 @@ def _score_dict(score: Score, part) -> dict:
         "groups": [{"first": g.first, "last": g.last, "symbol": g.symbol, "name": g.name, "barline": g.barline, **({"short": g.short} if g.short else {})}
                    for g in score.groups],
         "voltas": [{"first": v.first, "last": v.last, "numbers": list(v.numbers),
-                    **({"open_end": True} if v.open_end else {})} for v in score.voltas],
-        "jumps": [{"bar": j.bar, "kind": j.kind} for j in score.jumps],
+                    **({"open_end": True} if v.open_end else {}), **({"text": v.text} if v.text else {})} for v in score.voltas],
+        "jumps": [{"bar": j.bar, "kind": j.kind, **({"name": j.name} if j.name else {})} for j in score.jumps],
         "meters": [{"bar": i, "meter": f"{m.numerator}/{m.denominator}", **({"symbol": m.symbol} if m.symbol else {}), **({"hidden": True} if m.hidden else {}), **({"forced": True} if m.forced else {}),
                     **({"groups": list(m.groups)} if len(m.groups) > 1 else {})}
                    for i, m in score.meters],
@@ -1152,8 +1154,8 @@ def from_dict(d: dict) -> Score:
         d["next_id"],
         tuple(Group(g["first"], g["last"], g["symbol"], g.get("name", ""), g.get("barline", True), g.get("short", ""))
               for g in d.get("groups", [])),
-        tuple(Volta(v["first"], v["last"], tuple(v["numbers"]), v.get("open_end", False)) for v in d.get("voltas", [])),
-        tuple(Jump(j["bar"], j["kind"]) for j in d.get("jumps", [])), tpq,
+        tuple(Volta(v["first"], v["last"], tuple(v["numbers"]), v.get("open_end", False), v.get("text", "")) for v in d.get("voltas", [])),
+        tuple(Jump(j["bar"], j["kind"], j.get("name", "")) for j in d.get("jumps", [])), tpq,
         tuple(sorted((Movement(m["title"], m["first"]) for m in d.get("movements", [])),
                      key=lambda m: m.first)))
 

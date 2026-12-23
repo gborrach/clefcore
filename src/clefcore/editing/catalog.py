@@ -25,7 +25,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('delete a note', ('delete',),
          '`delete b4.2:E4` (a whole chord, or the last note, becomes a rest); `delete b4.2 --shift` (the later notes take its place); `delete b3-b4` empties whole bars'),
         ('tie / untie', ('tie', 'untie'),
-         '`tie b4.4:C5`, `untie b4.4:C5`, `untie b4.4:C5 --chain` (the full connected tie chain), `tie R1/b2.4:C5 to R2` (target voice)'),
+         '`tie b4.4:C5`, `untie b4.4:C5`, `untie b4.4:C5 --chain` (the full connected tie chain), `tie R1/b2.4:C5 to R2` (target voice), `tie b9.1:C5 from-before` (a second ending receives the tie from before the repeat)'),
         ('octave line', ('ottava',), '`ottava b5.1 b8.4 8va` (also 8vb, 15ma, 15mb; `octave line` works too): '
          'from a note to the last note under the line; pitches stay as they sound by default. Add `--keep-written` to shift playback instead for all voices of the staff'),
         ('glissando, slide, trill line', ('glissando', 'gliss', 'slide', 'trill'), '`glissando b3.1 b3.3` from a note to the next, a wavy line (alias `gliss`), `slide b3.1 b3.3` a straight one; both are played as a chromatic run in the last third of the first note; '
@@ -156,9 +156,9 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('repeat', ('repeat',),
          '`repeat b1-b8` (start and end repeat; `repeat b1-b8 3` is played three times)'),
         ('volta (ending)', ('volta',),
-         '`volta b7-b8 1`, `volta b9 2 --open` (`1,2` for several passes)'),
+         '`volta b7-b8 1`, `volta b9 2 --open` (`1,2` for several passes), `volta b7-b8 1 --text "First time only"`'),
         ('jump or marker', ('jump',),
-         '`jump b1 segno`, `jump b12 coda`, `jump b8 fine`, `jump b11 tocoda`, `jump b16 ds-al-coda` (also dc, ds, dc-al-fine, dc-al-coda, ds-al-fine)'),
+         '`jump b1 segno`, `jump b12 coda`, `jump b8 fine`, `jump b11 tocoda`, `jump b16 ds-al-coda` (also dc, ds, dc-al-fine, dc-al-coda, ds-al-fine); with two segni or codas, `jump b9 segno B` and `jump b16 ds B`'),
         ('movement', ('movement',),
          '`movement b9 "Adagio"` (a movement begins at bar 9; each movement has its own heading and its bar '
          'numbering restarts there); `remove movement b9`'),

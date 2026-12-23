@@ -125,9 +125,9 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
                     "unit": format_whole(t.unit), **_given(text=t.text, not_printed=t.playback_only)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
         "rehearsal": [{"bar": number(i), "text": text} for i, text in score.rehearsal if lo <= i <= hi],
-        "voltas": [{"first": number(v.first), "last": number(v.last), "numbers": list(v.numbers), **_given(open=v.open_end)}
+        "voltas": [{"first": number(v.first), "last": number(v.last), "numbers": list(v.numbers), **_given(open=v.open_end, text=v.text)}
                    for v in score.voltas if v.first <= hi and v.last >= lo],
-        "jumps": [{"bar": number(j.bar), "kind": j.kind} for j in score.jumps if lo <= j.bar <= hi],
+        "jumps": [{"bar": number(j.bar), "kind": j.kind, **_given(name=j.name)} for j in score.jumps if lo <= j.bar <= hi],
         "movements": [{"bar": number(m.first), "title": m.title} for m in score.movements if lo <= m.first <= hi],
         "parts": [],
     }
@@ -206,7 +206,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
         "above": [{"bar": number(i), "rehearsal": text} for i, text in score.rehearsal if lo <= i <= hi]
         + [{"bar": number(j.bar), "sign": j.kind} for j in score.jumps if lo <= j.bar <= hi]
         + [{"bar": number(m.first), "movement": m.title} for m in score.movements if lo <= m.first <= hi and m.title],
-        "voltas": [{"first": number(v.first), "last": number(v.last), "text": ", ".join(f"{n}." for n in v.numbers),
+        "voltas": [{"first": number(v.first), "last": number(v.last), "text": v.text or ", ".join(f"{n}." for n in v.numbers),
                     **_given(open=v.open_end)} for v in score.voltas if v.first <= hi and v.last >= lo],
         "groups": [{"first": g.first, "last": g.last, "symbol": g.symbol, "barline": g.barline, **_given(name=g.name, short=g.short)}
                    for g in score.groups],

@@ -108,6 +108,8 @@ def validate(score: Score) -> list[Issue]:
     for j in score.jumps:
         if not 0 <= j.bar < len(bars) or j.kind not in MARKERS + JUMPS:
             err("jump", f"bad jump {j.kind!r}")
+        elif j.name and (len(j.name.split()) != 1 or not (j.kind in ("segno", "coda", "tocoda") or j.kind.startswith("ds"))):
+            err("jump", f"bad name {j.name!r} for {j.kind}")
     for t in score.tempos:
         if t.bpm <= 0 or not 0 <= t.at < score.end:
             err("tempo", "a tempo needs a positive value and a position inside the score")

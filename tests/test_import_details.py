@@ -88,7 +88,7 @@ def ornament(text):
     (note("G", '<fermata/><fermata type="inverted"/>') + note("A"), ["second fermata"]),
     ("<note><rest/><duration>2</duration><voice>1</voice><type>half</type><lyric><text>la</text></lyric></note>" + note("A"),
      ["lyric on a rest"]),
-    (note("G") + note("A") + '<sound dacapo="yes"/>', ["sound dacapo without a text"]),
+    (note("G") + note("A") + '<sound forward-repeat="yes"/>', ["sound forward-repeat without a sign"]),
     ('<sound tempo="0"/>' + note("G") + note("A"), ["tempo 0"]),
     ("<attributes><key><fifths>9</fifths></key></attributes>" + note("G") + note("A"), ["key of 9 sharps"]),
     ("<harmony>" + "<root><root-step>C</root-step></root><kind>major</kind>" * 2 + "</harmony>" + note("G") + note("A"),

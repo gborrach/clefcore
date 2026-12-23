@@ -35,6 +35,15 @@
   - An `<offset>` moves a tempo mark but not the tempo, as MusicXML says, except in files of MuseScore, which mean the place.
   - Lengths with a part of a division, notes on a second staff that is not declared, rounded lengths that lead back past the start
     of a bar, and signs between the notes of a chord are read. A note without a length is reported.
+- After a D.C. or D.S. the bars beyond the jump have their repeats and endings again, and a later jump is played too. They were
+  played once to the end of the piece, so that a coda, or the finale after a minuet, lost its repeats. Plain D.C. and D.S. go to
+  the coda when there is a To Coda and no Fine.
+- Two segni or codas can have names: `jump b9 segno B`, `jump b16 ds B`. Without a name a jump goes to the nearest sign; it went
+  to the last one. MusicXML import and export keep the names, and import reads a segno or coda on a bar line, in words, or only
+  in the playback of the file, where D.S. had no place to go to.
+- `volta b7-b8 1 --text "First time only"` prints words over an ending, and `tie b9.1:C5 from-before` lets the first note of a second
+  ending receive the tie from before the repeat, so that it is not struck again. MusicXML import dropped both without a word. An
+  earlier version ignores the names and the texts.
 - `written-key clarinet Db` writes a part in D flat where it would have C sharp, and `written-key clarinet flats` does so for F# too.
   MusicXML import keeps the key of the file; it used to change it without a word. An earlier version ignores the choice.
 - A slur, hairpin or other line written again on the same notes takes the place of the first one: `slide b1.1 b1.2 "gliss."` adds the

@@ -1186,7 +1186,7 @@ def cmd_delete(score: Score, args: list[str]) -> Score:
 
 def cmd_tie(score: Score, args: list[str], on: bool = True) -> Score:
     _need(args, 1, "tie ADDRESS[:PITCH] [to VOICE] (ties to the same pitch in the next chord, of its own "
-                   "voice or of VOICE, e.g. tie b1.4:C5 to 12)")
+                   "voice or of VOICE, e.g. tie b1.4:C5 to 12), or tie ADDRESS[:PITCH] from-before")
     a = parse_address(args[0])
     (part, e), = _events_at(score, a)
     if not on and args[1:] == ["--chain"]:
@@ -1215,13 +1215,19 @@ def cmd_tie(score: Score, args: list[str], on: bool = True) -> Score:
                     connected.add(node)
                     pending.append(node)
         return untie(score, part.id, (x for x, y in edges if x in connected))
+    if on and args[1:] == ["from-before"]:
+        if e.grace or e.onset not in {b.start for b in score.bars}:
+            raise MusicError("only a note at the start of a bar can receive a tie over a repeat, as in a second ending")
+        return _replace_event(score, part, e, replace(e, heads=tuple(replace(h, tie_stop=True) if a.pitch in (None, h.pitch) else h
+                                                                     for h in e.heads)))
     target = (0, 0)
     if len(args) > 1:
         if not on or len(args) != 3 or args[1] != "to":
             raise MusicError("tie ADDRESS[:PITCH] to VOICE, e.g. tie b1.4:C5 to 12 or tie R/b2.3 to L1")
         lane = parse_lane(args[2])
         target = (lane.staff if lane.staff != e.staff else 0, lane.voice if lane.voice != e.voice else 0)
-    heads = tuple(replace(h, tie=on, tie_staff=target[0] if on else 0, tie_voice=target[1] if on else 0, tie_open=False)
+    heads = tuple(replace(h, tie=on, tie_staff=target[0] if on else 0, tie_voice=target[1] if on else 0, tie_open=False,
+                          tie_stop=h.tie_stop and (on or h.tie or h.tie_open))
                   if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
     return _replace_event(score, part, e, replace(e, heads=heads))
 
@@ -2393,7 +2399,14 @@ def cmd_repeat(score: Score, args: list[str], remove: bool = False) -> Score:
 
 
 def cmd_volta(score: Score, args: list[str]) -> Score:
-    _need(args, 2, "volta bA[-bB] NUMBERS [--open], e.g. volta b7-b8 1 or volta b9 2 --open")
+    usage = 'volta bA[-bB] NUMBERS [--open] [--text "TEXT"], e.g. volta b7-b8 1 or volta b9 2 --open'
+    text = ""
+    if "--text" in args:
+        k = args.index("--text")
+        if not "".join(args[k + 1:k + 2]).strip():
+            raise MusicError(usage)
+        text, args = " ".join(args[k + 1].split()), [*args[:k], *args[k + 2:]]
+    _need(args, 2, usage)
     open_end = "--open" in args
     args = [x for x in args if x != "--open"]
     i, j = _bar_range(score, args[0])
@@ -2401,7 +2414,7 @@ def cmd_volta(score: Score, args: list[str]) -> Score:
         numbers = tuple(int(x) for x in args[1].split(","))
     except ValueError:
         raise MusicError("volta numbers are like 1 or 1,2") from None
-    voltas = tuple(v for v in score.voltas if not (v.first <= j and i <= v.last)) + (Volta(i, j, numbers, open_end),)
+    voltas = tuple(v for v in score.voltas if not (v.first <= j and i <= v.last)) + (Volta(i, j, numbers, open_end, text),)
     return replace(score, voltas=tuple(sorted(voltas, key=lambda v: v.first)))
 
 
@@ -2415,11 +2428,14 @@ def remove_volta(score: Score, args: list[str]) -> Score:
 
 
 def cmd_jump(score: Score, args: list[str]) -> Score:
-    _need(args, 2, f"jump bN KIND; markers at the bar start: {', '.join(MARKERS)}; jumps at its end: {', '.join(JUMPS)}")
+    _need(args, 2, f"jump bN KIND [NAME]; markers at the bar start: {', '.join(MARKERS)}; jumps at its end: {', '.join(JUMPS)}")
     i, _ = _bar_range(score, args[0])
     if args[1] not in MARKERS + JUMPS:
         raise MusicError(f"jump kinds: {', '.join(MARKERS + JUMPS)}")
-    jumps = tuple(x for x in score.jumps if not (x.bar == i and x.kind == args[1])) + (Jump(i, args[1]),)
+    name = args[2] if len(args) == 3 else ""
+    if len(args) > 3 or name and (len(name.split()) != 1 or not (args[1] in ("segno", "coda", "tocoda") or args[1].startswith("ds"))):
+        raise MusicError("a segno, a coda, a D.S. and a To Coda take one word as a name, e.g. jump b9 segno B and jump b16 ds B")
+    jumps = tuple(x for x in score.jumps if not (x.bar == i and x.kind == args[1])) + (Jump(i, args[1], name),)
     return replace(score, jumps=tuple(sorted(jumps, key=lambda x: (x.bar, (MARKERS + JUMPS).index(x.kind)))))
 
 
@@ -2647,9 +2663,9 @@ def _settings(score: Score) -> dict[int, list]:
     for t in score.tempos:
         at_tick("tempo", t.at, t.bpm, t.unit, t.text, t.playback_only)
     for v in score.voltas:
-        put("volta", v.first, v.last - v.first, v.numbers, v.open_end)
+        put("volta", v.first, v.last - v.first, v.numbers, v.open_end, v.text)
     for j in score.jumps:
-        put("jump", j.bar, j.kind)
+        put("jump", j.bar, j.kind, j.name)
     for m in score.movements:
         put("movement", m.first, m.title)
     for p in score.parts:

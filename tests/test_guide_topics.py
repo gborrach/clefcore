@@ -30,6 +30,7 @@ SETUP = {
     'spelling chord b1.1 "mi7"': ["chord symbol b1.1 Dm7"],
     "arpeggio b1.1 across": ["write --fill b1 | 12: 1 C4 1/2"],
     "untie b1.4:C5": ["tie b1.4:C5"], "untie b1.4:C5 --chain": ["tie b1.4:C5"],
+    "tie b5.1:E5 from-before": ["write b5 | 11: 1 E5 1"],
     "tie R1/b1.4:C5 to R2": ["write b2 | R1: 1 r 1 | R2: 1 C5 1"],
     "unmark b1.1 stacc": ["mark b1.1 stacc"],
     "swap voices R1 R2 in b1-b4": ["write b1 | R2: 1 C4 1"],
