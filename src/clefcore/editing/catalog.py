@@ -39,7 +39,8 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          'tremolo joining two notes of one voice (strokes default to 3); in a bar: `trem1` to `trem4`'),
         ('beam', ('beam',), '`beam b3.1 b3.4` (beam those notes together, overriding the meter\'s grouping; it stays '
          'within one bar and one voice, and replaces any beam it overlaps)'),
-        ('breath mark, caesura', ('breath', 'caesura'), '`breath b4.4`, `caesura b8.4` (after that note or rest); in a bar: `breath`, `caes`'),
+        ('breath mark, caesura', ('breath', 'caesura'), '`breath b4.4`, `caesura b8.4` (after that note or rest); other shapes: `breath b4.4 tick` (tick, upbow, salzedo), '
+         '`caesura b8.4 thick` (thick, short, curved, single); in a bar: `breath`, `breath-tick`, `caes`, `caes-thick`'),
         ('let ring', ('lv', 'let-ring'), '`lv b2.1` (a tie into nothing; also `let-ring b2.1`); in a bar: `lv`'),
         ('stem', ('stem',), '`stem b3.1 up` (up, down, none, double); it stays when the pitch changes; `stem b3.1 auto`: as the drawing program decides'),
         ('side of a sign or line', ('place',), '`place b3.1 stacc below`, `place dyn b1.1 above`, `place slur b1.1 below`, `place d000024 above`; `auto`: the usual side'),
@@ -131,7 +132,8 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('rehearsal mark', ('rehearsal',),
          '`rehearsal b9 A`'),
         ('bar line', ('barline',),
-         '`barline b8 double`, `barline b16 final`'),
+         '`barline b8 double`, `barline b16 final`, `barline b4 dashed` (also dotted, heavy, heavy-heavy, heavy-light, short, tick, none; '
+         '`regular` for the plain line)'),
         ('short bar', ('bar',),
          '`bar b8 length 3/4` (a short bar: a split bar, or before a repeat), `bar b8 length full`; '
          '`bar b8 count off` leaves the bar out of the printed bar numbers (addresses still count it), '

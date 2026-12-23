@@ -14,7 +14,7 @@ from pathlib import Path
 from .. import __version__
 from ..score.harmony import figured_bass_xml, harmony_xml
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
-from ..score.model import (AUTOMATIC, Sound, TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
+from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import CLEFS, Key, MusicError, Pitch, written_key
@@ -26,6 +26,7 @@ from ..score.sound import USUAL_VOLUME, sounds_of
 Q = Fraction
 ARTICULATION = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "tenuto", "accent": "accent",
                 "marcato": "strong-accent", "breath": "breath-mark", "caesura": "caesura"}
+BAR_STYLE = {**{x: x for x in BARLINES}, "double": "light-light", "final": "light-heavy"}
 ORNAMENT = {"trill": "<trill-mark/>", "mordent": "<mordent/>", "upper-mordent": "<inverted-mordent/>",
             "turn": "<turn/>", "inverted-turn": "<inverted-turn/>", "tremolo1": '<tremolo type="single">1</tremolo>',
             "tremolo2": '<tremolo type="single">2</tremolo>', "tremolo3": '<tremolo type="single">3</tremolo>',
@@ -548,8 +549,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             cursor = flush(cursor, 0, None)
         right = ""
         if bar.barline != "regular" or bar.repeat_end or volta_end:
-            style = "light-heavy" if bar.repeat_end or bar.barline == "final" else \
-                "light-light" if bar.barline == "double" else "regular"
+            style = "light-heavy" if bar.repeat_end else BAR_STYLE[bar.barline]
             right = f'<barline location="right"><bar-style>{style}</bar-style>'
             if volta_end:
                 kind = "discontinue" if volta_end.open_end else "stop"
@@ -743,6 +743,8 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
                 notations.append(f'<slur type="{typ}" number="{n}"{look}/>')
             notations += lines
             arts = [_sided(f"<{ARTICULATION[m]}/>", sides.get(m, "")) for m in e.marks if m in ARTICULATION]
+            arts += [f"<{sign}>{shape}</{sign}>" for m in e.marks if m not in ARTICULATION and m in (*BREATHS, *CAESURAS)
+                     for sign, shape in [(ARTICULATION[m.split("-")[0]], m.split("-")[1])]]
             if arts:
                 notations.append("<articulations>" + "".join(arts) + "</articulations>")
             notations += [_sided(FERMATA[m], sides.get(m, "")) for m in e.marks if m in FERMATA]

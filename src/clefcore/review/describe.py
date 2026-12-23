@@ -19,7 +19,7 @@ from fractions import Fraction
 
 from ..editing.cleftext import bar_shift
 from ..score.kept import KEPT, home, names as kept_names
-from ..score.model import Event, Score
+from ..score.model import BREATHS, CAESURAS, Event, Score
 from ..score.notation import notate
 from ..score.pitch import Pitch
 
@@ -39,7 +39,10 @@ MARKS = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "te
          "marcato": "marcato", "fermata": "fermata", "fermata-short": "short fermata", "fermata-long": "long fermata",
          "cue": "cue note, not played", "trill": "trill",
          "mordent": "mordent", "upper-mordent": "upper mordent", "turn": "turn", "inverted-turn": "inverted turn",
-         "breath": "then a breath", "caesura": "then a caesura", "arpeggio": "arpeggiated",
+         "breath": "then a breath", "caesura": "then a caesura",
+         "breath-tick": "then a breath (tick)", "breath-upbow": "then a breath (like an up-bow)", "breath-salzedo": "then a breath (Salzedo)",
+         "caesura-thick": "then a thick caesura", "caesura-short": "then a short caesura", "caesura-curved": "then a curved caesura",
+         "caesura-single": "then a caesura with one stroke", "arpeggio": "arpeggiated",
          "arpeggio-up": "arpeggiated upwards", "arpeggio-down": "arpeggiated downwards",
          "tremolo1": "tremolo, one stroke", "tremolo2": "tremolo, two strokes", "tremolo3": "tremolo, three strokes",
          "tremolo4": "tremolo, four strokes",
@@ -65,7 +68,8 @@ JUMPS = {"segno": "segno", "coda": "coda", "fine": "Fine", "tocoda": "to coda", 
          "ds": "dal segno", "dc-al-fine": "da capo al fine", "dc-al-coda": "da capo al coda",
          "ds-al-fine": "dal segno al fine", "ds-al-coda": "dal segno al coda"}
 BARLINES = {"double": "double bar line", "final": "final bar line", "dashed": "dashed bar line",
-            "dotted": "dotted bar line", "heavy": "heavy bar line", "none": "no bar line"}
+            "dotted": "dotted bar line", "heavy": "heavy bar line", "none": "no bar line", "heavy-heavy": "two heavy bar lines",
+            "heavy-light": "heavy and light bar line", "short": "short bar line", "tick": "bar line at the top of the staff"}
 SPANS = {"slur": ("slur begins", "slur ends"), "cresc": ("crescendo begins", "crescendo ends"),
          "dim": ("diminuendo begins", "diminuendo ends"), "pedal": ("pedal down", "pedal up"),
          "8va": ("octave higher begins", "octave higher ends"), "8vb": ("octave lower begins", "octave lower ends"),
@@ -136,7 +140,7 @@ def _lane_names(p, staff: int, voice: int, voices: int) -> str:
 
 
 def _event_words(e: Event, tpq: int) -> str:
-    after = [m for m in e.marks if m in ("breath", "caesura")]     # said last: they come after the note
+    after = [m for m in e.marks if m in (*BREATHS, *CAESURAS)]     # said last: they come after the note
     if e.is_rest:
         words = "rest for the whole bar" if e.whole_bar else value_words(Q(e.duration, tpq), rest=True)
         return words + "".join(f", {MARKS.get(m, m)}" for m in e.marks if m not in after) \

@@ -68,10 +68,13 @@ META_FIELDS = ("title", "subtitle", "composer", "arranger", "lyricist")
 MARKS = ("staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata", "fermata-short", "fermata-long",
          "cue",                                                                          # small, not played
          # ornaments, breath and caesura (after the note), arpeggio, single-note tremolo, let ring
-         "trill", "mordent", "upper-mordent", "turn", "inverted-turn", "breath", "caesura",
+         "trill", "mordent", "upper-mordent", "turn", "inverted-turn", "breath", "breath-tick", "breath-upbow", "breath-salzedo",
+         "caesura", "caesura-thick", "caesura-short", "caesura-curved", "caesura-single",
          "arpeggio", "arpeggio-up", "arpeggio-down", "tremolo1", "tremolo2", "tremolo3", "tremolo4", "lv")
 FERMATAS = ("fermata", "fermata-short", "fermata-long")       # normal, angled and square
-REST_MARKS = (*FERMATAS, "breath", "caesura")
+BREATHS = tuple(m for m in MARKS if m.startswith("breath"))             # a comma, and the other shapes
+CAESURAS = tuple(m for m in MARKS if m.startswith("caesura"))
+REST_MARKS = (*FERMATAS, *BREATHS, *CAESURAS)
 _MARK_ORDER = {m: k for k, m in enumerate(MARKS)}
 
 
@@ -100,7 +103,7 @@ NOTE_SPAN_NAMES = {"slur": "slur", "gliss": "glissando", "trill": "trill line", 
                    "beam": "beam"}
 TEMPO_LINES = {"rit": "rit.", "accel": "accel.", "rall": "rall."}
 OCTAVE_LINES = ("8va", "8vb", "15ma", "15mb")   # their end is the end of their last note
-BARLINES = ("regular", "double", "final")
+BARLINES = ("regular", "double", "final", "dashed", "dotted", "heavy", "heavy-heavy", "heavy-light", "short", "tick", "none")
 GROUP_SYMBOLS = ("bracket", "brace", "line", "square")
 SYLLABIC = ("single", "begin", "middle", "end")
 # markers sit at the start of a bar, jumps at its end

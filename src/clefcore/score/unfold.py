@@ -186,7 +186,7 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
     for k, i in enumerate(order):
         b = score.bars[i]
         last = k == len(order) - 1
-        bars.append(Bar(k + 1, t, b.length, "final" if last else b.barline if b.barline == "double" else "regular",
+        bars.append(Bar(k + 1, t, b.length, "final" if last else "regular" if b.barline == "final" else b.barline,
                         False, 0, True, b.system_break, b.page_break))
         starts.append(t)
         t += b.length

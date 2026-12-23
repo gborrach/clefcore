@@ -77,9 +77,8 @@ def _bar_line(e) -> list[str]:
     where, style = e.get("location", "right"), (e.findtext("bar-style") or "regular").strip()
     if where == "middle":
         return lost + ["bar line inside a bar"]
-    held = ("regular", "light-light", "light-heavy") if where == "right" else ("regular",)
-    if style not in held and e.find("repeat") is None:
-        lost.append(f"bar line {style}")
+    if where != "right" and style != "regular" and e.find("repeat") is None:
+        lost.append(f"bar line {style} at the start of a bar")
     return lost
 
 
@@ -164,8 +163,8 @@ SIMPLIFIED = {
     "barline": _bar_line,
     "bracket": lambda e: ("bracket",) if e.get("type") == "start" else (),
     "beam": _beam,
-    "breath-mark": _value("breath-mark", ("", "comma")),
-    "caesura": _value("caesura", ("", "normal")),
+    "breath-mark": _value("breath-mark", ("", "comma", "tick", "upbow", "salzedo")),
+    "caesura": _value("caesura", ("", "normal", "thick", "short", "curved", "single")),
     "fermata": _value("fermata", ("", "normal", "angled", "square")),
     "clef": _hidden("clef"),
     "ending": _hidden("ending"),

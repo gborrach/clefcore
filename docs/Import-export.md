@@ -68,7 +68,7 @@ Export with `--without-ornaments` a MIDI file to compare, or to read back as not
 Inspect the import report for elements the score model cannot represent. Those that Clefcore can write back are
 under `kept` (see [below](#what-clefcore-does-not-understand)), and the lost ones under `not_represented`. These include
 details of a sign that is read, such as `wedge niente`, pitches rounded to a quarter tone (`microtone`), accidental signs of other
-microtonal systems, and the bars where one staff of a part has a key of its own. Bar lines and pedal signs of other kinds, tempo ranges, modes other than major and minor, and hidden or small notes
+microtonal systems, and the bars where one staff of a part has a key of its own. Bar lines inside a bar or at its start, pedal signs of other kinds, tempo ranges, modes other than major and minor, and hidden or small notes
 are named too, and so is what a file plays without a sign: `sound dynamics without a sign`, `swing` and
 `note time-only`. So are signs that are there but not printed, such as `hidden tempo`, and what the file
 says about the work and has no field in the score, such as its rights. A note with a triple sharp or flat keeps its sound and takes a simpler spelling.

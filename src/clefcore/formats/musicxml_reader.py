@@ -26,7 +26,7 @@ from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (AUTOMATIC, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
@@ -40,6 +40,7 @@ TYPES = {"breve": Q(8), "whole": Q(4), "half": Q(2), "quarter": Q(1), "eighth": 
 ARTICULATIONS = {"staccato": ("staccato",), "staccatissimo": ("staccatissimo",), "tenuto": ("tenuto",),
                  "accent": ("accent",), "strong-accent": ("marcato",), "detached-legato": ("tenuto", "staccato"),
                  "breath-mark": ("breath",), "caesura": ("caesura",)}
+STYLES = {**{x: x for x in BARLINES if x not in ("double", "final")}, "light-light": "double", "light-heavy": "final"}
 ORNAMENTS = {"trill-mark": "trill", "mordent": "mordent", "inverted-mordent": "upper-mordent", "turn": "turn",
              "inverted-turn": "inverted-turn"}
 TEMPO_WORDS = {"rit.": "rit", "rit": "rit", "ritard.": "rit", "ritardando": "rit", "ritenuto": "rit", "riten.": "rit",
@@ -1278,10 +1279,8 @@ class _Reader:
                             barflags[index]["repeat_start"] = True
                         else:
                             barflags[index]["repeat_end"] = max(2, min(10, int(rep.get("times", "2") or 2)))
-                    elif loc == "right" and style == "light-light":
-                        barflags[index]["barline"] = "double"
-                    elif loc == "right" and style == "light-heavy":
-                        barflags[index]["barline"] = "final"
+                    elif loc == "right" and STYLES.get(style, "regular") != "regular":
+                        barflags[index]["barline"] = STYLES[style]
                     end = e.find("ending")
                     if end is not None:
                         nums = tuple(int(x) for x in re.findall(r"\d+", end.get("number", "1"))) or (1,)
@@ -1501,6 +1500,10 @@ class _Reader:
         marks: list[str] = []
         sides: list[tuple[str, str]] = []
         for art in (e.findall("notations/articulations/*") if has_notations else []):
+            shaped = f"{art.tag.split('-')[0]}-{(art.text or '').strip()}"        # breath-tick, caesura-thick
+            if shaped in REST_MARKS:
+                marks.append(shaped)
+                continue
             marks += [m for m in ARTICULATIONS.get(art.tag, ()) if m not in marks]
             if art.get("placement") in SIDES:
                 sides += [(m, art.get("placement")) for m in ARTICULATIONS.get(art.tag, ()) if m in SIDED_MARKS]

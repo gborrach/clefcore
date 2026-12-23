@@ -65,7 +65,7 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
 | Value | Holds |
 |---|---|
 | `Score` | metadata (title, subtitle, composer, arranger, lyricist), parts, bars, meters and keys at bar indices, tempos, rehearsal marks, part groups, voltas, segno, coda and jumps, the id counter |
-| `Bar` | number (the address `bN`), start, actual length (a pickup is shorter), bar line (`regular`, `double`, `final`), repeat start, repeat end (times played), printed numbering, independent system and page breaks |
+| `Bar` | number (the address `bN`), start, actual length (a pickup is shorter), bar line (`regular`, `double`, `final`, `dashed`, `dotted`, `heavy`, `heavy-heavy`, `heavy-light`, `short`, `tick`, `none`), repeat start, repeat end (times played), printed numbering, independent system and page breaks |
 | `Part` | id, name, abbreviation, instrument (a key of `score/instruments.py`), one or two staves, clef changes, events, spans, directions, explicit tuplets, measure-repeat signs (visual only; the music stays written out), keys of that part alone, transpositions other than the instrument's, sounds (program, volume and pan) other than the usual ones |
 | `Event` | staff, voice (1–4), onset, duration (0 for a grace note), written grace length (`display`), heads (none for a rest), marks, grace type (`acciaccatura` or `appoggiatura` before the note at the same onset, `after` after it), whole-bar and hidden flags, lyrics |
 | `Head` | pitch, tie (also into another staff or voice), cautionary or editorial accidental, notehead (`diamond`, `cross`, `x`, `slash`, `triangle`, `circle-x`, `paren`), finger (0–5), velocity (1–127; 0 when the dynamics decide) |
@@ -75,9 +75,10 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
 | `Lyric` | verse, syllable text, syllabic (`single`, `begin`, `middle`, `end`), melisma line |
 
 Event marks: `staccato`, `staccatissimo`, `tenuto`, `accent`, `marcato`, `fermata` (also `-short`, the
-angled sign, and `-long`, the square one), `cue` (small, not played), `trill`, `mordent`, `upper-mordent`, `turn`, `inverted-turn`, `breath`, `caesura`,
+angled sign, and `-long`, the square one), `cue` (small, not played), `trill`, `mordent`, `upper-mordent`, `turn`, `inverted-turn`, `breath` (a comma; also `-tick`, `-upbow`, `-salzedo`),
+`caesura` (also `-thick`, `-short`, `-curved`, `-single`),
 `arpeggio` (also `-up`, `-down`), `tremolo1` to `tremolo4`, `lv`. A rest takes only a fermata,
-`breath` and `caesura`. Marks are kept in one fixed order.
+a breath mark and a caesura. Marks are kept in one fixed order.
 
 ## Choices about the look
 

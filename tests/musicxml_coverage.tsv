@@ -389,8 +389,7 @@ sound	play			reported
 sound	swing			metadata
 sound	offset			reported
 barline	bar-style			usual
-barline	bar-style		dashed|tick|heavy|short|none|heavy-light|dotted|heavy-heavy	reported
-barline	bar-style		light-light|light-heavy	graphics
+barline	bar-style		light-light|light-heavy|dashed|tick|heavy|short|none|heavy-light|dotted|heavy-heavy	graphics
 barline	footnote			reported
 barline	level			reported
 barline	wavy-line			kept
@@ -745,9 +744,9 @@ articulations	plop			kept
 articulations	doit			kept
 articulations	falloff			kept
 articulations	breath-mark			text+graphics
-articulations	breath-mark		tick|upbow|salzedo	kept
+articulations	breath-mark		tick|upbow|salzedo	text+graphics
 articulations	caesura			text+graphics
-articulations	caesura		thick|short|curved|single	kept
+articulations	caesura		thick|short|curved|single	text+graphics
 articulations	stress			kept
 articulations	unstress			kept
 articulations	soft-accent			kept

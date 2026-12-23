@@ -47,7 +47,8 @@ accidental = "#" | "##" | "b" | "bb" | "n"
            | "qs" | "qf" | "tqs" | "tqf" ;         (* a quarter tone sharp or flat, three quarters sharp or flat *)
 duration   = fraction { "." } | "0" ;              (* whole notes: 1/4 is a quarter; 0 for grace notes *)
 mark       = "stacc" | "staccatiss" | "ten" | "acc" | "marc" | "ferm" | "ferm-short" | "ferm-long" | "cue" | "tr" | "mord" | "prall"
-           | "turn" | "invturn" | "breath" | "caes" | "arp" | "arp-up" | "arp-down"
+           | "turn" | "invturn" | "breath" | "breath-tick" | "breath-upbow" | "breath-salzedo"
+           | "caes" | "caes-thick" | "caes-short" | "caes-curved" | "caes-single" | "arp" | "arp-up" | "arp-down"
            | "trem1" | "trem2" | "trem3" | "trem4" | "lv" ;
 ```
 
