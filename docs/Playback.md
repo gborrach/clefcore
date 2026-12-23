@@ -1,7 +1,7 @@
 # Playback
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 What MIDI export plays, beyond the written notes. The commands are in [Commands](Commands.md).
@@ -64,13 +64,17 @@ played only when it has one: `dyn b1.1 --text "sotto voce" --velocity 30`. Music
 A part plays the General MIDI program of its instrument. `sound` changes that, for the whole part or from
 a bar on:
 
+<div align="center">
+
 | Command | Meaning |
-|---|---|
+|:---|:---|
 | `sound violin program 49` | the program, from 1 to 128 as in MusicXML; a MIDI file holds it counted from 0 |
 | `sound violin volume 80` | from 0 to 100, MIDI controller CC7 |
 | `sound violin pan -30` | in degrees: -90 is left, 0 the middle, 90 right; MIDI controller CC10. Beyond 90 it is behind, which MIDI plays at the side |
 | `sound violin/b9 program 46` | from bar 9 on |
 | `sound violin volume auto`, `sound violin auto` | as Clefcore plays the instrument |
+
+</div>
 
 MusicXML and MIDI import keep these values where they differ from what Clefcore plays anyway; MIDI import
 reads those before the first note. A change of instrument inside a part starts with the usual sound of the new
@@ -83,8 +87,10 @@ A score holds the sign, never the notes it stands for. MIDI export and `view FIL
 notes. `--without-ornaments` leaves grace notes out and plays the
 signs as plain notes.
 
+<div align="center">
+
 | Written | Heard |
-|---|---|
+|:---|:---|
 | appoggiatura | on the beat, for its written value, at most half of its note (two thirds of a note longer than an eighth in a compound meter such as 6/8) |
 | acciaccatura, or several grace notes before | on the beat, at most a 64th each and half of the note in all |
 | grace notes after | at the end of the note, with the limits of an appoggiatura |
@@ -93,6 +99,8 @@ signs as plain notes.
 | `turn`, `inverted-turn` | above, note, below (or the reverse), then the note held |
 | `tremolo` | the note repeated, or two notes in turn, as fast as its strokes and flags say |
 | `arpeggio` | the notes of the chord one after the other, 60 ms apart at most |
+
+</div>
 
 The note above or below follows the key and the accidentals before it in the bar. Trills, mordents and
 turns play 32nd notes from 108 quarters a minute, 16ths from 200, and faster notes below 108. A short
@@ -139,4 +147,4 @@ Related: [Model](Model.md) (`Head.velocity`), [Files](Files.md).
 
 ---
 
-← [Invariants](Invariants.md) · [Documentation](Home.md) · [Files](Files.md) →
+← [Import and export](Import-export.md) · [Documentation](Home.md) · [Other libraries](Other-libraries.md) →

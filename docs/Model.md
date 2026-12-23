@@ -1,7 +1,7 @@
 # Model
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 The score model is in `src/clefcore/score/model.py`. Every value is a frozen dataclass: an edit
@@ -62,17 +62,21 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
 
 ## The values
 
+<div align="center">
+
 | Value | Holds |
-|---|---|
+|:---|:---|
 | `Score` | metadata (title, subtitle, composer, arranger, lyricist), parts, bars, meters and keys at bar indices, tempos, rehearsal marks, part groups, voltas, segno, coda and jumps, the id counter |
 | `Bar` | number (the address `bN`), start, actual length (a pickup is shorter), bar line (`regular`, `double`, `final`, `dashed`, `dotted`, `heavy`, `heavy-heavy`, `heavy-light`, `short`, `tick`, `none`), repeat start, repeat end (times played), printed numbering, independent system and page breaks |
 | `Part` | id, name, abbreviation, instrument (a key of `score/instruments.py`), one or two staves, clef changes, events, spans, directions, explicit tuplets, measure-repeat signs (visual only; the music stays written out), keys of that part alone, transpositions other than the instrument's, sounds (program, volume and pan) other than the usual ones |
 | `Event` | staff, voice (1–4), onset, duration (0 for a grace note), written grace length (`display`), heads (none for a rest), marks, grace type (`acciaccatura` or `appoggiatura` before the note at the same onset, `after` after it), whole-bar and hidden flags, lyrics |
 | `Head` | pitch, tie (also into another staff or voice), cautionary or editorial accidental, notehead (`diamond`, `cross`, `x`, `slash`, `triangle`, `circle-x`, `paren`), finger (0–5), velocity (1–127; 0 when the dynamics decide) |
-| `Span` | from a position to a position of a staff: slur (also across staves and voices, and from or to grace notes), crescendo and diminuendo hairpins, pedal, octave lines (`8va`, `8vb`, `15ma`, `15mb`), `rit`, `accel` and `rall` lines, glissando and trill line (note to note in one voice) |
+| `Span` | from a position to a position of a staff: slur (also across staves and voices, and from or to grace notes), crescendo and diminuendo hairpins, pedal, octave lines (`8va`, `8vb`, `15ma`, `15mb`), `rit`, `accel` and `rall` lines, glissando, trill line, two-note tremolo and beam (note to note in one voice) |
 | `Direction` | at a position of a staff: a dynamic, text, or a chord symbol (root, kind and bass); a dynamic may have a velocity of its own (1–127; 0 for the usual one) |
 | `Tuplet` | an explicit ratio over a stretch of one voice, for groupings that lengths cannot express (2:3, 4:3); others are inferred from lengths. Tuplets nest to any depth |
 | `Lyric` | verse, syllable text, syllabic (`single`, `begin`, `middle`, `end`), melisma line |
+
+</div>
 
 Event marks: `staccato`, `staccatissimo`, `tenuto`, `accent`, `marcato`, `fermata` (also `-short`, the
 angled sign, and `-long`, the square one), `cue` (small, not played), `trill`, `mordent`, `upper-mordent`, `turn`, `inverted-turn`, `breath` (a comma; also `-tick`, `-upbow`, `-salzedo`),
@@ -85,14 +89,18 @@ a breath mark and a caesura. Marks are kept in one fixed order.
 An event, a note head, a span and a direction can hold choices in `look`, pairs of a name and a value. A
 choice that is not there is automatic: the program that draws the score decides.
 
+<div align="center">
+
 | On | Name | Values |
-|---|---|---|
+|:---|:---|:---|
 | `Event` | `stem` | `up`, `down`, `none`, `double` |
 | `Event` | `bracket`, of the tuplet that starts there | `yes`, `no` |
 | `Event` | the name of a mark on it, such as `staccato` or `fermata` | `above`, `below` |
 | `Head`, `Span`, `Direction` | `color` | `#RRGGBB` |
 | `Span`, `Direction` | `placement` | `above`, `below` |
 | `Span`: slur, hairpin, glissando | `line` | `solid`, `dashed`, `dotted`, `wavy` |
+
+</div>
 
 A choice stays with its note when the pitch changes. Page positions are not kept: they would be wrong after
 an edit.
@@ -133,4 +141,4 @@ model is stored: [Files](Files.md). How it sounds in MIDI: [Playback](Playback.m
 
 ---
 
-← [Work with music21, Verovio and partitura](Other-libraries.md) · [Documentation](Home.md) · [Invariants](Invariants.md) →
+← [Other libraries](Other-libraries.md) · [Documentation](Home.md) · [Files](Files.md) →

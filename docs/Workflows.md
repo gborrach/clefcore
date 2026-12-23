@@ -1,7 +1,7 @@
 # Workflows
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 Three jobs from start to end: [correct a score](#correct-a-score), [review a scan](#review-a-scan) and
@@ -215,4 +215,4 @@ imported, since its whole batch was refused. `error.to_dict()` gives the details
 
 ---
 
-← [Examples](Examples.md) · [Documentation](Home.md) · [Bar text](Bar-text.md) →
+← [Invariants](Invariants.md) · [Documentation](Home.md) · [History](History.md) →

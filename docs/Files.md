@@ -1,7 +1,7 @@
 # Files
 
 <!-- nav -->
-[Home](Home.md) · [Getting started](Getting-started.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
 ## Project file (`.clef`)
@@ -23,8 +23,10 @@ song.clef
     └── tags.json        (optional)
 ```
 
+<div align="center">
+
 | Entry | Holds |
-|---|---|
+|:---|:---|
 | `manifest.json` | the format and the clefcore version that wrote it |
 | `score.json` | the current score, clefcore/1 |
 | `history/index.json` | one record per version: number, time, author (`user`, `agent:NAME`), message, touched bars, the commands, the score's hash |
@@ -33,6 +35,8 @@ song.clef
 | `clipboard.json` | the project clipboard from the last `copy` or `cut` (optional) |
 | `reference.json` | a reference score stored with `clefcore reference` (optional) |
 | `performance.json` | a performance stored with `clefcore performance` (optional) |
+
+</div>
 
 A project holds at most 10,000 versions and 64 MiB; `clefcore compact` keeps version 0, the tagged
 versions and the latest ones. `clefcore upgrade` rewrites the history chunks of older projects
@@ -120,4 +124,4 @@ Related: [Model](Model.md), [Bar text](Bar-text.md).
 
 ---
 
-← [Playback](Playback.md) · [Documentation](Home.md) · [Performance](Performance.md) →
+← [Model](Model.md) · [Documentation](Home.md) · [Performance](Performance.md) →

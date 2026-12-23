@@ -54,7 +54,10 @@ commands, and how a notation program shows it, if one does.
    python benchmarks/run.py --check
    ```
 
-5. Documentation: update the notes in `docs/` (and `clefcore guide`, in
+   Some tests compare notes with music21 and skip without it. Others validate exports against the MusicXML 4.0
+   schema with xmllint.
+
+5. Documentation: put a table in `<div align="center">`, with `:---` or `---:` for each column. Update the notes in `docs/` (and `clefcore guide`, in
    `src/clefcore/interface/guide.md`) when what users see changes. Use relative Markdown links such as
    `[Bar text](docs/Bar-text.md)` so the same notes work on GitHub and in Obsidian.
 6. Fill in the pull request template.
@@ -72,6 +75,9 @@ It runs the Python snippets in temporary directories. Add `--check` to compare p
 without writing. Use the same renderer and fonts for pixel comparisons. Inspect any
 differences when upgrading the renderer.
 
+`python tools/generate_figures.py` draws the figures of the README and the documentation from real scores, with the same
+extra and the same `--check`. `docs/assets/figures/social-preview.png` is uploaded by hand in the repository settings.
+
 Run `python -m pytest -q tests/test_docs.py tests/test_docs_api.py tests/test_wiki_sync.py`
 after updating examples, navigation or the wiki mirror. The tests execute the documented
 workflows in temporary directories.
@@ -88,8 +94,10 @@ must exist: create its first page once in the repository's wiki tab.
 
 The package is under `src/clefcore`.
 
+<div align="center">
+
 | Subpackage | Contents |
-|---|---|
+|:---|:---|
 | `score` | the model, pitches and keys, notated durations, chord symbols, instruments, validation, how lengths and beats are written, unfolding and joining |
 | `editing` | the edit commands, the bar text, regrouping, queries, the command catalogue |
 | `formats` | MusicXML writer and reader, MIDI and quantisation, `**kern`, clefcore/2 |
@@ -99,6 +107,8 @@ The package is under `src/clefcore`.
 | `adapters` | OMR through Audiveris, import through music21 |
 | `interface` | the shared operations, the CLI, the MCP server, the Python facade, the guide |
 
+</div>
+
 The packages form layers, from the lowest: `score`; `formats`; `adapters`; `editing`, `history` and
 `performance`; `review`; `interface`. Each one imports only from the layers below it.
 `tests/test_package_boundaries.py` checks this.
@@ -107,8 +117,10 @@ The packages form layers, from the lowest: `score`; `formats`; `adapters`; `edit
 
 Commit messages, pull request titles and issue titles start with a type:
 
+<div align="center">
+
 | Type | For |
-|---|---|
+|:---|:---|
 | `feat:` | a new capability |
 | `fix:` | a bug fix |
 | `perf:` | faster or lighter, same behaviour |
@@ -118,6 +130,8 @@ Commit messages, pull request titles and issue titles start with a type:
 | `build:` | packaging and dependencies |
 | `ci:` | automation |
 | `chore:` | anything else that does not touch the code's behaviour |
+
+</div>
 
 Then a short summary in the imperative: `feat: velocity of a single note`,
 `fix: tie into another voice lost on paste`. The body, if any, says what changed in the code and

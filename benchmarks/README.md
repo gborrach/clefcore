@@ -8,11 +8,12 @@ filesystem and power settings. Compare median and median absolute deviation
 For complex optimizations aim for at least 10% lower median time or 20% lower
 peak allocations on the target workload.
 
-Run `python benchmarks/highlights.py` to print the three README tables or
+Run `python benchmarks/readme_table.py` to print the README table or
 add `--update` to replace only the marked block. Keep machine details outside
 the markers. The script runs seven samples per phase on a seeded 800-bar
-piano score with 14,400 events. Each table reports median elapsed time and
-peak Python allocations in decimal MB from a separate tracing pass.
+piano score with 14,400 events. The table shows a selection of the phases below, with the median
+elapsed time and peak Python allocations in decimal MB from a separate tracing pass.
+`run.py --analysis` reports every phase.
 
 - **Project operations** include writing all bars to an existing empty project
   in one batch. Validation and saving start with a loaded project.

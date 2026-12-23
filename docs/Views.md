@@ -1,0 +1,78 @@
+# Views
+
+<!-- nav -->
+[Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
+<!-- /nav -->
+
+A project keeps one score. `view` computes from it what is written, what is seen and what is heard, as JSON. The command line,
+Python and MCP have the same operation.
+
+<p align="center"><img src="assets/figures/note-views.png" width="700" alt="One trill in the three views. Text: bar 1, beat 2, pitch B4, a quarter note, mark trill. Graphics: the note on the staff with tr above it, staff position 4. Audio: eight sounds, pitches 71 and 72. The three share one id."></p>
+
+<div align="center">
+
+| Kind | Holds |
+|:---|:---|
+| text | what is written, also when it is not printed, at sounding pitch: pitches and values, grace notes, rests, ties, marks, lyrics, dynamics, words, slurs, tuplets, keys, meters, tempos, repeats |
+| graphics | what is seen, at the pitch each player reads: note types and dots, places on the staff, accidentals, note heads, beams, signs, lyrics, words, slurs and other lines, clefs, key signatures as printed, bar lines, brackets, breaks, and the choices made for stems, sides, lines and colours |
+| audio | what is heard: MIDI pitches, start and length in quarters and seconds, velocities, the notes of grace notes and ornaments, tempo, pedal, the program of each part (1 to 128), and its volume and pan when they are given |
+
+</div>
+
+## Ids
+
+Edit commands accept the ids that `view` gives. This example changes the first note and nothing else.
+
+```python
+from clefcore import Project
+
+song = Project.new("waltz.clef", meter="3/4", bars=4)
+song.write("b1 | R1: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4 | L1: 1 G2 1/2.")
+found = song.view("graphics,audio", "b1-b4", part="piano")
+heard = {note["id"]: note["seconds"] for note in found["audio"]["parts"][0]["notes"]}
+
+first = found["graphics"]["parts"][0]["notes"][0]["id"]       # change that note alone
+song.edit([f"pitch {first} A4", f"velocity {first} 90"])
+```
+
+A note has the same `id` in every view, and in the MusicXML and SVG files Clefcore writes. Tied notes
+sound as one: `audio` gives the first id and the others in `tied`. Repeats are played, so a note can
+appear twice, unless `as_written=True`. Cue notes are not in `audio`, as in MIDI export, and
+`without_ornaments=True` leaves out what [grace notes and ornaments](Playback.md#grace-notes-and-ornaments) add. `start` and `length` are in quarters, and `value` is a note value as in [bar text](Bar-text.md).
+
+`graphics` was called `image` in 0.2 and earlier versions. That name works until 1.0, and the answer then uses it too.
+
+After an import or an edit, `view` shows what the project holds, and an id from it names what to
+change. `clefcore guide view-and-change` lists the command for each kind of information.
+
+## Written and sounding pitch
+
+A horn in F that plays the D above middle C, in a piece in D major, reads an A with three sharps:
+
+<div align="center">
+
+| | Pitch | Key |
+|:---|:---|:---|
+| text | `D4` | `D` |
+| audio | 62 (D4) | |
+| graphics | `A4` | 3 sharps |
+
+</div>
+
+`written_pitch=True` (`--written-pitch`) gives text the pitches, keys and chord symbols that each player
+reads. Edit commands and bar text always take these written pitches, so take a pitch to type from
+graphics or from text with this option.
+
+## Ornaments and places
+
+A trill on G4 is one note with the mark `trill` in text, the same note with the sign `trill` in graphics, and
+G4 A4 G4 A4… in audio, where each sound has the id of the written note and `"ornament": "trill"`. In graphics,
+`staff_position` is 0 on the bottom line, 1 in the space above it, and 8 on the top line.
+
+Positions on the page are in the SVG that `render` draws.
+
+<!-- pages -->
+
+---
+
+← [History](History.md) · [Documentation](Home.md) · [CLI](CLI.md) →
