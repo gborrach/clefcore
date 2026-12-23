@@ -17,17 +17,17 @@ from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, Event, Score, sound_dict
 from ..score.notation import nesting
 from ..score.pitch import PITCH_PATTERN, MusicError, Pitch, parse_pitch
-from ..score.text import (GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
+from ..score.text import (COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
                           format_whole, parse_whole)
 
 Q = Fraction
 _LANE = re.compile(r"^(?:([a-z][a-z0-9-]*)\.)?(R|L|[1-9])([1-4])$")
 _TIE = r"(~(?:[RL1-9][1-4])?)?"
-# after the pitch: ? a cautionary accidental (?? editorial), /HEAD a notehead, ^N a finger, =N a velocity
-_COURTESY = rf"(?:\?\??)?(?:/(?:{'|'.join(NOTEHEADS)}))?(?:\^[0-5])?(?:=\d{{1,3}})?"
+# after the pitch: ? a cautionary accidental (?? editorial, ! plain), /HEAD a notehead, ^N a finger, =N a velocity
+_COURTESY = rf"(?:\?\??|!)?(?:/(?:{'|'.join(NOTEHEADS)}))?(?:\^[0-5])?(?:=\d{{1,3}})?"
 _PITCHES = re.compile(rf"^{PITCH_PATTERN}" + _COURTESY + _TIE + rf"(?:\+{PITCH_PATTERN}"
                       + _COURTESY + _TIE + r")*$")
-_DECOR = re.compile(r"^([^?/^=~]+)(\?\??)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1,3}))?(.*)$")
+_DECOR = re.compile(r"^([^?!/^=~]+)(\?\??|!)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1,3}))?(.*)$")
 _BEAT = re.compile(r"^(\d+)(?:\+(\d+/\d+|\d+))?$")
 _ADDRESS = re.compile(
     r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<bar>\d+)(?:\.(?P<beat>\d+|end)(?:\+(?P<frac>\d+/\d+|\d+))?)?"
@@ -160,7 +160,7 @@ def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
 def _decorated(text: str) -> tuple:
     """'C#5?/diamond^2=100~' -> ((C#5, True), ('cautionary', 'diamond', '2', 100))."""
     m = _DECOR.match(text)
-    courtesy = {"": "", "?": "cautionary", "??": "editorial"}[m.group(2) or ""]
+    courtesy = COURTESY[m.group(2) or ""]
     velocity = int(m.group(5) or 0)
     if m.group(5) and not 1 <= velocity <= 127:
         raise MusicError(f"velocity {velocity} in {text!r}: use 1 to 127")

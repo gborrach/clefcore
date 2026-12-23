@@ -151,7 +151,7 @@ def _event_words(e: Event, tpq: int) -> str:
     for h in e.heads:
         w = pitch_words(h.pitch)
         if h.courtesy:
-            w += f" ({'courtesy' if h.courtesy == 'cautionary' else 'editorial'} accidental)"
+            w += f" ({'editorial' if h.courtesy == 'editorial' else 'courtesy'} accidental)"
         if h.notehead:
             w += f" ({NOTEHEAD_WORDS.get(h.notehead, h.notehead)})"
         if h.fingering:

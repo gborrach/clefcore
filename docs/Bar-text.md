@@ -34,7 +34,7 @@ In 6/8 each numbered beat is an eighth note.
 | `C4+E4+G4` | One chord with three heads |
 | `C4~`, `C4~R2` | Tie to the next matching pitch in the same voice or in R2 |
 | `gD5`, `GD5`, `aD5` | Acciaccatura, appoggiatura, grace after the principal note |
-| `F#5?`, `F#5??` | Cautionary or editorial accidental |
+| `F#5?`, `F#5??`, `F#5!` | Accidental that the key or the bar already gives: in parentheses, in brackets, plain |
 | `C5^2`, `E5=100` | Fingering or MIDI velocity |
 | `kick+hihat` | Percussion sounds, in place of pitches |
 | `r`, `R` | Rest or whole-bar rest |
@@ -71,9 +71,9 @@ beat       = int [ "+" fraction ] ;                (* beats as printed *)
 content    = "r" | "R" | [ "g" | "G" | "a" ] head { "+" head } ;
                                                    (* r rest, R whole-bar rest, g acciaccatura, G appoggiatura
                                                       before the note at that beat, a grace note after it *)
-head       = ( step [ accidental ] octave | sound ) [ "?" | "??" ] [ "/" notehead ] [ "^" finger ] [ "=" velocity ]
+head       = ( step [ accidental ] octave | sound ) [ "?" | "??" | "!" ] [ "/" notehead ] [ "^" finger ] [ "=" velocity ]
              [ "~" [ staff voice ] ] ;
-             (* ? cautionary accidental, ?? editorial; =velocity 1 to 127; ~ ties to the next chord of the voice,
+             (* ? cautionary accidental, ?? editorial, ! plain; =velocity 1 to 127; ~ ties to the next chord of the voice,
                 ~R2 or ~L1 to the chord in that staff and voice *)
 sound      = "snare" | "kick" | "hihat" | ... | "drum" int ;   (* percussion *)
 accidental = "#" | "##" | "b" | "bb" | "n"

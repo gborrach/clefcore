@@ -22,6 +22,7 @@ from math import gcd, lcm
 from pathlib import Path, PurePosixPath
 
 from .coverage import SIMPLIFIED, element_class, represented
+from .musicxml import AccidentalState
 from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, figures_text, symbol_text
@@ -650,15 +651,34 @@ def _velocity(text: str | None, report, bar: int) -> int:
 
 
 def _courtesy(acc) -> str:
-    """A cautionary or editorial accidental: <accidental cautionary="yes"> or parentheses, editorial
-    or brackets."""
+    """How a file shows an accidental: in brackets or as editorial, in parentheses or as cautionary, or plain. A plain one
+    stays only where the key and the bar do not ask for it (_plain_accidentals)."""
     if acc is None:
         return ""
     if acc.get("editorial") == "yes" or acc.get("bracket") == "yes":
         return "editorial"
-    if acc.get("cautionary") == "yes" or acc.get("parentheses") == "yes":
+    if acc.get("parentheses") == "yes" or acc.get("cautionary") == "yes" and acc.get("parentheses") != "no":
         return "cautionary"
-    return ""
+    return "plain"
+
+
+def _plain_accidentals(score: Score) -> Score:
+    """The score without the mark on plain accidentals that are written anyway, which are nearly all of them."""
+    parts = []
+    for part in score.parts:
+        changed, lane, state = {}, None, None
+        if any(h.courtesy == "plain" for e in part.events for h in e.heads):
+            for e in part.events:                    # sorted by staff, voice and onset
+                index = score.bar_of(e.onset)
+                if lane != (e.staff, e.voice, index):
+                    lane = e.staff, e.voice, index
+                    state = AccidentalState(written_key(score.key_of(part, index), part.transposition_at(score.bars[index].start)))
+                needed = [not h.pitch.drum and state.show(h.pitch) is not None for h in e.heads]
+                if any(there and h.courtesy == "plain" for there, h in zip(needed, e.heads)):
+                    changed[e.id] = replace(e, heads=tuple(replace(h, courtesy="") if there and h.courtesy == "plain" else h
+                                                          for there, h in zip(needed, e.heads)))
+        parts.append(replace(part, events=tuple(changed.get(e.id, e) for e in part.events)) if changed else part)
+    return replace(score, parts=tuple(parts))
 
 
 def read_musicxml(path: str | Path) -> tuple[Score, ImportReport]:
@@ -1101,7 +1121,7 @@ class _Reader:
         score = from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
                                tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid))
-        score = _owned_looks(score)
+        score = _plain_accidentals(_owned_looks(score))
         if self.keeping:
             self._name_kept(score)
         return score

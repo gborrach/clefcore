@@ -20,11 +20,12 @@ MARK_ALIASES = {**{short: m for m, short in MARK_SHORT.items()}, **{m: m for m i
 _DUR = re.compile(r"^(\d+(?:/\d+)?)(\.{0,2})$")
 GRACE_PREFIX = {"g": "acciaccatura", "G": "appoggiatura", "a": "after"}   # before the pitches
 GRACE_TEXT = {v: k for k, v in GRACE_PREFIX.items()}
-COURTESY_TEXT = {"": "", "cautionary": "?", "editorial": "??"}
+COURTESY_TEXT = {"": "", "cautionary": "?", "editorial": "??", "plain": "!"}
+COURTESY = {text: kind for kind, text in COURTESY_TEXT.items()}
 
 
 def decor_text(h) -> str:
-    """What follows a head's pitch in bar text: ?/?? courtesy, /notehead, ^finger, =velocity."""
+    """What follows a head's pitch in bar text: ?, ?? or ! courtesy, /notehead, ^finger, =velocity."""
     return (COURTESY_TEXT[h.courtesy] + (f"/{h.notehead}" if h.notehead else "") + (f"^{h.fingering}" if h.fingering else "")
             + (f"={h.velocity}" if h.velocity else ""))
 

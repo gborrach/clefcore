@@ -582,7 +582,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             tuplet_of, _ = lane_groups(evs, [t for t in part.tuplets if (t.staff, t.voice) == (staff, voice)
                                              and bar.start <= t.start < bar.end], score.tpq)
             beams = _beam_groups(score, index, evs, m, explicit_beams.get((index, staff, voice)))
-            accidentals = _AccidentalState(wk)
+            accidentals = AccidentalState(wk)
             mvoice = (staff - 1) * 4 + voice
             for e in evs:
                 if host and e.grace != "after":
@@ -703,7 +703,7 @@ def _move(out: list[str], cursor: Q, target: Q, dur) -> Q:
     return target
 
 
-class _AccidentalState:
+class AccidentalState:
     def __init__(self, key: Key):
         self.key = key
         self.seen: dict[tuple[str, int], int] = {}
@@ -796,8 +796,9 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             acc = accidentals.show(h.pitch)
             if h.courtesy:                    # shown although the key or the bar already says it
                 name = ACCIDENTAL_NAMES[h.pitch.alter]
-                attr = 'editorial="yes" bracket="yes"' if h.courtesy == "editorial" else 'cautionary="yes" parentheses="yes"'
-                x.append(f"<accidental {attr}>{name}</accidental>")
+                attr = {"editorial": 'editorial="yes" bracket="yes"', "plain": 'cautionary="yes" parentheses="no"'}.get(
+                    h.courtesy, 'cautionary="yes" parentheses="yes"') if acc is None or h.courtesy != "plain" else ""
+                x.append(f"<accidental{attr and ' '}{attr}>{name}</accidental>")
             elif acc:
                 x.append(f"<accidental>{acc}</accidental>")
         if mod:

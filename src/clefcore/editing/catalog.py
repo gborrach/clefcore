@@ -59,8 +59,8 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('regroup rhythms to the meter', ('regroup',),
          '`regroup b5-b8` (ties cut along the beats, held notes joined; what sounds stays the same)'),
         ('courtesy accidental', ('courtesy',),
-         '`courtesy b5.1:F#5` (in parentheses), `courtesy b5.1:F#5 editorial` (in brackets), `courtesy b5.1 off`; '
-         'in a bar: `F#5?` and `F#5??`'),
+         '`courtesy b5.1:F#5` (in parentheses), `courtesy b5.1:F#5 editorial` (in brackets), `courtesy b5.1:F#5 plain` (without either), `courtesy b5.1 off`; '
+         'in a bar: `F#5?`, `F#5??` and `F#5!`'),
         ('grace notes', ('grace',),
          '`grace b1.2 A5` (an eighth-note acciaccatura), `grace b1.2 G5 1/16 appoggiatura`, `grace b1.2 E5 after`; '
          '`remove grace b1.2` (all before), `remove grace b1.2:A5` (only A5), `remove grace b1.2 after` (all after)'),

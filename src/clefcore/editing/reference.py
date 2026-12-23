@@ -192,8 +192,8 @@ _ALL = (
         ("regroup b1-b4",), values=(RANGE,)),
     Command("courtesy", "show an accidental that is already in force", (
         ("courtesy ADDRESS[:PITCH] [KIND]", "add or remove it"),),
-        ("courtesy b1.1:E4", "courtesy b1.1:E4 editorial", "courtesy b1.1 off"),
-        values=(NOTE, ("KIND", "cautionary (in parentheses, default), editorial (in brackets) or off"))),
+        ("courtesy b1.1:E4", "courtesy b1.1:E4 editorial", "courtesy b1.1:E4 plain", "courtesy b1.1 off"),
+        values=(NOTE, ("KIND", "cautionary (in parentheses, default), editorial (in brackets), plain (without either) or off"))),
     Command("grace", "add a grace note", (
         ("grace ADDRESS PITCH [LENGTH] [KIND]", "before the note there, or after it"),),
         ("grace b1.2 A5", "grace b1.2 G5 1/16 appoggiatura", "grace b1.2 E5 after"),
