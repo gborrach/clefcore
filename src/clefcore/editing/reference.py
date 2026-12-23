@@ -340,7 +340,7 @@ _ALL = (
         ("insert bars 2 after b2", "insert bars 1 before b1", "insert bars 4 at end", "insert notes before b1.1: E5 1/8; D5 1/8"),
         values=(BAR, VOICE, ADDRESS, ("ITEMS", "NOTES LENGTH [MARKS] without beats, separated by `;`"))),
     Command("meter", "change the meter from a bar on", (
-        ("meter bN METER [--keep-bars | --pad-bars] [--hidden | --force]", "lays the bars out again up to the next meter change"),
+        ("meter bN METER [--keep-bars | --pad-bars] [--hidden | --force]", "lays the notes out again up to the next meter change; bars without notes keep their number"),
         ("meter bN free", "no meter from there on: each bar becomes as long as the notes written in it"),
         ("meter bN X", "the same, with a large X printed in place of the meter"),),
         ("meter b1 2/4", "meter b1 5/4 --pad-bars", "meter b1 free", "meter b3 4/4 --force"),

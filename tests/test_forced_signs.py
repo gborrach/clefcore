@@ -80,3 +80,15 @@ def test_a_meter_change_in_an_empty_score_keeps_what_stands_there(tmp_path):
     assert [(d.value, place(d.at)) for d in s.parts[0].directions] == [("dolce", (6, 2)), ("piu", (12, 3))]
     assert [(c, place(at)) for at, _, c in s.parts[0].clefs] == [("treble", (1, 1)), ("alto", (7, 1)), ("bass", (12, 1))]
     assert p.check()["valid"]
+
+
+@pytest.mark.parametrize("inside, bars, back", [(False, 20, 10), (True, 19, 9)])
+def test_only_the_bars_that_change_say_whether_there_is_music(tmp_path, inside, bars, back):
+    p = new(tmp_path, notes=False)
+    p.write("b3 | 11: 1 C5 1/1\nb12 | 11: 1 E5+G5 1/2 ferm; 3 A5 1/2" + ("\nb6 | 11: 1 D5 1/1" if inside else ""))
+    p.edit(["slur b3.1 b12.3", 'text b12.3 "dolce"', "meter b10 4/4 --force", "meter b5 5/4"])
+    s = score(p)
+    assert signs(p)[0] == ["b1 4/4", "b5 5/4", f"b{back} 4/4"] and len(s.bars) == bars and p.check()["valid"]
+    notes = [e for e in s.parts[0].events if e.heads and e.onset >= s.bars[back - 1].start]
+    assert [s.bars[s.bar_of(e.onset)].number for e in notes] == [back + 2] * 2 and "fermata" in notes[0].marks
+    assert s.parts[0].spans[0].end == notes[1].onset == s.parts[0].directions[0].at
