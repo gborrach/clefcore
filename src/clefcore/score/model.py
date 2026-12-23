@@ -104,12 +104,13 @@ DYNAMICS = ("pppppp", "ppppp", "pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", 
             "sf", "sfz", "sffz", "fp", "sfp", "sfpp", "rf", "rfz", "fz", "sfzp", "pf", "n")
 SPAN_KINDS = ("slur", "cresc", "dim", "pedal",
               # octave lines and tempo-change lines (of a staff), glissando and trill line (note to note)
-              "8va", "8vb", "15ma", "15mb", "rit", "accel", "rall", "dashes", "gliss", "trill", "tremolo", "beam")
-NOTE_SPANS = ("slur", "gliss", "trill", "tremolo", "beam")      # in one voice, from a note to a note
-NOTE_SPAN_NAMES = {"slur": "slur", "gliss": "glissando", "trill": "trill line", "tremolo": "two-note tremolo",
+              "8va", "8vb", "15ma", "15mb", "rit", "accel", "rall", "dashes", "gliss", "slide", "trill", "tremolo", "beam")
+NOTE_SPANS = ("slur", "gliss", "slide", "trill", "tremolo", "beam")      # in one voice, from a note to a note
+NOTE_SPAN_NAMES = {"slur": "slur", "gliss": "glissando", "slide": "slide", "trill": "trill line", "tremolo": "two-note tremolo",
                    "beam": "beam"}
 TEMPO_LINES = {"rit": "rit.", "accel": "accel.", "rall": "rall."}
 WORD_LINES = ("cresc", "dim", *TEMPO_LINES, "dashes")      # can hold words that a dashed line follows; cresc and dim without words are hairpins
+WRITTEN_ON = ("gliss", "slide")                           # can hold words written along the line
 OCTAVE_LINES = ("8va", "8vb", "15ma", "15mb")   # their end is the end of their last note
 BARLINES = ("regular", "double", "final", "dashed", "dotted", "heavy", "heavy-heavy", "heavy-light", "short", "tick", "none")
 GROUP_SYMBOLS = ("bracket", "brace", "line", "square")

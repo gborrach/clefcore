@@ -125,11 +125,11 @@ def test_a_split_note_keeps_one_sign(tmp_path):
 
 
 def test_a_split_note_starts_its_line_from_the_last_piece(tmp_path):
-    slide = note('C5', length=1) + note('D5', length=2, notations='<slide type="start" number="1"/>') + note('E5', notations='<slide type="stop" number="1"/>')
+    slide = note('C5', length=1) + note('D5', length=2, notations='<technical><hammer-on type="start" number="1"/></technical>') + note('E5', notations='<technical><hammer-on type="stop" number="1"/></technical>')
     x, dropped = edit(read(tmp_path, slide, REST), 'meter b1 2/4')
-    assert x.count('<slide') == 2 and not dropped
+    assert x.count('<hammer-on') == 2 and not dropped
     second = x[x.index('<measure number="2"'):]
-    assert second.count('<slide') == 2
+    assert second.count('<hammer-on') == 2
 
 
 def test_a_split_breath_stays_where_the_breath_is(tmp_path):

@@ -82,7 +82,7 @@ SPANS = {"slur": ("slur begins", "slur ends"), "cresc": ("crescendo begins", "cr
          "8va": ("octave higher begins", "octave higher ends"), "8vb": ("octave lower begins", "octave lower ends"),
          "15ma": ("two octaves higher begins", "two octaves higher ends"),
          "15mb": ("two octaves lower begins", "two octaves lower ends"),
-         "gliss": ("glissando begins", "glissando ends"), "trill": ("trill line begins", "trill line ends"),
+         "gliss": ("glissando begins", "glissando ends"), "slide": ("slide begins", "slide ends"), "trill": ("trill line begins", "trill line ends"),
          "rit": ("ritardando begins", "ritardando ends"), "accel": ("accelerando begins", "accelerando ends"),
          "rall": ("rallentando begins", "rallentando ends"),
          "tremolo": ("two-note tremolo begins", "two-note tremolo ends"),

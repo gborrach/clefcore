@@ -260,7 +260,7 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
         start = first.onset + extra.delay.get(first.id, 0)
         end = last.end - extra.cut.get(last.id, 0)
         part_held = _length(last)
-        name, notes = extra.play(first, heads[0], start, end, 1 if part_held is None else part_held)
+        name, notes = extra.play(first, heads[0], start, end, 1 if part_held is None else part_held, last)
         if notes is None:
             begin = start if first is last else last.onset
             notes = [(start, end if part_held is None else begin + (end - begin) * part_held, 0)]

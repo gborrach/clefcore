@@ -14,7 +14,7 @@ from fractions import Fraction
 from ..score.drums import drum_name
 from ..score.look import ORNAMENT_ACCIDENTALS, chosen, is_side
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, WORD_LINES, Event, Score, sound_dict
+from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, WORD_LINES, WRITTEN_ON, Event, Score, sound_dict
 from ..score.notation import nesting
 from ..score.pitch import PITCH_PATTERN, MusicError, Pitch, parse_pitch
 from ..score.text import (COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
@@ -438,13 +438,13 @@ def show_marks(score: Score, part: str | None = None) -> str:
                 value += f" --velocity {d.velocity}" if d.kind == "other-dynamics" else f"={d.velocity}"
             lines.append(f"{verb} {address_text(score, p.id, d.staff, d.at)} {value}")
         for s in sorted(p.spans, key=lambda x: (x.start, x.staff, x.kind, x.end)):
-            voice = s.voice if s.kind in ("slur", "gliss", "trill", "tremolo", "beam") else None
+            voice = s.voice if s.kind in ("slur", "gliss", "slide", "trill", "tremolo", "beam") else None
             end = address_text(score, p.id, s.end_lane[0], s.end, s.end_lane[1]) if s.end_staff or s.end_voice \
                 else _bare(address_text(score, p.id, s.staff, s.end, voice))
             verb, tail = ("ottava", f" {s.kind}") if s.kind in ("8va", "8vb", "15ma", "15mb") else (s.kind, "")
             if s.kind == "tremolo":
                 tail = f" {s.text or '3'}"        # a two-note tremolo keeps its stroke count
-            if s.kind in WORD_LINES and s.text:
+            if s.kind in (*WORD_LINES, *WRITTEN_ON) and s.text:
                 tail = " " + _quote(s.text)
             if verb == "ottava":                  # named by its last note: the line ends where that note ends
                 last = max((e.onset for e in p.events if e.staff == s.staff and s.start <= e.onset < s.end

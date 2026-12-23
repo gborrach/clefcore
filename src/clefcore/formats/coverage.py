@@ -94,12 +94,6 @@ def _metronome(e) -> list[str]:
     return lost
 
 
-def _glissando(e) -> list[str]:
-    if e.get("type") != "start":
-        return []
-    return ["glissando text"] if _text(e) else []
-
-
 def _attributes(e) -> list[str]:
     """What applies to one staff only, and keys that have no name."""
     lost = []
@@ -171,7 +165,6 @@ SIMPLIFIED = {
     "ending": _hidden("ending"),
     "figured-bass": _figured_bass,
     "fingering": lambda e: [f"fingering {x}" for x in ("substitution", "alternate") if e.get(x) == "yes"],
-    "glissando": _glissando,
     "harmonic": lambda e: [*_hidden("harmonic")(e), *(f"harmonic {x.tag}" for x in e if x.tag != "natural")],
     "harmony": _hidden("chord symbol"),
     "key": _hidden("key signature"),

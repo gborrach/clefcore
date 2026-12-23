@@ -40,7 +40,7 @@ KINDS: dict[str, str] = {
     "chord": "a chord symbol", "figured-bass": "figures", KEPT: "an element kept from a file",
     **{k: {"slur": "a slur", "cresc": "a crescendo, as a hairpin or in words", "dim": "a diminuendo, as a hairpin or in words",
            "dashes": "words that a dashed line follows", "pedal": "a pedal line",
-           "gliss": "a glissando", "beam": "a beam chosen by hand", "trill": "a trill sign or line",
+           "gliss": "a glissando", "slide": "a slide", "beam": "a beam chosen by hand", "trill": "a trill sign or line",
            "tremolo": "a tremolo of one or two notes"}.get(k, f"an {k} line" if k in OCTAVE_LINES else f"a {k}. line")
        for k in SPAN_KINDS},
     "tuplet": "a tuplet written with its ratio",

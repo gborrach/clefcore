@@ -55,8 +55,8 @@ def _line(name: str, summary: str, *examples: str) -> Command:
 
 
 
-def _words_line(name: str, summary: str, *examples: str) -> Command:
-    return Command(name, summary, ((f"{name} START END", summary), (f'{name} START END "WORDS"', "these words and a dashed line, played alike")),
+def _words_line(name: str, summary: str, *examples: str, words: str = "these words and a dashed line, played alike") -> Command:
+    return Command(name, summary, ((f"{name} START END", summary), (f'{name} START END "WORDS"', words)),
                    examples, values=(START_END, ("WORDS", "in quotes")))
 
 
@@ -112,8 +112,9 @@ _ALL = (
         options=(("--keep-written", "keep the written pitches and shift what sounds, in every voice of the staff "
                                     "(default: keep the sound)"),),
         values=(START_END, ("LINE", _one_of(OCTAVE_LINES)))),
-    _line("glissando", "draw a glissando from a note to a later note of its voice", "glissando b1.1 b1.2"),
-    _line("gliss", "the short name of `glissando`", "gliss b1.1 b1.2"),
+    _words_line("glissando", "draw a glissando from a note to a later note of its voice", "glissando b1.1 b1.2", 'glissando b1.1 b1.2 "gliss."', words="with words along the line"),
+    _words_line("gliss", "the short name of `glissando`", "gliss b1.1 b1.2", words="with words along the line"),
+    _words_line("slide", "draw a slide, a straight line from a note to a later note of its voice", "slide b1.1 b1.2", words="with words along the line"),
     _line("trill", "draw a trill line over notes of one voice; `ornament ADDRESS trill` adds the sign",
           "trill b1.1 b2.1"),
     _words_line("rit", "slow down between two tempo marks", "rit b1.1 b2.4", 'rit b1.1 b2.4 "poco rit."'),
@@ -172,7 +173,7 @@ _ALL = (
         ("line pedal ADDRESS PEDAL", "how a pedal is drawn"),
         ("line ... auto", "the usual line again")),
         ("line slur b1.1 dashed", "line slur b1.1 auto", "line pedal b1.1 signs"),
-        values=(NOTE, ("KIND", "slur, cresc, dim, glissando"), ("LINE", _one_of(LINES)),
+        values=(NOTE, ("KIND", "slur, cresc, dim, glissando, slide"), ("LINE", _one_of(LINES)),
                 ("PEDAL", "line (the usual one), signs (Ped. and a star), sign (Ped. alone) or sign-line (Ped. and a line)"))),
     Command("color", "colour a note, a sign or a line", (
         ("color ADDRESS[:PITCH] COLOR", "a note, or every note of a chord"),
@@ -180,7 +181,7 @@ _ALL = (
         ("color ID COLOR", "the same, by its id"),
         ("color ... auto", "black again")),
         ("color b1.1 #C00000", "color dyn b1.1 #0000C0", "color b1.1 auto"),
-        values=(NOTE, ("COLOR", "#RRGGBB"), ("KIND", "dyn, text, slur, cresc, dim, pedal, glissando, rit, accel, rall"))),
+        values=(NOTE, ("COLOR", "#RRGGBB"), ("KIND", "dyn, text, slur, cresc, dim, pedal, glissando, slide, rit, accel, rall"))),
     Command("bracket", "show or hide the bracket of a tuplet", (
         ("bracket ADDRESS SWITCH", "the tuplet of the note there"),
         ("bracket ADDRESS auto", "a bracket where no beam joins the notes")),

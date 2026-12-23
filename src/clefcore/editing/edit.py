@@ -17,7 +17,7 @@ from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_t
                             set_events as _set_events, splice_lane)
 from ..score.harmony import parse_figures, parse_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
+from ..score.model import WRITTEN_ON, BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
@@ -639,7 +639,7 @@ def _span(kind: str):
             " (or R1/b1.1 b2.3; add from-grace or to-grace for a slur that starts or ends on the grace "
             "notes before that note)" if kind == "slur" else ""))
         words = ""
-        if kind in WORD_LINES:
+        if kind in (*WORD_LINES, *WRITTEN_ON):
             words, args = " ".join(args[2:]).strip(), args[:2]
             if kind == "dashes" and not words:
                 raise MusicError('dashes START END "WORDS", e.g. dashes b1.1 b2.4 "poco a poco"')
@@ -746,7 +746,7 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
 
 
 LOOK_KINDS = {"dyn": ("dynamic", "other-dynamics"), "text": ("text",), "chord": ("chord",), "figured-bass": ("figured-bass",),
-              "glissando": ("gliss",), **{k: (k,) for k in ("slur", "cresc", "dim", "pedal", "gliss", "rit", "accel", "rall", "dashes")}}
+              "glissando": ("gliss",), **{k: (k,) for k in ("slur", "cresc", "dim", "pedal", "gliss", "slide", "rit", "accel", "rall", "dashes")}}
 
 
 def _look_target(score: Score, args: list[str]):
@@ -842,7 +842,7 @@ def _place_on_heads(score: Score, address: str, name: str, value: str) -> Score:
 
 def cmd_line(score: Score, args: list[str]) -> Score:
     """line slur ADDRESS|s000025 solid|dashed|dotted|wavy|auto; line pedal ADDRESS line|signs|sign|sign-line|auto."""
-    usage = (f"line KIND ADDRESS {'|'.join(LINES)}|auto, e.g. line slur b1.1 dashed (a slur, a hairpin or a glissando), or "
+    usage = (f"line KIND ADDRESS {'|'.join(LINES)}|auto, e.g. line slur b1.1 dashed (a slur, a hairpin, a glissando or a slide), or "
              f"line pedal ADDRESS {'|'.join(PEDALS)}|auto")
     _need(args, 2, usage)
     named = args[0]
@@ -1487,6 +1487,7 @@ def _rebar(score: Score, index: int, meter) -> Score:
     for p in score.parts:
         part = score.part(p.id)
         events = []
+        later: dict[tuple[int, int, int], int] = {}              # where the last piece of a split note starts
         for e in part.events:
             if not r_start <= e.onset < r_end + pad or e.grace:
                 events.append(e)
@@ -1505,6 +1506,7 @@ def _rebar(score: Score, index: int, meter) -> Score:
                 events.append(replace(e, whole_bar=False) if e.whole_bar else e)
                 continue
             t = e.onset
+            later[e.staff, e.voice, e.onset] = e.end - pieces[-1]
             for k, d in enumerate(pieces):
                 last = k == len(pieces) - 1
                 if k:
@@ -1522,6 +1524,10 @@ def _rebar(score: Score, index: int, meter) -> Score:
                 events.append(replace(e, id=eid, onset=t, duration=d, heads=heads, whole_bar=False,
                                       marks=e.marks if not k else (), lyrics=e.lyrics if not k else ()))
                 t += d
+        if any(s.kind in ("gliss", "slide") and (s.staff, s.voice, s.start) in later for s in part.spans):       # they leave the last piece
+            part = replace(part, spans=tuple(sorted((replace(s, start=later.get((s.staff, s.voice, s.start), s.start))
+                                                     if s.kind in ("gliss", "slide") else s for s in part.spans), key=span_order)))
+            score = score.with_part(part)
         score = _set_events(score, part, events)
         part = score.part(p.id)
         lanes = {(e.staff, e.voice) for e in part.events if r_start <= e.onset < r_end + pad} | \
@@ -2136,7 +2142,7 @@ def cmd_remove(score: Score, args: list[str]) -> Score:
 COMMANDS = {
     "dyn": cmd_dyn, "text": cmd_text, "chord": cmd_chord, "figured-bass": cmd_figured_bass,
     "slur": _span("slur"), "cresc": _span("cresc"), "dim": _span("dim"), "pedal": _span("pedal"),
-    "ottava": cmd_ottava, "glissando": _span("gliss"), "gliss": _span("gliss"), "trill": _span("trill"),
+    "ottava": cmd_ottava, "glissando": _span("gliss"), "gliss": _span("gliss"), "slide": _span("slide"), "trill": _span("trill"),
     "rit": _span("rit"), "accel": _span("accel"), "rall": _span("rall"), "dashes": _span("dashes"),
     "mark": cmd_mark, "unmark": lambda s, a: cmd_mark(s, a, remove=True),
     "pitch": cmd_pitch, "delete": cmd_delete_dispatch, "tie": cmd_tie, "untie": lambda s, a: cmd_tie(s, a, on=False),

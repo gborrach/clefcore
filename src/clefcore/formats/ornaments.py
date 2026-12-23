@@ -9,6 +9,7 @@ and the tempo. Times are in ticks, exact.
   notes before take at most a 64th each. Those before start on the beat and delay the note.
 - A trill starts on the written note and alternates with the note above. Mordents and turns play their
   notes, then hold the written one. All are faster in ticks at slow tempos.
+- A note with a glissando or a slide holds two thirds of its value; a chromatic run to the next note takes the rest.
 - A tremolo repeats the note, or alternates two; an arpeggio starts the notes of a chord one by one.
 """
 from __future__ import annotations
@@ -16,9 +17,10 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections import defaultdict
 from fractions import Fraction as Q
+from math import ceil
 
 from ..score.look import ACCIDENTALS, chosen
-from ..score.model import Event, Head, Part, Score
+from ..score.model import NOTE_SPAN_NAMES, Event, Head, Part, Score
 from ..score.notation import notate
 from ..score.pitch import STEPS, Pitch, written_key
 
@@ -26,7 +28,7 @@ from ..score.pitch import STEPS, Pitch, written_key
 TURNS = {"mordent": (0, -1), "upper-mordent": (0, 1), "turn": (1, 0, -1), "inverted-turn": (-1, 0, 1)}
 SIGNS = {"trill", *TURNS, "tremolo1", "tremolo2", "tremolo3", "tremolo4", "arpeggio", "arpeggio-up", "arpeggio-down",
          "arpeggio-across", "arpeggio-across-up", "arpeggio-across-down"}
-LINES = ("trill", "tremolo")
+LINES = ("trill", "tremolo", "gliss", "slide")
 FLAGS = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4, "128th": 5, "256th": 6}
 MODERATO, PRESTISSIMO = 108, 200               # quarters a minute where ornaments change speed
 ROLL = Q(60, 1000)                             # seconds between two notes of an arpeggio, at most
@@ -65,6 +67,12 @@ class Ornaments:
                 self._place(main, before.get(key, ()), after.get(key, ()))
         self.trilled = {(e.staff, e.voice, e.onset) for s in part.spans if s.kind == "trill"
                         for e in part.events if (e.staff, e.voice) == (s.staff, s.voice) and s.start <= e.onset <= s.end}
+        self.runs: dict[int, tuple[str, dict[int, int]]] = {}  # event id -> glissando or slide, and how far each MIDI pitch goes
+        for s in part.spans:
+            if s.kind in ("gliss", "slide"):
+                a, b = mains.get((s.staff, s.voice, s.start)), mains.get((*s.end_lane, s.end))
+                if a is not None and b is not None:
+                    self.runs[a.id] = NOTE_SPAN_NAMES[s.kind], self._distances(a, b)
         self.pairs: dict[int, tuple[int, int, int, Q]] = {}    # event id -> (0 first or 1 second, start, end, step)
         for s in part.spans:
             if s.kind == "tremolo":
@@ -112,7 +120,14 @@ class Ornaments:
         return taken, [w * taken / total for w in written]
 
     # ---- signs ----
-    def play(self, first: Event, head: Head, start, end, length: Q):
+    @staticmethod
+    def _distances(a: Event, b: Event) -> dict[int, int]:
+        """How many semitones each note of a chord goes: the lowest to the lowest, and so on up. Of chords with more notes
+        than the other, the notes left over stay."""
+        low, high = (sorted(h.pitch.midi for h in e.heads if not h.pitch.drum) for e in (a, b))
+        return {p: q - p for p, q in zip(low, high)}
+
+    def play(self, first: Event, head: Head, start, end, length: Q, last: Event | None = None):
         """(name of the ornament, [(start, end, semitones from the note)]) of a note that sounds from start to
         end; ("", None) for a plain one. `length` is the part of each sound that is held (a staccato)."""
         signs = [m for m in first.marks if m in SIGNS]
@@ -146,6 +161,13 @@ class Ornaments:
             played = self._row(start, step, [self._neighbour(first, head, x) if x else 0 for x in steps], length)
             held = start + len(steps) * step
             return turn, [*played, (held, held + (end - held) * length, 0)]
+        line, distances = self.runs.get((last or first).id) or self.runs.get(first.id, ("", {}))
+        far = distances.get(head.pitch.midi, 0)
+        if count := max(0, ceil(abs(far)) - 1):                  # the semitones between the two notes
+            begins = Q(start if last is None or last is first else last.onset)      # of tied notes, the last one runs
+            held = begins + (end - begins) * Q(2, 3)
+            step = (end - held) / count
+            return line, [(start, held, 0), *((held + k * step, held + (k + 1) * step, k + 1 if far > 0 else -k - 1) for k in range(count))]
         if name:
             return name, [(start, start + whole * length, 0)]
         return "", None

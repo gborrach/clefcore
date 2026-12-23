@@ -85,7 +85,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | delete a note | `delete b4.2:E4` (a whole chord, or the last note, becomes a rest); `delete b4.2 --shift` (the later notes take its place); `delete b3-b4` empties whole bars |
 | tie / untie | `tie b4.4:C5`, `untie b4.4:C5`, `untie b4.4:C5 --chain` (the full connected tie chain), `tie R1/b2.4:C5 to R2` (target voice) |
 | octave line | `ottava b5.1 b8.4 8va` (also 8vb, 15ma, 15mb; `octave line` works too): from a note to the last note under the line; pitches stay as they sound by default. Add `--keep-written` to shift playback instead for all voices of the staff |
-| glissando, trill line | `glissando b3.1 b3.3` from a note to the next (alias `gliss`); `trill b4.1 b5.1` a trill line over the notes (add `ornament b4.1 trill` for the tr sign) |
+| glissando, slide, trill line | `glissando b3.1 b3.3` from a note to the next, a wavy line (alias `gliss`), `slide b3.1 b3.3` a straight one; both are played as a chromatic run in the last third of the first note; `trill b4.1 b5.1` a trill line over the notes (add `ornament b4.1 trill` for the tr sign) |
 | tempo-change line | `rit b15.1 b16.4`, `accel b3.1 b4.1`, `rall b30.1 b32.1`; between two tempo marks, MIDI changes the tempo on every beat and reaches the next mark on its beat (`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`); without a tempo mark after it, nothing changes |
 | ornament | `ornament b3.1 trill` (also mordent, upper-mordent, turn, inverted-turn); in a bar: `tr`, `mord`, `prall`, `turn`, `invturn`. `ornament b3.1 trill flat` gives the accidental of the note that the ornament adds, `ornament b3.1 turn flat sharp` those of the notes above and below, and it is played so |
 | words with a dashed line | `dashes b1.1 b2.4 "espress."`; `cresc b1.1 b2.3 "cresc."` and `rit b3.1 b4.1 "poco rit."` write words and a line for a crescendo or a tempo line, and play it |
@@ -97,7 +97,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | let ring | `lv b2.1` (a tie into nothing; also `let-ring b2.1`); in a bar: `lv` |
 | stem | `stem b3.1 up` (up, down, none, double); it stays when the pitch changes; `stem b3.1 auto`: as the drawing program decides |
 | side of a sign or line | `place b3.1 stacc below`, `place dyn b1.1 above`, `place slur b1.1 below`, `place d000024 above`, `place b3.1:E5 tie above`, `place b3.1 fingering below`, `place b4.1 tuplet above`; `auto`: the usual side |
-| kind of line | `line slur b1.1 dashed` (solid, dashed, dotted, wavy; slurs, hairpins, glissandos), `line slur b1.1 auto`; `line pedal b1.1 signs` (line, signs: Ped. and a star, sign: Ped. alone, sign-line) |
+| kind of line | `line slur b1.1 dashed` (solid, dashed, dotted, wavy; slurs, hairpins, glissandos, slides), `line slur b1.1 auto`; `line pedal b1.1 signs` (line, signs: Ped. and a star, sign: Ped. alone, sign-line) |
 | colour | `color b3.1 #C00000`, `color b3.1:E5 #C00000`, `color dyn b1.1 #0000C0`, `color b3.1 auto` |
 | tuplet bracket | `bracket b4.1 no` (the tuplet of the note there; yes, no, auto) |
 | tuplet number | `tuplet-number b4.1 none` (none, actual: 3, both: 3:2), `tuplet-note b4.1 actual` (a note value beside it), `auto` |

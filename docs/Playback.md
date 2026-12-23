@@ -99,6 +99,7 @@ signs as plain notes.
 | `trill`, or a trill line | the note and the one above in turn, starting on the written note |
 | `mordent`, `upper-mordent` | the note, the one below or above, then the note held |
 | `turn`, `inverted-turn` | above, note, below (or the reverse), then the note held |
+| `glissando`, `slide` | the note for two thirds of its value, then every semitone on the way to the next note. The notes of a chord go to those of the next chord, from the lowest up |
 | an ornament with an accidental, `ornament b1.1 trill flat` | with that note above or below, whatever the key and the bar say |
 | `tremolo` | the note repeated, or two notes in turn, as fast as its strokes and flags say |
 | harmonic on a string instrument | a note with the sign `harmonic`: as written. A diamond over a normal note: that note as it sounds when touched there, two octaves up for a fourth. A diamond alone: as written |
