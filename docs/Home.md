@@ -9,7 +9,11 @@
 Write music in plain text, validate each change and keep the score and its history in one
 `.clef` file. Use the same editing language from the command line, Python or an MCP client.
 
-<p align="center"><img src="assets/figures/bar-text.png" width="700" alt="The text of a bar, with each item joined to its note. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note."></p>
+```
+b1 | R1: 1 F#5 1/4; 2 A5 1/4; 3 D6 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2
+```
+
+<p align="center"><img src="assets/figures/bar-text.png" width="700" alt="A bar for piano, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note."></p>
 
 New here? Read [Getting started](Getting-started.md), then [Bar text](Bar-text.md), and keep [Commands](Commands.md) open
 while you edit.

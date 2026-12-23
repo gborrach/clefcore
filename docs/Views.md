@@ -7,7 +7,7 @@
 A project keeps one score. `view` computes from it what is written, what is seen and what is heard, as JSON. The command line,
 Python and MCP have the same operation.
 
-<p align="center"><img src="assets/figures/note-views.png" width="700" alt="One trill in the three views. Text: bar 1, beat 2, pitch B4, a quarter note, mark trill. Graphics: the note on the staff with tr above it, staff position 4. Audio: eight sounds, pitches 71 and 72. The three share one id."></p>
+<p align="center"><img src="assets/figures/note-views.png" width="700" alt="One trill in the three views. Represented: B4, a quarter note with a trill. Seen: the note on the staff with tr above it. Heard: B and C in turn."></p>
 
 <div align="center">
 

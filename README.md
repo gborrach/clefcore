@@ -1,4 +1,4 @@
-<h1 align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/logo-card.png" alt="clefcore" width="480"></h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/clefcore-logo-dark.png"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/clefcore-logo.png" alt="clefcore" width="480"></picture></h1>
 
 <p align="center"><strong>Write, edit and verify music scores from code.</strong><br>
 A lightweight music notation engine with version history for agents and programs.</p>
@@ -70,7 +70,7 @@ clefcore write waltz.clef 'b1 | R1: 1 F#5 1/4; 2 A5 1/4; 3 D6 1/4 | L1: 1 D3 1/4
 
 Each item is a beat, a pitch or chord, and a length in whole notes.
 
-<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/bar-text.png" alt="The bar text of bar 1, with each item joined to its note. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note." width="700"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/bar-text.png" alt="Bar 1 of the waltz, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note." width="700"></p>
 
 The violin above has one staff, so its first voice is `11`: staff 1, voice 1.
 
@@ -113,7 +113,7 @@ version 5: changed bars 2
 + dyn R/b2.1 mf
 ```
 
-<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/score-diff.png" alt="Bar 2 of the waltz before and after the edit. Version 4 has E5, in red. Version 5 has G5 and the dynamic mf, in green." width="700"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/score-diff.png" alt="Bar 2 of the waltz before and after the edit. Before, the right hand has E5, in orange. After, it has G5 and the dynamic mf, in teal." width="700"></p>
 
 ```bash
 clefcore undo waltz.clef
