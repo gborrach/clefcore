@@ -25,6 +25,9 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- `shift b5.3 right 1/4` moves the music from there on to the right and brings in rests; `shift b5.3 left 1/4` moves it to the left,
+  over what stood there. It takes the whole score, or one part, staff or voice. The bars stay with their meters, keys and repeats;
+  notes are split and tied at the bar lines, and signs, lyrics and lines go with them.
 - `tempo b1 112 --shown 92` prints another number than the tempo played, `--shown "c. 96"` or `--shown "60-72"` prints words with it,
   `--shown "(96)"` puts the mark in parentheses, and `--hidden` plays a tempo without a mark. MusicXML import keeps all of them. It
   played the number of the mark where the file plays another, and joined *about 96* to the title of the tempo or dropped it.

@@ -94,6 +94,7 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | length, also of a grace note | text, graphics, audio | `set length n000012 1/2` |
 | length, and the later notes move | text, graphics, audio | `set length n000012 1/2 --shift` |
 | new notes between others | text, graphics, audio | `insert notes before n000012: E5 1/8; D5 1/8` |
+| the music from a place on, later or earlier | text, graphics, audio | `shift b3 right 1/4`, `shift b3 left 1/2` |
 | articulation, ornament, fermata | text, graphics, audio | `mark n000012 stacc`, `unmark n000012 stacc` |
 | tie | text, graphics, audio | `tie n000012`, `untie n000012` |
 | note head, fingering, courtesy accidental | graphics | `notehead n000012 diamond`, `fingering n000012 2`, `courtesy n000012` |

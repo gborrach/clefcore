@@ -90,6 +90,8 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          '`split chord b3.1` (the top note stays, the rest go to the next voice; `--voice N`), `swap voices R1 R2 in b1-b8`, `join voices R1 R2` (same rhythm only)'),
     )),
     ('Copy and paste', (
+        ('move the music', ('shift',),
+         '`shift b5.3 right 1/4` (rests come in at the place, for the whole score), `shift b5.3 left 1/4` (the music from there on takes the place of the quarter before it), `shift violin/b5 right 1/2` (one part, staff or voice alone). The bars stay, with their meters, keys, repeats, endings and rehearsal marks; notes over a bar line are split and tied, and dynamics, lines, lyrics and chord symbols go with the notes. A tuplet that would cross a bar line is refused. `insert bars` and `delete bars` move whole bars with their signs'),
         ('copy, cut, paste', ('copy', 'cut', 'paste'),
          "`copy violin/b1-b4` (to the project's clipboard), `cut b3-b4` (leaves rests), `paste flute/b9`, `paste b9 --octave up`; pasting into a transposing instrument keeps the sound"),
     )),
