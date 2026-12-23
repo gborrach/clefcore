@@ -2248,6 +2248,46 @@ def bar_contents(score: Score) -> dict[int, tuple]:
     return {n: tuple(items) for n, items in out.items()}     # events are kept sorted, so order is stable
 
 
+def _settings(score: Score) -> dict[int, list]:
+    """Bar number -> what changes there for the whole score or for a part: its bar line and breaks, a meter, a key, a
+    tempo, a clef and so on. Not the length, which the contents of the bar show."""
+    bars = score.bars
+    out: dict[int, list] = {b.number: [(b.barline, b.repeat_start, b.repeat_end, b.counted, b.system_break, b.page_break)] for b in bars}
+
+    def put(kind: str, index: int, *item) -> None:
+        out[bars[index].number].append((kind, *item))
+
+    def at_tick(kind: str, at: int, *item) -> None:
+        k = score.bar_of(at)
+        put(kind, k, at - bars[k].start, *item)
+    for name in ("meters", "keys", "rehearsal"):
+        for i, x in getattr(score, name):
+            put(name, i, x)
+    for t in score.tempos:
+        at_tick("tempo", t.at, t.bpm, t.unit, t.text, t.playback_only)
+    for v in score.voltas:
+        put("volta", v.first, v.last - v.first, v.numbers, v.open_end)
+    for j in score.jumps:
+        put("jump", j.bar, j.kind)
+    for m in score.movements:
+        put("movement", m.first, m.title)
+    for p in score.parts:
+        for at, *x in (*p.clefs, *p.changes, *p.transpositions, *p.sounds):
+            at_tick(p.id, at, *x)
+        for i, x in (*p.repeats, *p.keys):
+            put(p.id, i, x)
+    return out
+
+
+def _touched_settings(a: Score, b: Score) -> set[int]:
+    if a.bars is b.bars and _score_head(a) == _score_head(b) and all(
+            p is q or (p.clefs, p.changes, p.transpositions, p.sounds, p.repeats, p.keys)
+            == (q.clefs, q.changes, q.transpositions, q.sounds, q.repeats, q.keys) for p, q in zip(a.parts, b.parts)):
+        return set()
+    x, y = _settings(a), _settings(b)
+    return {n for n in x.keys() | y.keys() if x.get(n) != y.get(n)}
+
+
 def touched_bars(a: Score, b: Score) -> list[int]:
     """Bar numbers whose contents differ between two scores (bars that exist in one only count).
 
@@ -2262,7 +2302,7 @@ def touched_bars(a: Score, b: Score) -> list[int]:
 
     def bar(at: int) -> int:
         return max(0, min(n - 1, index._floor(at)))
-    found: set[int] = set()
+    found = _touched_settings(a, b)
     for p, q in zip(a.parts, b.parts):
         if p is q:
             continue
@@ -2308,7 +2348,8 @@ def _touched_all(a: Score, b: Score) -> list[int]:
     ca, cb = bar_contents(a), bar_contents(b)
     lengths_a = {x.number: x.length for x in a.bars}
     lengths_b = {x.number: x.length for x in b.bars}
-    return sorted(n for n in set(ca) | set(cb) if ca.get(n) != cb.get(n) or lengths_a.get(n) != lengths_b.get(n))
+    sa, sb = _settings(a), _settings(b)
+    return sorted(n for n in set(ca) | set(cb) if ca.get(n) != cb.get(n) or lengths_a.get(n) != lengths_b.get(n) or sa.get(n) != sb.get(n))
 
 
 __all__ = ["apply_batch", "apply_command", "EditError", "BatchResult", "fill_rests", "extend_bars", "INSTRUMENTS"]

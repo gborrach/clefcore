@@ -77,7 +77,10 @@ def test_documented_examples_are_accepted(tmp_path, name, example):
     path = _project(tmp_path, example)
     if example in SETUP:
         ops.edit(path, SETUP[example])
-    ops.edit(path, [example])
+    before = ops.log(path)["version"]
+    if ops.edit(path, [example])["changed"]:                 # and `diff` shows what each one changed
+        found = ops.diff(path, before)
+        assert found["bars"] or found["marks_added"] or found["marks_removed"]
 
 
 # ---- operations, topics and errors ----------------------------------------------------------

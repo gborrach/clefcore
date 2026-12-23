@@ -104,3 +104,52 @@ def test_a_pdf_proof(tmp_path):
     with pytest.raises(ops.ClefcoreError):
         ops.render(path, str(tmp_path / "b.pdf"), bars="b1-b2")              # PDF is for proofs
 
+
+
+def test_music_signs_inside_text_are_drawn_in_png(tmp_path):
+    """The note of a metronome mark, the flat of a chord symbol and the f of words: characters of Verovio's font, which
+    resvg cannot read from the SVG. Each must look like the outline that Verovio draws."""
+    resvg = pytest.importorskip("resvg_py")
+    Image = pytest.importorskip("PIL.Image")
+    import io
+
+    from clefcore.review.glyphs import _outlines, font_of
+    path = str(tmp_path / "signs.clef")
+    ops.new(path, bars=3, parts="violin", tempo="96 1/4.")
+    ops.edit(path, ["tempo b2.1 60 1/2", "chord symbol b2.1 Bbm7", "chord symbol b3.1 F#7", 'dyn b3.1 --text "molto f"'])
+    ops.render(path, str(tmp_path / "signs.svg"))
+    svg = (tmp_path / "signs.svg").read_text(encoding="utf-8")
+    signs = sorted({c for c in svg if "\ue000" <= c <= "\uf8ff"})
+    assert len(signs) >= 5
+    font = tmp_path / "signs.ttf"
+    font.write_bytes(font_of(svg))
+
+    def picture(shape, **fonts):
+        page = f'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">{shape}</svg>'
+        return Image.open(io.BytesIO(bytes(resvg.svg_to_bytes(svg_string=page, background="white", **fonts)))).convert("L")
+
+    for sign, outline in _outlines("Leipzig", "".join(signs)).items():
+        d = ""
+        for line in outline:                        # the points again as a path, to draw it without a font
+            d += f"M{line[0][0]} {line[0][1]}"
+            for k, (x, y, on) in enumerate(line[1:], 1):
+                d += f"L{x} {y}" if on and line[k - 1][2] else f" {x} {y}" if on else f"Q{x} {y}"
+            d += "Z" if line[-1][2] else f" {line[0][0]} {line[0][1]}Z"
+        drawn = picture(f'<path transform="translate(80,200) scale(0.2,-0.2)" d="{d}"/>')
+        written = picture(f'<text x="80" y="200" font-family="Leipzig" font-size="200">{sign}</text>',
+                          font_files=[str(font)], skip_system_fonts=True)
+        ink = sum(v < 128 for v in drawn.tobytes())
+        different = sum(abs(a - b) > 128 for a, b in zip(drawn.tobytes(), written.tobytes()))
+        assert ink > 20 and different <= ink / 50, hex(ord(sign))
+    ops.render(path, str(tmp_path / "signs.png"))
+    assert (tmp_path / "signs.png").read_bytes()[:4] == b"\x89PNG"
+
+
+def test_outlines_with_every_kind_of_curve():
+    from clefcore.review.glyphs import contours
+    assert contours("M 0 0 L 10 0 Q 20 0 20 10 Z") == [[(0, 0, True), (10, 0, True), (20, 0, False), (20, 10, True)]]
+    assert contours("M0 0h10v-5l-10-5zM30 0H40V5") == [[(0, 0, True), (10, 0, True), (10, -5, True), (0, -10, True)],
+                                                        [(30, 0, True), (40, 0, True), (40, 5, True)]]
+    line, = contours("M0 0c0 55 45 100 100 100s100-45 100-100")              # half a circle of radius 100, from two curves
+    assert [p[:2] for p in line if p[2]][4] == (100, 100) and [p[:2] for p in line if p[2]][-1] == (200, 0)
+    assert all(abs(((x - 100) ** 2 + y ** 2) ** 0.5 - 100) < 1.5 for x, y, on in line if on)
