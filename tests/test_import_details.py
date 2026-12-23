@@ -160,7 +160,8 @@ def test_a_transposing_part_has_the_same_key(tmp_path):
 def test_a_second_key_in_a_bar_of_one_part_is_reported(tmp_path):
     inside = note("G") + f"<attributes>{key(2)}</attributes>" + note("A")
     score, report = read(tmp_path, ((key(0), ""), [BAR, BAR]), ((key(1), ""), [inside, BAR]))
-    assert own(score) == [[], [(0, 1)]] and any("a key change inside bar 1 is dropped" in x for x in report.altered)
+    assert own(score) == [[], [(0, 1), (1, 2)]]
+    assert report.altered == ["a key change inside bar 1 is written at the start of the next bar"]
 
 
 def test_a_key_of_one_staff_is_reported(tmp_path):

@@ -5,7 +5,7 @@ from clefcore.editing.edit import apply_batch, same_music
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.pitch import Key, parse_key, parse_meter
 
 
 def _again(tmp_path, score):
@@ -63,8 +63,8 @@ def test_one_key_a_bar_and_no_clef_after_the_end(tmp_path):
     path = tmp_path / "keys.musicxml"
     path.write_text(xml, encoding="utf-8")
     read, report = read_musicxml(path)
-    assert read.keys == score.keys
-    assert "a key change inside bar 1 is dropped" in report.altered
+    assert read.keys == (*score.keys, (1, Key(3)))
+    assert "a key change inside bar 1 is written at the start of the next bar" in report.altered
     assert any("clef change at the very end" in n for n in report.notes)
     assert all(at < read.end for at, _, _ in read.parts[0].clefs)
 

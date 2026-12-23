@@ -14,12 +14,15 @@ import re
 import zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
+from copy import copy
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from contextlib import contextmanager
 from functools import lru_cache
+from itertools import count
 from math import gcd, lcm
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 from .coverage import SIMPLIFIED, element_class, represented
 from .musicxml import AccidentalState
@@ -248,15 +251,66 @@ def _line(text: str | None) -> str:
     return " ".join(x.strip() for x in (text or "").replace("\t", " ").splitlines() if x.strip())
 
 
+class _Fractional(MusicError):
+    """A length with a part of a division. The file is read again with finer divisions (_finer)."""
+
+
+def _finer(root: ET.Element) -> ET.Element:
+    """The score with as many more divisions as its lengths need to be whole numbers."""
+    times = [x for x in root.iter() if x.tag in ("divisions", "duration", "offset") and (x.text or "").strip()]
+    values = [Q(x.text.strip()).limit_denominator(1000) for x in times]
+    finer = lcm(*(v.denominator for v in values)) if values else 1
+    for x, v in zip(times, values):
+        x.text = str(v * finer)
+    return root
+
+
+def _back(e: ET.Element, t: int, divisions: int) -> int:
+    """How far a <backup> goes back from `t`. Rounded lengths can lead a little past the start of the bar: by a division, or
+    a 32nd. Farther, it is a place in the bar before, where some programs write late the first of two tied notes."""
+    back = _whole(e, "duration", "0")
+    past = back - t
+    return t if 0 < past and (past * 8 <= divisions or past == 1 and divisions >= 4) else back
+
+
+def _offset(e: ET.Element, scale: int) -> int:
+    """How far from its place in the file a sign stands, in ticks: `scale` of them are one division. To half a division."""
+    return round(2 * float(_text(e, "offset", "0") or 0)) * scale // 2
+
+
+def _after_notes(measure: ET.Element) -> list[ET.Element]:
+    """The <attributes> after the last note of a measure: a key or a meter there belongs to the next bar."""
+    found = []
+    for e in reversed(measure):
+        if e.tag == "attributes":
+            found.insert(0, e)
+        elif e.tag in ("note", "backup", "forward"):
+            return found if e.tag == "note" else []
+    return []
+
+
+def _inside_chords(measure: ET.Element) -> set[int]:
+    """The signs that stand between the notes of a chord, by the id of their element: they belong to the chord."""
+    out, held = set(), []
+    for e in measure:
+        if e.tag in ("direction", "harmony", "figured-bass"):
+            held.append(id(e))
+        elif held and e.tag in ("note", "backup", "forward"):
+            if e.tag == "note" and e.find("chord") is not None:
+                out.update(held)
+            held.clear()
+    return out
+
+
 def _whole(e, path: str, default: str) -> int:
-    """A count of divisions. The format allows decimals: 8.0 is 8, and a part of a division is refused."""
+    """A count of divisions. The format allows decimals: 8.0 is 8."""
     text = _text(e, path, default)
     try:
         return int(text)
     except ValueError:
         value = float(text)
         if value != int(value):
-            raise MusicError(f"a <{path}> of {text} is not a whole number") from None
+            raise _Fractional(f"a <{path}> of {text} is not a whole number") from None
         return int(value)
 
 
@@ -423,6 +477,17 @@ class _Note:
     tuplet: Look = ()                                # choices about the tuplet that starts here (TUPLET_LOOKS)
     look: Look = ()                                  # of the note head: its colour, the side of its tie; of a rest: its height
     kept: tuple[str, ...] = ()                       # what the score cannot represent (musicxml_kept.py)
+
+
+class _LineEnd(NamedTuple):
+    """An end of a pedal, or of an octave or a dashed line."""
+    family: str                                      # octave | dashes | pedal
+    at: int
+    type: str                                        # start | stop
+    staff: int
+    number: str
+    kind: str = ""                                   # of the line that starts; "bare": a pedal that ends without a star
+    text: str = ""
 
 
 def _reduced(r: tuple[int, int]) -> tuple[int, int]:
@@ -791,7 +856,11 @@ def read_musicxml(path: str | Path) -> tuple[Score, ImportReport]:
     path = Path(path)
     with _opened(path) as stream:
         if _root_tag(stream) == "score-partwise":
-            return _read(_File(stream))
+            try:
+                return _read(_File(stream))
+            except _Fractional:
+                stream.seek(0)
+                return _read(_Tree(_finer(ET.parse(stream).getroot())))
         stream.seek(0)
         root = ET.parse(stream).getroot()
     if root.tag == "opus":
@@ -865,7 +934,10 @@ def _read_score(root, name):
         root = timewise_to_partwise(root)
     if root.tag != "score-partwise":
         raise MusicError(f"{name} is not a MusicXML score (root element {root.tag!r})")
-    return _read(_Tree(root))
+    try:
+        return _read(_Tree(root))
+    except _Fractional:
+        return _read(_Tree(_finer(root)))
 
 
 def _read(source) -> tuple[Score, ImportReport]:
@@ -898,6 +970,7 @@ class _Scan:
         self.grid = GRID                              # holds every length and position of the file
         self.meters: list[Meter] = []                 # of each measure of the first part
         self.first: list[ET.Element] = []             # the first part's measures, with only their <attributes>
+        self.ahead: list[ET.Element] = []             # the <attributes> after the notes of the measure before
         self.lost: Counter[tuple[str, int]] = Counter()        # (element, bar index) -> how many
         self.instruments: dict[tuple[str, int], None] = {}
         self.ours = False                             # written by clefcore
@@ -905,7 +978,7 @@ class _Scan:
         self._start()
 
     def _start(self) -> None:
-        self.index, self.divisions, self.nominal, self.meter = 0, 1, Q(4), Meter(4, 4)
+        self.index, self.divisions, self.nominal, self.meter, self.ahead = 0, 1, Q(4), Meter(4, 4), []
 
     def part(self, xml_id: str) -> None:
         self.ids.append(xml_id)
@@ -918,7 +991,16 @@ class _Scan:
         that every part leaves short is a short bar; one that only some parts leave short is
         missing notes there."""
         divisions = self.initial = self.divisions
-        attributes = measure.findall("attributes")
+        late = _after_notes(measure)
+        attributes = self.ahead + [a for a in measure.findall("attributes") if a not in late]
+        for a in late:
+            if a.find("divisions") is not None:
+                self.divisions = _whole(a, "divisions", "1") or 1
+                self.divisions_used.add(self.divisions)
+        self.ahead = [copy(a) for a in late]
+        for a in self.ahead:                          # the element itself is cleared after its measure
+            for x in a.findall("divisions"):
+                a.remove(x)
         for a in attributes:
             if a.find("divisions") is not None:
                 self.divisions = _whole(a, "divisions", "1") or 1
@@ -1017,7 +1099,7 @@ class _Scan:
                 lengths.append(found)
                 t += found
             elif tag == "backup":
-                t -= _whole(e, "duration", "0")
+                t -= _back(e, t, divisions)
             elif tag == "forward":
                 t += _whole(e, "duration", "0")
             elif tag == "attributes" and e.find("divisions") is not None:
@@ -1062,7 +1144,7 @@ class _Scan:
                 self.lengths[-1].append(found)
                 t = clock.advance(raw, length)
             elif e.tag == "backup":
-                t = clock.move(-_whole(e, "duration", "0"))
+                t = clock.move(-_back(e, clock.raw, divisions))
             elif e.tag == "forward":
                 t = clock.move(_whole(e, "duration", "0"))
             if t > longest:
@@ -1099,6 +1181,7 @@ class _Reader:
         self.unusual = False                 # the part needs the check for lengths that cannot be written
         self.sources = defaultdict(Counter)  # a kept text -> how many each bar of the file has, by bar index
         self.arpeggios: dict[int, str] = {}  # event id -> the number of its arpeggio, or of the bracket against one
+        self.real_offsets = False            # the file is from a program that gives with <offset> the place of a tempo
         self.keeping = False                 # the file holds elements that the score cannot represent
         self.lost: Counter[tuple[str, int]] = Counter()      # how many the report names, by (element, bar index)
         self._lengths = iter(())             # _length of the notes of the part being read, from the first pass
@@ -1114,6 +1197,7 @@ class _Reader:
         if not scan.ids or not scan.counts[0]:
             raise MusicError("the file has no parts or no measures")
         meta = self._meta()
+        self.real_offsets = any("MuseScore" in (x.text or "") for x in root.findall("identification/encoding/software"))
         score_parts = {sp.get("id"): sp for sp in root.iter("score-part")}
         groups_open: dict[str, tuple[str, ET.Element]] = {}
         groups: list[tuple[str, str, ET.Element]] = []
@@ -1404,8 +1488,9 @@ class _Reader:
         self.looks = {}                               # (kind, ...) of a line or direction -> its look
         self.stems, self.sides, self.brackets = {}, {}, {}      # by event id
         self.details = False                          # whether a tie has a side or a rest a height
-        open_wedges: dict[tuple[str, int, str], tuple[str, int, int, str]] = {}
-        open_pedal: dict[int, int] = {}
+        lines_read: list[_LineEnd] = []               # the ends of pedals and of octave and dashed lines
+        cuts: list[int] = []                          # how many notes stand before each measure
+        moved_key = -1                                # the bar whose key was written inside the bar before
         sounds: list[tuple[int, ET.Element | None]] = []      # (position, midi-instrument) of a change within the part
         instrument_id = ""                            # of the first note
         lines = 5
@@ -1424,6 +1509,9 @@ class _Reader:
                     breaks[index]["page_break"] = True
             bar = bars[index]
             t = last_onset = 0
+            cuts.append(len(notes))
+            late, inside_chord = _after_notes(measure), _inside_chords(measure)
+            reached: dict[tuple[int, str], int] = {}      # how far the notes without a voice go
             figured = [-1, 0]                         # the place of the last figured bass, and how long it lasts
             trill_tail = []
             trill_groups = []
@@ -1435,7 +1523,7 @@ class _Reader:
                         lines = int(_text(details, "staff-lines"))
                         details.remove(details.find("staff-lines"))
                 for staff, own in of_measure(e) if self.keeping and tag != "note" else ():
-                    at = bar.start + t + round(float(_text(e, "offset", "0") or 0)) * (grid // divisions)
+                    at = (last_onset if id(e) in inside_chord else bar.start + t) + _offset(e, grid // divisions)
                     if tag == "barline":
                         at = bar.start if e.get("location") == "left" else bar.end
                     directions.append((KEPT, staff, min(max(at, bar.start), bar.end), own))
@@ -1464,8 +1552,20 @@ class _Reader:
                     if key is not None and key.find("fifths") is not None:
                         k = Key(max(-7, min(7, int(_text(key, "fifths")))),
                                 "minor" if _text(key, "mode") == "minor" else "major")
-                        if not keys or keys[-1][1] != k:
-                            keys.append((index, k))
+                        place = index
+                        if e in late:
+                            place += 1
+                        elif t and not (changes_read and changes_read[-1][0] >= bar.start):
+                            place += bool(keys) and keys[-1][0] == index
+                            report.alter(f"a key change inside bar {bar.number} is written at the start of "
+                                         + ("the next bar" if place > index else "the bar"))
+                        elif moved_key == index and keys[-1][0] == index:       # the bar has its own
+                            keys.pop()
+                        if place == len(bars):
+                            report.notes.append(f"part {name}: a key change at the very end of the score is dropped")
+                        elif not keys or keys[-1][1] != k:
+                            moved_key = place if place > index else -1
+                            keys.append((place, k))
                         elif keys[-1][0] != index and key.get("print-object") != "no" and not (
                                 changes_read and changes_read[-1][0] >= bar.start):           # in force already, and printed again
                             keys.append((index, replace(k, forced=True)))
@@ -1495,7 +1595,10 @@ class _Reader:
                             measure_repeats.append((m, span if n is None else min(n, span)))
                             open_repeat = None
                 elif tag == "backup":
-                    t = clock.move(-_whole(e, "duration", "0"))
+                    back = _back(e, clock.raw, divisions)
+                    if back < _whole(e, "duration", "0"):
+                        report.notes.append(f"part {name}: a voice of bar {bar.number} that starts before the bar is moved to its start")
+                    t = clock.move(-back)
                 elif tag == "forward":
                     t = clock.move(_whole(e, "duration", "0"))
                 elif tag == "note":
@@ -1507,6 +1610,12 @@ class _Reader:
                             raw = _whole(e, "duration", "0")
                             t = clock.advance(raw, raw * (grid // divisions))
                         continue
+                    if e.find("voice") is None:                # it goes where the notes before it leave room
+                        if n.chord and notes:
+                            n.xml_voice = notes[-1].xml_voice
+                        else:
+                            n.xml_voice = next(v for v in map(str, count(1)) if reached.get((n.staff, v), 0) <= t)
+                            reached[n.staff, n.xml_voice] = t + (0 if n.grace else n.duration)
                     if not n.chord and not n.grace:
                         last_onset = n.onset
                         clock.at(n.onset - bar.start)
@@ -1528,7 +1637,8 @@ class _Reader:
                         trill_tail.clear()
                     notes.append(n)
                 elif tag == "harmony":
-                    at = min(max(bar.start + t + round(float(_text(e, "offset", "0"))) * (grid // divisions), bar.start), bar.end)
+                    at = (last_onset if id(e) in inside_chord else bar.start + t) + _offset(e, grid // divisions)
+                    at = min(max(at, bar.start), bar.end)
                     symbol, spelling = self._harmony(e, bar.number)
                     if symbol:
                         directions.append(("chord", int(_text(e, "staff", "1") or 1), at, symbol))
@@ -1553,10 +1663,13 @@ class _Reader:
                         directions.append(("figured-bass", int(_text(e, "staff", "1") or 1), at, figures))
                         self._keep_look(directions[-1], e, e.get("placement"))
                 elif tag == "direction":
-                    at = bar.start + t + round(float(_text(e, "offset", "0"))) * (grid // divisions)
-                    at = min(max(at, bar.start), bar.end)
+                    here = last_onset if id(e) in inside_chord else bar.start + t
+                    at = min(max(here + _offset(e, grid // divisions), bar.start), bar.end)
+                    # an offset moves the sign, and what it does only when the file says so; MuseScore writes the real place with it
+                    moves = self.real_offsets or e.find("offset") is not None and e.find("offset").get("sound") == "yes"
+                    acts = at if moves else min(max(here, bar.start), bar.end)
                     staff = int(_text(e, "staff", "1") or 1)
-                    self._direction(e, at, staff, index, first, directions, hairpins, open_wedges, spans, open_pedal,
+                    self._direction(e, at, acts, staff, index, first, directions, hairpins, lines_read,
                                     tempos, rehearsal, jumps)
                 elif tag == "barline" and not first:
                     for x in e:
@@ -1624,26 +1737,11 @@ class _Reader:
         if open_repeat is not None:
             m, n = open_repeat                     # a measure-repeat with no stop runs to the end of the part
             measure_repeats.append((m, n if n is not None else len(bars) - m))
-        # A backup can put a later endpoint first in the document. At a shared
-        # boundary close the previous hairpin before reusing its number.
-        for at, staff, number, typ in sorted(hairpins, key=lambda x: (x[0], x[3] != "stop")):
-            key = ("wedge", staff, number)
-            if typ == "stop":
-                if key in open_wedges:
-                    kind, st, start, _ = open_wedges.pop(key)
-                    spans.append((kind, st, 0, start, at))
-                else:
-                    report.alter("a hairpin stop without a start is dropped")
-            else:
-                if key in open_wedges:
-                    report.alter("a hairpin without an end is dropped")
-                open_wedges[key] = ("cresc" if typ == "crescendo" else "dim", staff, at, "")
-        for _ in open_pedal:
-            report.alter("a pedal without an end is dropped")
-        for key in [k for k in open_wedges if k[0] == "dashes"]:
-            self._line_without_end(open_wedges.pop(key), directions)
-        for wedge_kind, *_ in open_wedges.values():
-            report.alter(f"a {wedge_kind} without an end is dropped")
+        self._hairpins(hairpins, spans)
+        self._lines(lines_read, spans, directions)
+        if staves == 1 and any(n.staff == 2 for n in notes):
+            staves = 2
+            report.notes.append(f"part {name}: notes on a second staff that the file does not declare; read as two staves")
         # instrument
         first_clef = next((c for _, s, c in clefs if s == 1), "treble")
         base_transposition = first_transposition if changes_read else transposition
@@ -1680,6 +1778,7 @@ class _Reader:
             if c_inst != (change_objs[-1][1] if change_objs else inst):
                 change_objs.append((at, c_inst))
         notes_before = len(self.report.notes)
+        self._reuse_voices(notes, cuts, staves, name)
         events, slur_spans, beam_groups = self._events(notes, bars, staves, next_id, name)
         direction_objs = []
         for kind, staff, at, value, *velocity in directions:
@@ -1758,6 +1857,9 @@ class _Reader:
                 duration = self.ticks(found[1])
                 self.rounded += 1
         onset = last_onset if chord else bar.start + t
+        if not duration and grace is None and not chord and not playback:
+            report.alter(f"a {'rest' if e.find('rest') is not None else 'note'} without a length in bar {bar.number} is dropped")
+            return None
         if playback:
             self.playback += 1               # Finale writes the notes of a trill this way, for playback
             self.unusual = True
@@ -2115,8 +2217,65 @@ class _Reader:
         if text:
             directions.append(("text", staff, at, text))
 
-    def _direction(self, e, at, staff, index, first, directions, hairpins, open_wedges, spans, open_pedal, tempos, rehearsal,
-                   jumps) -> None:
+    def _hairpins(self, ends, spans) -> None:
+        """Pair the ends of the hairpins in time: a file can write a later end first. At one place a hairpin ends before the
+        next starts."""
+        waiting: dict[tuple[int, str], tuple[str, int, int]] = {}
+        for at, staff, number, typ in sorted(ends, key=lambda x: (x[0], x[3] != "stop")):
+            key = staff, number
+            if typ == "stop":
+                key = key if key in waiting else next((k for k in waiting if k[1] == number), None)
+                if key is None:
+                    self.report.alter("a hairpin stop without a start is dropped")
+                    continue
+                kind, st, start = waiting.pop(key)
+                spans.append((kind, st, 0, start, at))
+            else:
+                if key in waiting:
+                    self.report.alter("a hairpin without an end is dropped")
+                waiting[key] = ("cresc" if typ == "crescendo" else "dim", staff, at)
+        for kind, *_ in waiting.values():
+            self.report.alter(f"a {kind} without an end is dropped")
+
+    def _lines(self, ends: list[_LineEnd], spans, directions) -> None:
+        """Pair the ends of pedals and of octave and dashed lines in time, as the hairpins. An end belongs to the line of its
+        number on its staff, or else on the other. Of two dashed lines with one number the later one ends first."""
+        waiting: list[_LineEnd] = []
+
+        def without_end(x: _LineEnd) -> None:
+            if x.family == "dashes":
+                self._line_without_end((x.kind, x.staff, x.at, x.text), directions)
+            else:
+                self.report.alter(f"a {x.kind} without an end is dropped")
+
+        def end(x: _LineEnd, at: int, bare: bool) -> None:
+            key = "pedal", x.staff, x.at
+            if bare and x.family == "pedal" and chosen(self.looks.get(key, ()), "line") == "signs":
+                self.looks[key] = choose(self.looks[key], "line", "sign")
+            spans.append((x.kind, x.staff, 0, x.at, at, *((0, 0, False, False, x.text) if x.family == "dashes" else ())))
+        for x in sorted(ends, key=lambda x: (x.at, x.type != "stop")):
+            same = [w for w in waiting if (w.family, w.number) == (x.family, x.number)]
+            here = [w for w in same if w.staff == x.staff]
+            if x.type == "start":
+                for w in here if x.family != "dashes" else ():
+                    waiting.remove(w)
+                    if x.family == "pedal" and x.at > w.at:         # pressed again: the one before ends there, without a star
+                        end(w, x.at, True)
+                    else:
+                        without_end(w)
+                waiting.append(x)
+            elif same:
+                w = (here or same)[-1]
+                waiting.remove(w)
+                if x.at <= w.at:
+                    without_end(w)
+                    continue
+                end(w, x.at, x.kind == "bare")
+        for w in waiting:
+            without_end(w)
+
+    def _direction(self, e, at, acts, staff, index, first, directions, hairpins, lines_read, tempos, rehearsal, jumps) -> None:
+        """Read a <direction>: its signs stand `at`, and a tempo in it holds from `acts`."""
         fragments = [w.text or "" for w in e.findall("direction-type/words")]
         self.words_look = _words_look(e.findall("direction-type/words"))
         words = " ".join(w.strip() for w in fragments).strip()
@@ -2142,46 +2301,34 @@ class _Reader:
                         if x.get("type") != "stop":
                             self._keep_look(("cresc" if x.get("type") == "crescendo" else "dim", staff, at), x, side)
                 elif x.tag == "octave-shift":
-                    key, typ, size = ("octave", staff, x.get("number", "1")), x.get("type"), x.get("size", "8")
-                    if typ in ("up", "down"):
-                        if size in ("8", "15"):
-                            self._keep_look((("8v" if size == "8" else "15m") + ("a" if typ == "down" else "b"), staff, at), x)
-                            open_wedges[key] = (("8v" if size == "8" else "15m") + ("a" if typ == "down" else "b"),
-                                                staff, at, "")
-                        else:
-                            self.report.missing(f"octave-shift of {size}", self.view.bars[index].number)
-                    elif typ == "stop" and key in open_wedges:
-                        kind, st, start, _ = open_wedges.pop(key)
-                        spans.append((kind, st, 0, start, at))
+                    typ, size = x.get("type"), x.get("size", "8")
+                    if typ in ("up", "down") and size not in ("8", "15"):
+                        self.report.missing(f"octave-shift of {size}", self.view.bars[index].number)
+                    elif typ in ("up", "down"):
+                        kind = ("8v" if size == "8" else "15m") + ("a" if typ == "down" else "b")
+                        self._keep_look((kind, staff, at), x)
+                        lines_read.append(_LineEnd("octave", at, "start", staff, x.get("number", "1"), kind))
+                    elif typ == "stop":
+                        lines_read.append(_LineEnd("octave", at, "stop", staff, x.get("number", "1")))
                 elif x.tag == "dashes":
-                    key = ("dashes", staff, x.get("number", "1"))
                     if x.get("type") == "start":
-                        if key in open_wedges:
-                            self._line_without_end(open_wedges.pop(key), directions)
                         text = label
                         if not words and directions and directions[-1][:3] == ("text", staff, at):      # the words stand just before
                             text = directions.pop()[3]
                         line = _word_line(text.strip())
-                        open_wedges[key] = (line, staff, at, "" if text == TEMPO_LINES.get(line) else text)
+                        lines_read.append(_LineEnd("dashes", at, "start", staff, x.get("number", "1"), line,
+                                                   "" if text == TEMPO_LINES.get(line) else text))
                         self._keep_look((line, staff, at), e.find("direction-type/words") if words else x, side)
                         used_words = True
                     elif x.get("type") == "stop":
-                        key = key if key in open_wedges else next((k for k in open_wedges if k[0] == "dashes" and k[2] == key[2]), None)
-                        if key and at > open_wedges[key][2]:
-                            kind, st, start, text = open_wedges.pop(key)
-                            spans.append((kind, st, 0, start, at, 0, 0, False, False, text))
-                        elif key:
-                            self._line_without_end(open_wedges.pop(key), directions)
+                        lines_read.append(_LineEnd("dashes", at, "stop", staff, x.get("number", "1")))
                 elif x.tag == "pedal":
-                    kind = x.get("type")
-                    if kind in ("stop", "discontinue") and x.get("sign") == "no" and staff in open_pedal:      # Ped. without a star
-                        key = "pedal", staff, open_pedal[staff]
-                        if chosen(self.looks.get(key, ()), "line") == "signs":
-                            self.looks[key] = choose(self.looks[key], "line", "sign")
-                    if kind in ("stop", "change", "discontinue") and staff in open_pedal:
-                        spans.append(("pedal", staff, 0, open_pedal.pop(staff), at))
-                    if kind in ("start", "change", "resume"):
-                        open_pedal[staff] = at
+                    typ = x.get("type")
+                    if typ in ("stop", "change", "discontinue"):
+                        bare = typ != "change" and x.get("sign") == "no"                               # Ped. without a star
+                        lines_read.append(_LineEnd("pedal", at, "stop", staff, "", "bare" if bare else ""))
+                    if typ in ("start", "change", "resume"):
+                        lines_read.append(_LineEnd("pedal", at, "start", staff, "", "pedal"))
                         self._keep_look(("pedal", staff, at), x, side)
                         drawn = {"no": "signs", "yes": "sign-line" if x.get("sign") == "yes" else ""}.get(x.get("line", ""), "")
                         if drawn:
@@ -2197,8 +2344,11 @@ class _Reader:
                     except ValueError:
                         continue
                     if bpm > 0:
-                        tempos[:] = [t for t in tempos if t.at != at]
-                        tempos.append(Tempo(at, bpm, unit, label))
+                        before_it = [t.text for t in tempos if t.at == acts and t.text]
+                        if label and before_it and before_it[-1] != label:
+                            directions.append(("text", staff, acts, before_it[-1]))
+                        tempos[:] = [t for t in tempos if t.at != acts]
+                        tempos.append(Tempo(acts, bpm, unit, label or "".join(before_it[-1:])))
                         used_words = True
                 elif x.tag == "rehearsal":
                     self._shared("rehearsal", index, first)
@@ -2231,9 +2381,9 @@ class _Reader:
             if kind and first:
                 jumps.append(Jump(index, kind))
                 used_words = True
-            if first and sound.get("tempo") and not any(t.at == at for t in tempos):
+            if first and sound.get("tempo") and not any(t.at == acts for t in tempos):
                 try:
-                    tempos.append(Tempo(at, _tempo(sound.get("tempo")), text=label, playback_only=True))
+                    tempos.append(Tempo(acts, _tempo(sound.get("tempo")), text=label, playback_only=True))
                     used_words = True
                 except ValueError:
                     self.report.missing(f"tempo {sound.get('tempo')}", self.view.bars[index].number)
@@ -2294,6 +2444,35 @@ class _Reader:
         result.extend(pending)
         return result
 
+    def _reuse_voices(self, notes: list[_Note], cuts: list[int], staves: int, name: str) -> None:
+        """A staff holds four voices. When a file has more on it, though not in one bar, a voice beyond the four takes, bar by
+        bar, the place of one that is silent. `cuts` are the notes before each measure."""
+        bars_of: dict[int, dict[str, int]] = defaultdict(dict)       # staff -> its voices, by first note -> in how many bars
+        for a, b in zip(cuts, [*cuts[1:], len(notes)]):
+            for staff, voice in dict.fromkeys((min(max(n.staff, 1), staves), n.xml_voice) for n in notes[a:b]):
+                bars_of[staff][voice] = bars_of[staff].get(voice, 0) + 1
+        for staff, used in bars_of.items():
+            if len(used) <= 4:
+                continue
+            first = str(4 * (staff - 1) + 1)
+            main = sorted(used, key=lambda v: (v != first, -used[v]))[:4]
+            places, merged = {}, False
+            for a, b in zip(cuts, [*cuts[1:], len(notes)]):
+                here = [n for n in notes[a:b] if min(max(n.staff, 1), staves) == staff]
+                voices = dict.fromkeys(n.xml_voice for n in here)
+                free = [v for v in main if v not in voices]
+                before, places = places, {v: v for v in voices if v in main}
+                for v in voices:
+                    if v not in main:
+                        to = before.get(v)                       # where it was in the bar before, for its ties
+                        places[v] = to = to if to in free else free[0] if free else main[-1]
+                        merged = merged or not free
+                        free = [x for x in free if x != to]
+                for n in here:
+                    n.xml_voice = places[n.xml_voice]
+            if merged:
+                self.report.alter(f"part {name}: more than four voices on staff {staff}; extra voices merged into voice 4")
+
     # ---- events: voices per staff, slurs, gaps ----
     def _events(self, notes: list[_Note], bars: list[Bar], staves: int, next_id: list[int], name: str):
         report = self.report
@@ -2302,10 +2481,7 @@ class _Reader:
             staff = min(max(n.staff, 1), staves)
             m = voice_map[staff]
             if n.xml_voice not in m:
-                if len(m) >= 4:
-                    report.alter(f"part {name}: more than four voices on staff {staff}; extra voices merged "
-                                        "into voice 4")
-                m[n.xml_voice] = min(len(m) + 1, 4)
+                m[n.xml_voice] = len(m) + 1          # four at most (_reuse_voices)
         for staff, m in voice_map.items():      # voices numbered four a staff (1-4, 5-8): keep their numbers
             try:
                 numbers = {x: int(x) for x in m}
@@ -2582,11 +2758,12 @@ def _fill(events: list[Event], view: "_ScoreView", staves: int, next_id, report:
                     covered = t
                     while covered < stop and (staff, covered) in bridges:
                         covered = bridges[staff, covered]
-                    hidden = voice > 1 or covered == stop
+                    beside = voice > 1 or covered == stop
+                    hidden = beside or voice_map is not None      # a file draws nothing in a gap
                     # A generated invisible rest need not expose beat boundaries.
                     # Keep conventional grouping inside tuplets and for MIDI imports.
                     try:
-                        if (hidden and voice_map and (staff, voice, index) not in tuplet_bars
+                        if (beside and voice_map and (staff, voice, index) not in tuplet_bars
                                 and ratio(view.quarters(t - bar.start)) == (1, 1) and ratio(view.quarters(stop - t)) == (1, 1)):
                             pieces = [view.ticks(d) for d in split(view.quarters(stop - t))]
                         else:

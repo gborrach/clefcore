@@ -340,7 +340,6 @@ def test_whole_decimals_are_read(tmp_path):
 
 
 @pytest.mark.parametrize("old, new, message", [
-    ("<duration>2<", "<duration>2.5<", "a <duration> of 2.5 is not a whole number"),
     ("<duration>2<", "<duration>x<", "cannot read a value as MusicXML"),
 ])
 def test_a_length_that_cannot_be_read_is_refused(tmp_path, old, new, message):

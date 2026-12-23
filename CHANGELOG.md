@@ -25,6 +25,16 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- MusicXML import reads more files as they are meant, and says so where it has to choose:
+  - Gaps that a file leaves in the first voice are hidden rests. They were printed.
+  - Pedals, octave lines and dashed lines that end earlier in the file than they start, on the other staff, or two at a time with
+    one number are no longer dropped. A pedal pressed again ends the one before.
+  - A staff may have more than four voice numbers in a piece, as long as no bar has more than four voices; notes were lost. Notes
+    without a voice that overlap become two voices.
+  - A key or a meter after the last note of a bar belongs to the next bar. A key inside a bar goes to a bar line, and is reported.
+  - An `<offset>` moves a tempo mark but not the tempo, as MusicXML says, except in files of MuseScore, which mean the place.
+  - Lengths with a part of a division, notes on a second staff that is not declared, rounded lengths that lead back past the start
+    of a bar, and signs between the notes of a chord are read. A note without a length is reported.
 - `written-key clarinet Db` writes a part in D flat where it would have C sharp, and `written-key clarinet flats` does so for F# too.
   MusicXML import keeps the key of the file; it used to change it without a word. An earlier version ignores the choice.
 - A slur, hairpin or other line written again on the same notes takes the place of the first one: `slide b1.1 b1.2 "gliss."` adds the
