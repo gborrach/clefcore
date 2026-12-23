@@ -203,6 +203,8 @@ def to_kern(score: Score) -> str:
                 interp[place(x.start)].append((col, "*ped"))
                 interp[place(x.end)].append((col, "*Xped"))
         for d in p.directions:
+            if d.kind == "kept":
+                continue
             placed = place(d.at)
             at = row_times[-1] if placed is None else placed   # place can return 0, the first line
             if d.kind == "dynamic":

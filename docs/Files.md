@@ -87,6 +87,10 @@ Spans, directions, tuplets, clefs and bar layout flags stay in the JSON structur
 each other exactly. `clefcore export song.clef song.cleft` writes a `.cleft` file, and
 `clefcore import song.cleft new.clef` reads it back identically.
 
+What an import keeps without understanding it is under `kept` in each part, apart from the music: `notes` gives the
+elements of notes, rests and chord symbols by id, and `places` those between the notes. A version that does not know `kept` reads
+the rest of the score as it is.
+
 ## Compatibility
 
 These rules apply to the alpha and beta series. Back up projects before upgrading.

@@ -181,6 +181,7 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
             and not any(b.repeat_start or b.repeat_end for b in score.bars):
         return score, order
     from .change import fix_ties
+    from .kept import home, settle
     bars, starts, t = [], [], 0
     for k, i in enumerate(order):
         b = score.bars[i]
@@ -262,7 +263,7 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
                 if lo <= x.start < hi and x.end <= hi and not (x.end == hi and x.kind in NOTE_SPANS):
                     spans.append(replace(x, id=new_id(), start=x.start + d, end=x.end + d))
             for x in p.directions:
-                if lo <= x.at < hi:
+                if lo <= home(x) < hi or x.at == hi == score.end:
                     directions.append(replace(x, id=new_id(), at=x.at + d))
             for x in p.tuplets:
                 if lo <= x.start < hi and x.end <= hi:
@@ -275,7 +276,7 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
     out = Score(score.meta, tuple(parts), tuple(bars), tuple(meters), tuple(keys),
                 tuple(sorted(tempos, key=lambda x: x.at)), tuple(rehearsal), counter[0], score.groups, (), (),
                 score.tpq)
-    return fix_ties(out), order
+    return settle(score, fix_ties(out), pieces=False)[0], order
 
 
 def _verse_for_pass(e: Event, pass_n: int) -> tuple:
@@ -293,7 +294,7 @@ def _verse_for_pass(e: Event, pass_n: int) -> tuple:
 
 def _head_rest(h: Head) -> tuple:
     """A head's fields after its id."""
-    return (h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look)
+    return (h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look, h.kept)
 
 
 def _clef_before(part: Part, clefs: list, staff: int):

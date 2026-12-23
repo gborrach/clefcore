@@ -96,6 +96,15 @@ choice that is not there is automatic: the program that draws the score decides.
 A choice stays with its note when the pitch changes. Page positions are not kept: they would be wrong after
 an edit.
 
+## Elements that are not understood
+
+A head, a rest (an `Event` without heads) and a chord symbol can hold elements of a MusicXML file in `kept`, as texts
+`PATH@OF|XML`: where the element goes inside the note, the MIDI pitch or the chord symbol it was written for when it depends
+on it, and the element. A path that starts with `=` takes the place of Clefcore's own sign, and one that
+ends with `:SIGN` goes after that sign. An element that stands
+between the notes is a `Direction` of kind `kept`, whose value is its XML. `score/kept.py` moves and drops them after an edit;
+[Import and export](Import-export.md#what-clefcore-does-not-understand) gives the rules.
+
 ## Indexes
 
 Lookups are built on first use and kept on the immutable value they describe, so they never go

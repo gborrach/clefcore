@@ -11,6 +11,7 @@ from fractions import Fraction
 from . import edit as _edit
 from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
                    append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars)
+from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import AUTOMATIC, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
 from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, parse_interval, parse_pitch, whole
@@ -50,7 +51,7 @@ def clear(score: Score, pid, staff, voice, i: int, j: int) -> Score:
         spans = tuple(x for x in part.spans if not (x.staff == s and (x.voice in (0, v)) and
                                                     (start <= x.start < end or start < x.end <= end)))
         whole_staff = voice is None
-        directions = tuple(d for d in part.directions if not (whole_staff and d.staff == s and start <= d.at < end))
+        directions = tuple(d for d in part.directions if not (whole_staff and d.staff == s and start <= home(d) < end))
         tuplets = tuple(t for t in part.tuplets if not (t.staff == s and t.voice == v and start <= t.start < end))
         score = score.with_part(replace(part, spans=spans, directions=directions, tuplets=tuplets))
         score = _set_events(score, score.part(p.id), events)
@@ -189,9 +190,9 @@ def paste(score: Score, src: Score, sel: dict, target, octave: int = 0) -> Score
                     moved = _slur_lane(moved, staff, voice, *end)
                 spans.append(moved)
         staff_map = {k[0]: v[0] for k, v in mapping.items()}
-        directions = [d for d in dest.directions if not (d.staff in staff_map.values() and dst_start <= d.at < dst_end)]
+        directions = [d for d in dest.directions if not (d.staff in staff_map.values() and dst_start <= home(d) < dst_end)]
         for d in source.directions:
-            if d.staff in staff_map and src_start <= d.at < src_end:
+            if d.staff in staff_map and src_start <= home(d) < src_end:
                 score, (did,) = score.new_ids("d")
                 directions.append(replace(d, id=did, staff=staff_map[d.staff], at=d.at + delta))
         tuplets = [x for x in dest.tuplets if not ((x.staff, x.voice) in targets and dst_start <= x.start < dst_end)]
@@ -857,7 +858,7 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
                if (e.staff, e.voice) == (s, v) and start <= e.onset < end and e.lyrics and not e.grace}
         spans = [x for x in part.spans if x.staff == s and x.voice in (0, v) and start <= x.start and x.end <= end
                  and (x.kind == "slur" or (pid_, s) not in seen_staves)]
-        dirs = [d for d in part.directions if d.staff == s and start <= d.at < end and (pid_, s) not in seen_staves
+        dirs = [d for d in part.directions if d.staff == s and start <= home(d) < end and (pid_, s) not in seen_staves
                 and voice is None]
         tups = [t for t in part.tuplets if (t.staff, t.voice) == (s, v) and start <= t.start and t.end <= end]
         for t in tups:        # a tuplet stays inside one bar: refuse rather than lose its bracket
@@ -869,8 +870,9 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
                                  f"b{score.bars[a].number}; a tuplet stays inside one bar. Remove the tuplet "
                                  f"first (remove tuplet), or {name} a range where it lands inside a bar")
         seen_staves.add((pid_, s))
-        looks = {where(e.onset): (e.look, {h.pitch: h.look for h in e.heads if h.look}) for e in part.events
-                 if (e.staff, e.voice) == (s, v) and start <= e.onset < end and not e.grace and (e.look or any(h.look for h in e.heads))}
+        looks = {where(e.onset): (e.look, {h.pitch: (h.look, h.kept) for h in e.heads}) for e in part.events
+                 if (e.staff, e.voice) == (s, v) and start <= e.onset < end and not e.grace
+                 and (e.look or any(h.look or h.kept for h in e.heads))}
         carried.append((pid_, s, v, lyr, spans, dirs, tups, looks))
     for pid_, s, v, _ in plans:
         score = clear(score, pid_, s, v, first_clear, last_clear)
@@ -889,7 +891,8 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
         part = score.part(pid_)
         events = [replace(e, lyrics=lyr[e.onset]) if (e.staff, e.voice) == (s, v) and e.onset in lyr and e.heads
                   and not e.grace else e for e in part.events]
-        events = [replace(e, look=looks[e.onset][0], heads=tuple(replace(h, look=looks[e.onset][1].get(h.pitch, ())) for h in e.heads))
+        events = [replace(e, look=looks[e.onset][0], heads=tuple(replace(h, look=look, kept=kept) for h in e.heads
+                                                                  for look, kept in [looks[e.onset][1].get(h.pitch, ((), ()))]))
                   if (e.staff, e.voice) == (s, v) and e.onset in looks and e.heads and not e.grace else e for e in events]
         new_spans, new_dirs = list(part.spans), list(part.directions)
         onsets = {e.onset for e in events if (e.staff, e.voice) == (s, v) and e.heads and not e.grace}

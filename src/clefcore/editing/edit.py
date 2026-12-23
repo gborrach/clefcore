@@ -18,6 +18,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
+from ..score.kept import KEPT, has_kept, home, settle
 from ..score.look import BRACKETS, LINED_SPANS, LINES, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS, choose, colour, usual_side
 from ..score.sound import usual_velocity
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_item, parse_lane,
@@ -47,6 +48,7 @@ class BatchResult:
     warnings: list[Issue]
     records: list[dict]
     clipboard: dict | None = None
+    dropped: tuple[str, ...] = ()    # what the batch took from the elements that Clefcore keeps without understanding them
 
 
 # ---- helpers ---------------------------------------------------------------------------------
@@ -1040,7 +1042,7 @@ def cmd_meter(score: Score, args: list[str]) -> Score:
         return bars[k].start + min(at - score.bars[k].start, bars[k].length)
     parts = tuple(replace(p, events=tuple(e for e in p.events if e.onset < start),
                           spans=tuple(s for s in p.spans if s.end <= start),
-                          directions=tuple(d for d in p.directions if d.at < start),
+                          directions=tuple(d for d in p.directions if home(d) < start),
                           clefs=tuple((at, st, clef) for (at, st), clef in sorted(
                               {(moved(at), st): clef for at, st, clef in p.clefs}.items()) if at < t),
                           changes=tuple((at, name) for at, name in sorted(
@@ -1114,7 +1116,7 @@ def _pad_bars(score: Score, first: int, stop: int, full: int) -> Score:
                               end=moved(s.end) if s.kind in NOTE_SPANS else exclusive(s.end))
                       for s in part.spans)
         parts.append(replace(part, events=sorted_events(events), spans=spans,
-                             directions=tuple(replace(d, at=moved(d.at)) for d in part.directions),
+                             directions=tuple(replace(d, at=moved(d.at) if home(d) == d.at else exclusive(d.at)) for d in part.directions),
                              clefs=tuple((moved(at), st, clef) for at, st, clef in part.clefs),
                              changes=tuple((moved(at), name) for at, name in part.changes),
                              transpositions=tuple((moved(at), t) for at, t in part.transpositions),
@@ -1517,7 +1519,7 @@ def _shift_all(score: Score, at: int, delta: int, drop: tuple[int, int] | None =
         spans = tuple(replace(s, start=moved(s.start),
                               end=moved(s.end) if s.kind in NOTE_SPANS else exclusive_end(s.end))
                       for s in p.spans if kept(s.start) and keep_end(s))
-        directions = tuple(replace(d, at=moved(d.at)) for d in p.directions if kept(d.at))
+        directions = tuple(replace(d, at=moved(d.at) if home(d) == d.at else exclusive_end(d.at)) for d in p.directions if kept(home(d)))
         clefs = tuple((moved(c[0]), c[1], c[2]) for c in p.clefs if c[0] == 0 or kept(c[0]))
         tuplets = tuple(replace(t, start=moved(t.start), end=exclusive_end(t.end)) for t in p.tuplets if kept(t.start))
         changes = tuple((moved(x), name) for x, name in p.changes if kept(x))
@@ -1694,13 +1696,13 @@ def cmd_copy(score: Score, args: list[str]) -> Score:
             new.append(copy)
         part = score.part(p.id)
         spans = [s for s in part.spans if not (dst_start <= s.start < dst_end)]
-        directions = [d for d in part.directions if not (dst_start <= d.at < dst_end)]
+        directions = [d for d in part.directions if not (dst_start <= home(d) < dst_end)]
         for s in part.spans:
             if src_start <= s.start and (s.end < src_end if s.kind == "slur" else s.end <= src_end):
                 score, (sid,) = score.new_ids("s")
                 spans.append(replace(s, id=sid, start=s.start + delta, end=s.end + delta))
         for d in part.directions:
-            if src_start <= d.at < src_end:
+            if src_start <= home(d) < src_end:
                 score, (did,) = score.new_ids("d")
                 directions.append(replace(d, id=did, at=d.at + delta))
         tuplets = [t for t in part.tuplets if not (dst_start <= t.start < dst_end and sel(t))]
@@ -1735,18 +1737,33 @@ def _remove_by_id(score: Score, text: str) -> Score:
     raise MusicError(f"no mark {text}; `clefcore view FILE text,graphics` lists the ids")
 
 
+def _remove_kept(score: Score, a, text: str) -> Score:
+    """Remove what was kept from a file without being understood: at a note, or at a place of a staff."""
+    from ..score.kept import items, without
+    at = position(score, a)
+    keys = {x.key for x in items(score) if x.at == at and a.part in ("", None, x.part)
+            and (not a.lane or not a.lane.staff or a.lane.staff == (x.lane[0] if x.lane else x.direction.staff))
+            and (not a.lane or not a.lane.voice or not x.lane or a.lane.voice == x.lane[1])
+            and (not a.pitch or x.head is not None and x.head.pitch == a.pitch)}
+    if not keys:
+        raise MusicError(f"nothing is kept from a file at {text}; `clefcore view FILE text` lists it")
+    return without(score, keys)
+
+
 def cmd_remove(score: Score, args: list[str]) -> Score:
     """Remove dynamics, text or spans at an address, `remove dyn b1.1`, `remove slur b1.1`, or the one
     an id names, `remove s000025`."""
     if len(args) == 1 and re.match(r"^[dst]\d{6,}$", args[0]):
         return _remove_by_id(score, args[0])
-    _need(args, 2, "remove dyn|text|chord symbol|figured-bass|slur|cresc|dim|pedal|grace|lyrics|lyric|rehearsal|group|repeat|volta|jump|movement ...")
+    _need(args, 2, "remove dyn|text|chord symbol|figured-bass|kept|slur|cresc|dim|pedal|grace|lyrics|lyric|rehearsal|group|repeat|volta|jump|movement ...")
     if args[0] in STRUCTURE_REMOVERS:
         return STRUCTURE_REMOVERS[args[0]](score, args[1:])
     if args[:2] == ["chord", "symbol"]:                    # remove chord symbol b1.1
         args = ["chord"] + args[2:]
         _need(args, 2, "remove chord symbol ADDRESS")
     kind, a = {"glissando": "gliss"}.get(args[0], args[0]), parse_address(args[1])
+    if kind == KEPT:
+        return _remove_kept(score, a, args[1])
     want = (kind,)
     if kind == "dyn":
         if args[2:] not in ([], ["--text"]):
@@ -2101,12 +2118,30 @@ def _culprit(score: Score, lines: list[str], issue: Issue) -> int | None:
 
 
 def _apply_batch(score: Score, commands: list[str]) -> BatchResult:
+    """Without anything kept from a file, the commands run without looking for it. If they brought some, as `paste` can
+    from another score, they run again looking for it at each step."""
+    from .commands import CLIPBOARD
+    clipboard = CLIPBOARD.get()
+    if any(has_kept(p) for p in score.parts):
+        return _run_batch(score, commands, True)
+    result = _run_batch(score, commands, False)
+    if not any(has_kept(p) for p in result.score.parts):
+        return result
+    CLIPBOARD.set(clipboard)
+    return _run_batch(score, commands, True)
+
+
+def _run_batch(score: Score, commands: list[str], keeps: bool) -> BatchResult:
     from .commands import CLIPBOARD
     before, clipboard = score, CLIPBOARD.get()
-    records = []
+    records, dropped = [], []
     for k, line in enumerate(c for c in commands if c.strip() and not c.strip().startswith("#")):
         try:
-            score = _step(score, line)
+            new = _step(score, line)
+            if keeps:
+                new, lost = settle(score, new, removed=line.lower().split()[:2] != ["remove", "kept"])
+                dropped += lost
+            score = new
         except EditError:
             raise
         except Exception as exc:
@@ -2133,18 +2168,19 @@ def _apply_batch(score: Score, commands: list[str]) -> BatchResult:
     if not changed:
         score = before  # keep the ids and the resolution of the unchanged score
     return BatchResult(score, changed, touched_bars(seen, score) if changed else [],
-                       [i for i in issues if i.level == "warning"], records, CLIPBOARD.get())
+                       [i for i in issues if i.level == "warning"], records, CLIPBOARD.get(),
+                       tuple(dropped) if changed else ())
 
 
 def _ev_music(e: Event) -> tuple:
-    return (e.staff, e.voice, e.onset, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look) for h in e.heads), e.marks, e.grace,
-            e.display, e.whole_bar, e.hidden, e.lyrics, e.look)
+    return (e.staff, e.voice, e.onset, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look, h.kept) for h in e.heads), e.marks, e.grace,
+            e.display, e.whole_bar, e.hidden, e.lyrics, e.look, e.kept)
 
 
 def _part_head(p: Part) -> tuple:
     return (p.id, p.name, p.abbreviation, p.instrument, p.staves, p.clefs,
             tuple((x.kind, x.staff, x.voice, x.start, x.end, x.look) for x in p.spans),
-            tuple((d.kind, d.staff, d.at, d.value, d.velocity, d.look) for d in p.directions),
+            tuple((d.kind, d.staff, d.at, d.value, d.velocity, d.look, d.kept) for d in p.directions),
             tuple((t.staff, t.voice, t.start, t.end, t.actual, t.normal) for t in p.tuplets),
             p.changes, p.repeats, p.keys, p.transpositions, p.sounds)
 
@@ -2198,12 +2234,12 @@ def bar_contents(score: Score) -> dict[int, tuple]:
         out[numbers[k]].append((at - starts[k], item))
     for p in score.parts:
         for e in p.events:
-            put(e.onset, (p.id, "e", e.staff, e.voice, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look) for h in e.heads), e.marks,
-                          e.grace, e.display, e.whole_bar, e.hidden, e.lyrics, e.look))
+            put(e.onset, (p.id, "e", e.staff, e.voice, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look, h.kept) for h in e.heads), e.marks,
+                          e.grace, e.display, e.whole_bar, e.hidden, e.lyrics, e.look, e.kept))
         for x in p.spans:
             put(x.start, (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start, x.look))
         for d in p.directions:
-            put(d.at, (p.id, "d", d.kind, d.staff, d.value, d.velocity, d.look))
+            put(home(d), (p.id, "d", d.kind, d.staff, d.value, d.velocity, d.look, d.kept))
         for t in p.tuplets:
             put(t.start, (p.id, "t", t.staff, t.voice, t.end - t.start, t.actual, t.normal))
     return {n: tuple(items) for n, items in out.items()}     # events are kept sorted, so order is stable
@@ -2229,7 +2265,7 @@ def touched_bars(a: Score, b: Score) -> list[int]:
             continue
         candidates: set[int] = set()
         for xs, ys, at in ((p.events, q.events, lambda e: e.onset), (p.spans, q.spans, lambda x: x.start),
-                           (p.directions, q.directions, lambda d: d.at), (p.tuplets, q.tuplets, lambda t: t.start)):
+                           (p.directions, q.directions, home), (p.tuplets, q.tuplets, lambda t: t.start)):
             ix, iy = {id(x) for x in xs}, {id(y) for y in ys}
             candidates |= {bar(at(x)) for x in xs if id(x) not in iy}
             candidates |= {bar(at(y)) for y in ys if id(y) not in ix}
@@ -2247,16 +2283,16 @@ def _part_contents(p: Part, bars: set[int], bar, starts) -> dict[int, list]:
         k = bar(e.onset)
         if k in bars:
             out.setdefault(k, []).append((e.onset - starts[k], (p.id, "e", e.staff, e.voice, e.duration,
-                                          tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look) for h in e.heads), e.marks, e.grace, e.display,
-                                          e.whole_bar, e.hidden, e.lyrics, e.look)))
+                                          tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look, h.kept) for h in e.heads), e.marks, e.grace, e.display,
+                                          e.whole_bar, e.hidden, e.lyrics, e.look, e.kept)))
     for x in p.spans:
         k = bar(x.start)
         if k in bars:
             out.setdefault(k, []).append((x.start - starts[k], (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start, x.look)))
     for d in p.directions:
-        k = bar(d.at)
+        k = bar(home(d))
         if k in bars:
-            out.setdefault(k, []).append((d.at - starts[k], (p.id, "d", d.kind, d.staff, d.value, d.velocity, d.look)))
+            out.setdefault(k, []).append((home(d) - starts[k], (p.id, "d", d.kind, d.staff, d.value, d.velocity, d.look, d.kept)))
     for t in p.tuplets:
         k = bar(t.start)
         if k in bars:

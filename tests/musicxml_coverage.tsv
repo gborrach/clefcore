@@ -2,11 +2,12 @@
 #
 # parent and element say where an element stands ("*": wherever it is read). A row without an attribute is about the
 # element, and about each value of its text that has no row of its own; a value holds one or more, separated by "|".
-# What stands inside a reported element has no rows. Attributes of appearance (musicxml_probe.APPEARANCE) have a row
+# What stands inside a reported or kept element has no rows. Attributes of appearance (musicxml_probe.APPEARANCE) have a row
 # only when import does more than skip them. Outcomes:
 #   text, graphics, audio  kept: these views show it (joined by "+")
 #   import                 nothing is read without it
 #   usual                  read, and here it says what clefcore has without it
+#   kept                   not understood: kept beside the notes and written back, and the import report says so
 #   reported               not kept, and the import report says so
 #   layout, metadata       skipped: the page and exact drawing, or information about the file
 #   gap                    lost in silence and worth keeping: the note says what
@@ -189,15 +190,15 @@ measure	sound	fine		reported
 *	sound	tempo		text+audio
 *	sound	time-only		reported
 measure	sound	tocoda		reported
-measure	listening			reported
+measure	listening			kept
 measure	barline			usual
 *	barline	coda		usual	only for a sign on the bar line
 *	barline	divisions		usual
 *	barline	location	right|left	usual
 *	barline	location	middle	reported
 *	barline	segno		usual	only for a sign on the bar line
-measure	grouping			reported
-measure	link			reported
+measure	grouping			kept
+measure	link			kept
 measure	bookmark			reported
 page-margins	left-margin			layout
 page-margins	right-margin			layout
@@ -239,8 +240,8 @@ note	tie			text+graphics+audio
 note	cue			text+graphics+audio
 note	duration			text+graphics+audio
 note	instrument			reported
-note	footnote			reported
-note	level			reported
+note	footnote			kept
+note	level			kept
 note	voice			usual
 note	type			usual	the length decides
 *	type	size	full	usual
@@ -268,7 +269,7 @@ note	notehead		normal	usual
 *	notehead	filled	no	usual
 *	notehead	parentheses	yes	reported	with a normal note head they are kept
 *	notehead	parentheses	no	usual
-note	notehead-text			reported
+note	notehead-text			kept
 note	staff			usual
 note	beam			usual	beams are drawn from the meter
 *	beam	fan	accel|rit	reported
@@ -285,8 +286,8 @@ note	lyric			text+graphics
 *	lyric	print-object	no	reported
 *	lyric	print-object	yes	usual
 *	lyric	time-only		reported
-note	play			reported
-note	listen			reported
+note	play			kept
+note	listen			kept
 backup	duration			usual
 backup	footnote			reported
 backup	level			reported
@@ -356,15 +357,15 @@ harmony	kind		Neapolitan|Tristan|Italian|other|French|German|pedal	reported
 *	kind	stack-degrees		layout
 *	kind	text		reported
 *	kind	use-symbols		layout
-harmony	inversion			reported
+harmony	inversion			kept
 harmony	bass			text+graphics
 *	bass	arrangement		layout
 harmony	degree			text+graphics
 *	degree	print-object		layout
-harmony	frame			reported
+harmony	frame			kept
 harmony	offset			text+graphics
-harmony	footnote			reported
-harmony	level			reported
+harmony	footnote			kept
+harmony	level			kept
 harmony	staff			usual
 figured-bass	figure			text+graphics
 figured-bass	duration			usual	where the next one under the same note stands
@@ -392,10 +393,10 @@ barline	bar-style		dashed|tick|heavy|short|none|heavy-light|dotted|heavy-heavy	r
 barline	bar-style		light-light|light-heavy	graphics
 barline	footnote			reported
 barline	level			reported
-barline	wavy-line			reported
-barline	segno			reported
-barline	coda			reported
-barline	fermata			reported
+barline	wavy-line			kept
+barline	segno			kept
+barline	coda			kept
+barline	fermata			kept
 barline	ending			text+graphics
 *	ending	end-length		layout
 *	ending	number		text+graphics
@@ -424,8 +425,8 @@ time-modification	actual-notes			usual
 time-modification	normal-notes			text+graphics
 time-modification	normal-type			usual
 time-modification	normal-dot			layout
-notations	footnote			reported
-notations	level			reported
+notations	footnote			kept
+notations	level			kept
 notations	tied			text+graphics+audio
 *	tied	line-type	wavy|dashed|dotted	reported
 *	tied	line-type	solid	usual
@@ -451,22 +452,22 @@ notations	glissando			text+graphics
 *	glissando	color		graphics
 *	glissando	line-type	dotted|solid|dashed	graphics
 *	glissando	line-type	wavy	usual
-notations	slide			reported
+notations	slide			kept
 notations	ornaments			usual
 notations	technical			usual
 notations	articulations			usual
-notations	dynamics			reported
+notations	dynamics			kept
 notations	fermata			text+graphics+audio
-notations	fermata		double-angled|double-square|double-dot|half-curve|curlew	reported
+notations	fermata		double-angled|double-square|double-dot|half-curve|curlew	kept
 *	fermata	type	upright	usual
 *	fermata	type	inverted	graphics
 notations	arpeggiate			text+graphics
 *	arpeggiate	direction		text+graphics
 *	arpeggiate	number		gap	one arpeggio across the staves of a part
 *	arpeggiate	unbroken		gap	one sign across the staves, or one for each
-notations	non-arpeggiate			reported
-notations	accidental-mark			reported
-notations	other-notation			reported
+notations	non-arpeggiate			kept
+notations	accidental-mark			kept
+notations	other-notation			kept
 lyric	syllabic			text+graphics
 lyric	syllabic		single	usual
 lyric	syllabic		end	text
@@ -484,7 +485,7 @@ direction-type	segno			text+graphics
 direction-type	coda			text+graphics
 direction-type	words			text+graphics
 *	words	color		graphics
-direction-type	symbol			reported
+direction-type	symbol			kept
 direction-type	wedge			text+graphics
 *	wedge	color		graphics
 *	wedge	line-type	solid	usual
@@ -499,7 +500,7 @@ direction-type	dynamics			text+graphics+audio
 *	dynamics	placement	above	graphics
 *	dynamics	placement	below	usual
 direction-type	dashes			reported
-direction-type	bracket			reported
+direction-type	bracket			kept
 direction-type	pedal			text+graphics+audio
 *	pedal	abbreviated		gap	how a pedal is drawn
 *	pedal	color		graphics
@@ -516,18 +517,18 @@ direction-type	octave-shift			graphics
 *	octave-shift	size		reported
 *	octave-shift	type	up	graphics
 *	octave-shift	type	down	usual
-direction-type	harp-pedals			reported
-direction-type	damp			reported
-direction-type	damp-all			reported
+direction-type	harp-pedals			kept
+direction-type	damp			kept
+direction-type	damp-all			kept
 direction-type	eyeglasses			layout
-direction-type	string-mute			reported
-direction-type	scordatura			reported
-direction-type	image			reported
-direction-type	principal-voice			reported
-direction-type	percussion			reported
-direction-type	accordion-registration			reported
-direction-type	staff-divide			reported
-direction-type	other-direction			reported
+direction-type	string-mute			kept
+direction-type	scordatura			kept
+direction-type	image			kept
+direction-type	principal-voice			kept
+direction-type	percussion			kept
+direction-type	accordion-registration			kept
+direction-type	staff-divide			kept
+direction-type	other-direction			kept
 key	cancel			layout
 *	cancel	location		layout
 key	fifths			text+graphics
@@ -545,11 +546,11 @@ clef	sign		percussion|TAB|jianpu|none	reported
 clef	sign		F|C	graphics
 clef	line			usual
 clef	clef-octave-change			graphics
-staff-details	staff-type			reported
-staff-details	staff-lines			reported
-staff-details	line-detail			reported
-staff-details	staff-tuning			reported
-staff-details	capo			reported
+staff-details	staff-type			kept
+staff-details	staff-lines			kept
+staff-details	line-detail			kept
+staff-details	staff-tuning			kept
+staff-details	capo			kept
 staff-details	staff-size			layout
 *	staff-size	scaling		layout
 transpose	diatonic			text+graphics
@@ -560,8 +561,8 @@ measure-style	multiple-rest			layout
 *	multiple-rest	use-symbols		layout
 measure-style	measure-repeat			graphics
 *	measure-repeat	slashes		layout
-measure-style	beat-repeat			reported
-measure-style	slash			reported
+measure-style	beat-repeat			kept
+measure-style	slash			kept
 root	root-step			usual
 root	root-step		D|E|F|A|G|B	text+graphics
 *	root-step	text		layout
@@ -596,47 +597,47 @@ swing	swing-style			metadata
 tuplet	tuplet-actual			layout
 tuplet	tuplet-normal			layout
 ornaments	trill-mark			text+graphics+audio
-*	trill-mark	accelerate	yes	reported
+*	trill-mark	accelerate	yes	kept
 *	trill-mark	accelerate	no	usual
-*	trill-mark	beats		reported
-*	trill-mark	last-beat		reported
+*	trill-mark	beats		kept
+*	trill-mark	last-beat		kept
 *	trill-mark	placement	above	usual
 *	trill-mark	placement	below	graphics
-*	trill-mark	second-beat		reported
-*	trill-mark	start-note		reported
-*	trill-mark	trill-step		reported
-*	trill-mark	two-note-turn		reported
+*	trill-mark	second-beat		kept
+*	trill-mark	start-note		kept
+*	trill-mark	trill-step		kept
+*	trill-mark	two-note-turn		kept
 ornaments	turn			text+graphics+audio
-*	turn	accelerate	yes	reported
+*	turn	accelerate	yes	kept
 *	turn	accelerate	no	usual
-*	turn	beats		reported
-*	turn	last-beat		reported
+*	turn	beats		kept
+*	turn	last-beat		kept
 *	turn	placement	above	usual
 *	turn	placement	below	graphics
-*	turn	second-beat		reported
-*	turn	slash	yes	reported
+*	turn	second-beat		kept
+*	turn	slash	yes	kept
 *	turn	slash	no	usual
-*	turn	start-note		reported
-*	turn	trill-step		reported
-*	turn	two-note-turn		reported
-ornaments	delayed-turn			reported
+*	turn	start-note		kept
+*	turn	trill-step		kept
+*	turn	two-note-turn		kept
+ornaments	delayed-turn			kept
 ornaments	inverted-turn			text+graphics+audio
-*	inverted-turn	accelerate	yes	reported
+*	inverted-turn	accelerate	yes	kept
 *	inverted-turn	accelerate	no	usual
-*	inverted-turn	beats		reported
-*	inverted-turn	last-beat		reported
+*	inverted-turn	beats		kept
+*	inverted-turn	last-beat		kept
 *	inverted-turn	placement	above	usual
 *	inverted-turn	placement	below	graphics
-*	inverted-turn	second-beat		reported
-*	inverted-turn	slash	yes	reported
+*	inverted-turn	second-beat		kept
+*	inverted-turn	slash	yes	kept
 *	inverted-turn	slash	no	usual
-*	inverted-turn	start-note		reported
-*	inverted-turn	trill-step		reported
-*	inverted-turn	two-note-turn		reported
-ornaments	delayed-inverted-turn			reported
-ornaments	vertical-turn			reported
-ornaments	inverted-vertical-turn			reported
-ornaments	shake			reported
+*	inverted-turn	start-note		kept
+*	inverted-turn	trill-step		kept
+*	inverted-turn	two-note-turn		kept
+ornaments	delayed-inverted-turn			kept
+ornaments	vertical-turn			kept
+ornaments	inverted-vertical-turn			kept
+ornaments	shake			kept
 ornaments	wavy-line			text+graphics+audio
 *	wavy-line	accelerate	yes	reported
 *	wavy-line	accelerate	no	usual
@@ -647,78 +648,78 @@ ornaments	wavy-line			text+graphics+audio
 *	wavy-line	trill-step		reported
 *	wavy-line	two-note-turn		reported
 ornaments	mordent			text+graphics+audio
-*	mordent	accelerate	yes	reported
+*	mordent	accelerate	yes	kept
 *	mordent	accelerate	no	usual
-*	mordent	approach		reported
-*	mordent	beats		reported
-*	mordent	departure		reported
-*	mordent	last-beat		reported
+*	mordent	approach		kept
+*	mordent	beats		kept
+*	mordent	departure		kept
+*	mordent	last-beat		kept
 *	mordent	long	no	usual
-*	mordent	long	yes	reported
+*	mordent	long	yes	kept
 *	mordent	placement	above	usual
 *	mordent	placement	below	graphics
-*	mordent	second-beat		reported
-*	mordent	start-note		reported
-*	mordent	trill-step		reported
-*	mordent	two-note-turn		reported
+*	mordent	second-beat		kept
+*	mordent	start-note		kept
+*	mordent	trill-step		kept
+*	mordent	two-note-turn		kept
 ornaments	inverted-mordent			text+graphics+audio
-*	inverted-mordent	accelerate	yes	reported
+*	inverted-mordent	accelerate	yes	kept
 *	inverted-mordent	accelerate	no	usual
-*	inverted-mordent	approach		reported
-*	inverted-mordent	beats		reported
-*	inverted-mordent	departure		reported
-*	inverted-mordent	last-beat		reported
-*	inverted-mordent	long	yes	reported
+*	inverted-mordent	approach		kept
+*	inverted-mordent	beats		kept
+*	inverted-mordent	departure		kept
+*	inverted-mordent	last-beat		kept
+*	inverted-mordent	long	yes	kept
 *	inverted-mordent	long	no	usual
 *	inverted-mordent	placement	below	graphics
 *	inverted-mordent	placement	above	usual
-*	inverted-mordent	second-beat		reported
-*	inverted-mordent	start-note		reported
-*	inverted-mordent	trill-step		reported
-*	inverted-mordent	two-note-turn		reported
-ornaments	schleifer			reported
+*	inverted-mordent	second-beat		kept
+*	inverted-mordent	start-note		kept
+*	inverted-mordent	trill-step		kept
+*	inverted-mordent	two-note-turn		kept
+ornaments	schleifer			kept
 ornaments	tremolo			text+graphics+audio
 *	tremolo	type	single	usual
 *	tremolo	type	unmeasured	reported
-ornaments	haydn			reported
-ornaments	other-ornament			reported
-ornaments	accidental-mark			reported
-technical	up-bow			reported
-technical	down-bow			reported
-technical	harmonic			reported
-technical	open-string			reported
-technical	thumb-position			reported
+ornaments	haydn			kept
+ornaments	other-ornament			kept
+ornaments	accidental-mark			kept
+technical	up-bow			kept
+technical	down-bow			kept
+technical	harmonic			kept
+technical	open-string			kept
+technical	thumb-position			kept
 technical	fingering			graphics
 *	fingering	alternate	yes	reported
 *	fingering	alternate	no	usual
 *	fingering	placement		gap	the side of a fingering
 *	fingering	substitution	yes	reported
 *	fingering	substitution	no	usual
-technical	pluck			reported
-technical	double-tongue			reported
-technical	triple-tongue			reported
-technical	stopped			reported
-technical	snap-pizzicato			reported
-technical	fret			reported
-technical	string			reported
-technical	hammer-on			reported
-technical	pull-off			reported
-technical	bend			reported
-technical	tap			reported
-technical	heel			reported
-technical	toe			reported
-technical	fingernails			reported
-technical	hole			reported
-technical	arrow			reported
-technical	handbell			reported
-technical	brass-bend			reported
-technical	flip			reported
-technical	smear			reported
-technical	open			reported
-technical	half-muted			reported
-technical	harmon-mute			reported
-technical	golpe			reported
-technical	other-technical			reported
+technical	pluck			kept
+technical	double-tongue			kept
+technical	triple-tongue			kept
+technical	stopped			kept
+technical	snap-pizzicato			kept
+technical	fret			kept
+technical	string			kept
+technical	hammer-on			kept
+technical	pull-off			kept
+technical	bend			kept
+technical	tap			kept
+technical	heel			kept
+technical	toe			kept
+technical	fingernails			kept
+technical	hole			kept
+technical	arrow			kept
+technical	handbell			kept
+technical	brass-bend			kept
+technical	flip			kept
+technical	smear			kept
+technical	open			kept
+technical	half-muted			kept
+technical	harmon-mute			kept
+technical	golpe			kept
+technical	other-technical			kept
 articulations	accent			text+graphics+audio
 *	accent	placement	above	graphics
 *	accent	placement	below	usual
@@ -738,19 +739,19 @@ articulations	detached-legato			text+graphics+audio
 articulations	staccatissimo			text+graphics+audio
 *	staccatissimo	placement	above	graphics
 *	staccatissimo	placement	below	usual
-articulations	spiccato			reported
-articulations	scoop			reported
-articulations	plop			reported
-articulations	doit			reported
-articulations	falloff			reported
+articulations	spiccato			kept
+articulations	scoop			kept
+articulations	plop			kept
+articulations	doit			kept
+articulations	falloff			kept
 articulations	breath-mark			text+graphics
-articulations	breath-mark		tick|upbow|salzedo	reported
+articulations	breath-mark		tick|upbow|salzedo	kept
 articulations	caesura			text+graphics
-articulations	caesura		thick|short|curved|single	reported
-articulations	stress			reported
-articulations	unstress			reported
-articulations	soft-accent			reported
-articulations	other-articulation			reported
+articulations	caesura		thick|short|curved|single	kept
+articulations	stress			kept
+articulations	unstress			kept
+articulations	soft-accent			kept
+articulations	other-articulation			kept
 dynamics	p			text+graphics+audio
 dynamics	pp			text+graphics+audio
 dynamics	ppp			text+graphics+audio
@@ -774,9 +775,9 @@ dynamics	rfz			text+graphics+audio
 dynamics	sfz			text+graphics+audio
 dynamics	sffz			text+graphics+audio
 dynamics	fz			text+graphics+audio
-dynamics	n			reported
-dynamics	pf			reported
-dynamics	sfzp			reported
+dynamics	n			kept
+dynamics	pf			kept
+dynamics	sfzp			kept
 dynamics	other-dynamics			text+graphics
 metronome	beat-unit			usual
 metronome	beat-unit		128th|half|64th|whole|32nd|breve|16th|eighth	text+graphics+audio

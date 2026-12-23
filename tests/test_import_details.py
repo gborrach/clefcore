@@ -102,9 +102,9 @@ def ornament(text):
 ])
 def test_a_dropped_detail_is_reported(tmp_path, content, lost):
     score, report = read(tmp_path, (("", ""), [note("G") + note("A"), content]))
-    assert report.to_dict()["not_represented"] == {name: [2] for name in lost}
+    assert {**report.not_represented, **report.kept} == {name: [2] for name in lost}     # kept: see test_kept.py
     assert score.parts[0].name == "Part 0"
-    assert not report.lossless
+    assert report.lossless == (not report.not_represented)
 
 
 @pytest.mark.parametrize("content", [
@@ -324,4 +324,4 @@ def test_a_dynamic_with_words_of_its_own_is_kept(tmp_path):
     words = "<dynamics><other-dynamics>{}</other-dynamics></dynamics>"
     score, report = read(tmp_path, (("", ""), [direction(words.format("sotto voce")) + BAR]))
     assert [(d.kind, d.value) for d in score.parts[0].directions] == [("other-dynamics", "sotto voce")] and report.lossless
-    assert one(tmp_path, direction(words.format("")) + BAR).not_represented == {"other-dynamics": [2]}
+    assert one(tmp_path, direction(words.format("")) + BAR).kept == {"other-dynamics": [2]}

@@ -31,6 +31,11 @@
   other effects that only `<sound>` asks for, the attack and release of notes, parentheses around note heads of other shapes, lines after
   figured basses, jumps in the printed bar numbers, and rights, sources and creators that have no field. `--strict`
   refuses files with such signs, sounds or lines.
+- MusicXML import keeps what Clefcore does not understand, such as bowings, strings, bracket lines, fret diagrams and
+  elements it has never seen, and MusicXML export writes it back in its place. It moves with its notes. An edit
+  drops only what no longer makes sense, such as a string number after a change of pitch or half a line, and its answer
+  names it under `dropped`. The import report lists these elements under `kept`, `--strict` accepts them, `view` and
+  `describe` name them, and `remove kept b1.1` takes them away. Earlier versions read these projects without them.
 - Figured basses that follow one another under one note keep their places. They were all read at the start of the note.
 - `let-ring` is another name of `lv`, and `remove glissando` works as `remove gliss` does.
 - `view FILE audio` counts MIDI programs from 1 to 128, as `sound` and MusicXML do. It counted from 0. It also

@@ -193,7 +193,7 @@ def folder(tmp_path, monkeypatch):
     texts = {"text.clef": "text", "broken.xml": "<score-partwise><part", "page.xml": "<html/>",
              "score.abc": "X:1\nK:C\nC4|", "take.match": "not a match file\n",
              "scan.pdf": "%PDF",
-             "lossy.xml": re.sub("(<measure [^>]*>)", r"\1<invented/>", Path("a.xml").read_text(encoding="utf-8"), count=1)}
+             "lossy.xml": re.sub("(<measure [^>]*>)", r"\1<sound time-only='1'/>", Path("a.xml").read_text(encoding="utf-8"), count=1)}
     for name, text in texts.items():
         Path(name).write_text(text, encoding="utf-8")
     Path("broken.mid").write_bytes(Path("a.mid").read_bytes()[:40])

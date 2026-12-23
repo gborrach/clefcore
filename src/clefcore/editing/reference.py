@@ -262,6 +262,7 @@ _ALL = (
         ("remove dyn ADDRESS [--text]", "a dynamic"),
         ("remove KIND ADDRESS", "a mark that starts there"),
         ("remove chord symbol ADDRESS", "a chord symbol"),
+        ("remove kept ADDRESS", "what an import kept there without understanding it"),
         ("remove grace ADDRESS[:PITCH] [after]", "grace notes before the note, or after it"),
         ("remove tuplet ADDRESS", "an explicit tuplet that starts there"),
         ("remove lyrics ADDRESS [--verse N]", "syllables from there to the end of the voice"),

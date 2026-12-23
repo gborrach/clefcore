@@ -147,10 +147,10 @@ def human(command: str, r: dict) -> str:
     if command == "import":
         rep = r["report"]
         lines = [f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bars']} bars"]
-        if rep["not_represented"]:
-            lines.append("not represented: " + "; ".join(f"{k} (bars {', '.join(map(str, v[:8]))}"
-                                                         f"{'…' if len(v) > 8 else ''})"
-                                                         for k, v in rep["not_represented"].items()))
+        for key, title in (("not_represented", "not represented"), ("kept", "kept without being understood, and written back")):
+            if rep[key]:
+                lines.append(f"{title}: " + "; ".join(f"{k} (bars {', '.join(map(str, v[:8]))}{'…' if len(v) > 8 else ''})"
+                                                      for k, v in rep[key].items()))
         lines += rep["notes"]
         return "\n".join(lines)
     if command == "new":
@@ -160,7 +160,7 @@ def human(command: str, r: dict) -> str:
             return "nothing changed: " + r.get("note", "")
         where = f"bars {_ranges(r['bars'])}" if r["bars"] else "marks"
         head = f"would change {where}:\n{r['preview']}" if r.get("dry_run") else f"version {r['version']}: changed {where}"
-        return "\n".join([head] + r["warnings"])
+        return "\n".join([head] + [f"dropped {x}" for x in r["dropped"]] + r["warnings"])
     if command == "compare":
         lines = list(r["structure"])
         for b in r["bars"]:

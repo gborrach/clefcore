@@ -225,6 +225,9 @@ def _note_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...], set,
             err(part.id, f"event {event_id(e)} has staff {e.staff} voice {e.voice}")
             continue
         lanes[(e.staff, e.voice)].append(e)
+        for value in (*e.kept, *(v for h in e.heads for v in h.kept)):
+            if problem := kept_problem(value, inside=True):
+                err(part.id, f"event {event_id(e)}: {problem}")
         if e.look or any(h.look for h in e.heads):
             problem = look_problem(e.look, EVENT_LOOK) or next((x for h in e.heads if (x := look_problem(h.look, HEAD_LOOK))), None)
             if problem:
@@ -438,8 +441,25 @@ def _mark_checks(score: Score, part, onsets: set, graces: set, err) -> None:
                 parse_figures(d.value)
             except MusicError as exc:
                 err(f"{part.id} {d.id}", str(exc))
+        for value in (*([d.value] if d.kind == "kept" else ()), *d.kept):
+            if problem := kept_problem(value, inside=value in d.kept):
+                err(f"{part.id} {d.id}", problem)
         if not 1 <= d.staff <= part.staves or not 0 <= d.at <= score.end:
             err(f"{part.id} {d.id}", "the direction lies outside the score or on a missing staff")
+
+
+def kept_problem(value: str, inside: bool) -> str | None:
+    """What is wrong with the text of an element that is kept."""
+    from .kept import facts
+    if not isinstance(value, str):
+        return "a kept element that is not text"
+    if inside != (value[:1] != "<"):
+        return "a kept element without the place it has inside a note" if inside else "a kept element with a place inside a note"
+    try:
+        facts(value)
+    except ValueError as exc:
+        return str(exc)
+    return None
 
 
 def errors(issues: list[Issue]) -> list[Issue]:

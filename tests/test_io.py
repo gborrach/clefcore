@@ -264,11 +264,13 @@ def test_import_reports_what_it_cannot_represent(tmp_path):
     src = tmp_path / "a.xml"
     src.write_text(xml, encoding="utf-8")
     r = ops.import_file(str(src), str(tmp_path / "a.clef"))
-    assert set(r["report"]["not_represented"]) == {"delayed-turn"}      # the chord symbol is read (below)
+    assert set(r["report"]["kept"]) == {"delayed-turn"} and r["lossless"]      # the chord symbol is read (below)
     assert ops.show_text(str(tmp_path / "a.clef"))["text"] == "b1 | 11: 1 G4 1/4; 2 A4 1/8; 2+1/8 r 1/8"
     assert "chord symbol b1.1 G" in show_marks(Project.open(str(tmp_path / "a.clef")).score)
+    ops.import_file(str(src), str(tmp_path / "b.clef"), strict=True)               # what is kept is not lost
+    src.write_text(xml.replace("<print ", '<sound time-only="1"/><print '), encoding="utf-8")
     with pytest.raises(ops.ClefcoreError):
-        ops.import_file(str(src), str(tmp_path / "b.clef"), strict=True)
+        ops.import_file(str(src), str(tmp_path / "c.clef"), strict=True)
 
 
 def test_import_reads_mxl(tmp_path):

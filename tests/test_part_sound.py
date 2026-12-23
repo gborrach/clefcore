@@ -163,7 +163,7 @@ def test_musicxml_import_reports_what_it_cannot_keep(tmp_path):
     _, report = _xml(tmp_path, '<sound dynamics="40"/>' + _dynamic("<words>dolce</words>", 'dynamics="40"'))
     assert report.not_represented == {"sound dynamics without a sign": [1]}
     _, report = _xml(tmp_path, _dynamic("<dynamics><other-dynamics/></dynamics>", 'dynamics="63"'))
-    assert report.not_represented == {"other-dynamics": [1], "sound dynamics without a sign": [1]}
+    assert report.not_represented == {"sound dynamics without a sign": [1]} and report.kept == {"other-dynamics": [1]}
     _, report = _xml(tmp_path, NOTE.replace("<note>", '<note time-only="1">'))
     assert report.not_represented == {"note time-only": [1]}
 

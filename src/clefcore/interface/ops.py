@@ -154,7 +154,7 @@ def new(path: str, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str
 def import_file(source: str, path: str, strict: bool = False, author: str = "user", quantize: str = "auto") -> dict:
     """Create a project from MusicXML, MXL, MIDI, a .cleft text file (clefcore/2, lossless, ids kept),
     or a PDF or image of printed music (through an installed Audiveris);
-    the report lists what the model does not represent.
+    the report lists what the model does not represent, and what it only keeps to write it back.
     `quantize` applies to MIDI: auto, off, or a grid such as 1/16."""
     from ..adapters.extras import FORMATS, MissingComponent, read_other
     from ..formats.midi import read_midi
@@ -313,7 +313,8 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
         if exc.problems:
             details["errors"] = exc.problems[:20]
         raise ClefcoreError(1 if exc.invalid else 2, str(exc), **details) from None
-    data = {"changed": result.changed, "bars": result.bars, "warnings": [str(w) for w in result.warnings]}
+    data = {"changed": result.changed, "bars": result.bars, "warnings": [str(w) for w in result.warnings],
+            "dropped": list(result.dropped)}
     clip_changed = result.clipboard != project.clipboard
     if clip_changed and not dry_run:
         project.clipboard = result.clipboard
@@ -742,7 +743,7 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
     conflicts = [{"bar": c.bar, "parts": list(c.parts), "detail": c.detail} for c in result.conflicts]
     bars = list(result.changed)
     if dry_run:
-        return _ok(dry_run=True, clean=result.clean, conflicts=conflicts, bars=bars,
+        return _ok(dry_run=True, clean=result.clean, conflicts=conflicts, bars=bars, dropped=list(result.dropped),
                    preview=show(result.score, min(bars), max(bars)) if bars else "")
     if strict and result.conflicts:
         raise ClefcoreError(5, f"{len(result.conflicts)} bar(s) changed on both sides; resolve them by hand "
@@ -753,7 +754,8 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
         project = Project.create(output, result.score, author, message or "merge")
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
-    return _ok(file=output, version=project.version, clean=result.clean, conflicts=conflicts, bars=bars)
+    return _ok(file=output, version=project.version, clean=result.clean, conflicts=conflicts, bars=bars,
+               dropped=list(result.dropped))
 
 
 @_operation

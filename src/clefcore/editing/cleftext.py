@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from fractions import Fraction
 
+from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.model import id_text, ordered_marks, MARKS, Event, Score
 from ..score.notation import nesting
 from ..score.pitch import ACC_PATTERN, MusicError, Pitch, parse_pitch
@@ -298,6 +299,14 @@ def address_text(score: Score, pid: str, staff: int, pos: int, voice: int | None
     return f"{_prefix(score, pid, staff, voice)}b{score.bars[index].number}.{beat}" + (f":{pitch}" if pitch else "")
 
 
+def kept_address(score: Score, x) -> str:
+    """The address of a kept element (score.kept.Item); at the end of a bar, b2.end and not the start of the next one."""
+    staff, voice = x.lane or (x.direction.staff, None)
+    if x.direction is not None and home(x.direction) < x.at and score.bars[k := score.bar_of(x.at - 1)].end == x.at:
+        return f"{_prefix(score, x.part, staff, None)}b{score.bars[k].number}.end"
+    return address_text(score, x.part, staff, x.at, voice)
+
+
 def _prefix(score: Score, pid: str, staff: int, voice: int | None) -> str:
     part = score.part(pid)
     s = ("R" if staff == 1 else "L") if part.keyboard else str(staff)
@@ -368,7 +377,11 @@ def show_marks(score: Score, part: str | None = None) -> str:
     for p in score.parts:
         if part and p.id != part:
             continue
+        for x in items_of(p) if has_kept(p) else ():       # a comment, since no command writes them
+            lines.append(f"# kept {kept_address(score, x)} {facts(x.value).name}")
         for d in p.directions:
+            if d.kind == KEPT:
+                continue
             verb = {"dynamic": "dyn", "other-dynamics": "dyn", "chord": "chord symbol",
                     "figured-bass": "figured-bass"}.get(d.kind, "text")
             value = d.value if d.kind in ("dynamic", "chord", "figured-bass") else _quote(d.value)

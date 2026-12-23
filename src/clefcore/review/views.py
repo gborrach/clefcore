@@ -15,10 +15,11 @@ from __future__ import annotations
 from bisect import bisect_right
 from fractions import Fraction
 
-from ..editing.cleftext import _bare, address_text, tie_text
+from ..editing.cleftext import _bare, address_text, kept_address, tie_text
 from ..formats.midi import sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol
+from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.look import chosen
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
@@ -101,6 +102,11 @@ def _printed_keys(score: Score, p: Part) -> list:
     return [(i, written_key(score.key_of(p, i), p.transposition_at(score.bars[i].start))) for i in sorted(at)]
 
 
+def kept_at(score: Score, x) -> int:
+    """A position in the bar that a kept element belongs to, also at the end of the score."""
+    return min(home(x.direction) if x.direction else x.at, score.end - 1)
+
+
 def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> dict:
     bars, inside = score.bars, _overlaps(score, lo, hi)
     number = lambda i: bars[i].number  # noqa: E731
@@ -146,7 +152,7 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
             "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), **_given(velocity=d.velocity),
                             "value": d.value if written or d.kind != "chord" else
                             transpose_symbol(d.value, *p.transposition_at(d.at))}
-                           for d in p.directions if inside(d.at, d.at + 1)],
+                           for d in p.directions if d.kind != KEPT and inside(d.at, d.at + 1)],
             "spans": [{"id": id_text("s", s.id), "kind": s.kind,
                        "from": at(s.staff, s.start, s.voice if s.kind in NOTE_SPANS else None),
                        "to": at(s.end_lane[0], s.end, s.end_lane[1] if s.kind in NOTE_SPANS else None),
@@ -156,6 +162,9 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
                          "to": at(t.staff, max(e.onset for e in p.window(t.staff, t.voice, t.start, t.end)), t.voice),
                          "ratio": f"{t.actual}:{t.normal}"}
                         for t in p.tuplets if inside(t.start, t.end)],
+            **_given(kept=[{"id": id_text(x.holder[0], x.holder[1]), "element": facts(x.value).name,
+                            "address": kept_address(score, x)}
+                           for x in items_of(p) if inside(at_ := kept_at(score, x), at_ + 1)] if has_kept(p) else []),
         })
     return out
 
@@ -243,7 +252,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
             "notes": notes, "rests": rests,
             "words_and_signs": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), "value": d.value,
                                  **dict(d.look)}
-                                for d in p.directions if inside(d.at, d.at + 1)],
+                                for d in p.directions if d.kind != KEPT and inside(d.at, d.at + 1)],
             "lines": [{"id": id_text("s", s.id), "kind": s.kind,
                        "from": at(s.staff, s.start, s.voice if s.kind in NOTE_SPANS else None),
                        "to": at(s.end_lane[0], s.end, s.end_lane[1] if s.kind in NOTE_SPANS else None),

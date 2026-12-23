@@ -161,10 +161,11 @@ def test_other_dynamics_follow_bars_without_changing_velocity(tmp_path):
     assert to_midi(score) == to_midi(base)
     moved = apply_batch(score, ["insert bars 1 before b2"]).score
     again, _ = _again(tmp_path, moved)
-    assert [(d.kind, d.value, d.staff, d.at) for d in again.parts[0].directions] == [
+    assert [(d.kind, d.value, d.staff, d.at) for d in again.parts[0].directions if d.kind != "kept"] == [
         (kind, value, 1, again.bars[2].start) for kind, value in
         [("other-dynamics", "sempre "), ("dynamic", "p"), ("other-dynamics", " & dolce")]]
-    assert not apply_batch(again, ["remove dyn R/b3.1"]).score.parts[0].directions
+    left = apply_batch(again, ["remove dyn R/b3.1"]).score.parts[0].directions
+    assert [d.kind for d in left] == ["kept"]             # the empty <other-dynamics/>, without the others
 
 
 def test_directions_at_bar_boundaries_are_written_once():

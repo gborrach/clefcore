@@ -81,7 +81,7 @@ def _joinable(x: Event, y: Event, fixed: set[Q]) -> bool:
         return False
     if x.look != y.look or [h.look for h in x.heads] != [h.look for h in y.heads]:
         return False
-    if any(h.courtesy or h.fingering or h.velocity or h.notehead != xh.notehead for h, xh in zip(y.heads, x.heads)):
+    if y.kept or any(h.kept or h.courtesy or h.fingering or h.velocity or h.notehead != xh.notehead for h, xh in zip(y.heads, x.heads)):
         return False
     return all(h.tie and not h.tie_staff and not h.tie_voice for h in x.heads)
 
@@ -150,6 +150,7 @@ def regroup(score: Score, sel) -> tuple[Score, list[int]]:
                             for h, lh, hid in zip(first.heads, last.heads, hids))
                         new_events.append(replace(first, id=eid, onset=t, duration=d, heads=heads,
                                                   marks=first.marks if k == 0 else (),
+                                                  kept=first.kept if k == 0 else (),
                                                   look=first.look if k == 0 else tuple(row for row in first.look if row[0] == "stem"),
                                                   lyrics=first.lyrics if k == 0 else ()))
                         t += d
