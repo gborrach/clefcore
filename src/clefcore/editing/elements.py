@@ -88,13 +88,16 @@ def kind_of(name: str) -> tuple[str, str]:
     raise MusicError(f"unknown kind {name!r}: use {', '.join(KINDS)}")
 
 
-def elements(score: Score) -> list[Element]:
-    """All the elements of a score: those with no place in time, then the others in order."""
+def elements(score: Score, part: str = "", within: tuple[int, int] | None = None) -> list[Element]:
+    """The elements of a score: those with no place in time, then the others in order. With `part`, the elements of the other
+    parts are left out. With `within` (the ticks where whole bars start and end, both included), so are the notes, signs and
+    lines of the parts outside it; the few elements of other kinds are always there."""
     out = [Element(name, "", value) for name, value in score.meta if name in KINDS]
     out += [Element("group", g.first, f"{g.symbol} to {g.last}" + (f" {g.name}" if g.name else "")) for g in score.groups]
     out += list(_of_score(score))
-    for part in score.parts:
-        out += list(_of_part(score, part))
+    for p in score.parts:
+        if not part or p.id == part:
+            out += list(_of_part(score, p, within))
     return sorted(out, key=lambda x: (-1 if x.at is None else x.at))
 
 
@@ -134,8 +137,10 @@ def _of_score(score: Score) -> Iterator[Element]:
                       f"{t.bpm} per {format_whole(t.unit)} {t.text}".rstrip() + (f", printed {t.shown}" if t.shown else ", not printed" if t.playback_only else ""), at=t.at)
 
 
-def _of_part(score: Score, p) -> Iterator[Element]:
+def _of_part(score: Score, p, within: tuple[int, int] | None = None) -> Iterator[Element]:
     bars = score.bars
+    first, last = within or (0, score.end)
+    near = lambda rows, at: rows if within is None else [x for x in rows if first <= at(x) <= last]  # noqa: E731
     bar = lambda at: f"{p.id}/b{bars[score.bar_of(at)].number}"  # noqa: E731
     at_note = lambda e, pitch="": address_text(score, p.id, e.staff, e.onset, e.voice, pitch)  # noqa: E731
     at_staff = lambda staff, at: address_text(score, p.id, staff, at)  # noqa: E731
@@ -157,7 +162,7 @@ def _of_part(score: Score, p) -> Iterator[Element]:
     yield from (Element("measure-repeat", f"{p.id}/b{bars[i].number}", f"{n} bar{'s' if n > 1 else ''}", part=p.id, at=bars[i].start)
                 for i, n in p.repeats)
     voices = set()
-    for e in p.events:
+    for e in near(p.events, lambda e: e.onset):
         eid, where = event_id(e), dict(part=p.id, at=e.onset, staff=e.staff, voice=e.voice)
         length = format_whole(score.quarters(e.display if e.grace else e.duration))
         index = score.bar_of(e.onset)
@@ -188,23 +193,23 @@ def _of_part(score: Score, p) -> Iterator[Element]:
             if name in ORNAMENT_ACCIDENTALS:
                 continue
             yield Element("place" if is_side(name) else name, at_note(e), f"{name} {value}" if is_side(name) else value, eid, **where)
-    for d in p.directions:
+    for d in near(p.directions, lambda d: d.at):
         if d.kind != KEPT:
             kind = "dyn" if d.kind in ("dynamic", "other-dynamics") else d.kind
             value = d.value + (f"={d.velocity}" if d.velocity else "")
             address = at_staff(d.staff, d.at)
             yield Element(kind, address, value, id_text("d", d.id), part=p.id, at=d.at, staff=d.staff)
             yield from _looks(d, kind, address, id_text("d", d.id), p.id, d.at, d.staff)
-    for s in p.spans:
+    for s in near(p.spans, lambda s: s.start):
         address = address_text(score, p.id, s.staff, s.start, s.voice or None)
         end = _bare(address_text(score, p.id, s.end_lane[0], s.end))
         yield Element(s.kind, address, f"to {end}" + (f" {s.text}" if s.text else ""), id_text("s", s.id), part=p.id, at=s.start,
                       staff=s.staff, voice=s.voice)
         yield from _looks(s, s.kind, address, id_text("s", s.id), p.id, s.start, s.staff)
-    for t in p.tuplets:
+    for t in near(p.tuplets, lambda t: t.start):
         yield Element("tuplet", address_text(score, p.id, t.staff, t.start, t.voice), f"{t.actual}:{t.normal}", id_text("t", t.id),
                       part=p.id, at=t.start, staff=t.staff, voice=t.voice)
-    for x in items_of(p):
+    for x in near(items_of(p), lambda x: x.at):
         staff, voice = x.lane or (x.direction.staff, 0)
         yield Element(KEPT, kept_address(score, x), facts(x.value).name, id_text(*x.holder), part=p.id, at=x.at, staff=staff, voice=voice)
 
