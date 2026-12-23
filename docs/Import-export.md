@@ -149,4 +149,4 @@ Missing members, external links, nested opuses and ambiguous joins are refused.
 
 ---
 
-← [MCP](MCP.md) · [Documentation](Home.md) · [Model](Model.md) →
+← [MCP](MCP.md) · [Documentation](Home.md) · [Work with music21, Verovio and partitura](Other-libraries.md) →

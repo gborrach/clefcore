@@ -108,4 +108,4 @@ score.edit(["repeat b1-b2", "volta b2 1", "volta b3 2"])
 
 ---
 
-← [Getting started](Getting-started.md) · [Documentation](Home.md) · [Bar text](Bar-text.md) →
+← [Getting started](Getting-started.md) · [Documentation](Home.md) · [Workflows](Workflows.md) →

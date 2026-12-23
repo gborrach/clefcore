@@ -234,7 +234,9 @@ Browse the [documentation](https://github.com/gborrach/clefcore/blob/main/docs/H
 | Create a first score | [Getting started](https://github.com/gborrach/clefcore/blob/main/docs/Getting-started.md) |
 | See notation with its source code | [Illustrated examples](https://github.com/gborrach/clefcore/blob/main/docs/Examples.md) |
 | Choose an interface | [CLI](https://github.com/gborrach/clefcore/blob/main/docs/CLI.md) · [Python API](https://github.com/gborrach/clefcore/blob/main/docs/Python-API.md) · [MCP](https://github.com/gborrach/clefcore/blob/main/docs/MCP.md) |
+| Correct a score, review a scan or edit many files | [Workflows](https://github.com/gborrach/clefcore/blob/main/docs/Workflows.md) |
 | Exchange scores | [Import and export](https://github.com/gborrach/clefcore/blob/main/docs/Import-export.md) |
+| Use a score in other Python libraries | [Work with music21, Verovio and partitura](https://github.com/gborrach/clefcore/blob/main/docs/Other-libraries.md) |
 | Understand the score model | [Model](https://github.com/gborrach/clefcore/blob/main/docs/Model.md) |
 | Write notes and address a beat | [Bar text](https://github.com/gborrach/clefcore/blob/main/docs/Bar-text.md) |
 | Find an edit command | [Commands](https://github.com/gborrach/clefcore/blob/main/docs/Commands.md) |

@@ -70,4 +70,4 @@ Related: [Model](Model.md), [Commands](Commands.md), [Files](Files.md) (clefcore
 
 ---
 
-← [Examples](Examples.md) · [Documentation](Home.md) · [Commands](Commands.md) →
+← [Workflows](Workflows.md) · [Documentation](Home.md) · [Commands](Commands.md) →
