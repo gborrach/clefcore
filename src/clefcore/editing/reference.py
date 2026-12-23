@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from ..score.drums import DRUMS
 from ..score.model import (BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS, META_FIELDS, NOTEHEADS,
                            OCTAVE_LINES, REST_MARKS)
-from ..score.look import BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS, TUPLET_NOTES, TUPLET_NUMBERS
+from ..score.look import ACCIDENTALS, BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS, TUPLET_NOTES, TUPLET_NUMBERS
 from ..score.pitch import CLEFS
 from .cleftext import MARK_ALIASES
 from .elements import KINDS
@@ -121,9 +121,12 @@ _ALL = (
     _words_line("rall", "slow down between two tempo marks, printed as rall.", "rall b1.1 b2.1"),
     Command("dashes", "write words that a dashed line follows", (('dashes START END "WORDS"', "the line shows how long the words hold"),),
             ('dashes b1.1 b2.4 "espress."',), values=(START_END, ("WORDS", "in quotes"))),
-    Command("ornament", "add an ornament to a note", (("ornament ADDRESS NAME", "add the sign"),),
-            ("ornament b1.1 trill",),
-            values=(NOTE, ("NAME", "trill, mordent, upper-mordent (or prall), turn, inverted-turn"))),
+    Command("ornament", "add an ornament to a note", (
+        ("ornament ADDRESS NAME [ACCIDENTAL]", "add the sign, with the accidental of the note above or below that it plays"),
+        ("ornament ADDRESS turn ACCIDENTAL [ACCIDENTAL]", "of the note above, then of the note below; one alone can be followed by `above` or `below`")),
+            ("ornament b1.1 trill", "ornament b1.1 trill flat", "ornament b1.1 turn flat sharp", "ornament b1.1 turn sharp below"),
+            values=(NOTE, ("NAME", "trill, mordent, upper-mordent (or prall), turn, inverted-turn"),
+                    ("ACCIDENTAL", _one_of(ACCIDENTALS) + "; without one, the key and the bar decide"))),
     Command("arpeggio", "roll a chord", (
         ("arpeggio ADDRESS [SHAPE]", "add the sign to a chord"),
         ("arpeggio ADDRESS [SHAPE] across", "one sign over every note of the part at that place, such as both hands; they are rolled as one chord")),

@@ -19,6 +19,7 @@ from fractions import Fraction
 
 from ..editing.cleftext import bar_shift
 from ..score.kept import KEPT, home, names as kept_names
+from ..score.look import ORNAMENT_ACCIDENTALS
 from ..score.model import BREATHS, CAESURAS, Event, Score
 from ..score.notation import notate
 from ..score.pitch import Pitch
@@ -52,6 +53,7 @@ MARKS = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "te
          "tremolo4": "tremolo, four strokes",
          "lv": "let ring", "harmonic": "harmonic", "up-bow": "up-bow", "down-bow": "down-bow", "open-string": "open string",
          "stopped": "stopped", "snap-pizzicato": "snap pizzicato", "soft-accent": "soft accent", "spiccato": "spiccato", "stress": "stressed", "unstress": "unstressed"}
+ORNAMENTS = {m for names in ORNAMENT_ACCIDENTALS.values() for m in names}
 NOTEHEAD_WORDS = {"none": "no head", "diamond": "diamond head", "cross": "cross head", "x": "x head", "slash": "slash head",
                   "triangle": "triangle head", "circle-x": "circled x head", "paren": "in parentheses"}
 DYNAMICS = {"pppppp": "pianissississississimo", "ppppp": "pianississississimo", "pppp": "pianissississimo",
@@ -170,7 +172,9 @@ def _event_words(e: Event, tpq: int) -> str:
         words = f"{kind} {notes}, {value_words(Q(e.display, tpq) if e.display else Q(1, 2)).replace(' note', '')}"
     else:
         words = f"{notes}, {value_words(Q(e.duration, tpq))}"
-    words += "".join(f", {MARKS.get(m, m)}" for m in e.marks if m not in after)
+    given = [f"a {value.replace('-', ' ')} {name[11:]}" for name, value in e.look if name in ORNAMENT_ACCIDENTALS]
+    words += "".join(f", {MARKS.get(m, m)}" + (" with " + " and ".join(given) if given and m in ORNAMENTS else "")
+                     for m in e.marks if m not in after)
     if len(e.heads) == 1 and e.heads[0].tie:
         words += ", tied to the next"
     elif len(e.heads) > 1 and all(h.tie for h in e.heads):

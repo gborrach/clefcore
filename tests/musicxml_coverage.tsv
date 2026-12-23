@@ -701,7 +701,15 @@ ornaments	tremolo			text+graphics+audio
 *	tremolo	type	unmeasured	reported
 ornaments	haydn			kept
 ornaments	other-ornament			kept
-ornaments	accidental-mark			kept
+ornaments	accidental-mark			text+graphics+audio
+ornaments	accidental-mark		natural	text+graphics
+ornaments	accidental-mark		natural-sharp|natural-flat|quarter-flat|quarter-sharp|three-quarters-flat|three-quarters-sharp|sharp-down|sharp-up|natural-down|natural-up|flat-down|flat-up|double-sharp-down|double-sharp-up|flat-flat-down|flat-flat-up|arrow-down|arrow-up|triple-sharp|triple-flat|slash-quarter-sharp|slash-sharp|slash-flat|double-slash-flat|sharp-1|sharp-2|sharp-3|sharp-5|flat-1|flat-2|flat-3|flat-4|sori|koron|other	kept
+*	accidental-mark	parentheses	yes	kept
+*	accidental-mark	parentheses	no	usual
+*	accidental-mark	bracket	yes	kept
+*	accidental-mark	bracket	no	usual
+*	accidental-mark	placement		layout
+*	accidental-mark	size		layout
 technical	up-bow			text+graphics
 *	up-bow	placement	above	usual
 *	up-bow	placement	below	graphics

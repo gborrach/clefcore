@@ -105,6 +105,7 @@ choice that is not there is automatic: the program that draws the score decides.
 | `Event` | `point`, of a marcato | `down` |
 | `Event` | `position`, of a rest | steps from the middle line, such as `+4`, `0` |
 | `Head` | `tie`, `fingering` | `above`, `below` |
+| `Event` | `accidental-above`, `accidental-below`, of the note that an ornament plays above or below | `double-flat`, `flat`, `natural`, `sharp`, `double-sharp` |
 | `Head` | `position`, of a percussion note | a place such as `E5` |
 | `Event` | the name of a mark on it, such as `staccato` or `fermata` | `above`, `below` |
 | `Head`, `Span`, `Direction` | `color` | `#RRGGBB` |

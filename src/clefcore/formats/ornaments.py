@@ -17,6 +17,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from fractions import Fraction as Q
 
+from ..score.look import ACCIDENTALS, chosen
 from ..score.model import Event, Head, Part, Score
 from ..score.notation import notate
 from ..score.pitch import STEPS, Pitch, written_key
@@ -176,9 +177,10 @@ class Ornaments:
         at = STEPS.index(h.pitch.step) + 7 * h.pitch.octave + steps
         step, octave = STEPS[at % 7], at // 7
         index = self.score.bar_of(e.onset)
-        alter = None
+        given = chosen(e.look, "accidental-above" if steps > 0 else "accidental-below") if e.look else ""
+        alter = ACCIDENTALS.get(given)
         latest = -1
-        for x in self.score.bar_events(self.part.id)[index]:
+        for x in self.score.bar_events(self.part.id)[index] if alter is None else ():
             if x.staff == e.staff and latest <= x.onset <= e.onset:
                 for other in x.heads:
                     if (other.pitch.step, other.pitch.octave) == (step, octave):
