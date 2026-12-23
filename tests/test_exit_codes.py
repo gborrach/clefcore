@@ -440,3 +440,15 @@ def test_every_raise_of_an_operation_has_a_failing_case(folder, monkeypatch):
                             or n == f.lineno}
     missing = {n: places[n] for n in places if n not in reached}
     assert missing == {}, "raise without a failing case (line of ops.py: function)"
+
+
+def test_a_tag_that_cannot_be_saved_says_why(tmp_path, monkeypatch):
+    path = str(tmp_path / "a.clef")
+    ops.new(path, bars=1)
+
+    def fails(*a):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr("os.replace", fails)
+    with pytest.raises(ops.ClefcoreError, match="No space left") as caught:
+        ops.tag(path, "first")
+    assert caught.value.code == 6

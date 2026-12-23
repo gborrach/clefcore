@@ -935,8 +935,8 @@ def tag(path: str, name: str, version: int | None = None) -> dict:
     project = _open(path)
     try:
         n = project.tag(name, version)
-    except ProjectError as exc:
-        raise ClefcoreError(2, str(exc)) from None
+    except (ProjectError, OSError) as exc:
+        raise ClefcoreError(6 if isinstance(exc, OSError) else 2, _file_error(exc)) from None
     return _ok(version=project.version, tag=name, tagged=n, tags=project.tags)
 
 
