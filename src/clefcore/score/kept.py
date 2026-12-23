@@ -28,7 +28,7 @@ PITCHED = {"string", "fret", "harmonic", "open-string", "accidental-mark", "hole
 SIGNS = {"turn": ("turn",), "inverted-turn": ("inverted-turn",), "mordent": ("mordent",), "inverted-mordent": ("upper-mordent",),
          "trill-mark": ("trill",), "fermata": ("fermata", "fermata-short", "fermata-long"), "breath-mark": BREATHS,
          "caesura": CAESURAS}
-NUMBERED = {"bracket", "dashes", "slide", "glissando", "hammer-on", "pull-off", "wavy-line"}       # lines that can have a number
+NUMBERED = {"bracket", "dashes", "slide", "glissando", "hammer-on", "pull-off", "wavy-line", "slur"}       # lines that can have a number
 _PATH = re.compile(r"(=?)(|notations(?:/(?:technical|articulations|ornaments))?)(?::([^@|/]+))?")
 # what Clefcore writes itself, which a damaged project could hold as kept
 _OWN = set("""grace cue chord pitch rest duration tie voice type dot accidental time-modification stem notehead staff beam notations
@@ -159,12 +159,18 @@ def names(x) -> list[str]:
 
 # ---- lines ------------------------------------------------------------------------------------------
 
+def _after(x: Item) -> tuple[int, int]:
+    """The order of the grace notes after a note, which have its position."""
+    return (1, x.event.id) if x.event is not None and x.event.grace == "after" else (0, 0)
+
+
 def _ends(rows: list[Item]) -> list[tuple]:
     """[(the end's key, its line, lane, position, start | stop | continue)] in the order of the music. A line is
     (part, element, number, staff), with a staff only when nothing else tells two lines apart."""
     out = [((*x.key, k), (x.part, tag, number, x.direction.staff if x.direction and not number else 0), x.lane, x.at, typ)
-           for x in rows for k, (tag, number, typ) in enumerate(facts(x.value).ends)]
-    return sorted(out, key=lambda r: (r[3], r[4] != "stop"))
+           for x in sorted(rows, key=_after) for k, (tag, number, typ) in enumerate(facts(x.value).ends)]
+    late = {x.key for x in rows if _after(x) != (0, 0)}      # these come after the lines that start on their note
+    return sorted(out, key=lambda r: (r[3], r[0][:3] in late, r[0][:3] not in late and r[4] != "stop"))
 
 
 def _pairs(rows: list[tuple], known: dict | None = None) -> dict:
@@ -206,15 +212,24 @@ def open_ends(*scores: Score) -> Counter:
     return out
 
 
+def slur_pairs(part: Part) -> list[tuple[Item, tuple, Item, tuple]]:
+    """The kept slurs of a part that have both ends: (first item, its end, last item, its end), with ends as in line_numbers."""
+    rows = items_of(part)
+    of, ends = {x.key: x for x in rows}, _ends(rows)
+    match = _pairs(ends)
+    return [(of[key[:3]], key[1:], of[match[key][:3]], match[key][1:]) for key, line, _, _, typ in ends
+            if typ == "start" and line[1] == "slur" and key in match]
+
+
 def line_numbers(part: Part, taken: list[tuple[str, int, int, int]]) -> dict[tuple, str]:
     """{(holder, value, which end): number} for the ends whose number another line of the same kind uses at the
-    same time, as after a copy. `taken` are Clefcore's own lines: (element, start, end, number)."""
+    same time, as after a copy. The slurs are numbered with those of Clefcore (slur_pairs). `taken` are Clefcore's own lines: (element, start, end, number)."""
     rows = _ends(items_of(part))
     match, at, out = _pairs(rows), {r[0]: r[3] for r in rows}, {}
     busy = [(tag, a, b, str(n)) for tag, a, b, n in taken]
     for key, line, _, start, typ in rows:
         _, tag, number, _ = line
-        if typ != "start" or key not in match or not number:
+        if typ != "start" or key not in match or not number or tag == "slur":
             continue
         end = at[match[key]]
         used = {n for t, a, b, n in busy if t == tag and a <= end and start <= b}

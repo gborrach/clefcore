@@ -3,10 +3,18 @@ Finale's invisible playback notes, a rest that pads a full bar, lengths that can
 and slurs left without their notes."""
 from __future__ import annotations
 
+import re
 from fractions import Fraction as Q
 
+import pytest
+
+from clefcore import ClefcoreError, Project
 from clefcore.editing.cleftext import show, show_marks
+from clefcore.editing.edit import apply_batch, same_music
+from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
+from clefcore.score.model import new_score
+from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
 HEAD = """<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1">
@@ -77,11 +85,114 @@ def test_a_gap_left_by_playback_notes_is_rounded_and_filled(tmp_path):
     assert any("rounded to" in n for n in report.notes)
 
 
-def test_a_slur_that_starts_on_a_rest_is_dropped(tmp_path):
+def test_a_slur_that_starts_on_a_rest_is_kept_beside_the_notes(tmp_path):
     body = (attrs(1) + rest(1, "quarter", notations='<slur type="start" number="1"/>')
             + note("D", 1, "quarter", notations='<slur type="stop" number="1"/>') + note("E", 2, "half"))
     s, report = read(tmp_path, body)
-    assert "slur" not in show_marks(s) and "slur that does not start and end on notes" in report.not_represented
+    assert not s.parts[0].spans and report.lossless and report.kept == {"slur on a rest or a grace note after": [1]}
+    again, _ = read_text(tmp_path, to_musicxml(s))
+    assert same_music(again, s) and show_marks(s).count("# kept 11/b1") == 2
+    gone = apply_batch(s, ["delete b1.2"])                      # a line that loses an end goes, and the answer says so
+    assert "slur" not in show_marks(gone.score) and gone.dropped
+
+
+def read_text(tmp_path, text):
+    path = tmp_path / "again.musicxml"
+    path.write_text(text, encoding="utf-8")
+    return read_musicxml(path)
+
+
+def test_two_slurs_on_rests_at_the_same_time_stay_apart(tmp_path):
+    slur = lambda typ, n: f'<slur type="{typ}" number="{n}"/>'  # noqa: E731
+    body = (attrs(1) + rest(1, "quarter", notations=slur("start", 1)) + note("C", 1, "quarter", notations=slur("start", 2))
+            + note("D", 1, "quarter", notations=slur("stop", 1)) + rest(1, "quarter", notations=slur("stop", 2)))
+    s, _ = read(tmp_path, body)
+    again, _ = read_text(tmp_path, to_musicxml(s))
+    assert same_music(again, s) and len(set(re.findall(r'<slur type="start" number="(.)"', to_musicxml(s)))) == 2
+
+
+def test_a_kept_slur_shares_no_number_with_one_that_crosses_it_in_the_file(tmp_path):
+    # voice 1 of bar 2 comes in the file before the end of the slur of voice 2 that starts in bar 1
+    slur = lambda typ: f'<slur type="{typ}" number="1"/>'  # noqa: E731
+    back = "<backup><duration>4</duration></backup>"
+    s, _ = read(tmp_path, attrs(1) + note("C", 4, "whole") + back + note("D", 4, "whole", voice=2, notations=slur("start").replace("1", "2")),
+                note("E", 2, "half") + note("F", 2, "half", notations=slur("start")) + back
+                + rest(2, "half", voice=2, notations=slur("stop").replace("1", "2")) + note("G", 2, "half", voice=2),
+                note("A", 4, "whole", notations=slur("stop")))
+    again, report = read_text(tmp_path, to_musicxml(s))
+    assert same_music(again, s) and len(s.parts[0].spans) == 1 and report.kept
+
+
+def test_a_slur_from_a_note_to_the_grace_notes_after_it(tmp_path):
+    slur = lambda typ: f'<slur type="{typ}" number="1"/>'  # noqa: E731
+    after = (f'<note><grace steal-time-previous="50"/><pitch><step>B</step><octave>5</octave></pitch><voice>1</voice><type>eighth</type>'
+             f'<notations>{slur("stop")}</notations></note>')
+    s, report = read(tmp_path, attrs(1) + (note("C", 2, "half", notations=slur("start")) + after) * 2)
+    again, _ = read_text(tmp_path, to_musicxml(s))
+    assert same_music(again, s) and to_musicxml(s).count("<slur ") == 4 and report.kept
+    assert to_musicxml(apply_batch(s, ["mark b1.1 stacc"]).score).count("<slur ") == 4
+
+
+def test_a_slur_follows_notes_that_are_rounded(tmp_path):
+    slur = lambda typ: f'<slur type="{typ}" number="1"/>'  # noqa: E731
+    s, report = read(tmp_path, attrs(48) + note("C", 95, "quarter", notations=slur("start")) + note("D", 49, "quarter", notations=slur("stop"))
+                     + note("E", 48, "quarter"))
+    span, = s.parts[0].spans
+    assert span.end in {e.onset for e in s.parts[0].events} and not report.not_represented
+
+
+def test_grace_notes_of_another_voice_go_to_their_note(tmp_path):
+    grace = ("<note><grace/><pitch><step>B</step><octave>5</octave></pitch><voice>2</voice><type>eighth</type>"
+             '<notations><slur type="start" number="1"/></notations></note>')
+    s, report = read(tmp_path, attrs(1) + grace + note("C", 4, "whole", notations='<slur type="stop" number="1"/>'))
+    part = s.parts[0]
+    assert [(e.voice, e.grace) for e in part.events] == [(1, "appoggiatura"), (1, "")] and report.lossless
+    assert [(x.kind, x.from_grace) for x in part.spans] == [("slur", True)] and not validate(s)
+
+
+def test_a_tuplet_ends_with_its_bar(tmp_path):
+    duplet = "<time-modification><actual-notes>2</actual-notes><normal-notes>3</normal-notes></time-modification>"
+    bar = "".join(note(x, 3, "eighth").replace("<type>eighth</type>", "<type>eighth</type>" + duplet) for x in "CDEF")
+    text = attrs(4).replace("<beats>4</beats><beat-type>4</beat-type>", "<beats>6</beats><beat-type>8</beat-type>")
+    s, _ = read(tmp_path, text + bar, bar)
+    ends = {b.end for b in s.bars}
+    assert not [i for i in validate(s) if i.level == "error"] and all(
+        not any(t.start < end < t.end for end in ends) for t in s.parts[0].tuplets)
+
+
+def test_a_dotted_note_in_a_triplet_keeps_the_whole_bracket(tmp_path):
+    ratio = "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>"
+
+    def member(step, length, kind, dot="", mark=""):
+        return note(step, length, kind, notations=mark).replace(f"<type>{kind}</type>", f"<type>{kind}</type>{dot}{ratio}")
+    s, report = read(tmp_path, attrs(12) + member("C", 4, "eighth", mark='<tuplet type="start"/>') + member("D", 6, "eighth", "<dot/>")
+                     + member("E", 2, "16th", mark='<tuplet type="stop"/>') + note("F", 12, "quarter") + note("G", 24, "half"))
+    t, = s.parts[0].tuplets
+    assert (t.start, t.end, t.actual, t.normal) == (0, s.tpq, 3, 2) and not validate(s) and report.lossless
+
+
+def test_small_things_that_stopped_or_misled_an_import(tmp_path):
+    chord = ('<harmony><root><root-step>C</root-step></root><kind>dominant</kind><degree><degree-value>7/</degree-value>'
+             "<degree-alter>0</degree-alter><degree-type>add</degree-type></degree></harmony>")
+    twice = "<lyric number=\"1\"><syllabic>single</syllabic><text>la</text></lyric>" * 2
+    s, report = read(tmp_path, attrs(1) + chord + note("C", 4, "whole").replace("</note>", twice + "</note>")
+                     + '<direction><direction-type><words>D.S.</words></direction-type><sound dalsegno="segno"/></direction>')
+    assert list(report.not_represented) == ["degree"] and [x.text for x in s.parts[0].events[0].lyrics] == ["la"]
+    assert any("no segno to go back to" in n for n in report.notes)
+
+
+def test_spaces_inside_a_title_stay(tmp_path):
+    s = apply_batch(new_score(parse_meter("4/4"), parse_key("C"), 1, ("voice",)),
+                    ['meta title "One   two"', 'meta subtitle "Three    four"', 'meta composer "A.  Nonymous"']).score
+    assert read_text(tmp_path, to_musicxml(s))[0].meta == s.meta
+
+
+@pytest.mark.parametrize("name, said", [("a.musicxml", "a MusicXML file"), ("a.mxl", "a compressed MusicXML file"), ("a.mid", "a MIDI file")])
+def test_a_music_file_is_not_a_damaged_project(tmp_path, name, said):
+    song = Project.new(str(tmp_path / "song.clef"), parts="violin")
+    song.export(str(tmp_path / name))
+    with pytest.raises(ClefcoreError, match=f"is {said}, not a project; make one with `clefcore import"):
+        Project.open(str(tmp_path / name))
 
 
 def test_grace_notes_follow_their_note_when_a_bar_is_rounded(tmp_path):
