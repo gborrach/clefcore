@@ -88,7 +88,8 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | glissando, trill line | `glissando b3.1 b3.3` from a note to the next (alias `gliss`); `trill b4.1 b5.1` a trill line over the notes (add `ornament b4.1 trill` for the tr sign) |
 | tempo-change line | `rit b15.1 b16.4`, `accel b3.1 b4.1`, `rall b30.1 b32.1`; between two tempo marks, MIDI changes the tempo on every beat and reaches the next mark on its beat (`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`); without a tempo mark after it, nothing changes |
 | ornament | `ornament b3.1 trill` (also mordent, upper-mordent, turn, inverted-turn); in a bar: `tr`, `mord`, `prall`, `turn`, `invturn` |
-| arpeggio | `arpeggio b3.1` on a chord, `arpeggio b3.1 up` or `down`; in a bar: `arp`, `arp-up`, `arp-down` |
+| words with a dashed line | `dashes b1.1 b2.4 "espress."`; `cresc b1.1 b2.3 "cresc."` and `rit b3.1 b4.1 "poco rit."` write words and a line for a crescendo or a tempo line, and play it |
+| arpeggio | `arpeggio b3.1` on a chord, `arpeggio b3.1 up` or `down`, `arpeggio b3.1 across` (one sign over both staves, rolled as one chord), `arpeggio b3.1 bracket` (a bracket: do not roll); in a bar: `arp`, `arp-up`, `arp-down`, `arp-bracket`, `arp-across` |
 | tremolo | `tremolo b3.1 3` on one note (1 to 4 strokes); `tremolo b3.1 b4.1 3` a two-note tremolo joining two notes of one voice (strokes default to 3); in a bar: `trem1` to `trem4` |
 | beam | `beam b3.1 b3.4` (beam those notes together, overriding the meter's grouping; it stays within one bar and one voice, and replaces any beam it overlaps) |
 | breath mark, caesura | `breath b4.4`, `caesura b8.4` (after that note or rest); other shapes: `breath b4.4 tick` (tick, upbow, salzedo), `caesura b8.4 thick` (thick, short, curved, single); in a bar: `breath`, `breath-tick`, `caes`, `caes-thick` |

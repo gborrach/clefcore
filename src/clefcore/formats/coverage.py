@@ -15,7 +15,7 @@ def _put(cls: str, names: str) -> None:
         CLASS[n] = cls
 
 
-_put("read", """accent accidental actual-notes alter arpeggiate backup bar-style barline bass bass-alter bass-step beam
+_put("read", """accent accidental actual-notes alter arpeggiate non-arpeggiate backup bar-style barline bass bass-alter bass-step beam
  beat-type beat-unit beat-unit-dot beats breath-mark caesura chord chromatic clef clef-octave-change coda
  creator cue dashes degree degree-alter degree-type degree-value detached-legato diatonic divisions dot duration elision ending extend f fermata ff fff
  ffff fffff ffffff fifths figure figure-number figured-bass fingering forward fp fz glissando grace group-name group-symbol
@@ -30,7 +30,7 @@ _put("other", """accidental-mark accord accordion-high accordion-low accordion-m
  bend bend-alter bracket damp damp-all delayed-turn
  doit double-tongue down-bow falloff fingernails
  first-fret frame frame-frets frame-note frame-strings fret group grouping hammer-on harp-pedals heel
- instrument inversion key-alter key-octave key-step non-arpeggiate open-string
+ instrument inversion key-alter key-octave key-step open-string
  other-articulation other-direction pedal-alter pedal-step pedal-tuning plop pluck pre-bend
  pull-off release schleifer scoop scordatura shake slash slide snap-pizzicato
  spiccato staff-lines staff-tuning stopped stress string tap thumb-position toe

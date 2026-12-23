@@ -73,7 +73,8 @@ MARKS = ("staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata", 
          # ornaments, breath and caesura (after the note), arpeggio, single-note tremolo, let ring
          "trill", "mordent", "upper-mordent", "turn", "inverted-turn", "breath", "breath-tick", "breath-upbow", "breath-salzedo",
          "caesura", "caesura-thick", "caesura-short", "caesura-curved", "caesura-single",
-         "arpeggio", "arpeggio-up", "arpeggio-down", "tremolo1", "tremolo2", "tremolo3", "tremolo4", "lv",
+         "arpeggio", "arpeggio-up", "arpeggio-down", "arpeggio-bracket", "arpeggio-across", "arpeggio-across-up", "arpeggio-across-down",
+         "arpeggio-bracket-across", "tremolo1", "tremolo2", "tremolo3", "tremolo4", "lv",
          "harmonic")                                                                     # a small circle
 FERMATAS = ("fermata", "fermata-short", "fermata-long")       # normal, angled and square
 BREATHS = tuple(m for m in MARKS if m.startswith("breath"))             # a comma, and the other shapes
@@ -101,11 +102,12 @@ DYNAMICS = ("pppppp", "ppppp", "pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", 
             "sf", "sfz", "sffz", "fp", "sfp", "sfpp", "rf", "rfz", "fz")
 SPAN_KINDS = ("slur", "cresc", "dim", "pedal",
               # octave lines and tempo-change lines (of a staff), glissando and trill line (note to note)
-              "8va", "8vb", "15ma", "15mb", "rit", "accel", "rall", "gliss", "trill", "tremolo", "beam")
+              "8va", "8vb", "15ma", "15mb", "rit", "accel", "rall", "dashes", "gliss", "trill", "tremolo", "beam")
 NOTE_SPANS = ("slur", "gliss", "trill", "tremolo", "beam")      # in one voice, from a note to a note
 NOTE_SPAN_NAMES = {"slur": "slur", "gliss": "glissando", "trill": "trill line", "tremolo": "two-note tremolo",
                    "beam": "beam"}
 TEMPO_LINES = {"rit": "rit.", "accel": "accel.", "rall": "rall."}
+WORD_LINES = ("cresc", "dim", *TEMPO_LINES, "dashes")      # can hold words that a dashed line follows; cresc and dim without words are hairpins
 OCTAVE_LINES = ("8va", "8vb", "15ma", "15mb")   # their end is the end of their last note
 BARLINES = ("regular", "double", "final", "dashed", "dotted", "heavy", "heavy-heavy", "heavy-light", "short", "tick", "none")
 GROUP_SYMBOLS = ("bracket", "brace", "line", "square")
@@ -201,7 +203,7 @@ class Span:
     end_voice: int = 0
     from_grace: bool = False         # a slur that starts on the grace notes before `start` (end may equal start)
     to_grace: bool = False           # a slur that ends on the grace notes before `end`
-    text: str = ""                  # optional label: a tempo line's words, or a two-note tremolo's strokes
+    text: str = ""                  # optional label: the words before a dashed line, or a two-note tremolo's strokes
     look: tuple[tuple[str, str], ...] = ()   # choices about how it looks, (name, value) sorted by name (look.py)
 
     @property

@@ -54,6 +54,12 @@ def _line(name: str, summary: str, *examples: str) -> Command:
     return Command(name, summary, ((f"{name} START END", summary),), examples, values=(START_END,))
 
 
+
+def _words_line(name: str, summary: str, *examples: str) -> Command:
+    return Command(name, summary, ((f"{name} START END", summary), (f'{name} START END "WORDS"', "these words and a dashed line, played alike")),
+                   examples, values=(START_END, ("WORDS", "in quotes")))
+
+
 _ALL = (
     # ---- notes and rhythm ----
     Command("write", "replace voices in one bar with bar text", (
@@ -110,15 +116,19 @@ _ALL = (
     _line("gliss", "the short name of `glissando`", "gliss b1.1 b1.2"),
     _line("trill", "draw a trill line over notes of one voice; `ornament ADDRESS trill` adds the sign",
           "trill b1.1 b2.1"),
-    _line("rit", "slow down between two tempo marks", "rit b1.1 b2.4"),
-    _line("accel", "speed up between two tempo marks", "accel b1.1 b2.1"),
-    _line("rall", "slow down between two tempo marks, printed as rall.", "rall b1.1 b2.1"),
+    _words_line("rit", "slow down between two tempo marks", "rit b1.1 b2.4", 'rit b1.1 b2.4 "poco rit."'),
+    _words_line("accel", "speed up between two tempo marks", "accel b1.1 b2.1"),
+    _words_line("rall", "slow down between two tempo marks, printed as rall.", "rall b1.1 b2.1"),
+    Command("dashes", "write words that a dashed line follows", (('dashes START END "WORDS"', "the line shows how long the words hold"),),
+            ('dashes b1.1 b2.4 "espress."',), values=(START_END, ("WORDS", "in quotes"))),
     Command("ornament", "add an ornament to a note", (("ornament ADDRESS NAME", "add the sign"),),
             ("ornament b1.1 trill",),
             values=(NOTE, ("NAME", "trill, mordent, upper-mordent (or prall), turn, inverted-turn"))),
-    Command("arpeggio", "roll a chord", (("arpeggio ADDRESS [DIRECTION]", "add the sign to a chord"),),
-            ("arpeggio L/b1.1", "arpeggio L/b1.1 up"),
-            values=(NOTE, ("DIRECTION", "up or down (default: no direction)"))),
+    Command("arpeggio", "roll a chord", (
+        ("arpeggio ADDRESS [SHAPE]", "add the sign to a chord"),
+        ("arpeggio ADDRESS [SHAPE] across", "one sign over every note of the part at that place, such as both hands; they are rolled as one chord")),
+            ("arpeggio L/b1.1", "arpeggio L/b1.1 up", "arpeggio b1.1 across", "arpeggio L/b1.1 bracket"),
+            values=(NOTE, ("SHAPE", "up, down, or bracket: play the notes together (default: a wavy line)"))),
     Command("tremolo", "add tremolo strokes", (
         ("tremolo ADDRESS STROKES", "repeat one note"),
         ("tremolo START END [STROKES]", "alternate between two notes of one voice")),
@@ -265,8 +275,8 @@ _ALL = (
         options=(("--text WORDS", "words instead of a dynamic sign"),
                  ("--velocity N", "how loud the words are played, 1 to 127")),
         values=(ADDRESS, ("VALUE", _one_of(DYNAMICS)))),
-    _line("cresc", "draw a crescendo hairpin", "cresc b1.1 b2.3"),
-    _line("dim", "draw a diminuendo hairpin", "dim b3.1 b4.end"),
+    _words_line("cresc", "draw a crescendo hairpin", "cresc b1.1 b2.3", 'cresc b1.1 b2.3 "cresc."'),
+    _words_line("dim", "draw a diminuendo hairpin", "dim b3.1 b4.end", 'dim b3.1 b4.end "poco a poco dim."'),
     Command("mark", "add marks to a note", (("mark ADDRESS MARK...", "one or more marks"),),
             ("mark b1.1:E4 stacc acc", "mark b1.4 ferm"),
             values=(NOTE, ("MARK", _one_of(MARKS) + "; short names: "

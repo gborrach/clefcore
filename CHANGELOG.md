@@ -20,6 +20,11 @@
   `set length ADDRESS LENGTH --shift` and `delete ADDRESS --shift`. Without `--shift`, `set length` now names the notes that gave way.
 - `size ADDRESS small` draws notes small and plays them, as in a cadenza. MusicXML import dropped the size of such notes. An earlier
   version reports a project with a free meter or small notes as damaged; the file is intact.
+- Words with a dashed line: `cresc b1.1 b2.4 "poco cresc."` and `dim`, `rit`, `accel` and `rall` take words, and
+  `dashes b1.1 b2.4 "espress."` writes any others. A crescendo in words is played as a hairpin. MusicXML import dropped the line.
+- `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
+  import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
+  earlier version reports a project with these signs as damaged; the file is intact.
 - MIDI export no longer stops on a bar of more than 255 beats, which an imported score without a meter can have.
 - The MCP server tells an agent the workflow, the bar text and the addresses as it connects, not only to call `guide`.
 - Harmonics: `harmonic ADDRESS` writes the small circle, `harmonic ADDRESS artificial` a diamond a fourth above the note, and
