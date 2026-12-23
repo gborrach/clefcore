@@ -11,6 +11,7 @@
 - New fields of a score, beside title, subtitle, composer, arranger and lyricist: `poet`, `translator`, `copyright`,
   `work-number`, `movement-number`, `movement-title` and `source`, as in `meta copyright "© 2026 A. Nonymous"`. MusicXML has
   them all, Humdrum all but the source, and MIDI export the title and the copyright. A movement title is no longer read as the subtitle.
+- The MCP server tells an agent the workflow, the bar text and the addresses as it connects, not only to call `guide`.
 - Harmonics: `harmonic ADDRESS` writes the small circle, `harmonic ADDRESS artificial` a diamond a fourth above the note, and
   `harm` is a mark in bar text. MIDI and `audio` play artificial string harmonics where they sound, also those of an
   imported score. A diamond alone changes only the note head. MusicXML import reads the sign instead of only keeping it.

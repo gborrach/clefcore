@@ -14,6 +14,32 @@ from . import ops
 from .mcp_text import for_mcp, for_mcp_error, guide, shorten
 from .operations import BY_TOOL, OPERATIONS, Operation, call
 
+# What an agent gets as it connects. Some clients cut it at 2,000 characters, so it stays below; the rest is in `guide`.
+INSTRUCTIONS = """\
+clefcore writes, edits and checks music scores kept in project files (.clef) with a history.
+
+Before you use syntax that is not below, call `guide`: `list` names every tool, edit command and topic; `topic` explains one \
+(slur, bar-text, export). Do not guess a command.
+
+Workflow
+1. `new`, `open` or `import` (MusicXML, MIDI) chooses the project of the session. After `open` or `import`, call `info`.
+2. `write` replaces bars, `edit` changes the rest. A call is applied whole or not at all, and an error says what to correct.
+3. Read back what you wrote with `show`, then call `check`. `render` draws the bars.
+4. `export` to .musicxml or .mid. `undo` takes back a step.
+
+Bar text, for `write`: `b1 | R1: 1 C5 1/4; 2 E5+G5 1/4 stacc; 3 r 1/2 | L1: 1 C3 1`
+- A voice is staff and digit: R1 and L1 on a piano, 11 on one staff; with several parts, violin.11.
+- An item is BEAT NOTES LENGTH [MARKS]. Lengths are parts of a whole note: 1/4 is a quarter, 1/4. dotted. C4 is middle C.
+- Items must fill the bar; `fill` adds the rests.
+
+Commands, for `edit`: `dyn b1.1 p`, `slur R1/b1.1 b1.2`, `key b2 D`, `transpose b1-b2 up M2`
+- An address is bar and beat, b1.1, with the part and voice before it where needed, violin/b1.1 or piano.R1/b1.1, and a pitch \
+after it for one note of a chord, b1.1:E5. An id such as n000012 names one note exactly.
+- Pitches are those the player reads, also for transposing instruments.
+
+`view` gives the score in three ways with the same ids: text (what is written), graphics (what is seen), audio (what is heard).
+To say how something looks, use the commands for graphics; do not change the notes for it."""
+
 PROTOCOL_VERSION = "2025-06-18"
 S = {"type": "string"}
 I = {"type": "integer"}  # noqa: E741
@@ -109,8 +135,7 @@ class Server:
         if method == "initialize":
             result: Any = {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
                            "serverInfo": {"name": "clefcore", "version": __version__},
-                           "instructions": "Call guide first: with list for every tool and edit command, with topic "
-                                           "for the syntax of one. One project per session: new or open."}
+                           "instructions": INSTRUCTIONS}
         elif method == "ping":
             result = {}
         elif method == "tools/list":
