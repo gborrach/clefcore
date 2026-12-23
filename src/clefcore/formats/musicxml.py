@@ -211,12 +211,13 @@ def _credits(meta: dict[str, str]) -> list[str]:
 
 
 def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = None,
-                movement_title: str | None = None) -> str:
+                movement_title: str | None = None, headings: bool = False) -> str:
     """MusicXML 4.0 partwise. With ids, every measure and note carries a unique `id` attribute
     taken from the score (`PART-bN` for bar N of a part, the head id for a note, the event id
     for a rest), so a program that renders the file can map what is clicked back to the score.
     Ids stay the same across edits that keep the events. `movement_number` and `movement_title`
-    name one movement of an opus, in place of the movement number and title of the score."""
+    name one movement of an opus, in place of the movement number and title of the score.
+    `headings` writes the title of each movement as words over its first bar, to draw it."""
     div = _divisions(score)
     tpq = score.tpq
     dur = lambda t: t * div // tpq  # noqa: E731   (exact: div holds every denominator of t / tpq)
@@ -273,7 +274,7 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
     out.append("</part-list>")
     for k, p in enumerate(score.parts, 1):
         out.append(f'<part id="{p.id}">')
-        out += _part(score, p, k == 1, div, dur, ids)
+        out += _part(score, p, k == 1, div, dur, ids, headings)
         out.append("</part>")
     out.append("</score-partwise>")
     return "\n".join(out) + "\n"
@@ -348,7 +349,7 @@ def _sound_changes(part: Part) -> list[tuple[int, str]]:
     return out
 
 
-def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool = True) -> list[str]:
+def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool = True, headings: bool = False) -> list[str]:
     transposition = part.transposition_at(0)
     sound_changes = _sound_changes(part)
     out: list[str] = []
@@ -443,6 +444,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
     played = _instruments(part)
     arpeggios = _arpeggios(part)
     key_changes = {i for i, _ in score.keys_of(part)}
+    keyless = part.unpitched and not all(p.unpitched for p in score.parts)      # a percussion staff has no key signature
     meter_changes = {i for i, _ in score.meters}
     for index, bar in enumerate(score.bars):
         attrs = []
@@ -454,7 +456,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         wk = score.written_key(part, index)
         m = score.meter_at(index)
         short = bar.length < score.full_bar(index)
-        if index == 0 or index in key_changes or transposition != before:
+        if not keyless and (index == 0 or index in key_changes or transposition != before):
             attrs.append(f"<key{' print-object=' + chr(34) + 'no' + chr(34) if wk.hidden else ''}><fifths>{wk.fifths}</fifths><mode>{wk.mode}</mode></key>")
         if index == 0 or index in meter_changes:
             symbol = f' symbol="{m.symbol}"' if m.symbol and not m.free else ""
@@ -595,6 +597,9 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 timed.append((bar.end, 1, f'<direction placement="above"><direction-type><words>'
                               f"{JUMP_TEXT[j.kind]}</words></direction-type><staff>1</staff><sound {sound}/>"
                               "</direction>"))
+            if headings:
+                timed += [(bar.start, 1, f'<direction placement="above"><direction-type><words font-weight="bold" font-size="14">{escape(m.title)}</words>'
+                           "</direction-type><staff>1</staff></direction>") for m in score.movements if m.first == index and m.title]
             for i, text in score.rehearsal:
                 if i == index:
                     timed.append((bar.start, 1, f'<direction placement="above"><direction-type><rehearsal>'

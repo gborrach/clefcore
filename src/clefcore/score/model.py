@@ -314,6 +314,12 @@ class Part:
         instrument = INSTRUMENTS.get(self.instrument)
         return instrument.lines if instrument else 5
 
+    @property
+    def unpitched(self) -> bool:
+        """Whether the part has percussion instruments and sounds only: its staff has no key signature."""
+        names = {self.instrument, *(name for _, name in self.changes)}
+        return all(name in INSTRUMENTS and INSTRUMENTS[name].percussion for name in names) and all(h.pitch.drum for e in self.events for h in e.heads)
+
     def written_as(self, stroke: Pitch) -> tuple[str, str]:
         """(place, note head) of a percussion sound in this part."""
         return next(((place, head) for key, place, head in self.kit if key == stroke.midi), None) or usual(stroke.name, self.staff_lines)

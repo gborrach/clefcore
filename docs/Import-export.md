@@ -183,6 +183,10 @@ IDs. `proof` produces A4 pages in PDF, SVG or PNG. Multiple SVG or PNG pages
 receive numbered filenames. Install the `render` extra for Verovio rendering.
 With `--engine musescore` both use an installed MuseScore 4 instead, without opening a window.
 
+The title of each movement stands over its first bar. A percussion staff has no key signature. MuseScore draws a range as
+music of its own, without the title and the tempo in force, and without the ties and slurs from outside it, whose open ends
+Verovio draws.
+
 To start a new line of music at a bar, use `bar b5 system-break on`, and `bar b9 page-break on`
 for a new page. The `graphics` view lists these breaks, and MusicXML keeps them. MuseScore draws
 them. Verovio fills each line with as many bars as fit, and the answer says how many breaks it did

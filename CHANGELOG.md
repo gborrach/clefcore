@@ -38,6 +38,9 @@
   notes without a slash are written too.
 - An accidental now holds for every voice of a staff, as a player reads it: a natural after the sharp of another voice is drawn, in MusicXML,
   in the drawn score and in the `graphics` view.
+- `render`, `proof` and MEI export. Each staff has its own key signature where keys change: Verovio put the one of the first part on all of
+  them, wrong for transposing instruments and for parts with a key of their own. A percussion staff has no key signature, and movement titles
+  are drawn. With MuseScore, file names may have accents and brackets, and a range has no title or earlier tempo.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

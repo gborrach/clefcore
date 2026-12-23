@@ -93,7 +93,9 @@ def _ornament_accidentals(e: Event) -> dict:
 
 
 def _printed_keys(score: Score, p: Part) -> list:
-    """The (bar index, key) changes of a part as it is printed, for the instrument in effect."""
+    """The (bar index, key) changes of a part as it is printed, for the instrument in effect. A percussion staff has none."""
+    if p.unpitched:
+        return []
     at = {i for i, _ in score.keys_of(p)} | {score.bar_of(pos) for pos, _ in (*p.changes, *p.transpositions)}
     return [(i, score.written_key(p, i)) for i in sorted(at)]
 
@@ -176,7 +178,7 @@ def _from(items, start, end, at) -> list:
 def _in_force(changes, lo: int, hi: int, row) -> list[dict]:
     """The value in force at bar index lo, then the changes up to hi."""
     before = [(i, x) for i, x in changes if i <= lo]
-    return [row(lo, before[-1][1])] * bool(before) + [row(i, x) for i, x in changes if lo < i <= hi]
+    return [row(lo, x) for _, x in before[-1:]] + [row(i, x) for i, x in changes if lo < i <= hi]
 
 
 # ---- graphics ----------------------------------------------------------------------------------
