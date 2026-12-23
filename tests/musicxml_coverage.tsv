@@ -96,7 +96,7 @@ appearance	glyph			layout
 appearance	other-appearance			reported
 part-group	group-name			graphics
 part-group	group-name-display			reported
-part-group	group-abbreviation			gap	the short name of a group
+part-group	group-abbreviation			graphics
 part-group	group-abbreviation-display			reported
 part-group	group-symbol			usual	without it, the bracket is the usual one
 part-group	group-symbol		brace|line|square	graphics
@@ -265,7 +265,8 @@ note	time-modification			usual	the length decides
 note	stem			graphics
 note	stem		up	usual
 note	notehead			graphics
-note	notehead		back slashed|none|so|inverted triangle|do|la|arrow down|cluster|re|ti|square|arrow up|circle dot|mi|other|circled|left triangle|fa|slashed|rectangle|fa up	reported
+note	notehead		back slashed|so|inverted triangle|do|la|arrow down|cluster|re|ti|square|arrow up|circle dot|mi|other|circled|left triangle|fa|slashed|rectangle|fa up	reported
+note	notehead		none	graphics
 note	notehead		normal	usual
 *	notehead	color		graphics
 *	notehead	filled	yes	reported
@@ -421,8 +422,9 @@ pitch	step			text+graphics+audio
 pitch	step		C	usual
 pitch	alter			text+graphics+audio
 pitch	octave			usual
-rest	display-step			gap	the height of a rest
-rest	display-octave			gap	the height of a rest
+rest	display-step			graphics	in steps from the middle line
+rest	display-step		B	usual
+rest	display-octave			graphics
 time-modification	actual-notes			usual
 time-modification	normal-notes			text+graphics
 time-modification	normal-type			usual
@@ -432,8 +434,10 @@ notations	level			kept
 notations	tied			text+graphics+audio
 *	tied	line-type	wavy|dashed|dotted	reported
 *	tied	line-type	solid	usual
-*	tied	orientation		gap	the side of a tie
-*	tied	placement		gap	the side of a tie
+*	tied	orientation	over	graphics
+*	tied	orientation	under	usual
+*	tied	placement	above	graphics
+*	tied	placement	below	usual
 *	tied	type		text+graphics+audio
 notations	slur			text+graphics
 *	slur	color		graphics
@@ -447,9 +451,12 @@ notations	tuplet			usual	the lengths decide; its look is in the attributes
 *	tuplet	bracket	no	graphics
 *	tuplet	bracket	yes	usual
 *	tuplet	line-shape		layout
-*	tuplet	placement		gap	the side of a tuplet
-*	tuplet	show-number		gap	whether the number of a tuplet is printed
-*	tuplet	show-type		gap	whether the note value of a tuplet is printed
+*	tuplet	placement	above	usual
+*	tuplet	placement	below	graphics
+*	tuplet	show-number	actual	usual
+*	tuplet	show-number	both|none	graphics
+*	tuplet	show-type	none	usual
+*	tuplet	show-type	actual|both	graphics
 notations	glissando			text+graphics
 *	glissando	color		graphics
 *	glissando	line-type	dotted|solid|dashed	graphics
@@ -487,6 +494,10 @@ direction-type	segno			text+graphics
 direction-type	coda			text+graphics
 direction-type	words			text+graphics
 *	words	color		graphics
+*	words	font-weight	bold	graphics
+*	words	font-style	italic	graphics
+*	words	enclosure	none	usual
+*	words	enclosure	rectangle|square|oval|circle|bracket|inverted-bracket|triangle|diamond|pentagon|hexagon|heptagon|octagon|nonagon|decagon	graphics
 direction-type	symbol			kept
 direction-type	wedge			text+graphics
 *	wedge	color		graphics
@@ -504,10 +515,12 @@ direction-type	dynamics			text+graphics+audio
 direction-type	dashes			reported
 direction-type	bracket			kept
 direction-type	pedal			text+graphics+audio
-*	pedal	abbreviated		gap	how a pedal is drawn
+*	pedal	abbreviated	yes	reported
+*	pedal	abbreviated	no	usual
 *	pedal	color		graphics
-*	pedal	line		gap	how a pedal is drawn
-*	pedal	sign		gap	how a pedal is drawn
+*	pedal	line	no	graphics
+*	pedal	line	yes	usual
+*	pedal	sign		usual	read with the attribute line
 *	pedal	type		reported
 direction-type	metronome			text+graphics+audio
 *	metronome	parentheses	yes	reported
@@ -694,7 +707,7 @@ technical	thumb-position			kept
 technical	fingering			graphics
 *	fingering	alternate	yes	reported
 *	fingering	alternate	no	usual
-*	fingering	placement		gap	the side of a fingering
+*	fingering	placement		graphics
 *	fingering	substitution	yes	reported
 *	fingering	substitution	no	usual
 technical	pluck			kept
@@ -728,7 +741,8 @@ articulations	accent			text+graphics+audio
 articulations	strong-accent			text+graphics+audio
 *	strong-accent	placement	below	usual
 *	strong-accent	placement	above	graphics
-*	strong-accent	type		gap	the direction of the sign
+*	strong-accent	type	down	graphics
+*	strong-accent	type	up	usual
 articulations	staccato			text+graphics+audio
 *	staccato	placement	above	graphics
 *	staccato	placement	below	usual

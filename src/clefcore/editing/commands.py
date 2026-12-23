@@ -14,8 +14,8 @@ from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _r
 from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import AUTOMATIC, NOTEHEADS, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
-from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, parse_interval, parse_pitch, whole
-from ..score.look import choose
+from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, clef_place, parse_interval, parse_pitch, whole
+from ..score.look import choose, height
 from ..score.sound import own_sound
 from ..score.harmony import transpose_symbol
 from .primitives import bar_range, change_events, fix_ties, fresh, lanes, map_chords, map_pitches, select, untie
@@ -663,14 +663,26 @@ def cmd_kit(score: Score, args: list[str]) -> Score:
 
 
 def cmd_position(score: Score, args: list[str]) -> Score:
-    """position ADDRESS[:SOUND] PLACE | auto: where one percussion note is written, apart from the kit."""
-    if len(args) != 2 or args[1] not in ("auto", "off") and not re.fullmatch(r"[A-G]-?\d", args[1]):
-        raise MusicError("position ADDRESS[:SOUND] PLACE or auto, e.g. position drums/b1.1:snare E5")
+    """position ADDRESS[:SOUND] PLACE | auto: where one percussion note is written, apart from the kit, or a rest."""
+    usage = "position ADDRESS[:SOUND] PLACE or auto, e.g. position drums/b1.1:snare E5, or position b1.2 +4 for a rest"
+    if len(args) != 2 or args[1] not in ("auto", "off") and not re.fullmatch(r"[A-G]-?\d|[+-]?\d\d?", args[1]):
+        raise MusicError(usage)
     a = parse_address(args[0])
-    part, e = _one(score, args[0])
+    part, e = _one(score, args[0], notes=a.pitch is not None)
+    if e.is_rest:
+        value = args[1]
+        if value in ("auto", "off"):
+            value = ""
+        elif value[0] in STEPS:
+            value = height(STEPS.index(value[0]) + 7 * int(value[1:]) - clef_place(part.clef_at(e.staff, e.onset)) - 4)
+        else:
+            value = height(int(value))
+        return _replace_event(score, part, e, replace(e, look=choose(e.look, "position", value)))
+    if args[1] not in ("auto", "off") and args[1][0] not in STEPS:
+        raise MusicError(usage)
     chosen = [h for h in e.heads if h.pitch.drum and a.pitch in (None, h.pitch)]
     if not chosen:
-        raise MusicError(f"no percussion note at {args[0]}; only these have a place apart from their sound")
+        raise MusicError(f"no percussion note or rest at {args[0]}; only these have a place apart from their sound")
 
     def put(h: Head) -> Head:
         usual = part.written_as(h.pitch)[0]

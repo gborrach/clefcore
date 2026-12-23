@@ -12,7 +12,7 @@ from .model import (event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS
                     NOTEHEADS, NOTE_SPAN_NAMES, SPAN_KINDS, SYLLABIC, Event,
                     Score, lane_rank, main_at, tie_target)
 from .notation import chain, explicit, lane_groups, nesting, notate_ticks, plain, tuplet_groups, unit
-from .look import EVENT_LOOK, HEAD_LOOK, MARK_LOOK, look_problem
+from .look import EVENT_LOOK, HEAD_LOOK, MARK_LOOK, PEDAL_LOOK, look_problem
 from .pitch import MusicError, Pitch, Stroke
 from .unfold import missing_starts
 
@@ -414,7 +414,7 @@ def _mark_checks(score: Score, part, onsets: set, graces: set, err) -> None:
         if any(type(v) is not int for v in ((x.start, x.end) if hasattr(x, "start") else (x.at,))):
             err(f"{part.id} {x.id}", TICKS)
             return
-        if x.look and (problem := look_problem(x.look, MARK_LOOK)):
+        if x.look and (problem := look_problem(x.look, PEDAL_LOOK if x.kind == "pedal" else MARK_LOOK)):
             err(f"{part.id} {x.id}", problem)
     for s in part.spans:
         where = f"{part.id} {s.kind} {s.id}"

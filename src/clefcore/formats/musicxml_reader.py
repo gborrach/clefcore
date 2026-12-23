@@ -30,7 +30,8 @@ from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, s
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
-from ..score.look import BRACKETS, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, choose, chosen, colour, settle, usual_side
+from ..score.look import (BRACKETS, FRAMES, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, TUPLET_LOOKS, TUPLET_NOTES, TUPLET_NUMBERS, WORDED,
+                          Look, choose, chosen, colour, settle, usual_side)
 from ..score.sound import own_sound, usual_velocity
 from ..score.drums import DRUMS, drum_name, usual
 from ..score.pitch import BASE, CLEFS, STEPS, MusicError, Pitch, Stroke, whole, written_key
@@ -48,7 +49,7 @@ TEMPO_WORDS = {"rit.": "rit", "rit": "rit", "ritard.": "rit", "ritardando": "rit
                "accel.": "accel", "accel": "accel", "accelerando": "accel", "rall.": "rall", "rall": "rall",
                "rallentando": "rall"}
 CREATORS = ("composer", "arranger", "lyricist", "poet", "translator")
-NOTEHEAD_NAMES = {"diamond", "cross", "x", "slash", "triangle", "circle-x"}
+NOTEHEAD_NAMES = {"diamond", "cross", "x", "slash", "triangle", "circle-x", "none"}
 MAX_BYTES = 32 * 1024 * 1024
 
 
@@ -382,8 +383,8 @@ class _Note:
     beam: str = ""                                   # begin | continue | end of the note's <beam>
     stem: str = ""
     sides: tuple[tuple[str, str], ...] = ()          # (mark, above | below) as the file places it
-    bracket: str = ""                                # yes | no, of the tuplet that starts here
-    look: tuple[tuple[str, str], ...] = ()           # of the note head: its colour
+    tuplet: Look = ()                                # choices about the tuplet that starts here (TUPLET_LOOKS)
+    look: Look = ()                                  # of the note head: its colour, the side of its tie; of a rest: its height
     kept: tuple[str, ...] = ()                       # what the score cannot represent (musicxml_kept.py)
 
 
@@ -563,6 +564,47 @@ def _length(e, divisions: int) -> int | tuple[int, Q]:
     if spelled is not None and spelled != length and abs(spelled - length) < max(Q(1, divisions), spelled / 64):
         return raw, spelled
     return raw
+
+
+def _owned_looks(score: Score) -> Score:
+    """The score without choices about tuplets and ties that it does not have: some of a file are read as plain values, and
+    a tie into no note is dropped."""
+    parts = []
+    for part in score.parts:
+        changed = {}
+        for e in part.events:
+            look, heads = e.look, e.heads
+            if look and any(name in TUPLET_LOOKS for name, _ in look) and not _starts_tuplet(part, e, score.bars[score.bar_of(e.onset)], score.tpq):
+                look = tuple(row for row in look if row[0] not in TUPLET_LOOKS)
+            if any(h.look and not h.tie and chosen(h.look, "tie") for h in heads):
+                heads = tuple(h if h.tie else replace(h, look=choose(h.look, "tie", "")) for h in heads)
+            if look is not e.look or heads is not e.heads:
+                changed[e.id] = replace(e, look=look, heads=heads)
+        parts.append(replace(part, events=tuple(changed.get(e.id, e) for e in part.events)) if changed else part)
+    return replace(score, parts=tuple(parts)) if any(p is not q for p, q in zip(parts, score.parts)) else score
+
+
+def _tuplet_look(x: ET.Element) -> Look:
+    """What a <tuplet> says about its bracket, its side, its number and its note value."""
+    return tuple((name, x.get(attribute)) for name, attribute, values in (
+        ("bracket", "bracket", BRACKETS), ("tuplet", "placement", SIDES), ("tuplet-note", "show-type", TUPLET_NOTES),
+        ("tuplet-number", "show-number", TUPLET_NUMBERS)) if x.get(attribute) in values)
+
+
+def _rest_height(rest: ET.Element) -> Look:
+    """Where a rest stands, as the name of a place in its clef until the clefs of the part are known (look.settle)."""
+    step, octave = _text(rest, "display-step"), _text(rest, "display-octave")
+    return (("position", step + octave),) if step and step in STEPS and octave in tuple("0123456789") else ()
+
+
+def _words_look(words: list[ET.Element]) -> dict[str, str]:
+    """The font and the frame that all the <words> of a direction have."""
+    if not words:
+        return {}
+    bold, italic = (all(w.get(name) == value for w in words) for name, value in (("font-weight", "bold"), ("font-style", "italic")))
+    frame = words[0].get("enclosure", "")
+    return {"font": "-".join(name for name, there in (("bold", bold), ("italic", italic)) if there),
+            "frame": frame if frame in FRAMES and all(w.get("enclosure") == frame for w in words) else ""}
 
 
 def _starts_tuplet(part: Part, e: Event, bar: Bar, tpq: int) -> bool:
@@ -1046,7 +1088,7 @@ class _Reader:
                 symbol = _text(g, "group-symbol", "bracket")
                 symbol = symbol if symbol in ("bracket", "brace", "line", "square") else "bracket"
                 score_groups.append(Group(ids_by_xml[first], ids_by_xml[last], symbol, _text(g, "group-name"),
-                                          _text(g, "group-barline", "yes") != "no"))
+                                          _text(g, "group-barline", "yes") != "no", _text(g, "group-abbreviation")))
         order = [p.id for p in parts]           # outer groups first
         score_groups.sort(key=lambda g: (order.index(g.first), -order.index(g.last)))
         if self.playback:
@@ -1059,6 +1101,7 @@ class _Reader:
         score = from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
                                tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid))
+        score = _owned_looks(score)
         if self.keeping:
             self._name_kept(score)
         return score
@@ -1214,6 +1257,7 @@ class _Reader:
         self.of_chords = defaultdict(list)            # a chord symbol -> what is kept with it
         self.looks = {}                               # (kind, ...) of a line or direction -> its look
         self.stems, self.sides, self.brackets = {}, {}, {}      # by event id
+        self.details = False                          # whether a tie has a side or a rest a height
         open_wedges: dict[tuple[str, int, str], tuple[str, int, int, str]] = {}
         open_pedal: dict[int, int] = {}
         sounds: list[tuple[int, ET.Element | None]] = []      # (position, midi-instrument) of a change within the part
@@ -1506,7 +1550,8 @@ class _Reader:
             instrument_id = midi_id
         rows = [(0, self.sounds.get(instrument_id)), *sounds]
         part = tidy_part(replace(part, sounds=tuple((at, _sound(m, part.instrument_at(at))) for at, m in rows if at < end)))
-        part = settle(part, [b.start for b in bars], self.stems, self.sides, self.brackets, self.beam_marks)
+        part = settle(part, [b.start for b in bars], self.stems, self.sides, self.brackets, self.beam_marks,
+                      self.details or any(not e.heads and e.look for e in events))
         if self.tuplet_spans:
             from ..score.change import prune_tuplets
             wanted = tuple(Tuplet(_id(next_id, "t"), st, v, a, b, x, y)
@@ -1516,12 +1561,6 @@ class _Reader:
                 self.report.notes.append(f"part {name}: {len(wanted) - len(part.tuplets)} tuplet ratios that do not "
                                          "fit the notes after repairs are shown as plain values")
                 self.unusual = True
-        if self.brackets:              # only a tuplet that clefcore writes can have a bracket
-            lost = {e.id for e in part.events if e.look and chosen(e.look, "bracket")
-                    and not _starts_tuplet(part, e, bars[_bar_of(bars, e.onset)], grid)}
-            if lost:
-                part = replace(part, events=tuple(replace(e, look=choose(e.look, "bracket", "")) if e.id in lost else e
-                                                  for e in part.events))
         unusual = self.unusual or any("cannot be" in n for n in self.report.notes[notes_before:])
         bad = _unwritable(part, bars, grid)
         if bad:
@@ -1614,6 +1653,8 @@ class _Reader:
             marks += [m for m in ARTICULATIONS.get(art.tag, ()) if m not in marks]
             if art.get("placement") in SIDES:
                 sides += [(m, art.get("placement")) for m in ARTICULATIONS.get(art.tag, ()) if m in SIDED_MARKS]
+            if art.tag == "strong-accent" and art.get("type") == "down":
+                sides.append(("point", "down"))
         fermata = e.find("notations/fermata") if has_notations else None
         if fermata is not None:
             marks.append({"angled": "fermata-short", "square": "fermata-long"}.get((fermata.text or "").strip(), "fermata"))
@@ -1709,8 +1750,7 @@ class _Reader:
                 break
         stem = _text(e, "stem")
         tint = colour(e.get("color") or nh is not None and nh.get("color")) if rest is None and (e.get("color") or nh is not None) else ""
-        bracket = next((x.get("bracket", "") for x in e.findall("notations/tuplet") if x.get("type") == "start"), "") \
-            if has_notations else ""
+        tuplet = next((_tuplet_look(x) for x in e.findall("notations/tuplet") if x.get("type") == "start"), ()) if has_notations else ()
         display = None
         if grace is not None:
             display = TYPES.get(_text(e, "type", "eighth"), Q(1, 2))
@@ -1737,9 +1777,20 @@ class _Reader:
                                  + [("tremolo", typ, strokes) for typ, strokes in tremolo_lines]),
                      tie_stop=any(x.get("type") in ("stop", "continue")
                                   for x in ties + tied),
-                     beam=beam, stem=stem if stem in STEMS else "", sides=tuple(sides), bracket=bracket,
-                     look=(*((("color", tint),) if tint else ()), *self._position(e, pitch)),
+                     beam=beam, stem=stem if stem in STEMS else "", sides=tuple(sides), tuplet=tuplet,
+                     look=self._head_look(e, tint, pitch, tied, bool(fingering)) if rest is None else _rest_height(rest),
                      kept=kept)
+
+    def _head_look(self, e: ET.Element, tint: str, pitch: Pitch | None, tied: list, fingered: bool) -> Look:
+        look = (*((("color", tint),) if tint else ()), *self._position(e, pitch))
+        for x in tied:
+            side = {"over": "above", "under": "below"}.get(x.get("orientation", ""), x.get("placement"))
+            if x.get("type") in ("start", "continue") and side in SIDES:
+                look = choose(look, "tie", side)
+                self.details = True
+        if fingered and (side := e.find("notations/technical/fingering").get("placement")) in SIDES:
+            look = choose(look, "fingering", side)
+        return look
 
     def _stroke(self, e: ET.Element, bar: int) -> Pitch:
         """The percussion sound of an <unpitched> note: that of its instrument, or of the only one that the file has."""
@@ -1773,6 +1824,9 @@ class _Reader:
         line = x.get("line-type") if kind in LINED_SPANS else None
         if line in LINES and line != LINED_SPANS[kind]:
             look = choose(look, "line", line)
+        if kind in WORDED:
+            for name, value in self.words_look.items():
+                look = choose(look, name, value)
         if x.get("color") and kind not in ("chord", "figured-bass"):
             look = choose(look, "color", colour(x.get("color")))
         if look:
@@ -1884,6 +1938,7 @@ class _Reader:
     def _direction(self, e, at, staff, index, first, directions, hairpins, open_wedges, spans, open_pedal, tempos, rehearsal,
                    jumps) -> None:
         fragments = [w.text or "" for w in e.findall("direction-type/words")]
+        self.words_look = _words_look(e.findall("direction-type/words"))
         words = " ".join(w.strip() for w in fragments).strip()
         label = fragments[0] if words and len(fragments) == 1 else words
         sound = e.find("sound")
@@ -1932,11 +1987,18 @@ class _Reader:
                         self.report.missing("dashes", self.view.bars[index].number)
                 elif x.tag == "pedal":
                     kind = x.get("type")
-                    if kind in ("stop", "change") and staff in open_pedal:
+                    if kind in ("stop", "discontinue") and x.get("sign") == "no" and staff in open_pedal:      # Ped. without a star
+                        key = "pedal", staff, open_pedal[staff]
+                        if chosen(self.looks.get(key, ()), "line") == "signs":
+                            self.looks[key] = choose(self.looks[key], "line", "sign")
+                    if kind in ("stop", "change", "discontinue") and staff in open_pedal:
                         spans.append(("pedal", staff, 0, open_pedal.pop(staff), at))
                     if kind in ("start", "change", "resume"):
                         open_pedal[staff] = at
                         self._keep_look(("pedal", staff, at), x, side)
+                        drawn = {"no": "signs", "yes": "sign-line" if x.get("sign") == "yes" else ""}.get(x.get("line", ""), "")
+                        if drawn:
+                            self.looks["pedal", staff, at] = choose(self.looks.get(("pedal", staff, at), ()), "line", drawn)
                 elif x.tag in ("metronome", "rehearsal", "segno", "coda") and not first:
                     self._shared("tempo" if x.tag == "metronome" else x.tag, index, first)
                 elif x.tag == "metronome":
@@ -2165,7 +2227,7 @@ class _Reader:
             prefix = "e" if heads else "r"
             ev = Event(_id(next_id, prefix), staff, voice, n.onset, n.duration, heads,
                        n.marks if heads else tuple(m for m in n.marks if m in REST_MARKS), n.grace, n.display,
-                       False, n.hidden and not heads, n.lyrics if heads else ())
+                       False, n.hidden and not heads, n.lyrics if heads else (), look=() if heads else n.look)
             if not heads and n.kept:
                 ev = replace(ev, kept=n.kept)
             if n.whole_bar or (not heads and not n.grace):
@@ -2179,10 +2241,11 @@ class _Reader:
                     self.stems[ev.id] = n.stem
                 if n.sides:
                     self.sides[ev.id] = n.sides
-            if n.bracket in BRACKETS and not (n.bracket == "yes" and id(n) in nested):     # nested tuplets always have one
-                self.brackets[ev.id] = n.bracket, n.onset
+            shown = choose(n.tuplet, "bracket", "") if chosen(n.tuplet, "bracket") == "yes" and id(n) in nested else n.tuplet
+            if shown:                                                  # nested tuplets always have a bracket
+                self.brackets[ev.id] = shown, n.onset
                 bracketed[staff, voice] = ev.id
-            elif not n.bracket and (staff, voice) in bracketed:
+            elif not n.tuplet and (staff, voice) in bracketed:
                 self.brackets[bracketed[staff, voice]] = self.brackets[bracketed[staff, voice]][0], n.onset
                 if "stop" in n.tuplet_marks:
                     del bracketed[staff, voice]

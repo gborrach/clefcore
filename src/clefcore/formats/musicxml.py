@@ -18,7 +18,7 @@ from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
-from ..score.pitch import CLEFS, Key, MusicError, Pitch, written_key
+from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, clef_place, written_key
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
 from ..score.look import SIDED_MARKS, chosen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
@@ -222,6 +222,7 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
         for g in score.groups:
             if g.first == p.id:
                 name = f"<group-name>{escape(g.name)}</group-name>" if g.name else ""
+                name += f"<group-abbreviation>{escape(g.short)}</group-abbreviation>" if g.short else ""
                 out.append(f'<part-group type="start" number="{numbers[id(g)]}">{name}'
                            f"<group-symbol>{g.symbol}</group-symbol>"
                            f"<group-barline>{'yes' if g.barline else 'no'}</group-barline></part-group>")
@@ -491,7 +492,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             elif d.kind == "other-dynamics":
                 body = f"<dynamics{_colour(d)}><other-dynamics>{escape(d.value)}</other-dynamics></dynamics>"
             else:
-                body = f"<words{_colour(d)}>{escape(d.value)}</words>"
+                body = f"<words{_font(d)}{_colour(d)}>{escape(d.value)}</words>"
             place = chosen(d.look, "placement") or usual_side(d.kind)
             timed.append((d.at, d.staff, f'<direction placement="{place}"><direction-type>{body}</direction-type>'
                           f"<staff>{d.staff}</staff>{_loudness(d)}</direction>"))
@@ -504,7 +505,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 if not inside:
                     continue
                 if s.kind == "pedal":
-                    body = f'<pedal type="{typ}" line="yes"{_colour(s)}/>'
+                    body = f'<pedal type="{typ}"{_PEDAL[chosen(s.look, "line"), typ]}{_colour(s)}/>'
                     place = chosen(s.look, "placement") or "below"
                 elif s.kind in OCTAVE_LINES:
                     size = 8 if s.kind.startswith("8") else 15
@@ -512,7 +513,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     body = f'<octave-shift type="{shift}" number="{n}" size="{size}"{_colour(s)}/>'
                     place = "above" if s.kind.endswith("a") else "below"
                 elif s.kind in TEMPO_LINES:
-                    body = (f"<words{_colour(s)}>{escape(s.text or TEMPO_LINES[s.kind])}</words></direction-type><direction-type>"
+                    body = (f"<words{_font(s)}{_colour(s)}>{escape(s.text or TEMPO_LINES[s.kind])}</words></direction-type><direction-type>"
                             f'<dashes type="start" number="{n}"/>') if typ == "start" else f'<dashes type="stop" number="{n}"/>'
                     place = chosen(s.look, "placement") or "above"
                 else:
@@ -641,6 +642,30 @@ def _with_kept(xml: str, e: Event, k: int, numbers: dict) -> str:
     return in_note(xml, [v for _, v in rows], {i: numbers[row] for i, row in enumerate(rows) if row in numbers}) if rows else xml
 
 
+# how a pedal is drawn -> the attributes of its start and its end
+_PEDAL = {**dict.fromkeys((("", "start"), ("", "stop")), ' line="yes"'),
+          **dict.fromkeys((("signs", "start"), ("signs", "stop"), ("sign", "start")), ' line="no" sign="yes"'),
+          ("sign", "stop"): ' line="no" sign="no"', ("sign-line", "start"): ' line="yes" sign="yes"', ("sign-line", "stop"): ' line="yes" sign="no"'}
+
+
+def _font(x) -> str:
+    """The attributes of words in bold or italic, or in a frame."""
+    if not x.look:
+        return ""
+    font, frame = chosen(x.look, "font"), chosen(x.look, "frame")
+    return ((' font-style="italic"' if "italic" in font else "") + (' font-weight="bold"' if "bold" in font else "")
+            + (f' enclosure="{frame}"' if frame else ""))
+
+
+def _rest_xml(e: Event, part: Part | None) -> str:
+    where, position = ' measure="yes"' if e.whole_bar else "", chosen(e.look, "position") if e.look else ""
+    if not position or part is None:
+        return f"<rest{where}/>"
+    octave, step = divmod(clef_place(part.clef_at(e.staff, e.onset)) + 4 + int(position), 7)
+    return f"<rest{where}><display-step>{STEPS[step]}</display-step><display-octave>{octave}</display-octave></rest>" if 0 <= octave <= 9 \
+        else f"<rest{where}/>"
+
+
 def _colour(x) -> str:
     value = chosen(x.look, "color")
     return f' color="{value}"' if value else ""
@@ -695,15 +720,22 @@ ACCIDENTAL_NAMES = {-2: "flat-flat", -1: "flat", 0: "natural", 1: "sharp", 2: "d
                     -1.5: "three-quarters-flat", -0.5: "quarter-flat", 0.5: "quarter-sharp", 1.5: "three-quarters-sharp"}
 
 
-def _tuplet_xml(role: str, number: int, t, value, bracket: str = "") -> str:
+def _tuplet_look(e: Event) -> str:
+    """The attributes of the tuplet that starts at a note: its side, its number and its note value."""
+    return "".join(f' {name}="{value}"' for name, value in (
+        ("placement", chosen(e.look, "tuplet")), ("show-number", chosen(e.look, "tuplet-number")),
+        ("show-type", chosen(e.look, "tuplet-note"))) if value) if e.look else ""
+
+
+def _tuplet_xml(role: str, number: int, t, value, bracket: str = "", look: str = "") -> str:
     """A <tuplet> bracket. In a voice with nested tuplets each bracket has a number (1 outer, 2
     inner) and its start says its own ratio, since <time-modification> holds the product."""
     if not number:
-        return f'<tuplet type="{role}"' + (f' bracket="{bracket}"' if bracket and role == "start" else "") + "/>"
+        return f'<tuplet type="{role}"' + (f' bracket="{bracket}"' if bracket and role == "start" else "") + look + "/>"
     if role == "stop" or value is None:
         return f'<tuplet type="{role}" number="{number}"/>'
     shown = f"<tuplet-type>{value.type}</tuplet-type>" + "<tuplet-dot/>" * value.dots
-    return (f'<tuplet type="start" number="{number}" bracket="{bracket or "yes"}">'
+    return (f'<tuplet type="start" number="{number}" bracket="{bracket or "yes"}"{look}>'
             f"<tuplet-actual><tuplet-number>{t.actual}</tuplet-number>{shown}</tuplet-actual>"
             f"<tuplet-normal><tuplet-number>{t.normal}</tuplet-number>{shown}</tuplet-normal></tuplet>")
 
@@ -739,7 +771,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         if k:
             x.append("<chord/>")
         if h is None:
-            x.append('<rest measure="yes"/>' if e.whole_bar else "<rest/>")
+            x.append(_rest_xml(e, part))
         elif h.pitch.drum:
             at = part.place(h)
             x.append(f"<unpitched><display-step>{at.step}</display-step><display-octave>{at.octave}</display-octave></unpitched>")
@@ -785,22 +817,23 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         if tie_stop:
             notations.append('<tied type="stop"/>')
         if h is not None and h.tie:
-            notations.append('<tied type="start"/>')
+            side = chosen(h.look, "tie") if h.look else ""
+            notations.append('<tied type="start"' + (f' orientation="{"over" if side == "above" else "under"}"' if side else "") + "/>")
         if h is not None and "lv" in e.marks:
             notations.append('<tied type="let-ring"/>')
         if h is not None and h.fingering:
-            notations.append(f"<technical><fingering>{h.fingering}</fingering></technical>")
+            notations.append(f"<technical>{_sided(f'<fingering>{h.fingering}</fingering>', chosen(h.look, 'fingering'))}</technical>")
         notations += [ARPEGGIO[m] for m in e.marks if m in ARPEGGIO]
         if k == 0:
             ornaments = "".join(_sided(ORNAMENT[m], sides.get(m, "")) for m in e.marks if m in ORNAMENT)
             if ornaments:
                 notations.append(f"<ornaments>{ornaments}</ornaments>")
             for role, number, t, value in (tuplet[2] if tuplet else ()):
-                notations.append(_tuplet_xml(role, number, t, value, chosen(e.look, "bracket")))
+                notations.append(_tuplet_xml(role, number, t, value, chosen(e.look, "bracket"), _tuplet_look(e) if role == "start" else ""))
             for typ, n, look in slurs:
                 notations.append(f'<slur type="{typ}" number="{n}"{look}/>')
             notations += lines
-            arts = [_sided(f"<{ARTICULATION[m]}/>", sides.get(m, "")) for m in e.marks if m in ARTICULATION]
+            arts = [_sided(f'<{ARTICULATION[m]}{" type=" + chr(34) + "down" + chr(34) if m == "marcato" and chosen(e.look, "point") else ""}/>', sides.get(m, "")) for m in e.marks if m in ARTICULATION]
             arts += [f"<{sign}>{shape}</{sign}>" for m in e.marks if m not in ARTICULATION and m in (*BREATHS, *CAESURAS)
                      for sign, shape in [(ARTICULATION[m.split("-")[0]], m.split("-")[1])]]
             if arts:

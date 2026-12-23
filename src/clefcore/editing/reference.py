@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from ..score.drums import DRUMS
 from ..score.model import (BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS, META_FIELDS, NOTEHEADS,
                            OCTAVE_LINES, REST_MARKS)
-from ..score.look import BRACKETS, LINES, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS
+from ..score.look import BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS, TUPLET_NOTES, TUPLET_NUMBERS
 from ..score.pitch import CLEFS
 from .cleftext import MARK_ALIASES
 from .elements import KINDS
@@ -135,18 +135,22 @@ _ALL = (
         ("stem b1.1 up", "stem b1.1 none", "stem b1.1 auto"), values=(NOTE, ("DIRECTION", _one_of(STEMS)))),
     Command("place", "choose the side of a sign, words or a line", (
         ("place ADDRESS MARK SIDE", "a sign on a note"),
+        ("place ADDRESS[:PITCH] tie|fingering SIDE", "its ties or its finger numbers"),
+        ("place ADDRESS tuplet SIDE", "the number of the tuplet of the note there"),
         ("place KIND ADDRESS SIDE", "words, a dynamic or a line that starts there"),
         ("place ID SIDE", "the same, by its id"),
         ("place ... auto", "the usual side again")),
         ("place b1.1 stacc below", "place dyn b1.1 above", "place slur b1.1 below"),
-        values=(NOTE, ("SIDE", _one_of(SIDES)), ("MARK", _one_of(SIDED_MARKS)),
+        values=(NOTE, ("SIDE", _one_of(SIDES)), ("MARK", _one_of((*SIDED_MARKS, *HEAD_SIDES, "tuplet"))),
                 ("KIND", "dyn, text, chord, figured-bass, " + _one_of(SIDED_SPANS)))),
     Command("line", "choose how a line is drawn", (
         ("line KIND ADDRESS LINE", "the line that starts there"),
         ("line ID LINE", "the same, by its id"),
+        ("line pedal ADDRESS PEDAL", "how a pedal is drawn"),
         ("line ... auto", "the usual line again")),
-        ("line slur b1.1 dashed", "line slur b1.1 auto"),
-        values=(NOTE, ("KIND", "slur, cresc, dim, glissando"), ("LINE", _one_of(LINES)))),
+        ("line slur b1.1 dashed", "line slur b1.1 auto", "line pedal b1.1 signs"),
+        values=(NOTE, ("KIND", "slur, cresc, dim, glissando"), ("LINE", _one_of(LINES)),
+                ("PEDAL", "line (the usual one), signs (Ped. and a star), sign (Ped. alone) or sign-line (Ped. and a line)"))),
     Command("color", "colour a note, a sign or a line", (
         ("color ADDRESS[:PITCH] COLOR", "a note, or every note of a chord"),
         ("color KIND ADDRESS COLOR", "words, a dynamic or a line that starts there"),
@@ -158,6 +162,23 @@ _ALL = (
         ("bracket ADDRESS SWITCH", "the tuplet of the note there"),
         ("bracket ADDRESS auto", "a bracket where no beam joins the notes")),
         ("bracket b4.1 no", "bracket b4.1 auto"), values=(NOTE, ("SWITCH", _one_of(BRACKETS)))),
+    Command("tuplet-number", "hide the number of a tuplet, or show the ratio", (
+        ("tuplet-number ADDRESS SHOWN", "the tuplet of the note there"), ("tuplet-number ADDRESS auto", "one number, such as 3")),
+        ("tuplet-number b4.1 none", "tuplet-number b4.1 both"), values=(NOTE, ("SHOWN", "none, actual (3) or both (3:2)"))),
+    Command("tuplet-note", "show a note value with the number of a tuplet", (
+        ("tuplet-note ADDRESS SHOWN", "the tuplet of the note there"), ("tuplet-note ADDRESS auto", "no note value")),
+        ("tuplet-note b4.1 actual",), values=(NOTE, ("SHOWN", "actual (one note value) or both (one on each side of the ratio)"))),
+    Command("font", "write words in bold or italic", (
+        ("font KIND ADDRESS FONT", "the words that start there"), ("font ID FONT", "the same, by the id of the words"),
+        ("font ... auto", "plain")),
+        ("font text b1.1 italic", "font text b1.1 auto"), values=(NOTE, ("KIND", "text, rit, accel, rall"), ("FONT", _one_of(FONTS)))),
+    Command("frame", "draw a frame around words", (
+        ("frame KIND ADDRESS FRAME", "the words that start there"), ("frame ID FRAME", "the same, by the id of the words"),
+        ("frame ... auto", "no frame")),
+        ("frame text b1.1 rectangle", "frame text b1.1 auto"), values=(NOTE, ("KIND", "text, rit, accel, rall"), ("FRAME", _one_of(FRAMES)))),
+    Command("point", "turn a marcato upside down", (
+        ("point ADDRESS down", "the marcato on the note there"), ("point ADDRESS auto", "pointing up")),
+        ("point b1.1 down",), values=(NOTE,)),
     Command("fingering", "set a finger number", (("fingering ADDRESS[:PITCH] FINGER", "set or remove it"),),
             ("fingering b1.1:E4 2", "fingering b1.1 off"), values=(NOTE, ("FINGER", "0 to 5, or off"))),
     Command("velocity", "set how loud a note is played", (
@@ -371,9 +392,11 @@ _ALL = (
     Command("staff-lines", "set the number of staff lines", (
         ("staff-lines PART N", "from 1 to 9, for the whole part"), ("staff-lines PART auto", "as many as the instrument has")),
         ("staff-lines drums 1", "staff-lines violin auto"), values=(PART,)),
-    Command("position", "move one percussion note on the staff", (
-        ("position ADDRESS[:SOUND] PLACE", "apart from the others of its sound"), ("position ADDRESS[:SOUND] auto", "where the kit writes it")),
-        ("position drums/b1.1:snare E5",), values=(NOTE,)),
+    Command("position", "move one percussion note, or a rest, on the staff", (
+        ("position ADDRESS[:SOUND] PLACE", "apart from the others of its sound"), ("position ADDRESS[:SOUND] auto", "where the kit writes it"),
+        ("position REST PLACE", "a place such as G5, or steps from the middle line such as +4"),
+        ("position REST auto", "where the drawing program puts it")),
+        ("position drums/b1.1:snare E5", "position b1.2 +4"), values=(NOTE, ("REST", "the address of a rest"))),
     Command("move", "reorder instruments", (
         ("move instrument ID before OTHER", ""), ("move instrument ID after OTHER", "")),
         ("move instrument violin after piano",), values=(PART, ("OTHER", "another part id"))),
@@ -390,9 +413,9 @@ _ALL = (
         options=(("--id ID", "the id of the new part"), ("--name NAME", "its printed name")),
         values=(PART, INSTRUMENT)),
     Command("group", "join parts with a bracket", (
-        ('group FIRST LAST [SYMBOL] ["NAME"] [--no-barline]', "replaces a group that starts with FIRST"),),
-        ('group violin piano bracket "All"', "group violin piano brace --no-barline"),
-        options=(("--no-barline", "do not draw bar lines through the group"),),
+        ('group FIRST LAST [SYMBOL] ["NAME"] [--short "NAME"] [--no-barline]', "replaces a group that starts with FIRST"),),
+        ('group violin piano bracket "All"', 'group violin piano bracket "Strings" --short "Str."', "group violin piano brace --no-barline"),
+        options=(("--short NAME", "the name on the systems after the first"), ("--no-barline", "do not draw bar lines through the group")),
         values=(("FIRST, LAST", "part ids, top to bottom"), ("SYMBOL", _one_of(GROUP_SYMBOLS) + " (default bracket)"))),
     # ---- composition aids ----
     Command("augment", "double the lengths", (("augment RANGE [to bN]", "in place, or from another bar on"),),

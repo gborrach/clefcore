@@ -95,10 +95,20 @@ choice that is not there is automatic: the program that draws the score decides.
 |:---|:---|:---|
 | `Event` | `stem` | `up`, `down`, `none`, `double` |
 | `Event` | `bracket`, of the tuplet that starts there | `yes`, `no` |
+| `Event` | `tuplet`, the side of its number | `above`, `below` |
+| `Event` | `tuplet-number` | `none`, `actual` (3), `both` (3:2) |
+| `Event` | `tuplet-note`, a note value beside the number | `actual`, `both` |
+| `Event` | `point`, of a marcato | `down` |
+| `Event` | `position`, of a rest | steps from the middle line, such as `+4`, `0` |
+| `Head` | `tie`, `fingering` | `above`, `below` |
+| `Head` | `position`, of a percussion note | a place such as `E5` |
 | `Event` | the name of a mark on it, such as `staccato` or `fermata` | `above`, `below` |
 | `Head`, `Span`, `Direction` | `color` | `#RRGGBB` |
 | `Span`, `Direction` | `placement` | `above`, `below` |
 | `Span`: slur, hairpin, glissando | `line` | `solid`, `dashed`, `dotted`, `wavy` |
+| `Span`: pedal | `line` | `line`, `signs`, `sign`, `sign-line` |
+| `Direction`: text, `Span`: rit., accel., rall. | `font` | `bold`, `italic`, `bold-italic` |
+| `Direction`: text, `Span`: rit., accel., rall. | `frame` | `rectangle`, `circle` and the other MusicXML enclosures |
 
 </div>
 

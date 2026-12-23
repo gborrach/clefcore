@@ -12,6 +12,7 @@ from typing import Iterator
 
 from ..score.drums import drum_name
 from ..score.kept import KEPT, facts, items_of, without
+from ..score.look import head_look, is_side
 from ..score.model import (AUTOMATIC, MARKS, META_FIELDS, OCTAVE_LINES, SPAN_KINDS, Score, event_id, id_text)
 from ..score.pitch import MusicError
 from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, kept_address, parse_address, parse_range
@@ -25,7 +26,7 @@ def _family(mark: str) -> str:
 
 
 MARK_KINDS = tuple(dict.fromkeys(_family(m) for m in MARKS))
-LOOKS = ("color", "stem", "place", "line", "bracket")
+LOOKS = ("color", "stem", "place", "line", "bracket", "font", "frame", "point", "position", "tuplet-number", "tuplet-note")
 
 # kind: what it is
 KINDS: dict[str, str] = {
@@ -43,7 +44,9 @@ KINDS: dict[str, str] = {
        for k in SPAN_KINDS},
     "tuplet": "a tuplet written with its ratio",
     "color": "a colour", "stem": "a stem direction", "place": "a side chosen for a sign", "line": "a dashed, dotted or other line",
-    "bracket": "a tuplet bracket shown or hidden",
+    "bracket": "a tuplet bracket shown or hidden", "tuplet-number": "a tuplet number hidden, or shown as a ratio",
+    "tuplet-note": "a note value shown with a tuplet number", "font": "words in bold or italic", "frame": "a frame around words",
+    "point": "a marcato that points down",
     "bar": "a bar", "meter": "a meter", "key": "a key, of the score or of one part", "clef": "a clef", "tempo": "a tempo mark",
     "barline": "a bar line other than the regular one", "repeat": "repeat signs", "volta": "an ending",
     "jump": "a segno, a coda, Fine, D.C. and the others", "rehearsal": "a rehearsal mark", "movement": "a movement heading",
@@ -52,7 +55,7 @@ KINDS: dict[str, str] = {
     "instrument": "a part, or a change of its instrument", "transposition": "a transposition set by hand",
     "sound": "a program, volume or pan set by hand", "group": "a bracket or brace over parts",
     "kit": "where a percussion sound of a part is written, and its note head", "staff-lines": "staves with another number of lines",
-    "position": "a place on the staff chosen for one percussion note",
+    "position": "a place on the staff chosen for one percussion note, or for a rest",
     **dict.fromkeys(META_FIELDS, "a text of the title page or about the work"),
 }
 ALIASES = {"glissando": "gliss", "dynamic": "dyn", "dynamics": "dyn", "other-dynamics": "dyn", "colour": "color", "let-ring": "lv", "lyrics": "lyric"}
@@ -165,7 +168,7 @@ def _of_part(score: Score, p) -> Iterator[Element]:
             if h.tie:
                 yield Element("tie", address, f"{h.pitch.name}", nid, **where)
             for kind, value in (("fingering", h.fingering), ("notehead", h.notehead), ("velocity", str(h.velocity or "")),
-                                ("courtesy", h.courtesy), *h.look):
+                                ("courtesy", h.courtesy), *(("place", f"{k} {v}") if is_side(k) else (k, v) for k, v in head_look(h))):
                 if value:
                     yield Element(kind, address, value, nid, **where)
         for mark in e.marks:
@@ -173,7 +176,7 @@ def _of_part(score: Score, p) -> Iterator[Element]:
         for x in e.lyrics:
             yield Element("lyric", at_note(e), x.text + ("-" if x.syllabic in ("begin", "middle") else ""), eid, verse=x.verse, **where)
         for name, value in e.look:
-            yield Element(name if name in LOOKS else "place", at_note(e), value if name in LOOKS else f"{name} {value}", eid, **where)
+            yield Element("place" if is_side(name) else name, at_note(e), f"{name} {value}" if is_side(name) else value, eid, **where)
     for d in p.directions:
         if d.kind != KEPT:
             kind = "dyn" if d.kind in ("dynamic", "other-dynamics") else d.kind
@@ -206,7 +209,7 @@ _ID = re.compile(r"^[dst]\d{6,}$")
 # the command that takes each kind away, around its address
 _WORDS = {"tie": ("untie", ""), "fingering": ("fingering", "off"), "notehead": ("notehead", "off"), "velocity": ("velocity", "off"),
           "courtesy": ("courtesy", "off"), "color": ("color", "auto"), "stem": ("stem", "auto"), "line": ("line", "auto"),
-          "bracket": ("bracket", "auto"), "barline": ("barline", "regular"), "bar": ("delete bars", ""),
+          **{k: (k, "auto") for k in ("bracket", "font", "frame", "point", "tuplet-number", "tuplet-note")}, "barline": ("barline", "regular"), "bar": ("delete bars", ""),
           "system-break": ("bar", "system-break off"), "page-break": ("bar", "page-break off"), "uncounted": ("bar", "count on"),
           "kit": ("kit", "auto"), "staff-lines": ("staff-lines", "auto"), "position": ("position", "auto")}
 
@@ -298,8 +301,12 @@ def _remove_place(score: Score, rest: list[str]) -> Score:
     from .edit import LOOK_KINDS, _events_at, _replace_event, cmd_place
     if len(rest) > 1 or _ID.match(rest[0]) or rest[0] in LOOK_KINDS:
         return cmd_place(score, [*rest, "auto"])
-    (part, e), = _events_at(score, parse_address(rest[0]), need_notes=False)
-    return _replace_event(score, part, e, replace(e, look=tuple(row for row in e.look if row[0] in LOOKS)))
+    a = parse_address(rest[0])
+    (part, e), = _events_at(score, a, need_notes=False)
+    heads = tuple(replace(h, look=tuple(row for row in h.look if not is_side(row[0]))) if h.look and a.pitch in (None, h.pitch) else h
+                  for h in e.heads)
+    look = e.look if a.pitch else tuple(row for row in e.look if not is_side(row[0]))
+    return _replace_event(score, part, e, replace(e, look=look, heads=heads))
 
 
 def _remove_row(score: Score, kind: str, rest: list[str]) -> Score:
