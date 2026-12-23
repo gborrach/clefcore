@@ -1026,7 +1026,7 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
                          "actual": t.actual, "normal": t.normal} for t in p.tuplets]} if p.tuplets else {}),
         **({"changes": [{"at": _t(a, tpq), "instrument": i} for a, i in p.changes]} if p.changes else {}),
         **({"repeats": [{"bar": i, "bars": n} for i, n in p.repeats]} if p.repeats else {}),
-        **({"keys": [{"bar": i, **({"fifths": k.fifths, "mode": k.mode} if k else {})} for i, k in p.keys]} if p.keys else {}),
+        **({"keys": [{"bar": i, **({"fifths": k.fifths, "mode": k.mode, **({"forced": True} if k.forced else {})} if k else {})} for i, k in p.keys]} if p.keys else {}),
         **({"transpositions": [{"at": _t(a, tpq), "steps": steps, "semitones": semis} for a, (steps, semis) in p.transpositions]}
            if p.transpositions else {}),
         **({"sounds": [{"at": _t(a, tpq), **sound_dict(x)} for a, x in p.sounds]} if p.sounds else {}),
@@ -1053,10 +1053,10 @@ def _score_dict(score: Score, part) -> dict:
         "voltas": [{"first": v.first, "last": v.last, "numbers": list(v.numbers),
                     **({"open_end": True} if v.open_end else {})} for v in score.voltas],
         "jumps": [{"bar": j.bar, "kind": j.kind} for j in score.jumps],
-        "meters": [{"bar": i, "meter": f"{m.numerator}/{m.denominator}", **({"symbol": m.symbol} if m.symbol else {}), **({"hidden": True} if m.hidden else {}),
+        "meters": [{"bar": i, "meter": f"{m.numerator}/{m.denominator}", **({"symbol": m.symbol} if m.symbol else {}), **({"hidden": True} if m.hidden else {}), **({"forced": True} if m.forced else {}),
                     **({"groups": list(m.groups)} if len(m.groups) > 1 else {})}
                    for i, m in score.meters],
-        "keys": [{"bar": i, "fifths": k.fifths, "mode": k.mode} for i, k in score.keys],
+        "keys": [{"bar": i, "fifths": k.fifths, "mode": k.mode, **({"forced": True} if k.forced else {})} for i, k in score.keys],
         "tempos": [{"at": _t(t.at, tpq), "bpm": _q(t.bpm), "unit": _q(t.unit), **({"text": t.text} if t.text else {}),
                     **({"playback_only": True} if t.playback_only else {})}
                    for t in score.tempos],
@@ -1083,7 +1083,7 @@ def from_dict(d: dict) -> Score:
     if d.get("format") != "clefcore/1":
         raise MusicError(f"unsupported score format {d.get('format')!r}")
     num_den = lambda s: tuple(int(x) for x in s.split("/"))  # noqa: E731
-    meters = tuple((m["bar"], Meter(*num_den(m["meter"]), m.get("symbol", ""), tuple(m.get("groups", ())), m.get("hidden", False)))
+    meters = tuple((m["bar"], Meter(*num_den(m["meter"]), m.get("symbol", ""), tuple(m.get("groups", ())), m.get("hidden", False), m.get("forced", False)))
                    for m in d["meters"])
     tpq = needed_tpq(1, chain((_fraction(x) for x in _time_texts(d)), (m.beat for _, m in meters)))
 
@@ -1123,7 +1123,7 @@ def from_dict(d: dict) -> Score:
                                     t["normal"]) for t in p.get("tuplets", [])),
                         tuple((_f(c["at"]), c["instrument"]) for c in p.get("changes", [])),
                         tuple((r["bar"], r["bars"]) for r in p.get("repeats", [])),
-                       tuple((k["bar"], Key(k["fifths"], k["mode"]) if "fifths" in k else None)
+                       tuple((k["bar"], Key(k["fifths"], k["mode"], k.get("forced", False)) if "fifths" in k else None)
                              for k in p.get("keys", [])),
                        tuple((_f(t["at"]), (t["steps"], t["semitones"])) for t in p.get("transpositions", [])),
                        tuple((_f(x["at"]), Sound(x.get("program", 0), x.get("volume"), x.get("pan"))) for x in p.get("sounds", [])),
@@ -1136,7 +1136,7 @@ def from_dict(d: dict) -> Score:
                   b.get("repeat_start", False), b.get("repeat_end", 0), b.get("counted", True),
                   b.get("system_break", False), b.get("page_break", False)) for b in d["bars"]),
         meters,
-        tuple((k["bar"], Key(k["fifths"], k["mode"])) for k in d["keys"]),
+        tuple((k["bar"], Key(k["fifths"], k["mode"], k.get("forced", False))) for k in d["keys"]),
         tuple(Tempo(_f(t["at"]), _fraction(t["bpm"]), _fraction(t["unit"]), t.get("text", ""),
                     t.get("playback_only", False)) for t in d["tempos"]),
         tuple((r["bar"], r["text"]) for r in d["rehearsal"]),
@@ -1232,7 +1232,7 @@ def tidy_keys(keys) -> tuple[tuple[int, Key | None], ...]:
     change nothing."""
     out: list[tuple[int, Key | None]] = []
     for i, key in sorted(dict(keys).items()):
-        if key != (out[-1][1] if out else None):
+        if key != (out[-1][1] if out else None) or key and key.forced:
             out.append((i, key))
     return tuple(out)
 

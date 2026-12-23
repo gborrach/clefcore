@@ -25,6 +25,11 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- `meter b10 4/4 --force` and `key b10 D --force` print a meter or a key that is in force already, and keep it whatever changes
+  before it. Without `--force` the sign is left out as before, and the answer names the command. MusicXML import keeps such signs
+  of a file, which it dropped.
+- On a score without notes `meter` changes the bars only up to the next meter change, as it does with notes. It gave the new
+  length to all the bars to the end and failed, and it dropped the tempo marks, words and lines after that bar.
 - MIDI export no longer stops on a bar of more than 255 beats, which an imported score without a meter can have.
 - The MCP server tells an agent the workflow, the bar text and the addresses as it connects, not only to call `guide`.
 - Harmonics: `harmonic ADDRESS` writes the small circle, `harmonic ADDRESS artificial` a diamond a fourth above the note, and

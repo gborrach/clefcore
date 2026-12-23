@@ -326,7 +326,8 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
             details["errors"] = exc.problems[:20]
         raise ClefcoreError(1 if exc.invalid else 2, str(exc), **details) from None
     data = {"changed": result.changed, "bars": result.bars, "warnings": [str(w) for w in result.warnings],
-            "dropped": list(result.dropped), "left_out": list(result.left_out), "notes": list(result.notes)}
+            "dropped": list(result.dropped), "left_out": list(result.left_out),
+            "notes": list(result.notes) + [f"to print it all the same: {x} --force" for x in result.left_out if x.startswith(("meter ", "key "))]}
     clip_changed = result.clipboard != project.clipboard
     if clip_changed and not dry_run:
         project.clipboard = result.clipboard

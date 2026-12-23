@@ -68,7 +68,7 @@ merged.clef` takes the bars each copy changed since `base.clef` and lists as con
 `clefcore join first.clef second.clef --output both.clef` puts one score after the other;
 `clefcore overlay violin.clef piano.clef --output duo.clef` puts them together as separate parts. Each
 previews with `--dry-run`. `merge` and `join` leave out a meter, key, tempo or clef that they made repeat the one in
-force, and say so; `--keep-signs` keeps it. `edit` leaves them out too, at the end of the batch. `clefcore invert song.clef N` takes back the changes made since version N as a
+force, and say so; `--keep-signs` keeps it. `edit` leaves them out too, at the end of the batch; `meter b10 4/4 --force` and `key b10 D --force` print and keep them. `clefcore invert song.clef N` takes back the changes made since version N as a
 new version. `clefcore upgrade song.clef` rewrites the history of an older project in the current format.
 
 ## See and change one thing

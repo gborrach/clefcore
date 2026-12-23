@@ -153,11 +153,17 @@ SHARP_ORDER = "FCGDAEB"
 class Key:
     fifths: int
     mode: str = "major"  # major | minor
+    forced: bool = field(default=False, compare=False)  # printed also where it is in force already
 
     @property
     def name(self) -> str:
         table = MAJOR_KEYS if self.mode == "major" else MINOR_KEYS
         return table[self.fifths + 7] + ("m" if self.mode == "minor" else "")
+
+    @property
+    def command(self) -> str:
+        """The key as the command `key` takes it."""
+        return self.name + (" --force" if self.forced else "")
 
     def alter_of(self, step: str) -> int:
         if self.fifths > 0:
@@ -192,6 +198,7 @@ class Meter:
     symbol: str = ""  # "" | common | cut | free (no meter: each bar lasts as long as its notes) | x (the same, printed as a large X)
     groups: tuple[int, ...] = ()  # additive beat groups (3+2+3/8); empty for a meter of one group
     hidden: bool = False  # in force, but not printed
+    forced: bool = field(default=False, compare=False)  # printed also where it is in force already
 
     @property
     def free(self) -> bool:
@@ -228,7 +235,7 @@ class Meter:
     @property
     def command(self) -> str:
         """The meter as the command `meter` takes it."""
-        return self.text + (" --hidden" if self.hidden else "")
+        return self.text + (" --hidden" if self.hidden else "") + (" --force" if self.forced else "")
 
 
 def parse_meter(text: str) -> Meter:

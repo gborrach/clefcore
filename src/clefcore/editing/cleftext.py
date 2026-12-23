@@ -326,7 +326,7 @@ def show_settings(score: Score) -> str:
         return f"b{score.bars[index].number}"
     lines = [f"meta {name} {_quote(value)}" for name, value in score.meta]
     lines += [f"barline b{b.number} {b.barline}" for b in score.bars if b.barline != "regular"]
-    lines += [f"meter {bar(i)} {m.command}" for i, m in score.meters] + [f"key {bar(i)} {k.name}" for i, k in score.keys]
+    lines += [f"meter {bar(i)} {m.command}" for i, m in score.meters] + [f"key {bar(i)} {k.command}" for i, k in score.keys]
     lines += [f"rehearsal {bar(i)} {_quote(text)}" for i, text in score.rehearsal]
     for t in score.tempos:
         lines.append(f"tempo {_bare(address_text(score, score.parts[0].id, 1, t.at))} {t.bpm} {format_whole(t.unit)}"
@@ -336,7 +336,7 @@ def show_settings(score: Score) -> str:
         lines += [f"clef {address_text(score, p.id, staff, at)} {clef}" for at, staff, clef in p.clefs]
         lines += [f"change instrument {p.id}/{bar(score.bar_of(at))} {name}" for at, name in p.changes]
         lines += [f"# bar repeat {p.id}/{bar(i)}, bars: {n}" for i, n in p.repeats]
-        lines += [f"key {p.id}/{bar(i)} {k.name if k else 'off'}" for i, k in p.keys]
+        lines += [f"key {p.id}/{bar(i)} {k.command if k else 'off'}" for i, k in p.keys]
         for at, (steps, semitones) in p.transpositions:
             lines.append(f"# transposition {p.id}/{bar(score.bar_of(at))}, steps: {steps}, semitones: {semitones}")
         for at, sound in p.sounds:

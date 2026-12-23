@@ -197,12 +197,13 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
         else:
             segments.append([k, k])
     meters, keys, rehearsal = [], [], []
+    printed_meters, printed_keys = dict(score.meters), dict(score.keys)
     for k, i in enumerate(order):
         m, key = score.meter_at(i), score.key_at(i)
-        if not meters or meters[-1][1] != m:
-            meters.append((k, m))
-        if not keys or keys[-1][1] != key:
-            keys.append((k, key))
+        if not meters or meters[-1][1] != m or m.forced and i in printed_meters:
+            meters.append((k, replace(m, forced=m.forced and i in printed_meters)))
+        if not keys or keys[-1][1] != key or key.forced and i in printed_keys:
+            keys.append((k, replace(key, forced=key.forced and i in printed_keys)))
         rehearsal += [(k, text) for j, text in score.rehearsal if j == i]
     shift = [starts[k] - score.bars[i].start for k, i in enumerate(order)]
     tempos = []
@@ -226,7 +227,8 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
         for k, i in enumerate(order):
             b = score.bars[i]
             if p.keys:
-                own_keys.append((k, p.own_key(i)))
+                own = p.own_key(i)
+                own_keys.append((k, replace(own, forced=own.forced and i in dict(p.keys)) if own else None))
             if p.transpositions:
                 inside = {at for at, _ in (*p.changes, *p.transpositions) if b.start < at < b.end}
                 transpositions += [(at + shift[k], p.transposition_at(at)) for at in (b.start, *sorted(inside))]

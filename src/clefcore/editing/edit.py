@@ -1199,14 +1199,17 @@ def cmd_courtesy(score: Score, args: list[str]) -> Score:
 def cmd_meter(score: Score, args: list[str]) -> Score:
     _need(args, 2, "meter bN METER, e.g. meter b1 3/4 (written bars are laid out again up to the next meter change)")
     a = parse_address(args[0])
-    hidden, flags = "--hidden" in args, [x for x in args[2:] if x != "--hidden"]
+    hidden, forced, flags = "--hidden" in args, "--force" in args, [x for x in args[2:] if x not in ("--hidden", "--force")]
+    if hidden and forced:
+        raise MusicError("--force prints a meter that is in force already, and --hidden prints none: use one of them")
     if flags not in ([], ["--keep-bars"], ["--pad-bars"]) or args[1].startswith("--"):
-        raise MusicError("meter bN METER [--keep-bars | --pad-bars] [--hidden]")
+        raise MusicError("meter bN METER [--keep-bars | --pad-bars] [--hidden | --force]")
     index = _bar_of(score, args[0], "a meter changes")
-    meter, now = replace(parse_meter(args[1]), hidden=hidden), score.meter_at(index)
+    meter, now = replace(parse_meter(args[1]), hidden=hidden, forced=forced), score.meter_at(index)
     if meter.free and (hidden or flags):
         raise MusicError("without a meter every bar keeps its length and nothing is printed: use `free`, or `X` for a large X, alone")
-    if not flags and meter != now and replace(meter, hidden=now.hidden, symbol=now.symbol) == now and meter.free == now.free:
+    if not flags and (meter != now or forced or dict(score.meters).get(index, meter).forced) \
+            and replace(meter, hidden=now.hidden, symbol=now.symbol) == now and meter.free == now.free:
         return replace(score, meters=tuple(sorted({**dict(score.meters), index: meter}.items())))      # only the sign changes
     return _set_meter(score, a, meter, flags)
 
@@ -1235,35 +1238,48 @@ def _set_meter(score: Score, a: Address, meter, flags: list[str]) -> Score:
     start = score.bars[index].start
     if any(not e.is_rest and e.onset >= start for p in score.parts for e in p.events):
         return _rebar(score, index, meter)
-    bars = list(score.bars[:index])
-    t = start
+    # no notes from there on: the bars up to the next meter change keep their number and get the new length
+    stop = next((i for i, _ in score.meters if i > index), len(score.bars))
+    end = score.bars[stop - 1].end
+    bars, t = list(score.bars[:index]), start
     for k, b in enumerate(score.bars[index:], index):
-        length = full if not (k == 0 and score.has_pickup) else min(b.length, full)
+        length = b.length if k >= stop else full if not (k == 0 and score.has_pickup) else min(b.length, full)
         bars.append(replace(b, start=t, length=length))
         t += length
-    meters = tuple((i, m) for i, m in score.meters if i < index) + ((index, meter),)
-    meters += tuple((i, m) for i, m in score.meters if i > index)
+    delta, beat = t - score.end, score.ticks(meter.beat)
 
-    def moved(at: int) -> int:              # the same place in the bar, or the next bar line when the bar is too short
+    def moved(at: int, inside: bool = False) -> int:
+        """The same place in the bar. When the bar is too short: the next bar line, or `inside` it the last beat."""
+        if at >= end or at <= start:
+            return at + delta if at >= end else at
         k = score.bar_of(at)
-        return bars[k].start + min(at - score.bars[k].start, bars[k].length)
-    parts = tuple(replace(p, events=tuple(e for e in p.events if e.onset < start),
-                          spans=tuple(s for s in p.spans if s.end <= start),
-                          directions=tuple(d for d in p.directions if home(d) < start),
-                          clefs=tuple((at, st, clef) for (at, st), clef in sorted(
-                              {(moved(at), st): clef for at, st, clef in p.clefs}.items()) if at < t),
-                          changes=tuple((at, name) for at, name in sorted(
-                              {moved(at): name for at, name in p.changes}.items()) if at < t),
-                          transpositions=tuple((at, x) for at, x in sorted(
-                              {moved(at): x for at, x in p.transpositions}.items()) if at < t),
-                          sounds=tuple((at, x) for at, x in sorted(
-                              {moved(at): x for at, x in p.sounds}.items()) if at < t)) for p in score.parts)
-    score = replace(score, bars=tuple(bars), meters=meters, parts=parts,
-                    tempos=tuple(x for x in score.tempos if x.at < start))
-    # a later meter change keeps its bar; recompute lengths after it
+        off = at - score.bars[k].start
+        if off < bars[k].length:
+            return bars[k].start + off
+        return bars[k].start + (max(0, bars[k].length - beat) if inside else bars[k].length)
+
+    def put(d: Direction) -> Direction:
+        return replace(d, at=moved(d.at, d.at != score.end) if home(d) == d.at else bars[score.bar_of(home(d))].end)
+
+    def rows(changes):
+        return tuple(sorted({moved(at): x for at, x in changes}.items()))
+    parts = []
+    for p in score.parts:
+        if any(e.marks for e in p.events if start <= e.onset < end):
+            say(("rests", p.id), f"the signs over the rests of {p.id} from b{score.bars[index].number} to b{score.bars[stop - 1].number} are gone")
+        spans = (replace(s, start=moved(s.start), end=moved(s.end)) for s in p.spans)
+        parts.append(replace(p, events=tuple(replace(e, onset=e.onset + delta) if e.onset >= end else e
+                                             for e in p.events if not start <= e.onset < end),
+                             spans=tuple(s for s in spans if s.start < s.end), directions=tuple(map(put, p.directions)),
+                             tuplets=tuple(replace(x, start=moved(x.start), end=moved(x.end)) for x in p.tuplets if not start <= x.start < end),
+                             clefs=tuple((at, st, clef) for (at, st), clef in sorted({(moved(at), st): c for at, st, c in p.clefs}.items())),
+                             changes=rows(p.changes), transpositions=rows(p.transpositions), sounds=rows(p.sounds)))
+    score = replace(score, bars=tuple(bars), parts=tuple(parts),
+                    meters=tuple(sorted({**dict(score.meters), index: meter}.items())),
+                    tempos=tuple(sorted({(x := replace(t, at=moved(t.at, True))).at: x for t in score.tempos}.values(), key=lambda t: t.at)))
     for p in score.parts:
         for staff in range(1, p.staves + 1):
-            score = fill_rests(score, p.id, staff, 1, index, len(score.bars) - 1)
+            score = fill_rests(score, p.id, staff, 1, index, stop - 1)
     return score
 
 
@@ -1496,7 +1512,11 @@ def _bar_of(score: Score, text: str, what: str) -> int:
 
 
 def cmd_key(score: Score, args: list[str]) -> Score:
-    _need(args, 2, "key [PART/]bN KEY, e.g. key b1 D, key violin/b9 Bbm or key violin/b13 off")
+    usage = "key [PART/]bN KEY [--force], e.g. key b1 D, key violin/b9 Bbm or key violin/b13 off"
+    _need(args, 2, usage)
+    forced, args = "--force" in args[2:], [*args[:2], *(x for x in args[2:] if x != "--force")]
+    if len(args) != 2 or forced and args[1] == "off":
+        raise MusicError(usage)
     pid, _, bar = args[0].rpartition("/")
     index = _bar_of(score, bar, "a key changes")
     if pid:                                         # a key of this part alone, until another one or `off`
@@ -1504,12 +1524,12 @@ def cmd_key(score: Score, args: list[str]) -> Score:
             raise MusicError(f"a key belongs to a whole part: name one of {', '.join(p.id for p in score.parts)}, "
                              f"e.g. key {score.parts[0].id}/{bar} {args[1]}")
         part = score.part(pid)
-        key = None if args[1] == "off" else parse_key(args[1])
+        key = None if args[1] == "off" else replace(parse_key(args[1]), forced=forced)
         return score.with_part(replace(part, keys=tidy_keys([*part.keys, (index, key)])))
     if args[1] == "off":
         raise MusicError("`off` ends the key of one part: name the part, e.g. "
                          f"key {score.parts[0].id}/{bar} off")
-    key = parse_key(args[1])
+    key = replace(parse_key(args[1]), forced=forced)
     keys = tuple((i, k) for i, k in score.keys if i != index) + ((index, key),)
     return replace(score, keys=tuple(sorted(keys, key=lambda x: x[0])))
 
@@ -1551,7 +1571,7 @@ def remove_meter(score: Score, args: list[str]) -> Score:
         raise MusicError("usage: remove meter bN [--keep-bars | --pad-bars]")
     index = _bar_of(score, args[0], "a meter changes")
     _sign_there([k for k, _ in score.meters], index, "meter", args[0], f"meter {args[0]} 4/4", score.meter_at(index).text)
-    before = score.meter_at(index - 1)
+    before = replace(score.meter_at(index - 1), forced=False)
     if score.meter_at(index) == before:
         return leave_out(score, [Sign(METER, index, before)])
     return _set_meter(score, parse_address(args[0]), before, args[1:])
@@ -2492,12 +2512,17 @@ def _part_head(p: Part) -> tuple:
             tuple((x.kind, x.staff, x.voice, x.start, x.end, x.text, x.look) for x in p.spans),
             tuple((d.kind, d.staff, d.at, d.value, d.velocity, d.look, d.kept) for d in p.directions),
             tuple((t.staff, t.voice, t.start, t.end, t.actual, t.normal) for t in p.tuplets),
-            p.changes, p.repeats, p.keys, p.transpositions, p.sounds, p.kit, p.lines)
+            p.changes, p.repeats, p.keys, _forced(p.keys), p.transpositions, p.sounds, p.kit, p.lines)
+
+
+def _forced(rows) -> tuple[int, ...]:
+    """The bars of the meters or keys printed also where they are in force: equality leaves this out."""
+    return tuple(i for i, x in rows if x and x.forced)
 
 
 def _score_head(s: Score) -> tuple:
     return (s.meta, s.bars, s.meters, s.keys, s.tempos, s.rehearsal, s.groups, s.voltas, s.jumps,
-            s.movements, len(s.parts))
+            s.movements, len(s.parts), _forced(s.meters), _forced(s.keys))
 
 
 def _musical(score: Score) -> tuple:
@@ -2569,7 +2594,7 @@ def _settings(score: Score) -> dict[int, list]:
         put(kind, k, at - bars[k].start, *item)
     for name in ("meters", "keys", "rehearsal"):
         for i, x in getattr(score, name):
-            put(name, i, x)
+            put(name, i, x, getattr(x, "forced", False))
     for t in score.tempos:
         at_tick("tempo", t.at, t.bpm, t.unit, t.text, t.playback_only)
     for v in score.voltas:
@@ -2582,7 +2607,7 @@ def _settings(score: Score) -> dict[int, list]:
         for at, *x in (*p.clefs, *p.changes, *p.transpositions, *p.sounds):
             at_tick(p.id, at, *x)
         for i, x in (*p.repeats, *p.keys):
-            put(p.id, i, x)
+            put(p.id, i, x, getattr(x, "forced", False))
         if p.kit or p.lines:                       # a setting of the whole part: said at its first bar
             put(p.id, 0, p.kit, p.lines)
     return out
@@ -2590,8 +2615,8 @@ def _settings(score: Score) -> dict[int, list]:
 
 def _touched_settings(a: Score, b: Score) -> set[int]:
     if a.bars is b.bars and _score_head(a) == _score_head(b) and all(
-            p is q or (p.clefs, p.changes, p.transpositions, p.sounds, p.repeats, p.keys, p.kit, p.lines)
-            == (q.clefs, q.changes, q.transpositions, q.sounds, q.repeats, q.keys, q.kit, q.lines) for p, q in zip(a.parts, b.parts)):
+            p is q or (p.clefs, p.changes, p.transpositions, p.sounds, p.repeats, p.keys, _forced(p.keys), p.kit, p.lines)
+            == (q.clefs, q.changes, q.transpositions, q.sounds, q.repeats, q.keys, _forced(q.keys), q.kit, q.lines) for p, q in zip(a.parts, b.parts)):
         return set()
     x, y = _settings(a), _settings(b)
     return {n for n in x.keys() | y.keys() if x.get(n) != y.get(n)}
