@@ -13,7 +13,7 @@ from itertools import groupby
 
 from ..score.model import Event, Score
 from ..score.pitch import MusicError
-from ..score.text import GRACE_PREFIX, bar_shift, format_beat, format_whole
+from ..score.text import GRACE_PREFIX, bar_shift, format_beat, format_whole, fraction
 from .cleftext import Item, Lane, _BEAT, _PITCHES, event_text, lane_events, lane_text, parse_item, parse_lane, split_items
 
 BARS = 8                                         # in one line, so that the voices of a passage stay near each other
@@ -134,7 +134,7 @@ def parse_compact(score: Score, text: str) -> list[tuple[int, Lane, list[tuple[t
                     b = _BEAT.match(beat)
                     if not b:
                         raise MusicError(f"bad beat [{beat}]: use e.g. [3] or [2+1/8]")
-                    at = (int(b[1]) - 1) * unit + 4 * Q(b[2] or 0)
+                    at = (int(b[1]) - 1) * unit + 4 * fraction(b[2] or "0")
                     continue
                 here = note if item.grace == "after" else at
                 if full is not None and here >= full:

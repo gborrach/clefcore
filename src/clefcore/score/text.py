@@ -33,12 +33,20 @@ def decor_text(h) -> str:
             + (f"={h.velocity}" if h.velocity else ""))
 
 
+def fraction(text: str) -> Q:
+    """A number such as 3, 1/8 or 72.5."""
+    try:
+        return Q(text)
+    except ZeroDivisionError:
+        raise MusicError(f"bad number {text!r}: it divides by zero") from None
+
+
 def parse_whole(text: str) -> Q:
     """A length in whole notes, as written in cleftext, to quarters."""
     m = _DUR.match(text)
     if not m:
         raise MusicError(f"bad length {text!r}: use a fraction of a whole note with optional dots, e.g. 1/4 or 1/8.")
-    base = Q(m.group(1))
+    base = fraction(m.group(1))
     dots = len(m.group(2))
     if base <= 0:
         raise MusicError(f"bad length {text!r}")
