@@ -65,6 +65,12 @@ inversion is written when the bass is a note of the chord; another number of a f
 
 A meter or a key that a file prints again where it is in force already stays, as if written with `--force`.
 
+A voice of a piano that goes from one staff to the other stays one voice, with its beams, tuplets and slurs: its notes on the other
+staff have the look `cross-staff`. The staff of a voice comes from its number, 1 to 4 for the first staff and 5 to 8 for the second, or
+in files that number otherwise from where most of its notes are. A number that sounds on both staves at once is a voice of each. A
+chord with notes on both staves goes to the staff of its first note, and the report says so. Kern export writes such notes on the
+staff of their voice.
+
 A dashed line after words comes in with its words: *cresc.*, *poco dim.* and the like as `cresc` and `dim`, *rit.*, *accel.*
 and *rall.* as tempo lines, any others as `dashes`. Arpeggios at one place with the same number, or without one, are one sign across the
 voices and staves of a part, as notation programs draw them.

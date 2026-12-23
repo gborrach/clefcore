@@ -67,7 +67,8 @@ graphics or from text with this option.
 
 A trill on G4 is one note with the mark `trill` in text, the same note with the sign `trill` in graphics, and
 G4 A4 G4 A4… in audio, where each sound has the id of the written note and `"ornament": "trill"`. In graphics,
-`staff_position` is 0 on the bottom line, 1 in the space above it, and 8 on the top line.
+`staff_position` is 0 on the bottom line, 1 in the space above it, and 8 on the top line. A note that is drawn on the other staff of a
+piano has `drawn_on_staff`, and its `staff_position` is on that staff; `staff` is still the staff of its voice.
 
 A bar where a new line of music or a new page starts has `"system_break": true` or `"page_break": true` in graphics. Set
 them with `bar b5 system-break on` and `bar b9 page-break on`; see [Visual output](Import-export.md#visual-output).

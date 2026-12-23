@@ -34,7 +34,7 @@ from ..score.model import (AUTOMATIC, BARLINES, JUMP_TEXT, Sound, TEMPO_LINES, f
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
-from ..score.look import (BRACKETS, FRAMES, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, TUPLET_LOOKS, TUPLET_NOTES, TUPLET_NUMBERS, WORDED,
+from ..score.look import (drawn_staff, BRACKETS, FRAMES, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, TUPLET_LOOKS, TUPLET_NOTES, TUPLET_NUMBERS, WORDED,
                           Look, choose, chosen, colour, settle, usual_side)
 from ..score.sound import own_sound, usual_velocity
 from ..score.drums import DRUMS, drum_name, usual
@@ -543,6 +543,7 @@ class _Note:
     beam: str = ""                                   # begin | continue | end of the note's <beam>
     stem: str = ""
     small: bool = False                              # drawn small, and played
+    cross: bool = False                              # drawn on the other staff than that of its voice
     arpeggio: str = ""                               # the number of its arpeggio, or of the bracket against one
     sides: tuple[tuple[str, str], ...] = ()          # (mark, above | below) as the file places it
     tuplet: Look = ()                                # choices about the tuplet that starts here (TUPLET_LOOKS)
@@ -559,6 +560,17 @@ class _LineEnd(NamedTuple):
     number: str
     kind: str = ""                                   # of the line that starts; "bare": a pedal that ends without a star
     text: str = ""
+
+
+def _at_once(notes: list[_Note]) -> bool:
+    """Whether notes on the two staves sound at the same time."""
+    spans = sorted((n.onset, n.onset + n.duration, n.staff) for n in notes if n.duration and not n.grace and not n.chord)
+    end = {1: 0, 2: 0}
+    for start, stop, staff in spans:
+        if start < end[3 - staff]:
+            return True
+        end[staff] = max(end[staff], stop)
+    return False
 
 
 def _reduced(r: tuple[int, int]) -> tuple[int, int]:
@@ -908,13 +920,14 @@ def _plain_accidentals(score: Score) -> Score:
     """The score without the mark on plain accidentals that are written anyway, which are nearly all of them."""
     parts = []
     for part in score.parts:
-        changed, lane, state = {}, None, None
+        changed, lane, states = {}, None, {}
         if any(h.courtesy == "plain" for e in part.events for h in e.heads):
             for e in part.events:                    # sorted by staff, voice and onset
                 index = score.bar_of(e.onset)
                 if lane != (e.staff, e.voice, index):
                     lane = e.staff, e.voice, index
-                    state = AccidentalState(score.written_key(part, index))
+                    states = {s: AccidentalState(score.written_key(part, index)) for s in range(1, part.staves + 1)}
+                state = states[drawn_staff(part, e)]
                 needed = [not h.pitch.drum and state.show(h.pitch) is not None for h in e.heads]
                 if any(there and h.courtesy == "plain" for there, h in zip(needed, e.heads)):
                     changed[e.id] = replace(e, heads=tuple(replace(h, courtesy="") if there and h.courtesy == "plain" else h
@@ -1882,6 +1895,10 @@ class _Reader:
             if c_inst != (change_objs[-1][1] if change_objs else inst):
                 change_objs.append((at, c_inst))
         notes_before = len(self.report.notes)
+        if staves == 2:
+            for n in notes:
+                n.staff = min(max(n.staff, 1), 2)
+            self._own_staves(notes, cuts, name)
         self._reuse_voices(notes, cuts, staves, name)
         events, slur_spans, beam_groups = self._events(notes, bars, staves, next_id, name)
         direction_objs = []
@@ -2615,6 +2632,51 @@ class _Reader:
                 for second in (False, True)]
         return bool(rows[1]) and rows[0] == rows[1]
 
+    def _own_staves(self, notes: list[_Note], cuts: list[int], name: str) -> None:
+        """Give the notes of a voice that goes from one staff to the other the staff of the voice, and remember where they are drawn.
+        Programs number the voices of the first staff 1 to 4 and of the second 5 to 8; in other files the staff of a voice is the one
+        where it has more notes. A number that sounds on both staves at once is a voice of each."""
+        count_on: dict[str, Counter] = defaultdict(Counter)
+        bars: list[dict[str, list[_Note]]] = []
+        for a, b in zip(cuts, [*cuts[1:], len(notes)]):
+            here = defaultdict(list)
+            for n in notes[a:b]:
+                here[n.xml_voice].append(n)
+                count_on[n.xml_voice][n.staff] += 1
+            bars.append(here)
+        if not any(len(c) > 1 for c in count_on.values()):
+            return
+
+        def block(voice: str) -> int:
+            return min(2, (int(voice) - 1) // 4 + 1) if voice.isdigit() and int(voice) else 0
+        blocks = all(len(c) > 1 and block(v) or list(c) == [block(v)] for v, c in count_on.items()) and any(block(v) == 2 for v in count_on)
+        usual = {v: block(v) if blocks else max((1, 2), key=lambda s: c[s]) for v, c in count_on.items()}
+        mixed: dict[str, list[list[_Note]]] = defaultdict(list)
+        both = Counter()
+        for here in bars:
+            for v, row in here.items():
+                staves = {n.staff for n in row}
+                if len(count_on[v]) < 2 or staves == {usual[v]}:
+                    continue
+                if len(staves) > 1 and _at_once(row):
+                    both[v] += 1
+                elif len(staves) > 1 or blocks:
+                    mixed[v].append(row)
+        for v, rows in mixed.items():
+            if both[v] >= sum(len({n.staff for n in row}) > 1 for row in rows) and both[v]:
+                continue
+            for row in rows:
+                lead = None
+                for n in row:
+                    if n.chord and lead is not None:
+                        if n.staff != lead[0]:
+                            self.report.missing("chord across staves", _bar_number(self.view.bars, n.onset))
+                        n.staff, n.cross = lead[1], lead[2]
+                        continue
+                    drawn, n.cross = n.staff, n.staff != usual[v] and not n.whole_bar
+                    n.staff = usual[v] if n.cross else n.staff
+                    lead = drawn, n.staff, n.cross
+
     def _reuse_voices(self, notes: list[_Note], cuts: list[int], staves: int, name: str) -> None:
         """A staff holds four voices. When a file has more on it, though not in one bar, a voice beyond the four takes, bar by
         bar, the place of one that is silent. `cuts` are the notes before each measure."""
@@ -2770,6 +2832,8 @@ class _Reader:
                 self.arpeggios[ev.id] = n.arpeggio
             if n.small and "cue" not in ev.marks:
                 ev = replace(ev, look=choose(ev.look, "size", "small"))
+            if n.cross:
+                ev = replace(ev, look=choose(ev.look, "cross-staff", "yes"))
             if not heads and n.kept:
                 ev = replace(ev, kept=n.kept)
             if n.whole_bar or (not heads and not n.grace):

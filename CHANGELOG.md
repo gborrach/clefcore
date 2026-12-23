@@ -25,6 +25,10 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- `cross-staff L/b3.2 yes` draws a note on the other staff of a piano and leaves it in its voice, with its beam, tuplet and slurs; a range
+  as `L/b3-b4` does it for a passage. MusicXML import keeps such voices whole. It cut them in two, with hidden rests in the gaps, lost
+  the beams across the staves and rounded some tuplets. An earlier version reports a project with such notes as damaged; the file is intact.
+- `size` takes an address with an offset, such as `size b1.2+1/8 small`.
 - MusicXML import reads more files as they are meant, and says so where it has to choose:
   - Gaps that a file leaves in the first voice are hidden rests. They were printed.
   - Pedals, octave lines and dashed lines that end earlier in the file than they start, on the other staff, or two at a time with

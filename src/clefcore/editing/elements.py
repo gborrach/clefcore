@@ -26,7 +26,7 @@ def _family(mark: str) -> str:
 
 
 MARK_KINDS = tuple(dict.fromkeys(_family(m) for m in MARKS))
-LOOKS = ("color", "stem", "place", "line", "bracket", "font", "frame", "point", "position", "size", "tuplet-number", "tuplet-note", "ornament-accidental", "spelling")
+LOOKS = ("color", "stem", "place", "line", "bracket", "font", "frame", "point", "position", "size", "cross-staff", "tuplet-number", "tuplet-note", "ornament-accidental", "spelling")
 
 # kind: what it is
 KINDS: dict[str, str] = {
@@ -48,6 +48,7 @@ KINDS: dict[str, str] = {
     "bracket": "a tuplet bracket shown or hidden", "tuplet-number": "a tuplet number hidden, or shown as a ratio",
     "tuplet-note": "a note value shown with a tuplet number", "font": "words in bold or italic", "frame": "a frame around words",
     "ornament-accidental": "the accidental of the note that an ornament adds", "spelling": "how a chord symbol is spelled after its root", "point": "a marcato that points down", "size": "a small note that is played",
+    "cross-staff": "a note drawn on the other staff",
     "bar": "a bar", "meter": "a meter", "key": "a key, of the score or of one part", "clef": "a clef", "tempo": "a tempo mark",
     "barline": "a bar line other than the regular one", "repeat": "repeat signs", "volta": "an ending",
     "jump": "a segno, a coda, Fine, D.C. and the others", "rehearsal": "a rehearsal mark", "movement": "a movement heading",
@@ -219,7 +220,7 @@ _ID = re.compile(r"^[dst]\d{6,}$")
 # the command that takes each kind away, around its address
 _WORDS = {"tie": ("untie", ""), "fingering": ("fingering", "off"), "notehead": ("notehead", "off"), "velocity": ("velocity", "off"),
           "courtesy": ("courtesy", "off"), "color": ("color", "auto"), "stem": ("stem", "auto"), "line": ("line", "auto"),
-          **{k: (k, "auto") for k in ("bracket", "font", "frame", "point", "size", "tuplet-number", "tuplet-note", "spelling")}, "barline": ("barline", "regular"), "bar": ("delete bars", ""),
+          **{k: (k, "auto") for k in ("bracket", "font", "frame", "point", "size", "cross-staff", "tuplet-number", "tuplet-note", "spelling")}, "barline": ("barline", "regular"), "bar": ("delete bars", ""),
           "system-break": ("bar", "system-break off"), "page-break": ("bar", "page-break off"), "uncounted": ("bar", "count on"),
           "kit": ("kit", "auto"), "staff-lines": ("staff-lines", "auto"), "written-key": ("written-key", "auto"), "position": ("position", "auto")}
 

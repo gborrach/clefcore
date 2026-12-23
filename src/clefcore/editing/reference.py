@@ -208,6 +208,10 @@ _ALL = (
         ("size ADDRESS small", "one note, chord or rest"), ("size RANGE small", "all of a passage, such as a cadenza"),
         ("size ... auto", "the usual size")),
         ("size b1.1 small", "size b1-b2 small", "size b1-b2 auto"), values=(NOTE, RANGE)),
+    Command("cross-staff", "draw notes on the other staff, in their voice", (
+        ("cross-staff ADDRESS yes", "one note, chord or rest"), ("cross-staff RANGE yes", "all notes of a staff or voice, whose name the range has"),
+        ("cross-staff ... auto", "on its own staff")),
+        ("cross-staff R/b1.2 yes", "cross-staff L/b1-b2 yes", "cross-staff L/b1-b2 auto"), values=(NOTE, RANGE)),
     Command("fingering", "set a finger number", (("fingering ADDRESS[:PITCH] FINGER", "set or remove it"),),
             ("fingering b1.1:E4 2", "fingering b1.1 off"), values=(NOTE, ("FINGER", "0 to 5, or off"))),
     Command("velocity", "set how loud a note is played", (
