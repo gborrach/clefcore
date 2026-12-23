@@ -16,10 +16,7 @@ This script writes a short file to practise on. With a file of your own, start f
 from clefcore import Project
 
 score = Project.new("source.clef", parts="violin", meter="3/4", key="G", bars=4)
-score.write("""b1 | 11: 1 D5 1/4; 2 G4 1/8; 2+1/8 A4 1/8; 3 B4 1/8; 3+1/8 C5 1/8
-b2 | 11: 1 D5 1/4; 2 G4 1/4; 3 G4 1/4
-b3 | 11: 1 E5 1/4; 2 C5 1/8; 2+1/8 D5 1/8; 3 E5 1/8; 3+1/8 F#5 1/8
-b4 | 11: 1 G5 1/4; 2 G4 1/4; 3 G4 1/4""")
+score.write("""11 b1: D5/4 G4/8 A4 B4 C5 | D5/4 G4 G4 | E5/4 C5/8 D5 E5 F#5 | G5/4 G4 G4""")
 score.export("minuet.musicxml")
 ```
 
@@ -50,8 +47,7 @@ clefcore edit minuet.clef 'pitch b2.3:G4 A4' 'dyn b3.1 f' --dry-run
 
 ```
 would change bars 2-3:
-b2 | 11: 1 D5 1/4; 2 G4 1/4; 3 A4 1/4
-b3 | 11: 1 E5 1/4; 2 C5 1/8; 2+1/8 D5 1/8; 3 E5 1/8; 3+1/8 F#5 1/8
+11 b2: D5/4 G4 A4 | E5/4 C5/8 D5 E5 F#5
 ```
 
 If one command of a batch is wrong, none is applied.
@@ -106,17 +102,14 @@ clefcore show scan.clef
 ```
 created scan.clef (version 0): parts violin, 4 bars
 recognised by Audiveris from scan.pdf: 1 page(s), 1 part(s), 4 bar(s); check it (compare with the source, proof)
-b1 | 11: 1 D5 1/4; 2 G4 1/8; 2+1/8 A4 1/8; 3 B4 1/8; 3+1/8 C5 1/8
-b2 | 11: 1 D5 1/4; 2 G4 1/4
-b3 | 11: 1 E5 1/4; 2 C5 1/8; 2+1/8 D5 1/8; 3 E5 1/8; 3+1/8 F5 1/8
-b4 | 11: 1 G5 1/4; 2 G4 1/4; 3 G4 1/4
+11 b1: D5/4 G4/8 A4 B4 C5 | D5/4 G4 | E5/4 C5/8 D5 E5 F5 | G5/4 G4 G4
 ```
 
 Bar 2 is a beat short in 3/4: a note was not read. `clefcore check` accepts it, because short bars are allowed. Give the bar
 its full length and write it as printed.
 
 ```bash
-clefcore edit scan.clef 'bar b2 length full' 'write b2 | 11: 1 D5 1/4; 2 G4 1/4; 3 G4 1/4' --message 'Bar 2: a note was missing'
+clefcore edit scan.clef 'bar b2 length full' 'write 11 b2: D5/4 G4 G4' --message 'Bar 2: a note was missing'
 ```
 
 A wrong pitch leaves no trace in the rhythm. Draw the score and read it next to the scan, or read it in words.
@@ -170,7 +163,7 @@ from clefcore import Project
 concerto = Project.new("concerto.clef", parts="violin,piano", bars=3)
 concerto.edit([
     "meter b2 free",
-    "write b2 | violin.11: 1 G5 1/8; 1+1/8 A5 1/8; 2 B5 1/8; 2+1/8 C6 1/8; 3 D6 1/2; 5 E6 1/4; 6 A5 1/1 tr",
+    "write violin.11 b2: G5/8 A5 B5 C6 D6/2 E6/4 A5/1(tr)",
     "size violin/b2 small",          # small notes that are played
     'text violin/b2.1 "Cadenza"',
     "meter b3 4/4",                  # the meter is printed again
@@ -229,7 +222,7 @@ from clefcore import Project
 Path("songs").mkdir()
 for name, bars in (("first", 4), ("second", 2), ("third", 4)):
     song = Project.new(f"{name}.clef", parts="voice", bars=bars)
-    song.write("b1 | 11: 1 G4 1/4; 2 A4 1/4; 3 B4 1/2")
+    song.write("11 b1: G4/4 A4 B4/2")
     song.export(f"songs/{name}.musicxml")
 
 third = Path("songs/third.musicxml")

@@ -75,12 +75,12 @@ stops before the added rest. Later bars and tempo changes move with the music.
 
 | Action | Examples and behaviour |
 |:---|:---|
-| write a bar | `write b5 \| R1: 1 E5 1/2; 3 D5 1/2` (`write --fill ...` fills gaps) |
-| append to a voice | `append R1: E5 1/4; D5 1/4`, `append R1 in b5: ...` (completes that bar and never goes past it; without a meter the bar grows) or `append R1 from b5.3: ...` |
+| write a bar | `write R1 b5: E5/2 D5` (`write --fill ...` fills gaps) |
+| append to a voice | `append R1: E5/4 D5`, `append R1 in b5: ...` (completes that bar and never goes past it; without a meter the bar grows) or `append R1 from b5.3: ...` |
 | write ABC (needs music21) | `write soprano/b1-b4 abc: "E2 D2 C4 \| G6 E2 \| ..."` (meter and key from the score, L:1/8 unless given) |
 | change a pitch | `pitch b4.2:E4 Eb4` |
 | add a note to a chord | `add note b3.1 G4` (on a rest, it becomes a note) |
-| insert notes | `insert notes before b3.2: E5 1/8; D5 1/8`, `insert notes violin.11 after b3.2: ...` (the later notes of the voice move inside the bar; without a meter the bar grows) |
+| insert notes | `insert notes before b3.2: E5/8 D5`, `insert notes violin.11 after b3.2: ...` (the later notes of the voice move inside the bar; without a meter the bar grows) |
 | change a length | `set length b3.1 1/2` (later notes in the bar give way; within the bar), `set length b3.1 1/2 --shift` (they move instead) |
 | delete a note | `delete b4.2:E4` (a whole chord, or the last note, becomes a rest); `delete b4.2 --shift` (the later notes take its place); `delete b3-b4` empties whole bars |
 | tie / untie | `tie b4.4:C5`, `untie b4.4:C5`, `untie b4.4:C5 --chain` (the full connected tie chain), `tie R1/b2.4:C5 to R2` (target voice), `tie b9.1:C5 from-before` (a second ending receives the tie from before the repeat) |

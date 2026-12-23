@@ -13,7 +13,7 @@ Start in an empty directory with Clefcore installed.
 
 ```sh
 clefcore new song.clef --bars 2 --parts piano
-clefcore write song.clef 'b1 | R1: 1 C5 1/4; 2 D5 1/4' --fill
+clefcore write song.clef 'R1 b1: C5/4 D5' --fill
 clefcore show song.clef b1 --marks
 clefcore check song.clef
 clefcore export song.clef song.musicxml
@@ -77,10 +77,10 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `new` | `file` `--meter` `--key` `--bars` `--parts` `--pickup` `--tempo` `--title` `--subtitle` `--composer` `--arranger` `--lyricist` `--poet` `--translator` `--copyright` `--author` | create a project file (.clef) with empty bars |
 | `import` | `source` `file` `--strict` `--quantize` `--author` | create a project from a MusicXML, MXL or MIDI file (a performance is quantised) |
 | `info` | `file` | parts, bars, meters, keys and tempos |
-| `show` | `file` `[bars]` `--part` `--ids` `--marks` `--at` `--concert` | print bars as cleftext (the format `write` reads) |
+| `show` | `file` `[bars]` `--part` `--ids` `--marks` `--at` `--concert` `--long` | print bars as text, a line for each voice (the format `write` reads) |
 | `describe` | `file` `[bars]` `--part` `--at` `--concert` | the score in full sentences, one paragraph a bar, for screen readers |
 | `view` | `file` `kind` `[bars]` `--part` `--at` `--as-written` `--without-ornaments` `--without-fermatas` `--written-pitch` | the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound) |
-| `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--author` | replace voices in bars with cleftext lines (one bar per line) |
+| `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--author` | replace voices in bars, with a line for each voice or for each bar |
 | `append` | `file` `lane` `text...` `--from` `--in` `--dry-run` `--message` `-m` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--file` `--author` | apply edit commands as one atomic batch |
 | `unfold` | `file` `--dry-run` `--message` `-m` `--author` | write the repeats, voltas and jumps out in the order they are played |

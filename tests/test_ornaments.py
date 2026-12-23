@@ -21,7 +21,7 @@ def _song(tmp_path):
 
 def test_bar_text_round_trip(tmp_path):
     path = _song(tmp_path)
-    assert ops.show_text(path)["text"] == BAR
+    assert ops.show_text(path, long=True)["text"] == BAR
 
 
 def test_musicxml_both_ways(tmp_path):
@@ -37,7 +37,7 @@ def test_musicxml_both_ways(tmp_path):
     back = str(tmp_path / "back.clef")
     r = ops.import_file(str(out), back)
     assert r["report"]["not_represented"] == {}
-    assert ops.show_text(back)["text"] == BAR
+    assert ops.show_text(back, long=True)["text"] == BAR
 
 
 def test_cleft_and_kern(tmp_path):
@@ -46,7 +46,7 @@ def test_cleft_and_kern(tmp_path):
     ops.export(path, str(cleft))
     again = str(tmp_path / "again.clef")
     ops.import_file(str(cleft), again)
-    assert ops.show_text(again)["text"] == BAR
+    assert ops.show_text(again, long=True)["text"] == BAR
     kern = tmp_path / "s.krn"
     ops.export(path, str(kern))
     text = kern.read_text(encoding="utf-8")
@@ -57,7 +57,7 @@ def test_commands(tmp_path):
     path = _song(tmp_path)
     ops.edit(path, ["ornament R1/b1.1 turn", "arpeggio R1/b1.3 down", "tremolo R1/b1.4 1", "fingering R1/b1.2 off",
                     "notehead R1/b1.2 slash", "unmark R1/b1.1 tr", "breath R1/b1.3", "lv R1/b1.1"])
-    text = ops.show_text(path)["text"]
+    text = ops.show_text(path, long=True)["text"]
     assert "1 C5 1/4 turn lv; 2 E5/slash 1/4 mord; 3 C5+E5+G5 1/4 breath arp-down; 4 G5 1/4 breath trem1" in text
     for bad in ("arpeggio R1/b1.1", "tremolo R1/b1.1 5", "fingering R1/b1.1 7", "notehead R1/b1.1 star",
                 "ornament R1/b1.1 shake", "ornament L1/b1.4 trill"):
@@ -82,9 +82,9 @@ def test_single_tremolo_replacement_and_removal(tmp_path, strokes):
     assert [(x.get("type"), x.text) for x in ET.parse(xml).iter("tremolo")] == [("single", str(strokes))]
     restored = str(tmp_path / "restored.clef")
     ops.import_file(str(xml), restored)
-    assert f"trem{strokes}" in ops.show_text(restored)["text"]
+    assert f"trem{strokes}" in ops.show_text(restored, long=True)["text"]
     ops.edit(restored, [f"unmark R1/b1.4 trem{strokes}"])
-    assert "trem" not in ops.show_text(restored)["text"]
+    assert "trem" not in ops.show_text(restored, long=True)["text"]
     if strokes == 4:
         xml.write_text(xml.read_text(encoding="utf-8").replace('tremolo type="single"', 'tremolo type="start"'), encoding="utf-8")
         result = ops.import_file(str(xml), str(tmp_path / "pair.clef"))

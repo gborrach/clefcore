@@ -30,7 +30,7 @@ def test_a_lost_element_is_reported_in_its_bar(tmp_path, lengths, lost, bars):
     path.write_text(score(lengths, lost), encoding="utf-8")
     found = ops.import_file(str(path), str(tmp_path / "a.clef"))["report"]["kept"]
     assert found == {"schleifer": bars}
-    lines = ops.show_text(str(tmp_path / "a.clef"))["text"].splitlines()
+    lines = ops.show_text(str(tmp_path / "a.clef"), long=True)["text"].splitlines()
     assert [lines[k].split(" ")[0] for k in lost] == [f"b{n}" for n in bars]
 
 

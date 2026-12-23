@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **`show` prints a shorter bar text**, a line for each voice: `R1 b1: C5/4(stacc) D5/8 E5 | F5/1`. A length follows its note and holds until the
+  next one in the bar, and beats are written only after a gap. `write`, `append` and `insert notes` read it, and go on reading the long form,
+  which `show --long` prints. Programs that take the output of `show` apart need `--long`, or `long=True` in Python.
+- `show --marks` lists the signs of the bars asked for, and no longer those of the whole score. Commands of one voice can name it once, as in
+  `violin.11: dyn b5.1 p; slur b5.1 b5.3`.
+- MCP answers leave out the fields that are empty and the name of the schema, and `view` and `find` give their lists as tables. `--json` and
+  Python keep every field.
 - Percussion. `write b1 | drums.11: 1 kick+hihat 1/4; 2 snare+hihat 1/4` writes strokes by the name of their sound, and every
   command takes the name where it takes a pitch. New instruments: `drums`, on five lines, and `snare-drum`, `bass-drum`,
   `cymbals`, `triangle`, `tambourine` and `percussion`, on one. `kit` says where a sound stands and which note head it has,

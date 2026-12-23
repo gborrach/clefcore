@@ -29,7 +29,7 @@ def again(p, tmp_path):
 def test_a_sign_is_written_shown_and_read_again(song, tmp_path, short, mark):
     assert mark in MARKS
     song.edit([f"mark b1.1 {short}", f"mark b1.2 {mark}", f"place b1.1 {short} below"])
-    assert f"D5 1/4 {short}" in str(song.show()) and f"E5 1/4 {short}" in str(song.show())
+    assert f"D5 1/4 {short}" in str(song.show(long=True)) and f"E5 1/4 {short}" in str(song.show(long=True))
     xml, back, report = again(song, tmp_path)
     assert xml.count(f"<{mark}") == 2 and f'<{mark} placement="below"/>' in xml
     assert [(e.marks, e.look) for e in back.parts[0].events[:2]] == [((mark,), ((mark, "below"),)), ((mark,), ())] and not report.kept

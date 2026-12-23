@@ -65,7 +65,7 @@ def test_regroup_rewrites_the_notation_not_the_music(tmp_path):
                     "b2 | R1: 1 G5 3/4 stacc; 4 r 1/4 | L1: 1 C3 1")
     before = _sounding(path)
     ops.edit(path, ["regroup b1-b2"])
-    text = ops.show_text(path, "b1-b2")["text"]
+    text = ops.show_text(path, "b1-b2", long=True)["text"]
     assert "1+1/8 D5~ 1/8; 2 D5 1/8; 2+1/8 E5~ 1/8; 3 E5 1/4; 4 F5 1/4 acc" in text   # beat 2 shows; ties joined
     assert "2 r 1/4; 3 r 1/4" in text                                                    # the middle of the bar
     assert "1 G5 1/2. stacc" in text                                                      # already right

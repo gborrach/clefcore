@@ -29,7 +29,7 @@ def test_velocity_in_bar_text_and_command(tmp_path):
     score = Project.open(path).score
     heads = {h.pitch.name: h.velocity for e in score.parts[0].events if e.onset == 0 for h in e.heads}
     assert heads["E5"] == 40 and heads["G5"] == 70 and heads["C3"] == 0
-    assert "E5=40+G5=70" in ops.show_text(path, bars="b1")["text"]
+    assert "E5=40+G5=70" in ops.show_text(path, bars="b1", long=True)["text"]
     ops.edit(path, ["velocity R/b1.1 off"])
     score = Project.open(path).score
     assert all(h.velocity == 0 for e in score.parts[0].events if e.onset == 0 for h in e.heads)

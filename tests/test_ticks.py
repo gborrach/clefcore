@@ -103,7 +103,7 @@ def test_delete_judges_the_length_in_quarters(tmp_path):
     ops.write(path, "b1 | 11: 1 C5 1/2; 3 D5 1/20; 3+1/20 E5 1/20; 3+1/10 F5 1/20; 3+3/20 G5 1/20; "
                     "3+1/5 A5 1/20; 4 B5 1/4")
     ops.edit(path, ["delete b1.1"])
-    assert ops.show_text(path)["text"].startswith("b1 | 11: 1 r 1/2; 3 D5 1/20")
+    assert ops.show_text(path, long=True)["text"].startswith("b1 | 11: 1 r 1/2; 3 D5 1/20")
 
 
 def test_exact_conversion_preserves_reduced_retry_factor_and_large_signed_times():

@@ -33,8 +33,7 @@ print(tune.show()["text"])
 ```
 
 ```
-b1 | 11: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4
-b2 | 11: 1 C5 1/2; 3 A4 1/4
+11 b1: G4/4 B4 D5 | C5/2 A4/4
 ```
 
 In the other direction, export the project and parse the file.
@@ -119,7 +118,7 @@ print(tune.show("b2")["text"])
 ```
 
 ```
-b2 | 11: 1 C5 1/2 ten; 3 F#4 1/4
+11 b2: C5/2(ten) F#4/4
 ```
 
 `align` pairs the notes of a MIDI performance with the written ones. With `match` it also writes the

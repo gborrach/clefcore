@@ -78,7 +78,7 @@ def test_shapes_survive_every_format(tmp_path):
     assert [e.marks for e in again.parts[0].events] == [("fermata-short",), ("fermata",), ("fermata-long",)]
     s.export(tmp_path / "a.cleft")
     copy = Project.import_file(tmp_path / "a.cleft", tmp_path / "b.clef")
-    assert bar in copy.show()["text"] and copy.check()["ok"]
+    assert bar in copy.show(long=True)["text"] and copy.check()["ok"]
     s.export(tmp_path / "a.krn", parts="violin")
     assert (tmp_path / "a.krn").read_text(encoding="utf-8").count(";") == 3
     assert "short fermata" in s.describe()["text"]
@@ -87,8 +87,8 @@ def test_shapes_survive_every_format(tmp_path):
 def test_one_fermata_at_a_time(tmp_path):
     s = song(tmp_path, "1 G4 1/2 ferm stacc; 3 E5 1/2")
     s.edit(["mark violin.11/b1.1 ferm-long"])
-    assert "1 G4 1/2 stacc ferm-long" in s.show("b1", part="violin")["text"]
+    assert "1 G4 1/2 stacc ferm-long" in s.show("b1", part="violin", long=True)["text"]
     s.edit(["unmark violin.11/b1.1 ferm-long"])
-    assert "ferm" not in s.show("b1", part="violin")["text"]
+    assert "ferm" not in s.show("b1", part="violin", long=True)["text"]
     with pytest.raises(ClefcoreError):
         s.edit(["mark violin.11/b1.1 ferm-huge"])

@@ -107,7 +107,7 @@ def test_clef2_file_round_trips(tmp_path):
     assert ops.export(path, cleft)["format"] == "cleft"
     back = str(tmp_path / "t.clef")
     assert ops.import_file(cleft, back)["lossless"]
-    assert "tremolo 11/b1.1 b1.3 3" in ops.show_text(back, marks=True)["marks"]
+    assert "tremolo 11/b1.1 b1.3 3" in ops.show_text(back, marks=True, long=True)["marks"]
 
 
 # ---- MusicXML ---------------------------------------------------------------------------------
@@ -154,7 +154,7 @@ def test_tremolo_survives_an_unrelated_edit(tmp_path):
     ops.write(path, "b1 | 11: 1 C4 1/2; 3 D4 1/2")
     ops.edit(path, ["tremolo b1.1 b1.3 3"])
     ops.edit(path, ["slur b1.1 b1.3", "dyn b1.1 p", "mark b1.3 fermata"])
-    assert "tremolo 11/b1.1 b1.3 3" in ops.show_text(path, marks=True)["marks"]
+    assert "tremolo 11/b1.1 b1.3 3" in ops.show_text(path, marks=True, long=True)["marks"]
 
 
 def test_tremolo_moves_with_a_transpose(tmp_path):
@@ -163,7 +163,7 @@ def test_tremolo_moves_with_a_transpose(tmp_path):
     ops.write(path, "b1 | 11: 1 C4 1/2; 3 D4 1/2")
     ops.edit(path, ["tremolo b1.1 b1.3 3"])
     ops.edit(path, ["transpose b1 up M2"])
-    assert "tremolo 11/b1.1 b1.3 3" in ops.show_text(path, marks=True)["marks"]
+    assert "tremolo 11/b1.1 b1.3 3" in ops.show_text(path, marks=True, long=True)["marks"]
 
 
 # ---- describe ---------------------------------------------------------------------------------

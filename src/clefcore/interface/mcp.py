@@ -11,7 +11,7 @@ from typing import Any
 
 from .. import __version__
 from . import ops
-from .mcp_text import for_mcp, for_mcp_error, guide, shorten
+from .mcp_text import dump, for_mcp, for_mcp_error, guide, lean, shorten
 from .operations import BY_TOOL, OPERATIONS, Operation, call
 
 # What an agent gets as it connects. Some clients cut it at 2,000 characters, so it stays below; the rest is in `guide`.
@@ -27,10 +27,11 @@ Workflow
 3. Read back what you wrote with `show`, then call `check`. `render` draws the bars.
 4. `export` to .musicxml or .mid. `undo` takes back a step.
 
-Bar text, for `write`: `b1 | R1: 1 C5 1/4; 2 E5+G5 1/4 stacc; 3 r 1/2 | L1: 1 C3 1`
+Bar text, as `show` prints it and `write` reads it, a line for each voice: `R1 b1: C5/4 E5+G5(stacc) r/2 | D5/1`
 - A voice is staff and digit: R1 and L1 on a piano, 11 on one staff; with several parts, violin.11.
-- An item is BEAT NOTES LENGTH [MARKS]. Lengths are parts of a whole note: 1/4 is a quarter, 1/4. dotted. C4 is middle C.
-- Items must fill the bar; `fill` adds the rests.
+- A length follows its note, /4 a quarter, /4. dotted, /1 whole, and holds until the next one in the bar. C4 is middle C, R a whole-bar rest.
+- Notes follow each other; a beat is written only after a gap, `[3] C5/4`. `|` divides bars, `-` leaves one as it is.
+- Notes must fill the bar; `fill` adds the rests.
 
 Commands, for `edit`: `dyn b1.1 p`, `slur R1/b1.1 b1.2`, `key b2 D`, `transpose b1-b2 up M2`
 - An address is bar and beat, b1.1, with the part and voice before it where needed, violin/b1.1 or piano.R1/b1.1, and a pitch \
@@ -156,13 +157,13 @@ class Server:
                 data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": "; ".join(problems), "exit_code": 2}, True
             else:
                 try:
-                    data, is_error = shorten(self.call(name, args), BY_TOOL[name]), False
+                    data, is_error = shorten(lean(self.call(name, args), BY_TOOL[name]), BY_TOOL[name]), False
                 except ops.ClefcoreError as exc:
                     data, is_error = for_mcp_error(exc.to_dict(), BY_TOOL[name]), True
                 except Exception as exc:  # a server must survive a failing call
                     data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": f"internal error: {type(exc).__name__}: {exc}",
                                       "exit_code": 3}, True
-            result = {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}], "isError": is_error}
+            result = {"content": [{"type": "text", "text": dump(data)}], "isError": is_error}
         else:
             return _error(mid, -32601, f"unknown method {method}")
         return {"jsonrpc": "2.0", "id": mid, "result": result}

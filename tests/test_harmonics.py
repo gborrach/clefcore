@@ -43,9 +43,9 @@ def test_a_tied_harmonic_is_one_sound(tmp_path):
 
 def test_the_command(tmp_path):
     path = song(tmp_path, "11: 1 A4 1/2; 3 A5 1/2", "harmonic b1.1 artificial", "harmonic b1.3")
-    assert "A4+D5/diamond 1/2; 3 A5 1/2 harm" in ops.show_text(path, "b1")["text"] and heard(path) == midi("A6", "A5")
+    assert "A4+D5/diamond 1/2; 3 A5 1/2 harm" in ops.show_text(path, "b1", long=True)["text"] and heard(path) == midi("A6", "A5")
     ops.edit(path, ["harmonic b1.1 off", "harmonic b1.3 off"])
-    assert "1 A4 1/2; 3 A5 1/2" in ops.show_text(path, "b1")["text"]
+    assert "1 A4 1/2; 3 A5 1/2" in ops.show_text(path, "b1", long=True)["text"]
     for bad in ("harmonic b1.1 off", "harmonic b2.1", "harmonic b1.1 loud"):
         with pytest.raises(ops.ClefcoreError):
             ops.edit(path, [bad])
@@ -55,7 +55,7 @@ def test_a_tied_note_becomes_one_harmonic(tmp_path):
     path = song(tmp_path, "11: 1 A4~ 1/2; 3 A4 1/2", "harmonic b1.1 artificial")
     assert heard(path) == midi("A6")
     ops.edit(path, ["harmonic b1.1 off"])
-    assert "1 A4~ 1/2; 3 A4 1/2" in ops.show_text(path, "b1")["text"]
+    assert "1 A4~ 1/2; 3 A4 1/2" in ops.show_text(path, "b1", long=True)["text"]
 
 
 def test_the_sign_survives_every_format(tmp_path):

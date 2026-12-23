@@ -49,7 +49,7 @@ clefcore mcp <<'MESSAGES'
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"new","arguments":{"path":"song.clef","bars":2,"parts":"piano"}}}
-{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"write","arguments":{"text":"b1 | R1: 1 C5 1/4","fill":true}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"write","arguments":{"text":"R1 b1: C5/4","fill":true}}}
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"show","arguments":{"bars":"b1"}}}
 MESSAGES
 ```
@@ -71,8 +71,11 @@ A failed `edit` or `write` changes nothing. Its error gives `command_index`, cou
 A result longer than 50,000 characters is cut after a whole line or item. The field `truncated`
 then says which field was cut, how much was kept and which argument asks for less, such as `bars`.
 
-A tool call returns text content containing a JSON object with `schema` and
-`ok`. Check `isError` on the tool result and `exit_code` in the error
+A tool call returns text content containing a JSON object with `ok`. A field that is empty is left out: without `warnings` there
+are none. In `view` and `find` a list of three items or more is a table: a line with the names of the columns, then a line for each item, with `-` for a
+value that it does not have and `name=value` for what few items have. `--json` on the command line gives every field and plain lists.
+
+Check `isError` on the tool result and `exit_code` in the error
 object: [Exit codes](CLI.md#exit-codes) lists the codes. JSON-RPC errors cover malformed requests and unknown methods or
 tools. The server answers a malformed message with an error and keeps
 running. Tool schemas from `tools/list` specify required arguments and types.
@@ -92,7 +95,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `open` | `path` (string) | — |
 | `import` | `source` (string), `path` (string) | `strict` (boolean), `quantize` (string) |
 | `info` | — | — |
-| `show` | — | `bars` (string), `part` (string), `ids` (boolean), `marks` (boolean), `version` (integer), `concert` (boolean) |
+| `show` | — | `bars` (string), `part` (string), `ids` (boolean), `marks` (boolean), `version` (integer), `concert` (boolean), `long` (boolean) |
 | `describe` | — | `bars` (string), `part` (string), `version` (integer), `concert` (boolean) |
 | `view` | `kind` (string) | `bars` (string), `part` (string), `version` (integer), `as_written` (boolean), `without_ornaments` (boolean), `without_fermatas` (boolean), `written_pitch` (boolean) |
 | `write` | `text` (string) | `fill` (boolean), `dry_run` (boolean), `message` (string) |

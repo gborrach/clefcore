@@ -18,6 +18,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
 from ..score.pitch import Key, MusicError, parse_key, parse_meter
 from ..history.project import Project, ProjectError, is_project
+from ..editing.compact import expand, grouped, show_compact
 from ..editing.cleftext import _bare, address_text, format_whole, parse_range, parse_whole, show, show_marks, show_settings
 from ..score.validate import errors, validate
 
@@ -151,7 +152,7 @@ def new(path: str, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(file=str(path), version=project.version, parts=[p.id for p in score.parts],
-               bars=len(score.bars), show=show(score))
+               bars=len(score.bars), show=show_compact(score))
 
 
 @_operation
@@ -204,7 +205,7 @@ def import_file(source: str, path: str, strict: bool = False, author: str = "use
 
 @_operation
 def show_text(path: str, bars: str = "", part: str = "", ids: bool = False, marks: bool = False,
-              version: int | None = None, concert: bool = False) -> dict:
+              version: int | None = None, concert: bool = False, long: bool = False) -> dict:
     project = _open(path)
     try:
         score = project.state(version) if version is not None else project.score
@@ -217,8 +218,9 @@ def show_text(path: str, bars: str = "", part: str = "", ids: bool = False, mark
             score.bar_index(first), score.bar_index(last)
         if part:
             score.part(part)
-        text = show(score, first, last, part or None, ids, concert)
-        marks_text = show_marks(score, part or None) if marks else ""
+        text = (show if long else show_compact)(score, first, last, part or None, ids, concert)
+        signs = show_marks(score, part or None, first, last).splitlines() if marks else []
+        marks_text = "\n".join(signs if long else grouped(signs))
     except MusicError as exc:
         raise ClefcoreError(2, str(exc)) from None
     return _ok(version=project.version if version is None else version, text=text,
@@ -292,7 +294,7 @@ def write(path: str, text: str, fill: bool = False, dry_run: bool = False, autho
           message: str = "") -> dict:
     lines = score_bars(text)
     if not lines:
-        raise ClefcoreError(2, "give bar lines, e.g. `b1 | 11: 1 C4 1/4; 2 D4 1/4; 3 E4 1/2`")
+        raise ClefcoreError(2, "give a line for each voice, e.g. `11 b1: C4/4 D4 E4/2 | F4/1`")
     prefix = "write --fill " if fill else "write "
     return edit(path, [prefix + line for line in lines], dry_run, author, message)
 
@@ -305,7 +307,7 @@ def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = Fal
     where = f" from {start}" if start else f" in b{str(bar).removeprefix('b')}" if bar else ""
     items = " ".join(score_bars(text))
     if not items:
-        raise ClefcoreError(2, "give items without beats, e.g. `C4 1/4; D4 1/8; E4 1/8`")
+        raise ClefcoreError(2, "give notes one after the other, e.g. `C4/4 D4/8 E4`")
     return edit(path, [f"append {lane}{where}: {items}"], dry_run, author, message)
 
 
@@ -314,6 +316,14 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
     commands = [c.strip() for c in commands if c.strip() and not c.strip().startswith("#")]
     if not commands:
         raise ClefcoreError(2, "give at least one command, e.g. `dyn b1.1 p`")
+    given, commands, owner = commands, [], []             # a command may hold several, for one voice
+    for k, text in enumerate(given, 1):
+        try:
+            found = expand(text)
+        except MusicError as exc:
+            raise ClefcoreError(2, str(exc), command_index=k, command=text) from None
+        commands += found
+        owner += [k] * len(found)
     project = _open(path)
     from ..adapters.extras import MissingComponent
     try:
@@ -321,7 +331,7 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except EditError as exc:
-        details = {"command_index": exc.index, "command": exc.command}
+        details = {"command_index": owner[exc.index - 1] if exc.index else exc.index, "command": exc.command}
         if exc.suggestion:
             details["suggestion"] = exc.suggestion
         if exc.problems:
@@ -343,8 +353,8 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
         return _ok(version=project.version, note="the commands changed nothing", **data)
     if dry_run:
         return _ok(version=project.version, dry_run=True,
-                   preview=show(result.score, min(result.bars), max(result.bars)) if result.bars else "", **data)
-    msg = message or "; ".join(c.strip() for c in commands if c.strip())[:200]
+                   preview=show_compact(result.score, min(result.bars), max(result.bars)) if result.bars else "", **data)
+    msg = message or "; ".join(given)[:200]
     try:
         n = project.commit(result.score, author, msg, [c for c in commands if c.strip()], result.bars)
     except (ProjectError, OSError) as exc:
@@ -483,7 +493,7 @@ def unfold(path: str, dry_run: bool = False, author: str = "user", message: str 
                    note="the score has no repeats, voltas or jumps to unfold")
     if dry_run:
         return _ok(version=project.version, dry_run=True, changed=True, bars=len(score.bars),
-                   preview=show(score, score.bars[0].number, score.bars[-1].number))
+                   preview=show_compact(score, score.bars[0].number, score.bars[-1].number))
     msg = message or "unfold: repeats, voltas and jumps written out as played"
     from ..editing.edit import touched_bars
     try:
@@ -803,7 +813,7 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
     if dry_run:
         return _ok(dry_run=True, clean=result.clean, conflicts=conflicts, bars=bars, dropped=list(result.dropped),
                    left_out=list(result.left_out),
-                   preview=show(result.score, min(bars), max(bars)) if bars else "")
+                   preview=show_compact(result.score, min(bars), max(bars)) if bars else "")
     if strict and result.conflicts:
         raise ClefcoreError(5, f"{len(result.conflicts)} bar(s) changed on both sides; resolve them by hand "
                                "or merge without --strict", conflicts=conflicts)
@@ -838,7 +848,7 @@ def invert(path: str, to: int, output: str = "", dry_run: bool = False, author: 
     bars = sorted({project.score.bars[k].number for k, _, _ in patch.changes})
     if dry_run:
         return _ok(dry_run=True, to=to, bars=bars,
-                   preview=show(reverted, min(bars), max(bars)) if bars else "")
+                   preview=show_compact(reverted, min(bars), max(bars)) if bars else "")
     msg = message or f"revert to version {to}"
     if output:
         try:
@@ -869,7 +879,7 @@ def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = 
     conflicts = [{"kind": c.kind, "parts": list(c.parts), "detail": c.detail} for c in result.conflicts]
     mapping = [{"part": pid, "joins": first} for pid, first in result.mapping]
     if dry_run:
-        preview = show(result.score, result.join_bar, result.score.bars[-1].number) if result.score else ""
+        preview = show_compact(result.score, result.join_bar, result.score.bars[-1].number) if result.score else ""
         return _ok(dry_run=True, valid=result.valid, join_bar=result.join_bar, mapping=mapping,
                    changes=list(result.changes), left_out=list(result.left_out), conflicts=conflicts, preview=preview)
     if not result.valid:
@@ -903,7 +913,7 @@ def overlay(a: str, b: str, output: str = "", dry_run: bool = False, align: str 
     conflicts = [{"kind": c.kind, "parts": list(c.parts), "detail": c.detail} for c in result.conflicts]
     instrumentation = [dict(entry) for entry in result.instrumentation]
     if dry_run:
-        preview = show(result.score, 1, result.score.bars[-1].number) if result.score else ""
+        preview = show_compact(result.score, 1, result.score.bars[-1].number) if result.score else ""
         return _ok(dry_run=True, valid=result.valid, align=align, bars=result.bars, notes=list(result.notes),
                    instrumentation=instrumentation, conflicts=conflicts, preview=preview)
     if not result.valid:

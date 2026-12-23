@@ -31,7 +31,7 @@ With clefcore installed, run in an empty directory.
 
 ```bash
 clefcore new original.clef --bars 2
-clefcore write original.clef 'b1 | R1: 1 C5 1/4; 2 E5 1/4; 3 G5 1/2'
+clefcore write original.clef 'R1 b1: C5/4 E5 G5/2'
 clefcore export original.clef score.musicxml
 clefcore import score.musicxml imported.clef
 clefcore check imported.clef

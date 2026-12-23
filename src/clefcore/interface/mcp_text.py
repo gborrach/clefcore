@@ -50,8 +50,54 @@ def for_mcp_error(data: dict, op: Operation) -> dict:
     return out
 
 
+def dump(value) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
 def _size(value) -> int:
-    return len(json.dumps(value, ensure_ascii=False))
+    return len(dump(value))
+
+
+def _full(value) -> bool:
+    return value is not None and value != "" and value != [] and value != {}
+
+
+def _cell(value) -> str:
+    """A value of a table: a word as it is, a list of words with commas, anything else as JSON."""
+    if isinstance(value, list) and value and all(isinstance(x, (str, int)) and re.fullmatch(r"[^\s,\"\[\]{}=]+", str(x)) for x in value):
+        return ",".join(map(str, value))
+    if isinstance(value, str) and re.fullmatch(r"[^\s\"\[{=][^\s\"=]*", value) and value != "-":
+        return value
+    return dump(value)
+
+
+def _table(rows: list[dict]) -> str:
+    """Objects as lines: first the names of the columns, then their values. What few of the rows have is written name=value."""
+    count: dict[str, int] = {}
+    for row in rows:
+        for key in row:
+            count[key] = count.get(key, 0) + 1
+    columns = [key for key, n in count.items() if 2 * n > len(rows)]
+    lines = [" ".join(columns)]
+    for row in rows:
+        lines.append(" ".join([_cell(row[k]) if k in row else "-" for k in columns] + [f"{k}={_cell(v)}" for k, v in row.items() if k not in columns]))
+    return "\n".join(lines)
+
+
+def lean(data: dict, op: Operation) -> dict:
+    """A result without the name of the schema and what is empty; the lists of `view` and `find` as tables."""
+    tables = op.name in ("view", "find")
+
+    def walk(value):
+        if isinstance(value, dict):
+            return {k: new for k, v in value.items() if _full(new := walk(v))}
+        if isinstance(value, list):
+            items = [walk(x) for x in value]
+            if tables and len(items) > 2 and all(isinstance(x, dict) and x and not any(isinstance(v, str) and "\n" in v for v in x.values()) for x in items):
+                return _table(items)
+            return items
+        return value
+    return walk({k: v for k, v in data.items() if k != "schema"})
 
 
 def _longest(value) -> tuple:

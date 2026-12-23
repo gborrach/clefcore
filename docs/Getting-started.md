@@ -20,11 +20,11 @@ clefcore new song.clef --bars 2 --parts piano --meter 4/4
 Write the right hand in the first bar and fill the remaining beats with rests.
 
 ```bash
-clefcore write song.clef 'b1 | R1: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4' --fill
+clefcore write song.clef 'R1 b1: C5/4 D5 E5' --fill
 ```
 
-The first number is the beat, followed by a pitch and the length as a fraction of a whole note.
-Here `R1` means the first voice in the right hand. `--fill` supplies the last quarter rest.
+`R1` means the first voice in the right hand, and `b1` the bar where the line starts. A length follows its note: `/4` is a
+quarter, and it holds until the next length in the bar. `--fill` supplies the last quarter rest.
 
 Add a dynamic and a slur as one edit batch.
 
@@ -32,14 +32,15 @@ Add a dynamic and a slur as one edit batch.
 clefcore edit song.clef 'dyn R1/b1.1 p' 'slur R1/b1.1 b1.3'
 ```
 
-Read the bar back. The first line holds the three notes and a rest. The others list the dynamic and the slur.
+Read the bar back, with a line for each voice. The last lines list the dynamic and the slur.
 
 ```bash
 clefcore show song.clef b1 --marks
 ```
 
 ```
-b1 | R1: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 r 1/4 | L1: 1 R 1
+R1 b1: C5/4 D5 E5 r
+L1 b1: R
 dyn R/b1.1 p
 slur R1/b1.1 b1.3
 ```

@@ -94,7 +94,7 @@ def test_sounds_survive_every_format(tmp_path):
 
 def test_the_marks_listing_gives_the_loudness_back(tmp_path):
     path = _project(tmp_path, "dyn violin/b1.1 p=40", 'dyn violin/b3.1 --text "x=5" --velocity 30')
-    marks = ops.show_text(path, marks=True)["marks"].splitlines()
+    marks = ops.show_text(path, marks=True, long=True)["marks"].splitlines()
     other = str(tmp_path / "o.clef")
     ops.new(other, bars=4, parts="violin,cello")
     ops.edit(other, [m for m in marks if m.startswith("dyn")])

@@ -168,15 +168,15 @@ def test_what_cannot_be_viewed_is_explained(song, arguments, message):
 @pytest.mark.parametrize("parts, kinds", [("piano", "text"), ("piano", "text,graphics,audio"),
                                           (",".join(["violin"] * 12), "audio")])
 def test_a_long_view_is_cut_over_mcp_and_says_how_to_ask_for_less(tmp_path, parts, kinds):
-    from clefcore.interface.mcp_text import LIMIT, shorten
+    from clefcore.interface.mcp_text import LIMIT, dump, lean, shorten
     from clefcore.interface.operations import BY_NAME
-    song = Project.new(tmp_path / "long.clef", bars=60, parts=parts)
+    song = Project.new(tmp_path / "long.clef", bars=200, parts=parts)
     lanes = ["R1"] if parts == "piano" else [f"{p['id']}.11" for p in song.info()["parts"]]
     beats = "; ".join(f"{b}{o} C5 1/16" for b in range(1, 5) for o in ("", "+1/16", "+1/8", "+3/16"))
-    song.write("\n".join(f"b{n} | " + " | ".join(f"{lane}: {beats}" for lane in lanes) for n in range(1, 61)))
+    song.write("\n".join(f"b{n} | " + " | ".join(f"{lane}: {beats}" for lane in lanes) for n in range(1, 201)))
     whole = song.view(kinds)
-    short = shorten(whole, BY_NAME["view"])
-    assert len(json.dumps(whole)) > LIMIT >= len(json.dumps(short, ensure_ascii=False))
+    short = shorten(lean(whole, BY_NAME["view"]), BY_NAME["view"])
+    assert len(json.dumps(whole)) > LIMIT >= len(dump(short))
     assert "`bars`" in short["truncated"]["hint"]
     assert short["truncated"]["fields"][0]["kept"] < short["truncated"]["fields"][0]["of"]
     assert set(kinds.split(",")) <= set(short)

@@ -115,14 +115,15 @@ OPERATIONS: tuple[Operation, ...] = (
                      "quantised) and make it the session's project; the report lists what this version does not "
                      "represent."),
     Operation("info", "parts, bars, meters, keys and tempos", ops.info),
-    Operation("show", "print bars as cleftext (the format `write` reads)", ops.show_text, (
+    Operation("show", "print bars as text, a line for each voice (the format `write` reads)", ops.show_text, (
         Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
         PART,
         Param("ids", "bool", "add the ids of notes and rests (leave them out of text for write)", False),
-        Param("marks", "bool", "also list dynamics, text, slurs, hairpins and pedal", False),
+        Param("marks", "bool", "also list the dynamics, text, slurs, hairpins and pedal of the bars", False),
         AT,
         Param("concert", "bool", "show sounding pitch (for reading; write takes written pitch)", False),
-    ), tool_summary="Bars as cleftext, one line per bar; marks lists dynamics, slurs, hairpins, pedal and text."),
+        Param("long", "bool", "a line for each bar, with the beat and the length of every item", False),
+    ), tool_summary="Bars as text, a line for each voice: `R1 b5: C5/4 D5/8 E5 | G5/1`. `long` writes every beat; `marks` lists dynamics, slurs, hairpins, pedal and text."),
     Operation("describe", "the score in full sentences, one paragraph a bar, for screen readers", ops.describe, (
         Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
         PART, AT,
@@ -143,18 +144,18 @@ OPERATIONS: tuple[Operation, ...] = (
                     "graphics: what is seen: note values, places on the staff, accidentals, beams, signs, words, breaks, and the choices made for stems, sides, lines and colours. "
                     "audio: what is heard: pitches, times in seconds, velocities, the notes of grace notes and "
                     "ornaments, tempo, pedal. Note ids are the same in each. Name bars to keep it short."),
-    Operation("write", "replace voices in bars with cleftext lines (one bar per line)", ops.write, (
-        Param("text", "text", "bar lines, or - (or nothing) to read standard input", required=True, positional=True,
-              mcp_help="cleftext, one line per bar, e.g. b1 | R1: 1 C5 1/2; 3 D5 1/2"),
+    Operation("write", "replace voices in bars, with a line for each voice or for each bar", ops.write, (
+        Param("text", "text", "lines of bar text, or - (or nothing) to read standard input", required=True, positional=True,
+              mcp_help="a line for each voice, e.g. R1 b1: C5/2 D5 | E5/1; or for each bar, e.g. b1 | R1: 1 C5 1/2; 3 D5 1/2"),
         Param("fill", "bool", "fill gaps with rests", False), DRY_RUN, MESSAGE,
-    ), author=True, tool_summary="Replace voices in bars with cleftext lines, one bar per line (all or nothing)."),
+    ), author=True, tool_summary="Replace voices in bars, with the text that `show` prints (all or nothing)."),
     Operation("append", "continue a voice; notes are split and tied across bar lines, bars are added", ops.append, (
         Param("lane", help="e.g. R1, L1, 11, violin.11", required=True, positional=True),
-        Param("text", "text", "items without beats, e.g. 'C4 1/4; D4 1/8; E4 1/8'", required=True, positional=True),
+        Param("text", "text", "notes one after the other, e.g. 'C4/4 D4/8 E4'", required=True, positional=True),
         Param("start", help="start at an address, over rests, e.g. b5.3", default="", cli="--from"),
         Param("bar", help="go on in this bar and not past it, e.g. b5; the bar after the last is added", default="", cli="--in"),
         DRY_RUN, MESSAGE,
-    ), author=True, tool_summary="Continue a voice with items without beats; ties across bar lines and adds bars. `bar` completes one bar. "
+    ), author=True, tool_summary="Continue a voice with notes one after the other; ties across bar lines and adds bars. `bar` completes one bar. "
                      "The answer says where the next note goes."),
     Operation("edit", "apply edit commands as one atomic batch", ops.edit, (
         Param("commands", "commands", "commands, or - (or nothing) to read one per line from standard input",
@@ -356,8 +357,8 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "show": ('clefcore show song.clef b5-b8 --marks', 'clefcore show song.clef --part violin --at 3',),
     "describe": ('clefcore describe song.clef b1-b4',),
     "view": ('clefcore view song.clef audio b1-b4', 'clefcore view song.clef text,graphics b5 --part violin',),
-    "write": ("clefcore write song.clef 'b1 | R1: 1 C5 1/2; 3 D5 1/2' --fill",),
-    "append": ("clefcore append song.clef R1 'E5 1/4; D5 1/4' --from b5.1",),
+    "write": ("clefcore write song.clef 'R1 b1: C5/4 D5/2' --fill",),
+    "append": ("clefcore append song.clef R1 'E5/4 D5' --from b5.1",),
     "edit": ("clefcore edit song.clef 'dyn b1.1 p' 'key b1 D' --dry-run", 'clefcore edit song.clef --file commands.txt',),
     "unfold": ('clefcore unfold song.clef --dry-run',),
     "performance": ('clefcore performance song.clef take.mid',),

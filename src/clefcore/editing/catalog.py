@@ -9,9 +9,9 @@ from __future__ import annotations
 ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
     ('Notes and rhythm', (
         ('write a bar', ('write',),
-         '`write b5 \\| R1: 1 E5 1/2; 3 D5 1/2` (`write --fill ...` fills gaps)'),
+         '`write R1 b5: E5/2 D5` (`write --fill ...` fills gaps)'),
         ('append to a voice', ('append',),
-         '`append R1: E5 1/4; D5 1/4`, `append R1 in b5: ...` (completes that bar and never goes past it; without a meter the bar grows) or `append R1 from b5.3: ...`'),
+         '`append R1: E5/4 D5`, `append R1 in b5: ...` (completes that bar and never goes past it; without a meter the bar grows) or `append R1 from b5.3: ...`'),
         ('write ABC (needs music21)', (),
          '`write soprano/b1-b4 abc: "E2 D2 C4 \\| G6 E2 \\| ..."` (meter and key from the score, L:1/8 unless given)'),
         ('change a pitch', ('pitch',),
@@ -19,7 +19,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('add a note to a chord', ('add',),
          '`add note b3.1 G4` (on a rest, it becomes a note)'),
         ('insert notes', (),
-         '`insert notes before b3.2: E5 1/8; D5 1/8`, `insert notes violin.11 after b3.2: ...` (the later notes of the voice move inside the bar; without a meter the bar grows)'),
+         '`insert notes before b3.2: E5/8 D5`, `insert notes violin.11 after b3.2: ...` (the later notes of the voice move inside the bar; without a meter the bar grows)'),
         ('change a length', ('set',),
          '`set length b3.1 1/2` (later notes in the bar give way; within the bar), `set length b3.1 1/2 --shift` (they move instead)'),
         ('delete a note', ('delete',),
