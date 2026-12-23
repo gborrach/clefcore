@@ -72,6 +72,12 @@ def show_compact(score: Score, first: int | None = None, last: int | None = None
     return "\n".join(lines)
 
 
+def bar_voices(score: Score) -> dict[tuple[int, str, int, int], str]:
+    """The compact text of each voice in each bar, by (number of the bar, part, staff, voice)."""
+    return {(b.number, p.id, *lane): _bar(score, i, events, False, p.keyboard)
+            for i, b in enumerate(score.bars) for p in score.parts for lane, events in lane_events(score, p, i)}
+
+
 def is_compact(text: str) -> bool:
     return bool(_LINE.match(text.strip()))
 

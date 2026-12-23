@@ -7,6 +7,8 @@
   which `show --long` prints. Programs that take the output of `show` apart need `--long`, or `long=True` in Python.
 - `show --marks` lists the signs of the bars asked for, and no longer those of the whole score. Commands of one voice can name it once, as in
   `violin.11: dyn b5.1 p; slur b5.1 b5.3`.
+- `show song.clef b4,b6,b9-b10` prints bars that do not follow each other. `diff` prints only the voices that changed in a bar, in the compact
+  form, and a new instrument no longer makes every bar differ.
 - MCP answers leave out the fields that are empty and the name of the schema, and `view` and `find` give their lists as tables. `--json` and
   Python keep every field.
 - Percussion. `write b1 | drums.11: 1 kick+hihat 1/4; 2 snare+hihat 1/4` writes strokes by the name of their sound, and every

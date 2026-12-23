@@ -29,7 +29,7 @@ clefcore log song.clef
    0  2026-12-23T01:38:53Z  user         new score
 ```
 
-`diff FILE A` compares version A with the current one, and `diff FILE A B` compares two versions. Bars are shown as bar text.
+`diff FILE A` compares version A with the current one, and `diff FILE A B` compares two versions. Only the voices that changed are shown, as bar text.
 Marks, keys, bar lines and the rest are shown as edit commands.
 
 ```bash
@@ -37,8 +37,8 @@ clefcore diff song.clef 2
 ```
 
 ```
-- b2 | 11: 1 G5 1
-+ b2 | 11: 1 A5 1
+- 11 b2: G5/1
++ 11 b2: A5/1
 + barline b4 final
 + key b3 F
 ```

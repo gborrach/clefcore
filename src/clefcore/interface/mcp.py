@@ -48,7 +48,7 @@ B = {"type": "boolean"}
 A = {"type": "array", "items": {"type": "string"}}
 
 
-SCHEMA_TYPES = {"str": S, "text": S, "int": I, "bool": B, "commands": A, "version": {"type": ["integer", "string"]}}
+SCHEMA_TYPES = {"str": S, "text": S, "ranges": S, "int": I, "bool": B, "commands": A, "version": {"type": ["integer", "string"]}}
 
 
 def _tool(op: Operation) -> dict:

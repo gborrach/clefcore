@@ -142,7 +142,7 @@ notes of the voice, and the bar becomes longer or shorter. In a bar with a meter
 
 ## Bar text (cleftext)
 
-`clefcore show` prints one line for each voice; `clefcore write` reads the same lines. `clefcore describe`
+`clefcore show` prints one line for each voice (`show song.clef b4,b6,b9-b10` only those bars, `--part violin` one part); `clefcore write` reads the same lines. `clefcore describe`
 reads the score in full sentences, one paragraph a bar, for screen readers.
 
     R1 b1: D5/4(stacc) B4+D5/8 C5~ C5/4 r | E5/1
@@ -178,7 +178,8 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
 - Notes follow each other. A beat is written only after a gap, in brackets: `C3/2 [4] D3/4`. Beats are those printed (in 6/8 the
   beat is the eighth), plus an offset in whole notes, `[2+1/8]`. In a pickup bar, beats start where the printed bar would.
 - `clefcore show --long` prints a line for each bar, with the beat and the length of every item, and `write` reads it too:
-  `b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8`. Use it to see on which beat a note falls. Items of `append` and `insert notes` have both forms:
+  `b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8`. It is much longer, and seldom needed: the beat of a note is the sum of the
+  lengths before it, and `--ids` names a note without counting. Items of `append` and `insert notes` have both forms:
   `C5/4 D5` and `C5 1/4; D5 1/4`.
 - Pitches are written pitch (what the player reads); spelling is kept as you write it. Key
   signatures do not change what you write: write `F#4` in G major.

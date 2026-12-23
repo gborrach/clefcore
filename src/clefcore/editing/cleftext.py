@@ -224,6 +224,21 @@ def parse_range(text: str) -> tuple[str | None, int | None, int | None, int, int
     return part, staff, voice, a, b
 
 
+def parse_ranges(score: Score, text: str) -> list[tuple[int, int]]:
+    """'b4, b6-b8, b9' -> [(4, 4), (6, 9)]: the bars asked for, in order, each once."""
+    wanted: set[int] = set()
+    for word in re.split(r"[,\s]+", text.strip(", ")):
+        _, _, _, a, b = parse_range(word)
+        wanted |= set(range(score.bar_index(a), score.bar_index(b) + 1))
+    runs: list[list[int]] = []
+    for i in sorted(wanted):
+        if runs and runs[-1][1] == i - 1:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    return [(score.bars[a].number, score.bars[b].number) for a, b in runs]
+
+
 # ---- formatting -----------------------------------------------------------------------------
 
 def lane_text(score: Score, pid: str, staff: int, voice: int) -> str:
@@ -333,6 +348,9 @@ def show_settings(score: Score) -> str:
     lines = [f"meta {name} {_quote(value)}" for name, value in score.meta]
     lines += [f"barline b{b.number} {b.barline}" for b in score.bars if b.barline != "regular"]
     lines += [f"meter {bar(i)} {m.command}" for i, m in score.meters] + [f"key {bar(i)} {k.command}" for i, k in score.keys]
+    lines += [f"bar b{b.number} length {format_whole(score.quarters(b.length))}" for i, b in enumerate(score.bars)
+              if not (m := score.meter_at(i)).free and b.length != score.ticks(m.length)]
+    lines += ["# parts: " + ", ".join(p.id for p in score.parts)] if len(score.parts) > 1 else []
     lines += [f"rehearsal {bar(i)} {_quote(text)}" for i, text in score.rehearsal]
     for t in score.tempos:
         lines.append(f"tempo {_bare(address_text(score, score.parts[0].id, 1, t.at))} {t.bpm} {format_whole(t.unit)}"

@@ -79,7 +79,7 @@ def _add_param(p: argparse.ArgumentParser, param) -> None:
     help_text = param.description.replace("%", "%%")
     if param.positional:
         name = param.cli or param.arg
-        if param.kind in ("text", "commands"):
+        if param.kind in ("text", "commands", "ranges"):
             p.variadic = True
             p.add_argument(param.arg, nargs="*", help=help_text, metavar=name)
         else:
@@ -104,6 +104,8 @@ def run(args) -> dict:
             value = _read_input(value)
         elif param.kind == "commands":
             value = _read_commands(args, value)
+        elif param.kind == "ranges":
+            value = ",".join(value)
         values[param.arg] = value
     return call(op, getattr(args, "file", None), values, _author(args) if op.author else "")
 
@@ -225,7 +227,7 @@ def human(command: str, r: dict) -> str:
     if command == "diff":
         out = []
         for b in r["bars"]:
-            out += [f"- {b['before']}" if b["before"] else "", f"+ {b['after']}" if b["after"] else ""]
+            out += [f"- {x}" for x in b["before"].splitlines()] + [f"+ {x}" for x in b["after"].splitlines()]
         out += [f"+ {m}" for m in r["marks_added"]] + [f"- {m}" for m in r["marks_removed"]]
         return "\n".join(x for x in out if x) or "no differences"
     if command == "restore":

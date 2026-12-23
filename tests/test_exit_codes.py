@@ -314,7 +314,7 @@ def _same_through_mcp(op, argv, data):
     given = {}
     for p in op.params:
         value = getattr(args, p.arg)
-        value = "\n".join(value) if p.kind == "text" else value
+        value = "\n".join(value) if p.kind == "text" else ",".join(value) if p.kind == "ranges" else value
         if value != p.default:
             given[p.mcp or p.arg] = value
     server = Server()

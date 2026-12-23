@@ -18,7 +18,7 @@ from ..score.model import PRINTED_META
 class Param:
     """One argument of an operation. `arg` is the keyword of the ops function."""
     arg: str
-    kind: str = "str"                 # str | int | bool | text (CLI: words or standard input) | commands
+    kind: str = "str"                 # str | int | bool | text (CLI: words or standard input) | commands | ranges (CLI: words)
     help: str = ""
     default: Any = None
     required: bool = False
@@ -116,7 +116,7 @@ OPERATIONS: tuple[Operation, ...] = (
                      "represent."),
     Operation("info", "parts, bars, meters, keys and tempos", ops.info),
     Operation("show", "print bars as text, a line for each voice (the format `write` reads)", ops.show_text, (
-        Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
+        Param("bars", "ranges", "e.g. b5, b5-b8 or b4,b6,b9-b10", default="", positional=True, optional_positional=True),
         PART,
         Param("ids", "bool", "add the ids of notes and rests (leave them out of text for write)", False),
         Param("marks", "bool", "also list the dynamics, text, slurs, hairpins and pedal of the bars", False),

@@ -78,3 +78,29 @@ def test_commands_on_whole_scores_print_text(score, tmp_path, capsys):
     assert said("unfold", base) == ["version 2: 6 bars"]
     capsys.readouterr()
     assert main(["merge", base, a, b, "--dry-run", "--json"]) in (0, 2) and capsys.readouterr().out.startswith("{")
+
+
+def test_only_the_voices_that_changed_are_shown(score, capsys):
+    ops.edit(score, ["pitch R1/b2.1:C5 B4", "append L1 in b3: C3/2 D3"])
+    assert ops.diff(score, 1)["bars"] == [{"bar": 2, "before": "R1 b2: C5/4 D5 E5/2", "after": "R1 b2: B4/4 D5 E5/2"},
+                                          {"bar": 3, "before": "L1 b3: R", "after": "L1 b3: C3/2 D3"}]
+    assert main(["diff", score, "1"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["- R1 b2: C5/4 D5 E5/2", "+ R1 b2: B4/4 D5 E5/2", "- L1 b3: R", "+ L1 b3: C3/2 D3"]
+
+
+def test_new_bars_and_instruments_differ_alone(score):
+    ops.edit(score, ["insert bars 1 at end"])
+    assert ops.diff(score, 1)["bars"] == [{"bar": 5, "before": "", "after": "R1 b5: R\nL1 b5: R"}]
+    ops.edit(score, ["add instrument violin"])
+    bars = ops.diff(score, 2)["bars"]
+    assert len(bars) == 5 and bars[1] == {"bar": 2, "before": "", "after": "violin.11 b2: R"}
+
+
+def test_the_length_of_a_bar_and_the_order_of_the_parts(score):
+    ops.edit(score, ["bar b4 length 3/4"])
+    assert ops.diff(score, 1)["marks_added"] == ["bar b4 length 1/2."]
+    ops.undo(score)
+    assert ops.edit(score, ["bar b4 length 1/2."])["bars"] == [4] and not ops.diff(score, 2)["marks_added"]
+    ops.edit(score, ["add instrument violin"])
+    ops.edit(score, ["move instrument violin before piano"])
+    assert ops.diff(score, 5)["marks_added"] == ["# parts: violin, piano"]
