@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import traceback
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,9 @@ CASES = [
     ("new n.clef --tempo fast", INPUT, "bad tempo 'fast': give the beats a minute"),
     ("new none/n.clef", FILE, "none does not exist"),
     ("import none.xml n.clef", FILE, "no file none.xml"),
+    ("import a.clef n.clef", INPUT, "a.clef is a clefcore project already"),
+    ("import renamed.xml n.clef", INPUT, "renamed.xml is a clefcore project already"),
+    ("import other.mxl n.clef", INPUT, "cannot read other.mxl as MusicXML: the archive holds no score"),
     ("import dir.xml n.clef", FILE, "dir.xml is a folder, not a file"),
     ("import dir.mid n.clef", FILE, "dir.mid is a folder, not a file"),
     ("import dir.cleft n.clef", FILE, "dir.cleft is a folder, not a file"),
@@ -207,6 +211,8 @@ def folder(tmp_path, monkeypatch):
         Path(f"dir.{suffix}").mkdir()
     for name, text in texts.items():
         Path(name).write_text(text, encoding="utf-8")
+    with zipfile.ZipFile("other.mxl", "w") as z:
+        z.writestr("a.txt", "text")
     Path("broken.mid").write_bytes(Path("a.mid").read_bytes()[:40])
     _invalid_project("invalid.clef")
     return tmp_path

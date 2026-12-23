@@ -162,6 +162,9 @@ def import_file(source: str, path: str, strict: bool = False, author: str = "use
     from ..formats.midi import read_midi
     from ..formats.musicxml_reader import read_musicxml
     low = source.lower()
+    if is_project(source):
+        raise ClefcoreError(2, f"{source} is a clefcore project already and needs no import",
+                            suggestion="use it as it is, or copy the file to keep a duplicate")
 
     def read_cleft(name):
         from ..formats.musicxml_reader import ImportReport
