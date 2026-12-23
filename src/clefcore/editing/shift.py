@@ -352,8 +352,12 @@ def _shift_signs(score: Score, before: Part, moves, starts, way: _Way, staves: s
             if first is None or last is None or last < first or last == first and s.end > s.start:
                 continue
             new = replace(s, start=first, end=last)
-            if s.kind in ("beam", "tremolo") and (new.end - new.start != s.end - s.start
-                                                  or score.bar_of(new.start) != score.bar_of(new.end)):
+            in_pieces = (s.staff, s.voice, first) in later or (*s.end_lane, last) in later
+            if new == s and not in_pieces:
+                spans.append(s)                                 # where it was
+                continue
+            if s.kind in ("beam", "tremolo") and (new.end - new.start != s.end - s.start or (
+                    in_pieces if s.kind == "tremolo" else score.bar_of(new.start) != score.bar_of(new.end))):
                 if s.kind == "tremolo":
                     say(("tremolo", s.id), f"{part.id}: the {NOTE_SPAN_NAMES[s.kind]} at {_place(score, new.start)} is gone, because its notes are apart")
                 continue
@@ -367,6 +371,7 @@ def _shift_signs(score: Score, before: Part, moves, starts, way: _Way, staves: s
             new = s
         spans.append(new)
     directions, stay = [], set()
+    over: list[str] = []
     in_force = {}                                                # the last dynamic of the time that is taken holds for what comes
     for d in before.directions:
         if d.kind == "dynamic" and way.low <= d.at <= way.at and way.delta < 0:
@@ -375,11 +380,14 @@ def _shift_signs(score: Score, before: Part, moves, starts, way: _Way, staves: s
         at = home(d)
         if d.staff in staves and not _on_bar_line(d):
             if way.gone(at) and in_force.get(d.staff) is not d:
+                over.append(f"{d.value} at {_place(score, at)}")
                 continue
             d = replace(d, at=d.at + way.to(at) - at)
         elif at >= way.low and any(moves(d.staff, v) for v in range(1, 5)) and d.staff not in staves:
             stay.add(d.staff)
         directions.append(d)
+    if over:
+        say(("over", part.id), f"{part.id}: {', '.join(over)} went with the time that was taken")
     for staff in sorted(stay):
         say(("stay", part.id, staff), f"the signs over staff {staff} of {part.id} stay where they are: another voice has notes there")
     part = replace(

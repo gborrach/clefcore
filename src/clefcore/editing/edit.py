@@ -296,8 +296,9 @@ def write_bar(score: Score, number: int, lane: Lane, items: list[tuple[tuple[int
 
 
 def _fit_free_bar(score: Score, number: int, blocks) -> Score:
-    """In a free meter, the bar made as long as the notes about to be written, or as the longest voice that stays."""
-    if not score.bars:
+    """In a free meter, the bar made as long as the notes about to be written, or as the longest voice that stays, with its
+    rests. Rests of a whole bar say nothing about its length."""
+    if not score.bars or all(item.whole_bar for _, items in blocks for _, item in items):
         return score
     if number > score.bars[-1].number and score.meter_at(len(score.bars) - 1).free:
         score = extend_bars(score, number - score.bars[-1].number)
@@ -308,7 +309,7 @@ def _fit_free_bar(score: Score, number: int, blocks) -> Score:
     ends = [score.ticks((beat[0] - 1) * unit + 4 * beat[1] + item.duration) for _, items in blocks for beat, item in items
             if beat is not None and not item.whole_bar and not item.grace]
     ends += [e.end - bar.start for p in score.parts for e in p.events
-             if e.heads and bar.start <= e.onset < bar.end and (p.id, e.staff, e.voice) not in lanes]
+             if (e.heads or not e.whole_bar and not e.hidden) and bar.start <= e.onset < bar.end and (p.id, e.staff, e.voice) not in lanes]
     length = max(ends, default=bar.length)
     if length == bar.length:
         return score
