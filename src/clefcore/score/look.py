@@ -6,12 +6,13 @@ not there is automatic: the program that draws the score decides, as for most no
 values are those of MusicXML."""
 from __future__ import annotations
 
+import re
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import replace
 
 from .model import OCTAVE_LINES, Part
-from .pitch import CLEFS, STEPS
+from .pitch import STEPS, clef_place
 
 STEMS = ("up", "down", "none", "double")
 SIDES = ("above", "below")
@@ -37,13 +38,15 @@ def choose(look: Look, name: str, value: str) -> Look:
 
 
 EVENT_LOOK = {"stem": STEMS, "bracket": BRACKETS, **dict.fromkeys(SIDED_MARKS, SIDES)}
-HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": ()}
+HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "position": ()}      # position: of one percussion note
 MARK_LOOK = {"color": (), "placement": SIDES, "line": LINES}
 
 
 def look_problem(look: Look, known: dict[str, tuple[str, ...]]) -> str | None:
     """What is wrong with the choices of an object: every name and value must be known."""
     for name, value in look:
+        if name == "position" and name in known and _PLACE.fullmatch(value):
+            continue
         if name not in known or (value not in known[name] if known[name] else colour(value) != value or not value):
             return f"unknown look {name} {value!r}"
     return None
@@ -67,6 +70,7 @@ def colour(text: str | None) -> str:
     return "" if text == "#000000" else text
 
 
+_PLACE = re.compile(r"[A-G]-?\d")
 _SHIFT = {"8va": -7, "8vb": 7, "15ma": -14, "15mb": 14}
 _STEP = {step: i for i, step in enumerate(STEPS)}
 
@@ -75,9 +79,7 @@ def _middle_lines(part: Part):
     """A function from a staff and a position to the place of the middle line, counted in steps from C0."""
     rows: dict[int, list[tuple[int, int]]] = defaultdict(list)
     for at, staff, clef in part.clefs:
-        sign, line, octaves = CLEFS[clef]
-        step, octave = {"G": ("G", 4), "F": ("F", 3), "C": ("C", 4)}[sign]
-        rows[staff].append((at, _STEP[step] + 7 * (octave + octaves) - 2 * (line - 1) + 4))
+        rows[staff].append((at, clef_place(clef) + 4))
     lines = [s for s in part.spans if s.kind in OCTAVE_LINES]
 
     def middle(staff: int, at: int) -> int:
@@ -114,7 +116,7 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
         voices[bar, e.staff].add(e.voice)
         if not e.grace:
             line = middle(e.staff, e.onset)
-            low, high = e.heads[0].pitch, e.heads[-1].pitch
+            low, high = part.place(e.heads[0]), part.place(e.heads[-1])
             ends[e.staff, e.voice, e.onset] = (_STEP[high.step] + 7 * high.octave - line, _STEP[low.step] + 7 * low.octave - line)
     groups: dict[tuple[int, int], list] = {}
     beam_of: dict[tuple[int, int, int], int] = {}      # the first position of the beam that holds a note

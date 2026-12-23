@@ -220,7 +220,7 @@ midi-instrument	midi-channel			metadata
 midi-instrument	midi-name			reported
 midi-instrument	midi-bank			metadata
 midi-instrument	midi-program			audio
-midi-instrument	midi-unpitched			metadata
+midi-instrument	midi-unpitched			usual
 midi-instrument	volume			audio
 midi-instrument	pan			audio
 midi-instrument	elevation			reported
@@ -232,7 +232,9 @@ note	grace			text+graphics+audio
 *	grace	steal-time-previous		text+graphics+audio
 note	chord			text+graphics+audio
 note	pitch			text+graphics+audio
-note	unpitched			reported
+note	unpitched			text+graphics+audio
+unpitched	display-step			graphics
+unpitched	display-octave			graphics
 note	rest			text+graphics+audio
 *	rest	measure		usual	a rest that fills its bar
 note	tie			text+graphics+audio
@@ -541,8 +543,8 @@ time	beat-type			text+graphics
 time	interchangeable			reported
 time	senza-misura			reported
 clef	sign			usual
-clef	sign		percussion|TAB|jianpu|none	reported
-clef	sign		F|C	graphics
+clef	sign		TAB|jianpu|none	reported
+clef	sign		F|C|percussion	graphics
 clef	line			usual
 clef	clef-octave-change			graphics
 staff-details	staff-type			kept

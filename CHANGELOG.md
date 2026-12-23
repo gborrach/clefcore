@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Percussion. `write b1 | drums.11: 1 kick+hihat 1/4; 2 snare+hihat 1/4` writes strokes by the name of their sound, and every
+  command takes the name where it takes a pitch. New instruments: `drums`, on five lines, and `snare-drum`, `bass-drum`,
+  `cymbals`, `triangle`, `tambourine` and `percussion`, on one. `kit` says where a sound stands and which note head it has,
+  `position` moves one note, `staff-lines` sets the number of lines of a part. MusicXML import and export keep unpitched
+  notes, which were left out before, and MIDI reads and writes channel 10. An earlier version reports a project with
+  percussion as damaged; the file is intact.
 - `render --engine musescore` draws some bars with an installed MuseScore, as `proof` could, without opening a window.
   Both draw the system and page breaks of the score. With Verovio, which fills each line, the answer says how many
   breaks are not drawn.

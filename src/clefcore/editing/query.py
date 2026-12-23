@@ -42,6 +42,8 @@ def _item_test(token: str, tpq: int):
 
 def _out_of_range(part, e, h) -> bool:
     instrument = INSTRUMENTS[part.instrument_at(e.onset)]
+    if h.pitch.drum:
+        return False
     return not instrument.low <= h.pitch.midi + part.transposition_at(e.onset)[1] <= instrument.high
 
 
@@ -182,8 +184,9 @@ def summary(score: Score, pid: str = "") -> list[dict]:
             continue
         heads = [(e, h) for e in part.events for h in e.heads if not e.grace]
         per_bar = Counter(score.bars[score.bar_of(e.onset)].number for e in part.events if e.heads and not e.grace)
-        low = min(heads, key=lambda x: x[1].pitch.midi, default=None)
-        high = max(heads, key=lambda x: x[1].pitch.midi, default=None)
+        pitched = [x for x in heads if not x[1].pitch.drum]
+        low = min(pitched, key=lambda x: x[1].pitch.midi, default=None)
+        high = max(pitched, key=lambda x: x[1].pitch.midi, default=None)
         heard = lambda x: x[1].pitch.midi + part.transposition_at(x[0].onset)[1]  # noqa: E731, B023
 
         def sound(found) -> str:
@@ -194,8 +197,9 @@ def summary(score: Score, pid: str = "") -> list[dict]:
             "grace_notes": sum(1 for e in part.events if e.grace),
             "rests": sum(1 for e in part.events if e.is_rest),
             "lowest": low[1].pitch.name if low else None, "highest": high[1].pitch.name if high else None,
-            "lowest_sounding": sound(min(heads, key=heard)) if low else None,
-            "highest_sounding": sound(max(heads, key=heard)) if high else None,
+            "lowest_sounding": sound(min(pitched, key=heard)) if low else None,
+            "highest_sounding": sound(max(pitched, key=heard)) if high else None,
+            **({"sounds": dict(sorted(Counter(h.pitch.name for _, h in heads if h.pitch.drum).items()))} if len(pitched) < len(heads) else {}),
             "out_of_range": sum(1 for e, h in heads if _out_of_range(part, e, h)),
             "empty_bars": [b.number for b in score.bars if b.number not in per_bar],
             "notes_per_bar": {str(b.number): per_bar.get(b.number, 0) for b in score.bars},

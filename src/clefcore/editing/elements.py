@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Iterator
 
+from ..score.drums import drum_name
 from ..score.kept import KEPT, facts, items_of, without
 from ..score.model import (AUTOMATIC, MARKS, META_FIELDS, OCTAVE_LINES, SPAN_KINDS, Score, event_id, id_text)
 from ..score.pitch import MusicError
@@ -50,6 +51,8 @@ KINDS: dict[str, str] = {
     "measure-repeat": "a sign that repeats the bars before it",
     "instrument": "a part, or a change of its instrument", "transposition": "a transposition set by hand",
     "sound": "a program, volume or pan set by hand", "group": "a bracket or brace over parts",
+    "kit": "where a percussion sound of a part is written, and its note head", "staff-lines": "staves with another number of lines",
+    "position": "a place on the staff chosen for one percussion note",
     **dict.fromkeys(META_FIELDS, "a text of the title page"),
 }
 ALIASES = {"glissando": "gliss", "dynamic": "dyn", "dynamics": "dyn", "other-dynamics": "dyn", "colour": "color", "let-ring": "lv", "lyrics": "lyric"}
@@ -140,6 +143,9 @@ def _of_part(score: Score, p) -> Iterator[Element]:
     for at, s in p.sounds:
         said = " ".join(f"{n} {v}" for n, v in (("program", s.program or None), ("volume", s.volume), ("pan", s.pan)) if v is not None)
         yield Element("sound", bar(at) if at else p.id, said or "auto", part=p.id, at=at)
+    yield from (Element("kit", f"{p.id} {drum_name(key)}", f"{place} {head}".rstrip(), part=p.id, at=0) for key, place, head in p.kit)
+    if p.lines:
+        yield Element("staff-lines", p.id, str(p.lines), part=p.id, at=0)
     yield from (Element("measure-repeat", f"{p.id}/b{bars[i].number}", f"{n} bar{'s' if n > 1 else ''}", part=p.id, at=bars[i].start)
                 for i, n in p.repeats)
     voices = set()
@@ -159,7 +165,7 @@ def _of_part(score: Score, p) -> Iterator[Element]:
             if h.tie:
                 yield Element("tie", address, f"{h.pitch.name}", nid, **where)
             for kind, value in (("fingering", h.fingering), ("notehead", h.notehead), ("velocity", str(h.velocity or "")),
-                                ("courtesy", h.courtesy), ("color", dict(h.look).get("color", ""))):
+                                ("courtesy", h.courtesy), *h.look):
                 if value:
                     yield Element(kind, address, value, nid, **where)
         for mark in e.marks:
@@ -201,7 +207,8 @@ _ID = re.compile(r"^[dst]\d{6,}$")
 _WORDS = {"tie": ("untie", ""), "fingering": ("fingering", "off"), "notehead": ("notehead", "off"), "velocity": ("velocity", "off"),
           "courtesy": ("courtesy", "off"), "color": ("color", "auto"), "stem": ("stem", "auto"), "line": ("line", "auto"),
           "bracket": ("bracket", "auto"), "barline": ("barline", "regular"), "bar": ("delete bars", ""),
-          "system-break": ("bar", "system-break off"), "page-break": ("bar", "page-break off"), "uncounted": ("bar", "count on")}
+          "system-break": ("bar", "system-break off"), "page-break": ("bar", "page-break off"), "uncounted": ("bar", "count on"),
+          "kit": ("kit", "auto"), "staff-lines": ("staff-lines", "auto"), "position": ("position", "auto")}
 
 
 def remove(score: Score, args: list[str]) -> Score:

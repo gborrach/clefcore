@@ -163,6 +163,8 @@ class Ornaments:
 
     def _neighbour(self, e: Event, h: Head, steps: int) -> int:
         """Semitones from a note to the next step above or below, as the key and the bar alter it."""
+        if h.pitch.drum:                                # a trill on a drum is a roll
+            return 0
         at = STEPS.index(h.pitch.step) + 7 * h.pitch.octave + steps
         step, octave = STEPS[at % 7], at // 7
         index = self.score.bar_of(e.onset)

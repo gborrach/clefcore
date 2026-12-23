@@ -23,6 +23,7 @@ b5 | piano.R1: 1 E5 1/2; 3 F5 1/2 | piano.R2: 1 C5 1/2; 3 D5 1/2"""
 
 # what an example needs first
 SETUP = {
+    "kit drums snare auto": ["kit drums snare E5"],
     "append R1: E5 1/4; D5 1/4": ["delete b5-b8"],
     "append R1 from b5.3: E5 1/4; D5 1/4": ["delete b5-b8"],
     "untie b1.4:C5": ["tie b1.4:C5"], "untie b1.4:C5 --chain": ["tie b1.4:C5"],
@@ -45,6 +46,10 @@ def _project(tmp_path, example: str) -> str:
     """Eight bars for the parts an example names: both, a piano when it names a hand, else a violin."""
     path = str(tmp_path / "score.clef")
     hand = re.search(r"\b[RL]\d?\b", example)
+    if "drums" in example:
+        ops.new(path, parts="drums", bars=8)
+        ops.write(path, "b1 | 11: 1 kick+snare 1/4; 2 hihat 1/4; 3 r 1/2", fill=True)
+        return path
     parts = ["violin", "piano"] if re.search("violin|piano", example) else ["piano" if hand else "violin"]
     ops.new(path, parts=",".join(parts), bars=8)
     lines = [x for x in BARS.splitlines() if x.split(" | ")[1].split(".")[0] in parts]

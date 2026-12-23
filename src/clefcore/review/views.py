@@ -23,7 +23,7 @@ from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.look import chosen
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
-from ..score.pitch import CLEFS, STEPS, MusicError, Pitch, written_key
+from ..score.pitch import STEPS, MusicError, Pitch, clef_place, written_key
 from ..score.sound import sounds_of
 from ..score.text import format_beat, format_whole
 from ..score.unfold import unfold
@@ -81,7 +81,7 @@ def _sounding_name(score: Score, p: Part, e, pitch) -> str:
     that spelling would need more than a double sharp or flat."""
     steps, semitones = p.transposition_at(e.onset)
     try:
-        return pitch.transpose(steps, semitones).name
+        return pitch.transpose(steps, semitones).name                  # a percussion sound keeps its name
     except MusicError:
         return spell(pitch.midi + semitones, score.key_of(p, score.bar_of(e.onset))).name
 
@@ -228,24 +228,25 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                     if not e.hidden:
                         rests.append({"id": event_id(e), **place, **_given(signs=list(e.marks))})
                     continue
-                staff_place = _staff_place(p, e.staff, e.onset)
+                staff_place, part_place = _staff_place(p, e.staff, e.onset), p.place
                 for k, h in enumerate(e.heads):
-                    needed = accidentals.show(h.pitch)
+                    needed = "" if h.pitch.drum else accidentals.show(h.pitch)
                     notes.append({"id": id_text("n", h.id), **place, "pitch": h.pitch.name,
-                                  "staff_position": staff_place(h.pitch), **_given(
+                                  "staff_position": staff_place(part_place(h)), **_given(
                         beam=beams.get(e.id) if not k else "", small=bool(e.grace) or "cue" in e.marks,
                         slash=e.grace == "acciaccatura", tie=h.tie or h.tie_open,
                         signs=[m for m in e.marks if m != "cue"] if not k else [],
                         lyrics=[{"verse": x.verse, "text": x.text + ("-" if x.syllabic in ("begin", "middle") else ""),
                                  **_given(line=x.extend)} for x in e.lyrics] if not k else [],
                         accidental=ACCIDENTAL_NAMES[h.pitch.alter] if h.courtesy else needed, courtesy=h.courtesy,
-                        notehead=h.notehead, fingering=h.fingering, stem=chosen(e.look, "stem"), color=chosen(h.look, "color"),
+                        notehead=p.shape(h), fingering=h.fingering, stem=chosen(e.look, "stem"), color=chosen(h.look, "color"),
                         bracket=chosen(e.look, "bracket") if not k else "",
                         sides={m: side for m, side in e.look if m in e.marks} if not k else {})})
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         start = bars[lo].start
         out["parts"].append({
             "id": p.id, "label": p.name, "abbreviation": p.abbreviation, "staves": p.staves,
+            **_given(staff_lines=p.staff_lines if p.staff_lines != 5 else 0),
             "clefs": [{"address": at(s, start), "staff": s, "clef": p.clef_at(s, start)} for s in range(1, p.staves + 1)]
             + [{"address": at(s, pos), "staff": s, "clef": clef} for pos, s, clef in p.clefs if start < pos < bars[hi].end],
             "keys": _in_force(_printed_keys(score, p), lo, hi, lambda i, key: {"bar": number(i), **_signature(key)}),
@@ -279,9 +280,7 @@ SHIFT = {"8va": -7, "8vb": 7, "15ma": -14, "15mb": 14}
 def _staff_place(part: Part, staff: int, onset: int):
     """A function from a pitch to its place on the staff: 0 on the bottom line, 1 in the space above it, and so on;
     8 is the top line. An octave line moves the note it covers."""
-    sign, line, octaves = CLEFS[part.clef_at(staff, onset)]
-    step, octave = {"G": ("G", 4), "F": ("F", 3), "C": ("C", 4)}[sign]
-    bottom = STEPS.index(step) + 7 * (octave + octaves) - 2 * (line - 1)
+    bottom = clef_place(part.clef_at(staff, onset))
     moved = next((SHIFT[s.kind] for s in part.spans if s.kind in SHIFT and s.staff == staff and s.start <= onset < s.end), 0)
     return lambda pitch: STEPS.index(pitch.step) + 7 * pitch.octave - bottom + moved
 
@@ -335,7 +334,7 @@ def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool, 
                 "id": ids[0], **_given(tied=ids[1:]), "bar": score.bars[order[index]].number,
                 "start": _quarters(played, start), "length": _quarters(played, Fraction(end, per) - start),
                 "seconds": begins, "duration": round(ends - begins, 6), "pitch": pitch, "velocity": velocity,
-                **_given(ornament=ornament, own_velocity=bool(heads[0].velocity))}))
+                **_given(sound=heads[0].pitch.drum, ornament=ornament, own_velocity=bool(heads[0].velocity))}))
         out["parts"].append({
             "id": p.id, **_sound(sounds_of(part)[0]),
             "notes": [row for _, _, row in sorted(notes, key=lambda x: x[:2])],

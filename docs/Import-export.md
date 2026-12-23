@@ -68,6 +68,13 @@ MusicXML playback tempos (`<sound tempo="…"/>`) retain their timing without ad
 metronome mark. Accompanying words remain visible. Single words elements retain their spacing,
 including the original spelling of recognized dashed tempo lines such as `ritard.`.
 
+### Percussion
+
+An unpitched note is read as the sound that its instrument has in the file, such as `snare`. The places and note heads of the
+file become the kit of the part. A note that names no sound is read by its place on the staff, and the report says so.
+Export writes unpitched notes, with the sound of each on MIDI channel 10. MIDI import makes a part `drums` of the notes on
+channel 10. Humdrum export refuses percussion.
+
 ### What Clefcore does not understand
 
 A MusicXML file can hold elements that the score has no place for: bowings, strings, bracket lines, fret diagrams, a
@@ -95,7 +102,7 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 
 | Group | Named in the report |
 |:---|:---|
-| Notes | Notes without a pitch, pitches rounded to a quarter tone (`microtone`), accidental signs of other microtonal systems, small or hidden notes |
+| Notes | Notes with neither a pitch nor a percussion sound, pitches rounded to a quarter tone (`microtone`), accidental signs of other microtonal systems, small or hidden notes |
 | Keys and meters | Keys written as single steps, modes other than major and minor, bars without a meter, bars where one staff of a part has a key of its own |
 | Bars and lines | Bar lines inside a bar or at its start, pedal signs of other kinds, details of a sign that is read, such as `wedge niente` |
 | Playback without a sign | `sound dynamics without a sign`, `swing`, `note time-only` |

@@ -23,7 +23,7 @@ BOTTOM = {
 
 
 def test_every_clef_is_listed():
-    assert BOTTOM.keys() == CLEFS.keys() and CLEFS.keys() <= WORDS.keys()
+    assert BOTTOM.keys() == CLEFS.keys() - {"percussion"} and CLEFS.keys() <= WORDS.keys()
 
 
 @pytest.mark.parametrize("clef", BOTTOM)

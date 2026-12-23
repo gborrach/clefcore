@@ -13,8 +13,9 @@ from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _r
                    append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars)
 from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
-from ..score.model import AUTOMATIC, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
+from ..score.model import AUTOMATIC, NOTEHEADS, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
 from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, parse_interval, parse_pitch, whole
+from ..score.look import choose
 from ..score.sound import own_sound
 from ..score.harmony import transpose_symbol
 from .primitives import bar_range, change_events, fix_ties, fresh, lanes, map_chords, map_pitches, select, untie
@@ -494,6 +495,8 @@ def cmd_join(score: Score, args: list[str]) -> Score:
 
 def respell(p: Pitch, prefer: str | None = None) -> Pitch:
     """Another spelling of the same sound. prefer: 'flats' or 'sharps'; None toggles."""
+    if p.drum:
+        raise MusicError(f"{p.name} is a percussion sound and has no other spelling")
     options = []
     for step_shift in (-2, -1, 1, 2):
         index = STEPS.index(p.step) + 7 * p.octave + step_shift
@@ -519,7 +522,7 @@ def cmd_enharmonic(score: Score, args: list[str]) -> Score:
     if len(args) > 1 and args[1] in ("flats", "sharps"):
         prefer = args[1]
         score, _ = map_pitches(score, select(score, args[0]),
-                               lambda p, key: respell(p, prefer) if p.alter or p.step in "EBCF" else None)
+                               lambda p, key: respell(p, prefer) if p.alter or p.step in tuple("EBCF") else None)
         return score
     a = parse_address(args[0])
     part, e = _one(score, args[0])
@@ -621,6 +624,7 @@ def change_instrument(score: Score, args: list[str]) -> Score:
     if args[1] not in INSTRUMENTS:
         raise MusicError(f"unknown instrument {args[1]!r}; `clefcore instruments` lists them")
     old, new = INSTRUMENTS[part.instrument], INSTRUMENTS[args[1]]
+    _same_notes(part, new)
     if old.staves != new.staves:
         raise MusicError(f"{new.name} has {new.staves} staff(s) and {part.id} has {part.staves}; "
                          "add the new instrument and paste the music instead")
@@ -631,6 +635,56 @@ def change_instrument(score: Score, args: list[str]) -> Score:
     name = new.name if part.name in (old.name, transposed_name(old.name, part.transposition_at(0))) else part.name
     return score.with_part(keep_sound(part, replace(plain, instrument=args[1], name=name, abbreviation=new.abbreviation,
                                                     clefs=clefs)))
+
+
+def _same_notes(part: Part, new, start: int = 0) -> None:
+    """Refuse an instrument that cannot play the kind of notes that the part has."""
+    found = next((h.pitch for e in part.events if e.onset >= start for h in e.heads if bool(h.pitch.drum) != new.percussion), None)
+    if found is not None:
+        raise MusicError(f"{part.id} has {found.name}, and {new.name} plays {'percussion sounds such as snare' if new.percussion else 'pitches'}: "
+                         "change the notes first, e.g. `replace`, or add the new instrument")
+
+
+def cmd_kit(score: Score, args: list[str]) -> Score:
+    """kit PART SOUND PLACE [HEAD] | auto: where a percussion sound of a part is written, and its note head."""
+    usage = "kit PART SOUND PLACE [HEAD], e.g. kit drums hihat G5 x, or kit drums hihat auto"
+    _need(args, 3, usage)
+    part, stroke = score.part(args[0]), parse_pitch(args[1])
+    if not stroke.drum:
+        raise MusicError(f"{args[1]} is a pitch: name a percussion sound such as snare; usage: {usage}")
+    rows = tuple(row for row in part.kit if row[0] != stroke.midi)
+    if args[2:] not in (["auto"], ["off"]):
+        head = args[3] if len(args) == 4 else part.written_as(stroke)[1]
+        if len(args) > 4 or not re.fullmatch(r"[A-G]-?\d", args[2]) or head and head not in NOTEHEADS:
+            raise MusicError(f"usage: {usage}; the place is named as in the treble clef, the head is one of {', '.join(NOTEHEADS)}")
+        row = args[2], "" if head == "normal" else head
+        rows += ((stroke.midi, *row),) if row != replace(part, kit=()).written_as(stroke) else ()
+    return score.with_part(replace(part, kit=tuple(sorted(rows))))
+
+
+def cmd_position(score: Score, args: list[str]) -> Score:
+    """position ADDRESS[:SOUND] PLACE | auto: where one percussion note is written, apart from the kit."""
+    if len(args) != 2 or args[1] not in ("auto", "off") and not re.fullmatch(r"[A-G]-?\d", args[1]):
+        raise MusicError("position ADDRESS[:SOUND] PLACE or auto, e.g. position drums/b1.1:snare E5")
+    a = parse_address(args[0])
+    part, e = _one(score, args[0])
+    chosen = [h for h in e.heads if h.pitch.drum and a.pitch in (None, h.pitch)]
+    if not chosen:
+        raise MusicError(f"no percussion note at {args[0]}; only these have a place apart from their sound")
+
+    def put(h: Head) -> Head:
+        usual = part.written_as(h.pitch)[0]
+        return replace(h, look=choose(h.look, "position", "" if args[1] in ("auto", "off", usual) else args[1]))
+    return _replace_event(score, part, e, replace(e, heads=tuple(put(h) if h in chosen else h for h in e.heads)))
+
+
+def cmd_staff_lines(score: Score, args: list[str]) -> Score:
+    """staff-lines PART N | auto: the number of lines of the staves of a part."""
+    if len(args) != 2 or args[1] not in ("auto", "off", *"123456789"):
+        raise MusicError("staff-lines PART N (1 to 9) or auto, e.g. staff-lines drums 1")
+    part = score.part(args[0])
+    lines = 0 if args[1] in ("auto", "off") else int(args[1])
+    return score.with_part(replace(part, lines=0 if lines == replace(part, lines=0).staff_lines else lines))
 
 
 def keep_sound(old: Part, new: Part) -> Part:
@@ -724,6 +778,7 @@ def _change_instrument_at(score: Score, target: str, instrument: str) -> Score:
     if instrument not in INSTRUMENTS:
         raise MusicError(f"unknown instrument {instrument!r}; `clefcore instruments` lists them")
     at = score.bars[score.bar_index(int(qual[1:]))].start
+    _same_notes(part, INSTRUMENTS[instrument], at)
     changes = tuple(c for c in part.changes if c[0] != at) + ((at, instrument),)
     own = tuple(row for row in part.transpositions if row[0] != at)
     sounds = tuple(row for row in part.sounds if row[0] != at)
@@ -943,11 +998,16 @@ def cmd_invert(score: Score, args: list[str]) -> Score:
         firsts = [e for e in firsts if e is not None]
         if not firsts:
             raise MusicError("no notes in that range")
-        axis = min(firsts, key=lambda e: e.onset).heads[-1].pitch
+        axis = next((e.heads[-1].pitch for e in sorted(firsts, key=lambda e: e.onset) if not e.heads[-1].pitch.drum), None)
+    if axis is None or axis.drum:
+        raise MusicError("percussion sounds have no pitch to invert")
 
     def mirror(pitches: tuple[Pitch, ...], key) -> tuple[Pitch, ...]:
         out = []
         for p in pitches:
+            if p.drum:
+                out.append(p)
+                continue
             d = 2 * _diatonic(axis) - _diatonic(p)
             step, octave = STEPS[d % 7], d // 7
             alter = key.alter_of(step) - (p.alter - key.alter_of(p.step))
@@ -1083,7 +1143,7 @@ COMMANDS = {
     "add": cmd_add, "set": cmd_set, "split": cmd_split, "swap": _tie_safe(cmd_swap), "join": cmd_join,
     "enharmonic": _tie_safe(cmd_enharmonic), "octave": lambda s, a: _ottava(s, a[1:]) if a[:1] == ["line"] else _tie_safe(cmd_octave)(s, a), "replace": _tie_safe(cmd_replace),
     "transpose": _tie_safe(cmd_transpose), "part": cmd_part_safe,
-    "transposition": cmd_transposition, "sound": cmd_sound, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
+    "transposition": cmd_transposition, "sound": cmd_sound, "kit": cmd_kit, "staff-lines": cmd_staff_lines, "position": cmd_position, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
     "rename": cmd_instrument("rename"),
     "augment": _tie_safe(cmd_augment), "diminish": _tie_safe(cmd_diminish), "invert": _tie_safe(cmd_invert),
     "retrograde": cmd_retrograde,

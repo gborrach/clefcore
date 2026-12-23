@@ -23,18 +23,18 @@ _put("read", """accent accidental actual-notes alter arpeggiate backup bar-style
  movement-title mp normal-notes normal-type note notehead octave octave-change octave-shift offset other-dynamics p part
  part-abbreviation part-group part-list part-name pedal per-minute pitch pp ppp pppp ppppp pppppp prefix rehearsal
  repeat rest rf rfz root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
- sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
+ midi-unpitched sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
  step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
- turn type voice wavy-line wedge words work work-title""")
+ turn type unpitched display-step display-octave voice wavy-line wedge words work work-title""")
 _put("other", """accidental-mark accord accordion-high accordion-low accordion-middle accordion-registration artificial
  base-pitch bend bend-alter bracket damp damp-all delayed-turn
- display-octave display-step doit double-tongue down-bow falloff fingernails
+ doit double-tongue down-bow falloff fingernails
  first-fret frame frame-frets frame-note frame-strings fret group grouping hammer-on harmonic harp-pedals heel
  instrument inversion key-alter key-octave key-step natural non-arpeggiate open-string
  other-articulation other-direction pedal-alter pedal-step pedal-tuning plop pluck pre-bend
  pull-off release schleifer scoop scordatura senza-misura shake slash slide snap-pizzicato
  sounding-pitch spiccato staff-lines staff-tuning stopped stress string tap thumb-position toe
- touching-pitch triple-tongue tuning-alter tuning-octave tuning-step unpitched unstress up-bow with-bar""")
+ touching-pitch triple-tongue tuning-alter tuning-octave tuning-step unstress up-bow with-bar""")
 _put("layout", """appearance bottom-margin cancel credit credit-type credit-words defaults display-text distance
  eyeglasses glyph group-barline left-margin line-width lyric-font lyric-language measure-numbering millimeters
  multiple-rest music-font normal-dot note-size page-height page-layout page-margins page-width
@@ -42,7 +42,7 @@ _put("layout", """appearance bottom-margin cancel credit credit-type credit-word
  system-distance system-layout system-margins tenths top-margin top-system-distance tuplet-actual
  tuplet-dot tuplet-normal tuplet-number tuplet-type word-font""")
 _put("meta", """encoder encoding encoding-date encoding-description ensemble identification instrument-abbreviation group-abbreviation
- instrument-sound instruments midi-bank midi-channel midi-device midi-instrument midi-program midi-unpitched
+ instrument-sound instruments midi-bank midi-channel midi-device midi-instrument midi-program
  miscellaneous miscellaneous-field movement-number pan rights software solo source straight first second swing-type swing-style supports swing
  virtual-instrument virtual-library virtual-name volume work-number""")
 _put("container", """(chord) articulations attributes direction direction-type dynamics measure-style notations ornaments sound

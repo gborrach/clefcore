@@ -11,10 +11,11 @@ import re
 from dataclasses import dataclass
 from fractions import Fraction
 
+from ..score.drums import drum_name
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.model import id_text, ordered_marks, MARKS, Event, Score, sound_dict
 from ..score.notation import nesting
-from ..score.pitch import ACC_PATTERN, MusicError, Pitch, parse_pitch
+from ..score.pitch import PITCH_PATTERN, MusicError, Pitch, parse_pitch
 from ..score.text import (GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
                           format_whole, parse_whole)
 
@@ -22,14 +23,14 @@ Q = Fraction
 _LANE = re.compile(r"^(?:([a-z][a-z0-9-]*)\.)?(R|L|[1-9])([1-4])$")
 _TIE = r"(~(?:[RL1-9][1-4])?)?"
 # after the pitch: ? a cautionary accidental (?? editorial), /HEAD a notehead, ^N a finger, =N a velocity
-_COURTESY = r"(?:\?\??)?(?:/(?:diamond|cross|x|slash|triangle|circle-x|paren))?(?:\^[0-5])?(?:=\d{1,3})?"
-_PITCHES = re.compile(rf"^[A-G](?:{ACC_PATTERN})?-?\d" + _COURTESY + _TIE + rf"(?:\+[A-G](?:{ACC_PATTERN})?-?\d"
+_COURTESY = r"(?:\?\??)?(?:/(?:diamond|cross|x|slash|triangle|circle-x|paren|normal))?(?:\^[0-5])?(?:=\d{1,3})?"
+_PITCHES = re.compile(rf"^{PITCH_PATTERN}" + _COURTESY + _TIE + rf"(?:\+{PITCH_PATTERN}"
                       + _COURTESY + _TIE + r")*$")
 _DECOR = re.compile(r"^([^?/^=~]+)(\?\??)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1,3}))?(.*)$")
 _BEAT = re.compile(r"^(\d+)(?:\+(\d+/\d+|\d+))?$")
 _ADDRESS = re.compile(
     r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<bar>\d+)(?:\.(?P<beat>\d+|end)(?:\+(?P<frac>\d+/\d+|\d+))?)?"
-    rf"(?::(?P<pitch>[A-G](?:{ACC_PATTERN})?-?\d))?(?:@(?P<id>[ner]\d+))?$")
+    rf"(?::(?P<pitch>{PITCH_PATTERN}))?(?:@(?P<id>[ner]\d+))?$")
 _RANGE = re.compile(r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<a>\d+)(?:-b?(?P<b>\d+))?$")
 
 
@@ -141,7 +142,7 @@ def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
             grace = GRACE_PREFIX[content[0]]
             content = content[1:]
         if not _PITCHES.match(content):
-            raise MusicError(f"bad notes {content!r}: use pitches joined by + (e.g. C4, D5+F5, Bb3~), r or R")
+            raise MusicError(f"bad notes {content!r}: use pitches joined by + (e.g. C4, D5+F5, Bb3~), percussion sounds such as snare+hihat (`clefcore guide kit` lists them), r or R")
         heads = sorted((_decorated(p) for p in content.split("+")), key=lambda x: x[0][0].midi)
         pitches = tuple(h for h, _ in heads)
         decor = tuple(c for _, c in heads) if any(any(c) for _, c in heads) else ()
@@ -339,6 +340,8 @@ def show_settings(score: Score) -> str:
             lines.append(f"# transposition {p.id}/{bar(score.bar_of(at))}, steps: {steps}, semitones: {semitones}")
         for at, sound in p.sounds:
             lines.append(f"sound {p.id}/{bar(score.bar_of(at))} " + (" ".join(f"{k} {v}" for k, v in sound_dict(sound).items()) or "auto"))
+        lines += [f"kit {p.id} {drum_name(key)} {place} {head or 'normal'}" for key, place, head in p.kit]
+        lines += [f"staff-lines {p.id} {p.lines}"] if p.lines else []
         for e in p.events:
             for name, value in e.look:
                 at = address_text(score, p.id, e.staff, e.onset, e.voice)

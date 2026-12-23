@@ -349,6 +349,10 @@ def probe(context: tuple[str, str], attribute: str = "", value: str = "") -> tup
     triplet = "time-modification" in path or "tuplet" in path
     for host in ("triplet",) if triplet else [h for h in _HOSTS if h != "triplet"] if "note" in path else ("note",):
         root = _file(_HOSTS[host])
+        if "unpitched" in path or host == "unpitched":     # its sound
+            part = root.find("part-list/score-part")
+            ET.SubElement(ET.SubElement(part, "score-instrument", id="P1-X39"), "instrument-name").text = "Snare"
+            ET.SubElement(ET.SubElement(part, "midi-instrument", id="P1-X39"), "midi-unpitched").text = "39"
         chain = _place(root, path)
         if chain is None:
             continue

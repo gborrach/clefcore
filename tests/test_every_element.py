@@ -29,12 +29,15 @@ ADDS = {
     "rehearsal": "rehearsal b2 A", "movement": 'movement b2 "Trio"', "system-break": "bar b2 system-break on",
     "page-break": "bar b2 page-break on", "uncounted": "bar b2 count off", "instrument": "change instrument piano/b2 harpsichord",
     "transposition": "transposition piano/b2 D", "sound": "sound piano/b2 program 7", "group": "",
+    "staff-lines": "staff-lines piano 3", "kit": "", "position": "",
     **{k: f'meta {k} "Anon"' for k in model.META_FIELDS},
 }
+DRUMS = ["part add drums", "write b1 | drums.11: 1 snare+hihat 1"]
 # those that need something more than one command on a piano
 MORE = {
     "place": (["mark R1/b1.1 stacc"], "place R1/b1.1 stacc below"), "line": (["slur R1/b1.1 b1.4"], "line slur R1/b1.1 dashed"),
     "bracket": (["write b2 | L1: 1 C3 1/12; 1+1/12 C3 1/12; 1+1/6 C3 1/12; 2 r 1/4; 3 r 1/2"], "bracket L1/b2.1 no"),
+    "kit": (DRUMS, "kit drums snare E5 x"), "position": (DRUMS, "position drums/b1.1:snare E5"),
     "group": (["part add violin"], "group piano violin bracket"), "tuplet": ([], "tuplet"),
 }
 
@@ -131,7 +134,7 @@ def test_every_field_of_the_model_is_a_kind_or_part_of_one():
         model.Span: "id kind staff voice start end end_staff end_voice from_grace to_grace text look",
         model.Direction: "id kind staff at value velocity look kept",
         model.Bar: "number start length barline repeat_start repeat_end counted system_break page_break end",
-        model.Part: "id name abbreviation instrument staves clefs events spans directions tuplets changes repeats keys transpositions sounds _lanes",
+        model.Part: "id name abbreviation instrument staves clefs events spans directions tuplets changes repeats keys transpositions sounds kit lines _lanes",
         model.Score: "meta parts bars meters keys tempos rehearsal next_id groups voltas jumps tpq movements",
     }
     for cls, names in known.items():

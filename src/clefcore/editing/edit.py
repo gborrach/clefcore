@@ -1545,7 +1545,13 @@ def cmd_transpose(score: Score, args: list[str]) -> Score:
     if args[1] == "down":
         steps, semis = -steps, -semis
     sel = select(score, args[0])
+    before = score
     score, _ = map_pitches(score, sel, lambda p, key: p.transpose(steps, semis), "transposing")
+    if score is before or score == before:
+        heads = [h for pid, staff, voice in sel.lanes for e in score.part(pid).events
+                 if (e.staff, e.voice) == (staff, voice) and sel.start <= e.onset < sel.end for h in e.heads]
+        if heads and all(h.pitch.drum for h in heads):
+            raise MusicError(f"only percussion sounds in {args[0]}, which have no pitch to transpose")
     if sel.voice is None:                # chord symbols belong to a staff: they move with the whole staff
         from ..score.harmony import transpose_symbol
         staves = {(pid, s) for pid, s, _ in sel.lanes}
@@ -2257,7 +2263,7 @@ def _part_head(p: Part) -> tuple:
             tuple((x.kind, x.staff, x.voice, x.start, x.end, x.look) for x in p.spans),
             tuple((d.kind, d.staff, d.at, d.value, d.velocity, d.look, d.kept) for d in p.directions),
             tuple((t.staff, t.voice, t.start, t.end, t.actual, t.normal) for t in p.tuplets),
-            p.changes, p.repeats, p.keys, p.transpositions, p.sounds)
+            p.changes, p.repeats, p.keys, p.transpositions, p.sounds, p.kit, p.lines)
 
 
 def _score_head(s: Score) -> tuple:
@@ -2348,13 +2354,15 @@ def _settings(score: Score) -> dict[int, list]:
             at_tick(p.id, at, *x)
         for i, x in (*p.repeats, *p.keys):
             put(p.id, i, x)
+        if p.kit or p.lines:                       # a setting of the whole part: said at its first bar
+            put(p.id, 0, p.kit, p.lines)
     return out
 
 
 def _touched_settings(a: Score, b: Score) -> set[int]:
     if a.bars is b.bars and _score_head(a) == _score_head(b) and all(
-            p is q or (p.clefs, p.changes, p.transpositions, p.sounds, p.repeats, p.keys)
-            == (q.clefs, q.changes, q.transpositions, q.sounds, q.repeats, q.keys) for p, q in zip(a.parts, b.parts)):
+            p is q or (p.clefs, p.changes, p.transpositions, p.sounds, p.repeats, p.keys, p.kit, p.lines)
+            == (q.clefs, q.changes, q.transpositions, q.sounds, q.repeats, q.keys, q.kit, q.lines) for p, q in zip(a.parts, b.parts)):
         return set()
     x, y = _settings(a), _settings(b)
     return {n for n in x.keys() | y.keys() if x.get(n) != y.get(n)}

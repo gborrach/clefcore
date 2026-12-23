@@ -95,7 +95,7 @@ def _sections(score):
         for k, values in enumerate(buckets(getattr(score, name), position)):
             out[k, "", name] = values
     for part in score.parts:
-        for name in ("name", "abbreviation", "instrument", "staves"):
+        for name in ("name", "abbreviation", "instrument", "staves", "kit", "lines"):
             out[0, part.id, name] = getattr(part, name)
         columns = (
             map(tuple, score.bar_events(part.id)),
@@ -148,7 +148,7 @@ def _assemble(score, sections):
     parts = []
     for part in score.parts:
         data = [sections[k, part.id, "music"] for k in indices]
-        attrs = {name: sections[0, part.id, name] for name in ("name", "abbreviation", "instrument", "staves")}
+        attrs = {name: sections[0, part.id, name] for name in ("name", "abbreviation", "instrument", "staves", "kit", "lines")}
         for i, name in enumerate(("events", "spans", "directions", "tuplets", "clefs", "changes", "repeats", "keys", "transpositions", "sounds")):
             values = (v for items in data for v in items[i])
             attrs[name] = tuple(map(event if i == 0 else unique, values)) if i < 4 else tuple(values)

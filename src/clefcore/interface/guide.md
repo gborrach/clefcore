@@ -137,6 +137,10 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
     (appoggiatura) before the pitch, with length `0` or their written value: `gD5 1/16`; they come
     before the note at the same beat. `a` marks a grace note written after the principal note
     at that beat, as in `1 C5 1/2; 1 aD5 1/16`. MIDI export skips cue notes.
+    Percussion has sounds in place of pitches: `kick+hihat`, `snare~`, `gsnare`. In every command a
+    sound stands where a pitch would, as in `replace snare clap in b1-b4`. `clefcore guide kit`
+    lists the names. Parts: `drums`, or one instrument such as `triangle`. For a sound of its own
+    place or note head, use `kit drums hihat G5 x`.
   - LENGTH in whole notes: `1` whole, `1/2` half, `1/4` quarter, `1/8`, `1/16`, `1/32`; dots
     `1/4.` and `1/4..`. Triplets: `1/12` is a triplet eighth, `1/6` a triplet quarter,
     `1/24` a triplet sixteenth; quintuplet sixteenths are `1/20`. A tuplet group must be complete. Other

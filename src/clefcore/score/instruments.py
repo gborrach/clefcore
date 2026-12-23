@@ -18,11 +18,17 @@ class Instrument:
     transposition: tuple[int, int]
     low: int
     high: int
+    lines: int = 5                   # of each staff
+
+    @property
+    def percussion(self) -> bool:
+        """Whether its notes are sounds without a pitch."""
+        return self.clefs[0] == "percussion"
 
 
-def _i(key, name, abbr, clefs, low, high, transposition=(0, 0)) -> Instrument:
+def _i(key, name, abbr, clefs, low, high, transposition=(0, 0), lines=5) -> Instrument:
     clefs = tuple(clefs.split())
-    return Instrument(key, name, abbr, len(clefs), clefs, transposition, low, high)
+    return Instrument(key, name, abbr, len(clefs), clefs, transposition, low, high, lines)
 
 
 TABLE: dict[str, Instrument] = {i.key: i for i in [
@@ -76,6 +82,14 @@ TABLE: dict[str, Instrument] = {i.key: i for i in [
     _i("baritone", "Baritone", "Bar.", "bass", 45, 67),
     _i("bass", "Bass", "B.", "bass", 40, 64),
     _i("voice", "Voice", "Vo.", "treble", 55, 79),
+    # sounds without a pitch (drums.py)
+    _i("drums", "Drums", "Dr.", "percussion", 0, 127),
+    _i("snare-drum", "Snare Drum", "S. D.", "percussion", 0, 127, lines=1),
+    _i("bass-drum", "Bass Drum", "B. D.", "percussion", 0, 127, lines=1),
+    _i("cymbals", "Cymbals", "Cym.", "percussion", 0, 127, lines=1),
+    _i("triangle", "Triangle", "Tri.", "percussion", 0, 127, lines=1),
+    _i("tambourine", "Tambourine", "Tamb.", "percussion", 0, 127, lines=1),
+    _i("percussion", "Percussion", "Perc.", "percussion", 0, 127, lines=1),
     # for imported parts that match no instrument: no range warnings
     _i("staff", "Staff", "St.", "treble", 0, 127),
     _i("grand-staff", "Grand staff", "Gr. St.", "treble bass", 0, 127),
