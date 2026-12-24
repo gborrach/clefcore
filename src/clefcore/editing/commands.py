@@ -14,12 +14,12 @@ from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _r
 from ..score.text import format_beat
 from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
-from ..score.model import main_at, tie_target, AUTOMATIC, NOTEHEADS, ordered_marks, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
+from ..score.model import NOTE_SPANS, NOTE_SPAN_NAMES, main_at, tie_target, AUTOMATIC, NOTEHEADS, ordered_marks, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
 from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, clef_place, parse_interval, parse_key, parse_pitch, whole
 from ..score.look import choose, height
 from ..score.sound import own_sound
 from ..score.harmony import transpose_symbol
-from .primitives import bar_range, change_events, fix_ties, fresh, lanes, map_chords, map_pitches, select, untie
+from .primitives import alone, bar_range, change_events, fix_ties, fresh, lanes, map_chords, map_pitches, select, untie
 from .cleftext import Item, Lane, parse_address, parse_lane, parse_whole
 
 Q = Fraction
@@ -50,9 +50,13 @@ def clear(score: Score, pid, staff, voice, i: int, j: int) -> Score:
         inside = lambda e: e.staff == s and e.voice == v and start <= e.onset < end  # noqa: E731
         before = [e for e in part.lane(s, v) if e.end == start and not e.grace]
         events = [e for e in part.events if not inside(e)]
-        spans = tuple(x for x in part.spans if not (x.staff == s and (x.voice in (0, v)) and
-                                                    (start <= x.start < end or start < x.end <= end)))
         whole_staff = voice is None
+
+        def goes(x) -> bool:
+            if x.kind in NOTE_SPANS:                        # its two notes are what holds it
+                return (x.staff, x.voice) == (s, v) and start <= x.start < end or x.end_lane == (s, v) and start <= x.end < end
+            return whole_staff and x.staff == s and (start <= x.start < end or start < x.end <= end)
+        spans = tuple(x for x in part.spans if not goes(x))
         directions = tuple(d for d in part.directions if not (whole_staff and d.staff == s and start <= home(d) < end))
         tuplets = tuple(t for t in part.tuplets if not (t.staff == s and t.voice == v and start <= t.start < end))
         score = score.with_part(replace(part, spans=spans, directions=directions, tuplets=tuplets))
@@ -177,13 +181,19 @@ def paste(score: Score, src: Score, sel: dict, target, octave: int = 0) -> Score
             score, copy = fresh(score, e, staff=staff, voice=voice, onset=e.onset + delta, heads=heads)
             new.append(copy)
         dest = score.part(dest.id)
-        spans = [x for x in dest.spans if not (x.staff in {s for s, _ in targets} and dst_start <= x.start < dst_end)]
+        staff_map = {k[0]: v[0] for k, v in mapping.items()}
+        if sel["voice"] or target.lane and target.lane.voice:             # one voice: what belongs to its staff stays with the others
+            staff_map = {s: d for s, d in staff_map.items() if alone(source, s, {v for x, v in mapping if x == s}, src_start, src_end)
+                         and alone(dest, d, {v for x, v in targets if x == d}, dst_start, dst_end)}
+        spans = [x for x in dest.spans if not (dst_start <= x.start < dst_end and (
+            (x.staff, x.voice) in targets if x.kind in NOTE_SPANS else x.staff in staff_map.values()))]
         for x in source.spans:
-            key = (x.staff, x.voice) if x.kind == "slur" else next((k for k in mapping if k[0] == x.staff), None)
-            if key in mapping and src_start <= x.start and (x.end < src_end if x.kind == "slur" else x.end <= src_end):
+            on_notes = x.kind in NOTE_SPANS
+            key = (x.staff, x.voice) if on_notes else next((k for k in mapping if k[0] == x.staff and x.staff in staff_map), None)
+            if key in mapping and src_start <= x.start and (x.end < src_end if on_notes else x.end <= src_end):
                 score, (sid,) = score.new_ids("s")
                 staff, voice = mapping[key]
-                moved = replace(x, id=sid, staff=staff, voice=voice if x.kind == "slur" else 0,
+                moved = replace(x, id=sid, staff=staff, voice=voice if on_notes else 0,
                                 start=x.start + delta, end=x.end + delta)
                 if x.end_staff or x.end_voice:          # the end lane follows its own mapping, when copied
                     end = mapping.get(x.end_lane)
@@ -191,7 +201,6 @@ def paste(score: Score, src: Score, sel: dict, target, octave: int = 0) -> Score
                         continue
                     moved = _slur_lane(moved, staff, voice, *end)
                 spans.append(moved)
-        staff_map = {k[0]: v[0] for k, v in mapping.items()}
         directions = [d for d in dest.directions if not (d.staff in staff_map.values() and dst_start <= home(d) < dst_end)]
         for d in source.directions:
             if d.staff in staff_map and src_start <= home(d) < src_end:
@@ -360,7 +369,8 @@ def set_length(score: Score, part: Part, e: Event, length: Q) -> Score:
                          for x in sorted(gone, key=lambda x: x.onset) if x.heads)
         say(("lost", part.id, e.id), f"the new length took the place of {lost}; --shift moves the later notes instead")
     part = replace(part, spans=tuple(x for x in part.spans if not (
-        x.kind == "slur" and (x.staff, x.voice) == (e.staff, e.voice) and (x.start in gone_notes or x.end in gone_notes))))
+        x.kind in NOTE_SPANS and ((x.staff, x.voice) == (e.staff, e.voice) and x.start in gone_notes
+                                  or x.end_lane == (e.staff, e.voice) and x.end in gone_notes))))
     score = _set_events(score, part, events)
     for x in gone:
         prev = [y for y in events if (y.staff, y.voice) == (e.staff, e.voice) and y.end == x.onset and y.id != e.id]
@@ -425,9 +435,13 @@ def relane(score: Score, part: Part, e: Event, staff: int, voice: int, heads=Non
         events.append(replace(e, heads=tuple(h for h in e.heads if h not in heads)))
     score = _set_events(score, part, events)
     part = score.part(part.id)
-    spans = tuple(x for x in part.spans if not (x.kind == "slur" and (x.staff, x.voice) == (e.staff, e.voice)
-                                                and e.onset in (x.start, x.end)))
-    score = score.with_part(replace(part, spans=spans))
+    lane = (e.staff, e.voice)
+    left = [x for x in part.spans if moving_all and x.kind in NOTE_SPANS
+            and ((x.staff, x.voice) == lane and x.start == e.onset or x.end_lane == lane and x.end == e.onset)]
+    if left:
+        say(("line", part.id, e.id), f"{part.id}: the {', '.join(dict.fromkeys(NOTE_SPAN_NAMES.get(x.kind, x.kind) for x in left))} of the note that "
+            "moved to another voice is gone; write it again if it is still wanted")
+    score = score.with_part(replace(part, spans=tuple(x for x in part.spans if x not in left)))
     # a tie that led into the moved note follows it too: re-point it at the note's new lane
     moved_pitches = {h.pitch for h in heads}
     changes = {}
@@ -491,7 +505,7 @@ def cmd_swap(score: Score, args: list[str]) -> Score:
     events = [replace(e, voice=other[e.voice], hidden=False) if inside(e.staff, e.voice, e.onset) else e
               for e in part.events]
     def swapped(x):
-        if x.kind != "slur" or not inside(x.staff, x.voice, x.start):
+        if x.kind not in NOTE_SPANS or not inside(x.staff, x.voice, x.start):
             return x
         end_staff, end_voice = x.end_lane
         if inside(end_staff, end_voice, x.end):
@@ -529,11 +543,11 @@ def cmd_join(score: Score, args: list[str]) -> Score:
                          lyrics=y.lyrics + tuple(l for l in x.lyrics if l.verse not in verses))
         events[events.index(y)] = merged
     events = [e for e in events if not ((e.staff, e.voice) == (staff, from_v) and start <= e.onset < end)]
-    kept_slurs = {(x.start, x.end) for x in part.spans if x.kind == "slur" and (x.staff, x.voice) == (staff, keep_v)}
+    kept_lines = {(x.kind, x.start, x.end) for x in part.spans if x.kind in NOTE_SPANS and (x.staff, x.voice) == (staff, keep_v)}
     spans = []
     for x in part.spans:
-        if x.kind == "slur" and (x.staff, x.voice) == (staff, from_v) and start <= x.start < end:
-            if (x.start, x.end) not in kept_slurs and x.end < end:
+        if x.kind in NOTE_SPANS and (x.staff, x.voice) == (staff, from_v) and start <= x.start < end:
+            if (x.kind, x.start, x.end) not in kept_lines and x.end < end:
                 end_staff, end_voice = x.end_lane
                 if (end_staff, end_voice) == (staff, from_v):
                     end_voice = keep_v
@@ -996,7 +1010,7 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
         lyr = {where(e.onset): e.lyrics for e in part.events
                if (e.staff, e.voice) == (s, v) and start <= e.onset < end and e.lyrics and not e.grace}
         spans = [x for x in part.spans if x.staff == s and x.voice in (0, v) and start <= x.start and x.end <= end
-                 and (x.kind == "slur" or (pid_, s) not in seen_staves)]
+                 and (x.kind in NOTE_SPANS or voice is None and (pid_, s) not in seen_staves)]
         dirs = [d for d in part.directions if d.staff == s and start <= home(d) < end and (pid_, s) not in seen_staves
                 and voice is None]
         tups = [t for t in part.tuplets if (t.staff, t.voice) == (s, v) and start <= t.start and t.end <= end]
@@ -1017,8 +1031,9 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
         score = clear(score, pid_, s, v, first_clear, last_clear)
     for pid_, s, v, lyr, spans, dirs, *_ in carried:      # moved marks leave their old places
         part = score.part(pid_)
-        ids = {d.id for d in dirs}
-        score = score.with_part(replace(part, directions=tuple(d for d in part.directions if d.id not in ids)))
+        ids, lo, hi = {d.id for d in dirs}, score.bars[first_clear].start, score.bars[last_clear].end
+        score = score.with_part(replace(part, directions=tuple(d for d in part.directions if d.id not in ids), spans=tuple(
+            x for x in part.spans if voice or x.staff != s or x.kind in NOTE_SPANS or not (lo <= x.start < hi or lo < x.end <= hi))))
     for pid_, s, v, items in plans:
         notes = [x for x in items]
         if not any(not x.rest for x in notes):
@@ -1036,7 +1051,7 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
         new_spans, new_dirs = list(part.spans), list(part.directions)
         onsets = {e.onset for e in events if (e.staff, e.voice) == (s, v) and e.heads and not e.grace}
         for x in spans:
-            if x.kind == "slur" and not {where(x.start), where(x.end)} <= onsets:
+            if x.kind in NOTE_SPANS and not {where(x.start), where(x.end)} <= onsets:
                 continue          # its notes were merged into ties; the slur cannot be placed
             score, (sid,) = score.new_ids("s")
             new_spans.append(replace(x, id=sid, start=where(x.start), end=where(x.end)))
