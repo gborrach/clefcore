@@ -19,6 +19,10 @@
   meter change keeps a fermata on a rest, or says that it is gone.
 - After D.C. al Fine the later movements are played, and stay in the score with `unfold`. A D.C. goes back to its own movement, or from a trio to
   the minuet that has the Fine. `unfold` keeps the headings of the movements, the kit and staff lines of percussion and the written keys.
+- MusicXML import. A note without a voice before the start of its bar no longer makes the import go on for ever, a triad with two altered
+  degrees, `C(b5,b9)`, no longer stops it, and divisions that change after the last note of a bar are read. A key stays when the instrument
+  changes in the same bar, a meter before the second voice of a bar is printed, a chord that only its text names is kept, and a triangle or
+  another percussion part of one sound plays that sound.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

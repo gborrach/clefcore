@@ -279,13 +279,22 @@ def _offset(e: ET.Element, scale: int) -> int:
 
 
 def _after_notes(measure: ET.Element) -> list[ET.Element]:
-    """The <attributes> after the last note of a measure: a key or a meter there belongs to the next bar."""
+    """The <attributes> after the last note of a measure: a key or a meter there belongs to the next bar. So does a meter after
+    the last note of a voice, before the <backup> to the next one."""
+    voices, held = [], []
+    for e in measure:
+        if e.tag == "attributes":
+            held.append(e)
+        elif e.tag == "backup":
+            voices += [x for x in held if x.find("time") is not None and x.find("divisions") is None]
+        if e.tag in ("note", "backup", "forward"):
+            held = []
     found = []
     for e in reversed(measure):
         if e.tag == "attributes":
             found.insert(0, e)
         elif e.tag in ("note", "backup", "forward"):
-            return found if e.tag == "note" else []
+            return voices + (found if e.tag == "note" else [])
     return []
 
 
@@ -435,6 +444,9 @@ def _written_keys(score: Score, file_keys: dict[str, list], report) -> Score:
         if chosen:
             score = score.with_part(replace(p, written_keys=tuple(sorted(chosen))))
     return score
+
+
+LONE = {"snare-drum": "snare", "bass-drum": "kick", "cymbals": "crash", "triangle": "triangle", "tambourine": "tambourine"}
 
 
 def _percussion(name: str, lines: int, declared: str) -> str:
@@ -1079,10 +1091,6 @@ class _Scan:
         divisions = self.initial = self.divisions
         late = _after_notes(measure)
         attributes = self.ahead + [a for a in measure.findall("attributes") if a not in late]
-        for a in late:
-            if a.find("divisions") is not None:
-                self.divisions = _whole(a, "divisions", "1") or 1
-                self.divisions_used.add(self.divisions)
         self.ahead = [copy(a) for a in late]
         for a in self.ahead:                          # the element itself is cleared after its measure
             for x in a.findall("divisions"):
@@ -1102,6 +1110,10 @@ class _Scan:
                 except (ValueError, ZeroDivisionError):
                     pass
         length = self._measure_length(measure, divisions, self.nominal)
+        for a in late:                                # in force from the next measure on, after those above
+            if a.find("divisions") is not None:
+                self.divisions = _whole(a, "divisions", "1") or 1
+                self.divisions_used.add(self.divisions)
         if self.index == len(self.reach):
             self.reach.append(length)
         elif length > self.reach[self.index]:
@@ -1566,6 +1578,7 @@ class _Reader:
               xml_id: str = "", declared: str = "", midi_id: str = ""):
         report = self.report
         self.unusual = False
+        self.lone = ""                                 # the sound of a part that has one only, as a triangle
         grid = self.grid                              # times are in ticks of this grid
         divisions = 1
         staves = 1
@@ -1620,6 +1633,7 @@ class _Reader:
                     for details in _lead_lines(e):
                         lines = int(_text(details, "staff-lines"))
                         details.remove(details.find("staff-lines"))
+                    self.lone = LONE.get(_percussion(name, lines, declared), "") if lines == 1 else ""
                 if tag == "barline" and first:
                     self._signs_on_bar_line(e, index, len(bars), jumps)
                 for staff, own in of_measure(e) if self.keeping and tag != "note" else ():
@@ -1667,7 +1681,7 @@ class _Reader:
                             keys.pop()
                         if place == len(bars):
                             report.notes.append(f"part {name}: a key change at the very end of the score is dropped")
-                        elif not keys or keys[-1][1] != k:
+                        elif not keys or keys[-1][1] != k or changes_read and changes_read[-1][0] > bars[keys[-1][0]].start:   # another key for the ear
                             moved_key = place if place > index else -1
                             keys.append((place, k))
                         elif keys[-1][0] != index and key.get("print-object") != "no" and not (
@@ -1722,7 +1736,7 @@ class _Reader:
                         if n.chord and notes:
                             n.xml_voice = notes[-1].xml_voice
                         else:
-                            n.xml_voice = next(v for v in map(str, count(1)) if reached.get((n.staff, v), 0) <= t)
+                            n.xml_voice = next(v for v in map(str, count(1)) if reached.get((n.staff, v), 0) <= max(t, 0))
                             reached[n.staff, n.xml_voice] = t + (0 if n.grace else n.duration)
                     if not n.chord and not n.grace:
                         last_onset = n.onset
@@ -2196,6 +2210,9 @@ class _Reader:
         if key is None:
             known = set(self.drums.values())
             key = known.pop() if len(known) == 1 else None
+        if key is None and self.lone:               # an instrument of one sound
+            key = DRUMS[self.lone][0]
+            self.report.alter(f"bar {bar}: percussion notes without a sound are read as {self.lone}, after the name of the part")
         if key is None:                             # by its place on the staff
             place = _text(e, "unpitched/display-step") + _text(e, "unpitched/display-octave")
             head = _text(e, "notehead")
@@ -2254,12 +2271,12 @@ class _Reader:
     def _harmony(self, e, bar_number: int) -> tuple[str | None, str]:
         """The chord symbol of a <harmony> and its spelling, or None (reported) when clefcore cannot hold it."""
         kind = {"minor-major": "major-minor"}.get(_text(e, "kind"), _text(e, "kind"))
-        step, named, other = e.find("root/root-step"), e.find("kind"), ""
+        step, named, other, from_text = e.find("root/root-step"), e.find("kind"), "", ()
         said = (named.get("text") or "").strip() if named is not None else ""
         # a text that starts with a capital, as H7 or N.C., stands for the root too
-        if named is not None and step is not None and step.get("text") != "" and (not kind or kind == "none" and said and not said[0].isupper()):
+        if named is not None and step is not None and step.get("text") != "" and (not kind or kind in ("none", "other") and said and not said[0].isupper()):
             try:                                             # a chord that the format has no kind for: its text may say it
-                kind = parse_symbol(read_symbol("C" + said)[0])[2]
+                kind, *_, from_text = parse_symbol(read_symbol("C" + said)[0])[2:]
             except MusicError:
                 self.report.missing(f"harmony kind {said}", bar_number)
                 kind, other = "major", said
@@ -2294,6 +2311,7 @@ class _Reader:
                 degrees.append((int(value), degree_alter, dtype))
             else:
                 self.report.missing("degree", bar_number)
+        degrees = degrees or list(from_text)
         bass = _text(e, "bass/bass-step") or None
         if kind == "major":                          # in a symbol, C#5 would be a chord on C sharp
             degrees.sort(key=lambda d: d[2] != "add")
