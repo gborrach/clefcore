@@ -73,7 +73,7 @@ makes them. Name some to make only those: `clefcore repair song.clef open-tie,ov
 | `repeat-start` | an end repeat has no start sign after an earlier repeat | the sign is added where the repeat goes back to |
 | `loose-mark` | a line has no note at one of its ends, or a mark is outside the score | the mark goes |
 | `double-note` | a chord holds one pitch twice | the first one stays |
-| `repeated-sign` | a meter, key, tempo, clef or instrument change is in force already | the sign goes, only when you name this repair |
+| `repeated-sign` | a meter, key, tempo, clef or instrument change is in force already, printed or not | the sign goes, only when you name this repair |
 
 </div>
 

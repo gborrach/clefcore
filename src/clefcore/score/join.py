@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from .model import (Event, Part, Score, main_at, same_grid, sorted_events, span_order, tidy_keys, tidy_part, tie_target)
-from .signs import INSTRUMENT, KEY, METER, TEMPO, describe, leave_out, repeated
+from .signs import INSTRUMENT, KEY, METER, TEMPO, describe, in_force, leave_out, repeated
 
 
 class JoinError(Exception):
@@ -182,10 +182,10 @@ def _boundary_conflicts(a: Score, b: Score) -> list[Conflict]:
 def _boundary_changes(a: Score, b: Score, join_bar: int, left_out) -> tuple[dict, ...]:
     changes: list[dict] = []
     meter_a, meter_b = a.meter_at(len(a.bars) - 1), b.meter_at(0)
-    if meter_a != meter_b:
+    if not in_force(meter_b, meter_a):
         changes.append({"kind": "meter", "bar": join_bar, "from": meter_a.text, "to": meter_b.text})
     key_a, key_b = a.key_at(len(a.bars) - 1), b.key_at(0)
-    if key_a != key_b:
+    if not in_force(key_b, key_a):
         changes.append({"kind": "key", "bar": join_bar, "from": key_a.name, "to": key_b.name})
     for t in b.tempos:
         if t.at == 0 and not any(s.kind == TEMPO for s in left_out):

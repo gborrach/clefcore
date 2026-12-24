@@ -131,7 +131,7 @@ clefcore overlay song.clef merged.clef --output together.clef
 ```
 
 When the second score opens with the meter, key, tempo or clef that is in force already, `join` leaves the sign out and
-says so. `merge` does the same when the changes of the two sides repeat each other. `--keep-signs` keeps them. Signs
+says so. A meter or a key that is not printed, as after an import, is left out too. `merge` does the same when the changes of the two sides repeat each other. `--keep-signs` keeps them. Signs
 that were repeated inside a score before stay, because an edition may print them on purpose.
 `clefcore repair long.clef repeated-sign` removes those too, but not a meter or a key written with `--force`.
 
