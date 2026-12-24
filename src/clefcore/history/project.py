@@ -53,6 +53,21 @@ def is_project(path: str | Path) -> bool:
         return False
 
 
+def _music_file(path: Path) -> str:
+    """What a file that `import` reads is, or "" for anything else."""
+    with open(path, "rb") as f:
+        start = f.read(512)
+    if start[:4] == b"MThd":
+        return "a MIDI file"
+    if start.lstrip(b"\xef\xbb\xbf \r\n\t")[:1] == b"<" or start[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return "a MusicXML file"
+    try:
+        with zipfile.ZipFile(path) as z:
+            return "a compressed MusicXML file" if "META-INF/container.xml" in z.namelist() else ""
+    except (zipfile.BadZipFile, ValueError):
+        return ""
+
+
 @dataclass
 class Project:
     path: Path
@@ -84,6 +99,8 @@ class Project:
             raise ProjectError(f"no project file {path}; create one with `clefcore new {path}`")
         if path.stat().st_size > MAX_BYTES:
             raise ProjectError(f"{path} is larger than {MAX_BYTES // 2**20} MB")
+        if other := _music_file(path):
+            raise ProjectError(f"{path} is {other}, not a project; make one with `clefcore import {path} {path.with_suffix('.clef')}`")
         try:
             with zipfile.ZipFile(path) as z:
                 manifest = json.loads(z.read("manifest.json"))

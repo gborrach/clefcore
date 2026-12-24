@@ -78,7 +78,7 @@ channel 10. Humdrum export refuses percussion.
 ### What Clefcore does not understand
 
 A MusicXML file can hold elements that the score has no place for: bowings, strings, bracket lines, fret diagrams, a
-delayed turn, the slash of a turn, or elements of a later version of the format. Import keeps them beside the notes,
+delayed turn, the slash of a turn, a slur that starts or ends on a rest, or elements of a later version of the format. Import keeps them beside the notes,
 rests, chord symbols and places they stand at, and MusicXML export writes them back. They are not music to
 Clefcore: `view FILE text` and `describe` give their names, playback ignores them, and MIDI and kern do not have them.
 
@@ -111,6 +111,7 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 
 </div>
 
+Grace notes that the file gives another voice than their note go to the voice of the note.
 A note with a triple sharp or flat keeps its sound and takes a simpler spelling. Bookmarks and the page positions of elements
 are not kept. Fonts, positions and page layout are left out without naming them.
 

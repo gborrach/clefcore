@@ -8,6 +8,15 @@
   `position` moves one note, `staff-lines` sets the number of lines of a part. MusicXML import and export keep unpitched
   notes, which were left out before, and MIDI reads and writes channel 10. An earlier version reports a project with
   percussion as damaged; the file is intact.
+- MusicXML import loses fewer slurs. Those that start or end on a rest are kept beside the notes and written back, those of
+  notes that are rounded follow them, and grace notes written in another voice than their note are no longer dropped.
+- Import no longer gives a score with errors when a tuplet without brackets goes on over a bar line, when a bracket holds a
+  dotted note, or when rounded lengths go past the bar by a hair. It also leaves out an ending numbered 0, a tempo at the very end
+  and a beam without its notes, which stopped `find`, `remove` or `export`.
+- A chord symbol with a degree that is not a number no longer refuses the whole file: the report names the degree.
+- Import keeps the clef that a file gives last when it gives two at one place, and the spaces inside titles. It does not report
+  a syllable written twice, and says when a D.S. has no segno.
+- Commands on a project say when the file is MusicXML or MIDI, and how to import it. They said that it was damaged.
 - `render --engine musescore` draws some bars with an installed MuseScore, as `proof` could, without opening a window.
   Both draw the system and page breaks of the score. With Verovio, which fills each line, the answer says how many
   breaks are not drawn.

@@ -19,7 +19,7 @@ from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
 from ..score.pitch import CLEFS, Key, MusicError, Pitch, written_key
-from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line
+from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
 from ..score.look import SIDED_MARKS, chosen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
 from ..score.sound import USUAL_VOLUME, sounds_of
@@ -316,21 +316,28 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
     def xml_position(e):
         return score.bar_of(e.onset), e.staff, e.voice, e.onset, lane_rank(e), e.id
 
-    active_slurs = []
-    for s in sorted((x for x in part.spans if x.kind == "slur"), key=lambda x: x.start):
-        start_key = (s.staff, s.voice, s.start)
-        end_key = (*s.end_lane, s.end)
-        first = graces_at[start_key][0] if s.from_grace else notes_at[start_key]
-        last = graces_at[end_key][-1] if s.to_grace else notes_at[end_key]
+    active_slurs, kept_slurs, slurs = [], {}, []
+    for s in part.spans:
+        if s.kind == "slur":
+            start_key, end_key = (s.staff, s.voice, s.start), (*s.end_lane, s.end)
+            slurs.append((s.start, s.end, s, graces_at[start_key][0] if s.from_grace else notes_at[start_key],
+                          graces_at[end_key][-1] if s.to_grace else notes_at[end_key]))
+    if has_kept(part):
+        slurs += [(a.at, b.at, (a_end, b_end), a.event, b.event) for a, a_end, b, b_end in slur_pairs(part)
+                  if a.event is not None and b.event is not None]
+    for start, stop, s, first, last in sorted(slurs, key=lambda x: x[0]):
         lo, hi = sorted((xml_position(first), xml_position(last)))
         active_slurs = [(n, a, end, left, right) for n, a, end, left, right in active_slurs
                         if right[0] >= lo[0]]
         used = {n for n, a, end, left, right in active_slurs
-                if (a <= s.end and s.start <= end) or (left <= hi and lo <= right)}
+                if (a <= stop and start <= end) or (left <= hi and lo <= right)}
         n = next((i for i in range(1, 17) if i not in used), None)
         if n is None:
             raise MusicError("MusicXML supports at most 16 simultaneous slurs in a part")
-        active_slurs.append((n, s.start, s.end, lo, hi))
+        active_slurs.append((n, start, stop, lo, hi))
+        if type(s) is tuple:
+            kept_slurs.update(dict.fromkeys(s, str(n)))
+            continue
         side, line = chosen(s.look, "placement"), chosen(s.look, "line")
         starts[first.id].append(("start", n, (f' placement="{side}"' if side else "") + (f' line-type="{line}"' if line else "") + _colour(s)))
         starts[last.id].append(("stop", n, ""))
@@ -361,7 +368,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 explicit_beams[bi, span.staff, span.voice].append(span)
         elif span.kind not in ("slur", "gliss", "trill", "tremolo"):
             other_spans.append(span)
-    numbers = _kept_numbers(part, other_spans) if has_kept(part) else {}
+    numbers = _kept_numbers(part, other_spans, kept_slurs) if has_kept(part) else {}
     printed_numbers = score.printed_numbers()
     instruments = dict(part.changes)
     played = _instruments(part)
@@ -587,13 +594,13 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
     return out
 
 
-def _kept_numbers(part: Part, spans: list) -> dict[tuple, dict[int, str]]:
+def _kept_numbers(part: Part, spans: list, slurs: dict) -> dict[tuple, dict[int, str]]:
     """{(holder, value): {which end: number}}: the new numbers of kept lines that would clash with another line."""
     own = [("dashes", s.start, s.end, k % 6 + 1) for k, s in enumerate(spans) if s.kind in TEMPO_LINES]
     own += [("wavy-line" if s.kind == "trill" else "glissando", s.start, s.end, k % 6 + 1)
             for k, s in enumerate(x for x in part.spans if x.kind in ("gliss", "trill"))]
     out: dict[tuple, dict[int, str]] = defaultdict(dict)
-    for (holder, value, end), number in line_numbers(part, own).items():
+    for (holder, value, end), number in (*line_numbers(part, own).items(), *slurs.items()):
         out[holder, value][end] = number
     return out
 

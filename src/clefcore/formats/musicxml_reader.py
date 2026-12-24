@@ -26,7 +26,7 @@ from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
@@ -231,6 +231,11 @@ def _text(e: ET.Element | None, path: str, default: str = "") -> str:
         return default
     words = x.text.split()
     return words[0] if len(words) == 1 else " ".join(words) or default
+
+
+def _line(text: str | None) -> str:
+    """A title or the name of an author as one line. Spaces inside a line are its own; a line break of the file is one space."""
+    return " ".join(x.strip() for x in (text or "").replace("\t", " ").splitlines() if x.strip())
 
 
 def _whole(e, path: str, default: str) -> int:
@@ -1003,6 +1008,12 @@ class _Reader:
                 tempos, rehearsal, jumps, voltas, barflags = (extra["tempos"], extra["rehearsal"], extra["jumps"],
                                                               extra["voltas"], extra["barflags"])
                 first_keys = extra["keys"]
+                late = [t for t in tempos if t.at >= bars[-1].end]
+                if late:
+                    report.notes.append("a tempo at the very end of the score is dropped")
+                    tempos = [t for t in tempos if t not in late]
+                if any(j.kind.startswith("ds") for j in jumps) and not any(j.kind == "segno" for j in jumps):
+                    report.notes.append("a D.S. has no segno to go back to: playback and unfold need one, e.g. `jump b1 segno`")
             for i, flags in extra["breaks"].items():
                 barflags[i].update(flags)
             if concert_keys is None and part.transposition_at(0) == (0, 0):
@@ -1079,12 +1090,12 @@ class _Reader:
 
     def _meta(self) -> dict[str, str]:
         root = self.root
-        meta = {"title": _text(root, "work/work-title") or _text(root, "movement-title"),
-                "subtitle": _text(root, "movement-title") if _text(root, "work/work-title") else ""}
+        work, movement = _line(root.findtext("work/work-title")), _line(root.findtext("movement-title"))
+        meta = {"title": work or movement, "subtitle": movement if work else ""}
         left = []                                    # what the score has no field for
         for c in root.findall("identification/creator"):
             if c.get("type") in ("composer", "arranger", "lyricist") and c.text:
-                meta[c.get("type")] = " ".join(c.text.split())
+                meta[c.get("type")] = _line(c.text)
             elif (c.text or "").strip():
                 left.append(f"creator {c.get('type') or 'without a type'}")
         left += [tag for tag in ("rights", "source") if _text(root, f"identification/{tag}")]
@@ -1094,7 +1105,7 @@ class _Reader:
         for credit in root.findall("credit"):
             kind = _text(credit, "credit-type")
             if kind in ("title", "subtitle", "composer", "arranger", "lyricist") and not meta.get(kind):
-                meta[kind] = " ".join((w.text or "").strip() for w in credit.findall("credit-words")).strip()
+                meta[kind] = " ".join(_line(w.text) for w in credit.findall("credit-words")).strip()
         return meta
 
     # ---- bars: lengths, numbers, meters and keys from the first part ----
@@ -1121,6 +1132,8 @@ class _Reader:
             if not meters:
                 meters.append((0, meter))
             musical = (length * 16).denominator == 1 or (length * 12).denominator == 1
+            if 0 < length - meter.length < Q(1, 16) and not musical:      # rounded lengths that add up past the bar
+                length = meter.length
             if length < meter.length and (single or not musical) and measure.get("implicit") != "yes":
                 self.report.notes.append(f"bar {index + 1}: the notes do not fill the bar; rests are added")
                 length = meter.length
@@ -1353,7 +1366,7 @@ class _Reader:
                         barflags[index]["barline"] = STYLES[style]
                     end = e.find("ending")
                     if end is not None:
-                        nums = tuple(int(x) for x in re.findall(r"\d+", end.get("number", "1"))) or (1,)
+                        nums = tuple(int(x) for x in re.findall(r"\d+", end.get("number", "1")) if int(x)) or (1,)
                         if end.get("type") == "start":
                             self._shared("ending", index, first)
                             open_volta[end.get("number", "1")] = (index, nums)
@@ -1437,7 +1450,7 @@ class _Reader:
         end = bars[-1].end if bars else 0
         if any(a >= end > 0 for a, _, _ in clefs):
             report.notes.append(f"part {name}: a clef change at the very end of the score is dropped")
-        clefs = sorted({(a, s, c) for a, s, c in clefs if s <= staves and (a < end or end == 0)})
+        clefs = sorted((a, s, c) for (a, s), c in {(a, s): c for a, s, c in clefs if s <= staves and (a < end or end == 0)}.items())
         dedup, last = [], {}
         for a, s, c in clefs:
             if last.get(s) != c:
@@ -1488,6 +1501,7 @@ class _Reader:
             if len(part.tuplets) < len(wanted):
                 self.report.notes.append(f"part {name}: {len(wanted) - len(part.tuplets)} tuplet ratios that do not "
                                          "fit the notes after repairs are shown as plain values")
+                self.unusual = True
         if self.brackets:              # only a tuplet that clefcore writes can have a bracket
             lost = {e.id for e in part.events if e.look and chosen(e.look, "bracket")
                     and not _starts_tuplet(part, e, bars[_bar_of(bars, e.onset)], grid)}
@@ -1495,12 +1509,12 @@ class _Reader:
                 part = replace(part, events=tuple(replace(e, look=choose(e.look, "bracket", "")) if e.id in lost else e
                                                   for e in part.events))
         unusual = self.unusual or any("cannot be" in n for n in self.report.notes[notes_before:])
-        bad = _unwritable(part, bars, grid) if unusual else ()
+        bad = _unwritable(part, bars, grid)
         if bad:
             part = _snap(part, bars, bad, next_id, self.report, name, grid)
-        part = _slurs_on_notes(part, bars, self.report)
         if self.keeping:
             part = one_piece(part, self.first_piece)
+        part = _lines_on_notes(part, bars, self.report, self.moved_graces)
         sounding_keys = [(index, key.fifths % 12) for index, key in keys]
         if base_transposition != (0, 0) or changes_read:
             # Convert written keys with the transposition active at each change.
@@ -1654,7 +1668,10 @@ class _Reader:
             if rest is not None:
                 report.missing("lyric on a rest", bar.number)
             ext = ly.find("extend")
-            if any(x.verse == max(1, min(10, verse)) for x in lyrics):
+            same = next((x for x in lyrics if x.verse == max(1, min(10, verse))), None)
+            if same is not None and same.text == "‿".join(texts):       # written twice
+                continue
+            if same is not None:
                 report.missing("lyric with a repeated verse number", bar.number)
                 continue
             syl = [x.text or "single" for x in ly.findall("syllabic")] or ["single"]
@@ -1790,11 +1807,15 @@ class _Reader:
         degrees = []
         for d in e.findall("degree"):
             dtype = _text(d, "degree-type")
-            degree_alter = whole(float(_text(d, "degree-alter", "0") or "0"))
+            try:
+                degree_alter, value = (whole(float(_text(d, f"degree-{x}", "0"))) for x in ("alter", "value"))
+            except ValueError:
+                self.report.missing("degree", bar_number)
+                continue
             if dtype == "alter" and degree_alter == 0:
                 continue                                     # it changes nothing
             if dtype in ("add", "alter") and degree_alter in (-1, 0, 1):
-                degrees.append((int(float(_text(d, "degree-value", "0") or "0")), degree_alter, dtype))
+                degrees.append((int(value), degree_alter, dtype))
             else:
                 self.report.missing("degree", bar_number)
         bass = _text(e, "bass/bass-step") or None
@@ -2037,6 +2058,7 @@ class _Reader:
                 primary = str(first)
                 other = next(x for x, v in m.items() if v == 1)
                 m[other], m[primary] = m[primary], 1
+        bar_lines = {b.start for b in bars}
         given = notes
         notes = self._shorter_chord_members(notes, voice_map, staves, name)
         events: list[Event] = []
@@ -2050,6 +2072,7 @@ class _Reader:
         current: Event | None = None
         bracketed: dict[tuple[int, int], int] = {}           # the event where the open tuplet of a voice starts
         open_tuplets: dict[tuple[int, int], list] = {}
+        whole: dict[tuple[int, int], list] = {}              # the open bracket of a voice: [start, ratio, needed]
         tuplet_spans, nested = _nested_tuplets(
             notes, lambda n: (min(max(n.staff, 1), staves), voice_map[min(max(n.staff, 1), staves)][n.xml_voice]))
         for n in notes:
@@ -2061,7 +2084,7 @@ class _Reader:
                 key = (staff, voice)
                 needed = n.tmod is not None and n.tmod != _reduced(ratio(Q(n.duration, self.grid))) and id(n) not in nested
                 group = open_tuplets.get(key)
-                if group and (not needed or n.tmod != group[2] or n.onset != group[1]):
+                if group and (not needed or n.tmod != group[2] or n.onset != group[1] or n.onset in bar_lines):
                     tuplet_spans.append((staff, voice, group[0], group[1], *group[2]))
                     del open_tuplets[key]
                     group = None
@@ -2072,6 +2095,19 @@ class _Reader:
                     if "stop" in n.tuplet_marks:
                         tuplet_spans.append((staff, voice, group[0], group[1], *group[2]))
                         del open_tuplets[key]
+                # one note that needs the ratio written, such as a dotted one, needs it for the whole bracket
+                if "start" in n.tuplet_marks and id(n) not in nested:
+                    whole[key] = [n.onset, n.tmod, False]
+                if (bracket := whole.get(key)) is not None:
+                    bracket[2] = bracket[2] or needed
+                    if n.tmod != bracket[1] or n.onset in bar_lines and n.onset != bracket[0]:
+                        del whole[key]
+                    elif "stop" in n.tuplet_marks:
+                        del whole[key]
+                        if bracket[2]:
+                            tuplet_spans[:] = [x for x in tuplet_spans if x[:2] != key or not bracket[0] <= x[2] < n.onset + n.duration]
+                            open_tuplets.pop(key, None)
+                            tuplet_spans.append((*key, bracket[0], n.onset + n.duration, *n.tmod))
             absorbed = n.chord and current is not None and n.pitch is not None and (
                 (current.heads and not n.grace) or (n.grace and current.grace))
             if absorbed and staff != current.staff:
@@ -2212,8 +2248,9 @@ class _Reader:
                 if not ev.grace:
                     end = ev.end
             events += fixed
+        self.moved_graces = {}
         self.first_piece = next_id[0]                 # the notes made from here on are pieces of a note
-        events = _normalise(events, bars, next_id, report, name, incoming_ties, self.grid)
+        events = _normalise(events, bars, next_id, report, name, incoming_ties, self.grid, self.moved_graces)
         beams = _BeamFilter(self.view, beam_marks) if beam_marks else None
         events = _fill(events, self.view, staves, next_id, report, name, voice_map, tuplet_spans, beams)
         beam_groups = list(beams.pending) if beams else []
@@ -2459,11 +2496,11 @@ def _snap(part: Part, bars: list[Bar], bad, next_id, report: ImportReport, name:
     events = _ties_that_reach(events, lanes, bars, report, name)
     spans = []
     for span in part.spans:
-        if span.kind == "beam":
+        if span.kind in NOTE_SPANS:
             start = moved_beats.get((span.staff, span.voice, span.start), span.start)
-            end = moved_beats.get((span.staff, span.voice, span.end), span.end)
-            if start is None or end is None or start >= end:
-                report.alter(f"part {name}: beam lost an endpoint during rounding")
+            end = moved_beats.get((*span.end_lane, span.end), span.end)
+            if start is None or end is None or start > end or start == end and not span.from_grace:
+                report.alter(f"part {name}: {NOTE_SPAN_NAMES[span.kind]} lost an endpoint during rounding")
                 continue
             span = replace(span, start=start, end=end)
         spans.append(span)
@@ -2492,21 +2529,66 @@ def _ties_that_reach(events: list[Event], lanes, bars: list[Bar], report: Import
     return [fixed.get(e.id, e) for e in events]
 
 
-def _slurs_on_notes(part: Part, bars: list[Bar], report: ImportReport) -> Part:
-    """Drop slurs that do not start and end on notes of their voices (their notes were dropped
-    from an overfull bar, or rounded)."""
-    starts, graces = defaultdict(set), defaultdict(set)
+def _lines_on_notes(part: Part, bars: list[Bar], report: ImportReport, moved: dict) -> Part:
+    """The part whose slurs, glissandos, trill lines and beams start and end on notes of their voices. Notes can be
+    dropped from an overfull bar. A slur that starts or ends on a rest, or on grace notes after a note, is kept beside
+    them as something that Clefcore does not understand. `moved` are the grace notes that went to another voice."""
+    if not part.spans:
+        return part
+    main = main_at(part)
+    graces: dict[tuple, list[Event]] = defaultdict(list)
+    after: dict[tuple, list[Event]] = defaultdict(list)
     for e in part.events:
-        if e.heads and e.grace != "after":
-            (graces if e.grace else starts)[(e.staff, e.voice)].add(e.onset)
-    keep = []
+        if e.grace == "after":
+            note = main.get((e.staff, e.voice, e.onset))
+            if note is not None:
+                after[e.staff, e.voice, note.end].append(e)
+        elif e.grace:
+            graces[e.staff, e.voice, e.onset].append(e)
+    spans, kept, busy = [], defaultdict(tuple), []
     for x in part.spans:
-        first, last = graces if x.from_grace else starts, graces if x.to_grace else starts
-        if x.kind == "slur" and not (x.start in first[(x.staff, x.voice)] and x.end in last[x.end_lane]):
-            report.missing("slur that does not start and end on notes", _bar_number(bars, x.start))
+        if x.kind not in NOTE_SPANS:
+            spans.append(x)
             continue
-        keep.append(x)
-    return replace(part, spans=tuple(keep)) if len(keep) != len(part.spans) else part
+        first, last = (x.staff, x.voice, x.start), (*x.end_lane, x.end)
+        if x.from_grace and first in moved:
+            first = (*moved[first], x.start)
+        if x.to_grace and last in moved:
+            last = (*moved[last], x.end)
+        a = (graces if x.from_grace else main).get(first)
+        b = (graces if x.to_grace else main).get(last)
+        if x.kind == "beam":
+            if a and b:
+                spans.append(x)
+            continue
+        if a and b and (x.from_grace or a.heads) and (x.to_grace or b.heads):
+            if first[:2] != (x.staff, x.voice) or last[:2] != x.end_lane:
+                x = replace(x, staff=first[0], voice=first[1], end_staff=last[0] if last[0] != first[0] else 0,
+                            end_voice=last[1] if last[1] != first[1] else 0)
+            spans.append(x)
+            continue
+        number = _bar_number(bars, x.start)
+        a = a[0] if isinstance(a, list) else a or next(iter(after.get(first, ())), None) or main.get(first)
+        b = b[-1] if isinstance(b, list) else b or next(iter(after.get(last, ())[-1:]), None) or main.get(last)
+        if x.kind != "slur" or a is None or b is None or a is b:
+            report.missing(f"{NOTE_SPAN_NAMES[x.kind]} that does not start and end on notes", number)
+            continue
+        busy = [row for row in busy if row[0] >= x.start]
+        free = next((n for n in range(1, 17) if n not in {row[1] for row in busy}), 16)
+        busy.append((x.end, free))
+        look = "".join(f' {name}="{value}"' for name, key in (("placement", "placement"), ("line-type", "line"), ("color", "color"))
+                       if (value := chosen(x.look, key)))
+        kept[a.id] += (f'notations|<slur type="start" number="{free}"{look}/>',)
+        kept[b.id] += (f'notations|<slur type="stop" number="{free}"/>',)
+        report.keep("slur on a rest or a grace note after", number)
+
+    def with_kept(e: Event) -> Event:
+        if not e.heads:
+            return replace(e, kept=e.kept + kept[e.id])
+        return replace(e, heads=(replace(e.heads[0], kept=e.heads[0].kept + kept[e.id]), *e.heads[1:]))
+    if kept:
+        part = replace(part, events=tuple(with_kept(e) if e.id in kept else e for e in part.events))
+    return replace(part, spans=tuple(sorted(spans, key=span_order))) if spans != list(part.spans) else part
 
 
 def _beat_cut(t: Q, length: Q, bar_start: Q) -> list[Q] | None:
@@ -2527,10 +2609,25 @@ def _beat_cut(t: Q, length: Q, bar_start: Q) -> list[Q] | None:
     return None
 
 
+def _graces_to_their_notes(lanes: dict, starts_at: dict, moved: dict) -> None:
+    """Files can give the grace notes before a note another voice or staff than the note, where nothing of their own voice
+    stands around them. They go to the voice of the note, the same staff first."""
+    for (staff, voice), lane in list(lanes.items()):
+        if not any(e.grace for e in lane):
+            continue
+        near = {t for e in lane if not e.grace and e.heads for t in (e.onset, e.end)}
+        for e in [x for x in lane if x.grace and x.grace != "after" and x.onset not in near and starts_at.get(x.onset)]:
+            to = min(starts_at[e.onset], key=lambda x: (x.staff != staff, x.staff, x.voice))
+            lane.remove(e)
+            lanes[to.staff, to.voice].append(replace(e, staff=to.staff, voice=to.voice))
+            moved[staff, voice, e.onset] = to.staff, to.voice
+
+
 def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportReport, name: str,
-               incoming_ties: set[int] | None = None, tpq: int = 1) -> list[Event]:
+               incoming_ties: set[int] | None = None, tpq: int = 1, moved: dict | None = None) -> list[Event]:
     """Split events at bar lines and into notatable lengths (tied), drop grace notes with no main
-    note and ties that reach no equal pitch."""
+    note and ties that reach no equal pitch. `moved` gets the grace notes that go to the voice of their main
+    note: {(staff, voice, onset): (staff, voice)}."""
     from ..score.notation import notate, notate_ticks, split
     writable = notate if tpq == 1 else lambda d: notate_ticks(d, tpq)     # tpq 1: times in quarters, not whole
     incoming_ties = incoming_ties or set()
@@ -2587,6 +2684,8 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
     for e in out:
         if not e.grace and e.heads:
             starts_at[e.onset].append(e)
+    if moved is not None and any(e.grace for e in out):
+        _graces_to_their_notes(lanes, starts_at, moved)
     result = []
     for lane in lanes.values():
         lane.sort(key=lambda x: (x.onset, 0 if x.grace else 1))

@@ -9,7 +9,7 @@ from fractions import Fraction
 from typing import Iterable
 
 from .model import Event, Part, Resolution, Score, main_at, sorted_events, tie_target
-from .notation import chain, explicit, nesting, notate, odd_part, split
+from .notation import chain, explicit, nesting, notate, odd_part, plain, split, unit
 from .pitch import Pitch
 from .text import bar_shift
 
@@ -48,6 +48,7 @@ def prune_tuplets(part: Part, tpq: int) -> Part:
                 deepest = next((x for x in inner if x.start <= e.onset < x.end), t)
                 return not e.whole_bar and explicit(Fraction(e.duration, tpq), *chain(deepest, parents)) is not None
             if len(members) >= 2 and members[0].onset == t.start and max(e.end for e in members) == t.end and \
+                    plain(unit(t, parents, tpq)) is not None and \
                     all(fits(e) for e in members):
                 kept.append(t)
         if len(kept) == len(keep):
