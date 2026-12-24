@@ -83,7 +83,7 @@ def ornament(text):
      ["fingering other than one finger"]),
     (note("G").replace("<note>", '<note print-object="no">') + note("A"), ["hidden note"]),
     (note("G").replace("<note>", '<note pizzicato="yes">') + note("A"), ["note pizzicato"]),
-    (note("G").replace("<type>", '<type size="cue">') + note("A"), ["note size cue"]),
+    (note("G").replace("<type>", '<type size="large">') + note("A"), ["note size large"]),
     (note("G").replace("</type>", '</type><notehead filled="yes">normal</notehead>') + note("A"), ["notehead filled yes"]),
     (chord("major-seventh", "\u0394"), ["chord symbol written \u0394"]),
     (note("G", "<dynamics><p/></dynamics>") + note("A"), ["dynamics p inside a note"]),

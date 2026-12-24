@@ -227,10 +227,10 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                 s.append(f"{p.name or p.instrument} in the key of the other parts again")
         if index in meters or index == i0:
             m = score.meter_at(index)
-            name = {"common": "common time", "cut": "cut time"}.get(m.symbol)
+            name = {"common": "common time", "cut": "cut time", "free": "no meter", "x": "no meter, a large X"}.get(m.symbol)
             if name is None:
                 name = f"{m.text} time" if len(m.groups) > 1 else f"{m.numerator} {m.denominator} time"
-            s.append(name)
+            s.append(name + (", not printed" if m.hidden else ""))
         for t in score.tempos:
             if bar.start <= t.at < bar.end:
                 words = t.text + ", " if t.text else ""

@@ -100,6 +100,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | tuplet bracket | `bracket b4.1 no` (the tuplet of the note there; yes, no, auto) |
 | tuplet number | `tuplet-number b4.1 none` (none, actual: 3, both: 3:2), `tuplet-note b4.1 actual` (a note value beside it), `auto` |
 | font and frame of words | `font text b1.1 italic` (bold, italic, bold-italic), `frame text b1.1 rectangle` (or circle and others), `auto` |
+| small notes | `size b5 small` (notes that are drawn small and played, as in a cadenza; an address, or a range), `size b5 auto` |
 | direction of a marcato | `point b3.1 down`, `point b3.1 auto` |
 | fingering | `fingering b3.1:C5 2`, `fingering b3.1 off`; in a bar: `C5^2` |
 | velocity of a note | `velocity b3.1:E5 100` (1 to 127, as in MIDI; it overrides the dynamics), `velocity b3.1 off` (every note there); in a bar: `E5=100`, `C4+E4=90+G4` |
@@ -163,7 +164,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 |:---|:---|
 | bars | `insert bars 2 after b8`, `insert bars 1 before b1`, `insert bars 4 at end`, `delete bars b5-b6`, `copy b1-b4 to b9` |
 | pickup | `add pickup 1/4` (a quarter-note upbeat before bar 1) |
-| meter | `meter b1 3/4` (rebar up to the next meter change), `meter b1 3/4 --keep-bars` (retain bar lengths), `meter b1 3/4 --pad-bars` (fill short bars with rests, preserve the pickup and break ties across the new silence). Both flags refuse longer bars. Use `C`, `C\|` or additive groups like `3+2/8` |
+| meter | `meter b1 3/4` (rebar up to the next meter change), `meter b1 3/4 --keep-bars` (retain bar lengths), `meter b1 3/4 --pad-bars` (fill short bars with rests, preserve the pickup and break ties across the new silence). Both flags refuse longer bars. Use `C`, `C\|` or additive groups like `3+2/8`. `--hidden` keeps the meter in force without printing it. `meter b1 free` writes music without a meter: each bar becomes as long as its notes; `meter b1 X` prints a large X there. See `clefcore guide free-meter` |
 | key | `key b1 D`, `key b9 Bbm`, `key b1 -3` |
 | clef | `clef L/b5 treble`, `clef b3.3 bass` (treble, bass, alto, tenor, treble8vb, ...) |
 | tempo | `tempo b1 96`, `tempo b1 60 1/4. "Andante"` |

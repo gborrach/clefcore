@@ -103,6 +103,7 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | start of a line of music, or of a page | graphics | `bar b3 system-break on`, `bar b4 page-break on` |
 | bracket and number of a tuplet | graphics | `bracket n000012 no`, `tuplet-number n000012 none`, `place n000012 tuplet above` |
 | font and frame of words | graphics | `font text ADDRESS italic`, `frame text ADDRESS rectangle` |
+| small notes that are played | graphics | `size n000012 small`, `size violin/b2 small` |
 | height of a rest | graphics | `position piano.R1/b2.3 +4`, in steps from the middle line |
 | texts of the first page | graphics | `meta title "Waltz"`, `meta copyright "© 2026 A. Nonymous"` |
 | velocity of one note | audio | `velocity n000012 90`, `velocity n000012 off` |
@@ -115,6 +116,22 @@ A break moves the music to a new line (a system) or page in every notation progr
 
 To take anything else away, use `remove` with its kind and the id or the address: `remove fingering n000012`,
 `remove color s000025`, `remove key b9`. `clefcore find FILE --kind key` gives both.
+
+## Music without a meter
+
+`meter b5 free` (or `new --meter free`) starts music without a meter. Nothing is printed, and each bar becomes as long as
+the notes that `write` puts in it: `4 F5 1/2; 6 E5 1/8; ...` for as long as the music needs. Addresses count quarters. Other
+parts rest, or their voices fill the bar with rests. `append` needs a meter, so use `write`. `meter b5 X` prints a large X,
+which some notation programs leave out. `meter b9 4/4` prints a meter again. To keep a meter that is not printed, use
+`meter b5 7/4 --hidden`.
+
+A cadenza is one free bar of small notes, which are still played (`cue` notes are not):
+
+    meter b5 free
+    write b5 | violin.11: 1 G5 1/8; 1+1/8 A5 1/8; 2 B5 1/8; 2+1/8 C6 1/8; 3 A5 1/1 tr
+    size violin/b5 small
+    text violin/b5.1 "Cadenza"
+    meter b6 4/4
 
 ## Bar text (cleftext)
 

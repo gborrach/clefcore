@@ -24,7 +24,7 @@ _put("read", """accent accidental actual-notes alter arpeggiate backup bar-style
  group-abbreviation part-abbreviation part-group part-list part-name pedal per-minute pitch pp ppp pppp ppppp pppppp prefix rehearsal
  repeat rest rf rfz rights source movement-number work-number root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
  midi-unpitched sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
- step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
+ senza-misura step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
  turn type harmonic natural artificial base-pitch touching-pitch sounding-pitch unpitched display-step display-octave voice wavy-line wedge words work work-title""")
 _put("other", """accidental-mark accord accordion-high accordion-low accordion-middle accordion-registration
  bend bend-alter bracket damp damp-all delayed-turn
@@ -32,7 +32,7 @@ _put("other", """accidental-mark accord accordion-high accordion-low accordion-m
  first-fret frame frame-frets frame-note frame-strings fret group grouping hammer-on harp-pedals heel
  instrument inversion key-alter key-octave key-step non-arpeggiate open-string
  other-articulation other-direction pedal-alter pedal-step pedal-tuning plop pluck pre-bend
- pull-off release schleifer scoop scordatura senza-misura shake slash slide snap-pizzicato
+ pull-off release schleifer scoop scordatura shake slash slide snap-pizzicato
  spiccato staff-lines staff-tuning stopped stress string tap thumb-position toe
  triple-tongue tuning-alter tuning-octave tuning-step unstress up-bow with-bar""")
 _put("layout", """appearance bottom-margin cancel credit credit-type credit-words defaults display-text distance
@@ -131,7 +131,8 @@ def _played(e) -> list[str]:
 
 def _time(e) -> list[str]:
     symbol = e.get("symbol", "normal")
-    return [*_hidden("meter")(e), *([f"meter written as {symbol}"] if symbol not in ("normal", "common", "cut") else [])]
+    free = _text(e.find("senza-misura")) if e.find("senza-misura") is not None else ""
+    return [*([f"senza-misura {free}"] if free not in ("", "X", "x") else []), *([f"meter written as {symbol}"] if symbol not in ("normal", "common", "cut") else [])]
 
 
 def _lyric(e) -> list[str]:

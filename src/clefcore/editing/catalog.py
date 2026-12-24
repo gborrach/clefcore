@@ -50,6 +50,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('tuplet bracket', ('bracket',), '`bracket b4.1 no` (the tuplet of the note there; yes, no, auto)'),
         ('tuplet number', ('tuplet-number', 'tuplet-note'), '`tuplet-number b4.1 none` (none, actual: 3, both: 3:2), `tuplet-note b4.1 actual` (a note value beside it), `auto`'),
         ('font and frame of words', ('font', 'frame'), '`font text b1.1 italic` (bold, italic, bold-italic), `frame text b1.1 rectangle` (or circle and others), `auto`'),
+        ('small notes', ('size',), '`size b5 small` (notes that are drawn small and played, as in a cadenza; an address, or a range), `size b5 auto`'),
         ('direction of a marcato', ('point',), '`point b3.1 down`, `point b3.1 auto`'),
         ('fingering', ('fingering',), '`fingering b3.1:C5 2`, `fingering b3.1 off`; in a bar: `C5^2`'),
         ('velocity of a note', ('velocity',),
@@ -126,7 +127,9 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('meter', ('meter',),
          '`meter b1 3/4` (rebar up to the next meter change), '
          '`meter b1 3/4 --keep-bars` (retain bar lengths), `meter b1 3/4 --pad-bars` (fill short bars with rests, '
-         'preserve the pickup and break ties across the new silence). Both flags refuse longer bars. Use `C`, `C\\|` or additive groups like `3+2/8`'),
+         'preserve the pickup and break ties across the new silence). Both flags refuse longer bars. Use `C`, `C\\|` or additive groups like `3+2/8`. '
+         '`--hidden` keeps the meter in force without printing it. `meter b1 free` writes music without a meter: each bar becomes as long as its notes; '
+         '`meter b1 X` prints a large X there. See `clefcore guide free-meter`'),
         ('key', ('key',),
          '`key b1 D`, `key b9 Bbm`, `key b1 -3`'),
         ('clef', ('clef',),

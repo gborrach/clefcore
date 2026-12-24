@@ -57,7 +57,7 @@ def _frac(x: Q) -> str:
 def bar_shift(score: Score, index: int) -> int:
     """Printed beats of a pickup start late: the shift (ticks) is the missing part of the bar."""
     bar = score.bars[index]
-    nominal = score.ticks(score.meter_at(index).length)
+    nominal = score.ticks(score.meter_at(index).length) if not score.meter_at(index).free else bar.length
     return nominal - bar.length if index == 0 and bar.length < nominal else 0
 
 

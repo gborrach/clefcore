@@ -158,7 +158,7 @@ data.
 | Notation | Multiple parts, up to four voices per staff, chords, tuplets, grace notes, ties and slurs |
 | Expression | Dynamics, hairpins, ornaments, articulations, pedal, fingering and lyrics |
 | Look | Sides of signs, stems, lines, colours, bold, italic and framed words, tuplet numbers, title-page texts |
-| Structure | Pickups, meter and key changes, repeats, voltas, jumps, system and page breaks |
+| Structure | Pickups, meter and key changes, music without a meter and cadenzas, repeats, voltas, jumps, system and page breaks |
 | Editing | Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
 | Views | What is written, seen and heard, as JSON with shared note ids that edit commands accept |
 | Playback | Repeats, dynamics, tempo lines, grace notes, trills, mordents, turns, tremolos and arpeggios in MIDI |

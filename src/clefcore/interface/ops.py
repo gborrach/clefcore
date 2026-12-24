@@ -279,7 +279,7 @@ def info(path: str) -> dict:
                       for p in s.parts],
                bars={"count": len(s.bars), "first": s.bars[0].number, "last": s.bars[-1].number,
                      "pickup": s.has_pickup, "not_counted": [f"b{b.number}" for b in s.bars if not b.counted]},
-               meters=[f"b{s.bars[i].number} {m.text}" for i, m in s.meters],
+               meters=[f"b{s.bars[i].number} {m.text}" + (" (not printed)" if m.hidden else "") for i, m in s.meters],
                keys=[f"b{s.bars[i].number} {k.name}" for i, k in s.keys],
                tempos=[f"{_bare(address_text(s, s.parts[0].id, 1, t.at))} {t.bpm} per {format_whole(t.unit)}"
                        + (f" {t.text}" if t.text else "") for t in s.tempos])

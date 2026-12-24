@@ -279,7 +279,7 @@ def to_kern(score: Score) -> str:
         if any(index in keys[i] for i in kern_cols):
             line("interp", {i: _key(keys[i][index].fifths) for i in kern_cols if index in keys[i]})
         if index in meters:
-            line("interp", {i: f"*M{meters[index].numerator}/{meters[index].denominator}" for i in kern_cols})
+            line("interp", {i: "*MX" if meters[index].free else f"*M{meters[index].numerator}/{meters[index].denominator}" for i in kern_cols})
         if not index and bar.repeat_start:
             line("data", {i: "=!|:" for i in range(width)})
         times = [t for t in row_times[bisect_left(row_times, bar.start):bisect_left(row_times, bar.end)]]

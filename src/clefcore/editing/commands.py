@@ -892,6 +892,8 @@ def add_pickup(score: Score, args: list[str]) -> Score:
                          "and `add pickup`")
     length = parse_whole(args[0])
     meter = score.meter_at(0)
+    if meter.free:
+        raise MusicError("without a meter the first bar can have any length: `bar b1 length 1/4`")
     if not 0 < length < meter.length:
         raise MusicError(f"a pickup is shorter than a full bar of {meter.text}")
     length = score.ticks(length)

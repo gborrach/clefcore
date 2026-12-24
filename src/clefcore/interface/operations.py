@@ -90,7 +90,7 @@ OPERATIONS: tuple[Operation, ...] = (
                      "whole guide."),
     Operation("new", "create a project file (.clef) with empty bars", ops.new, (
         Param("path", help="the project to create (.clef)", required=True, positional=True, cli="file"),
-        Param("meter", help="e.g. 3/4, 6/8, C or 3+2/8", default="4/4"),
+        Param("meter", help="e.g. 3/4, 6/8, C or 3+2/8; free for music without a meter", default="4/4"),
         Param("key", help="e.g. C, G, Bb, F#m, Ebm or -3", default="C"),
         Param("bars", "int", "number of empty bars", 4),
         Param("parts", help="instruments separated by commas; `clefcore instruments` lists them", default="piano"),

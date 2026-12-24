@@ -189,8 +189,14 @@ def parse_key(text: str) -> Key:
 class Meter:
     numerator: int
     denominator: int
-    symbol: str = ""  # "" | common | cut
+    symbol: str = ""  # "" | common | cut | free (no meter: each bar lasts as long as its notes) | x (the same, printed as a large X)
     groups: tuple[int, ...] = ()  # additive beat groups (3+2+3/8); empty for a meter of one group
+    hidden: bool = False  # in force, but not printed
+
+    @property
+    def free(self) -> bool:
+        """Whether there is no meter. The numbers, 4/4, are then the beat of the addresses and the length of a new bar."""
+        return self.symbol in ("free", "x")
 
     @property
     def length(self) -> Fraction:  # in quarters
@@ -213,9 +219,16 @@ class Meter:
     def text(self) -> str:
         if self.symbol in ("common", "cut"):
             return {"common": "C", "cut": "C|"}[self.symbol]
+        if self.free:
+            return "free" if self.symbol == "free" else "X"
         if len(self.groups) > 1:
             return "+".join(str(g) for g in self.groups) + f"/{self.denominator}"
         return f"{self.numerator}/{self.denominator}"
+
+    @property
+    def command(self) -> str:
+        """The meter as the command `meter` takes it."""
+        return self.text + (" --hidden" if self.hidden else "")
 
 
 def parse_meter(text: str) -> Meter:
@@ -224,6 +237,8 @@ def parse_meter(text: str) -> Meter:
         return Meter(4, 4, "common")
     if t == "C|":
         return Meter(2, 2, "cut")
+    if t in ("free", "X"):
+        return Meter(4, 4, "free" if t == "free" else "x")
     m = re.fullmatch(r"((?:\d{1,2}\+)*\d{1,2})/(1|2|4|8|16|32)", t)
     if m:
         groups = tuple(int(x) for x in m.group(1).split("+"))
@@ -232,7 +247,7 @@ def parse_meter(text: str) -> Meter:
         if len(groups) > 1:
             return Meter(sum(groups), int(m.group(2)), groups=groups)
         return Meter(groups[0], int(m.group(2)))
-    raise MusicError(f"bad meter {text!r}: use e.g. 4/4, 3/4, 6/8, 3+2/8, C or C|")
+    raise MusicError(f"bad meter {text!r}: use e.g. 4/4, 3/4, 6/8, 3+2/8, C or C|; free or X for music without a meter")
 
 
 # ---- clefs --------------------------------------------------------------------------------

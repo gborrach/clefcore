@@ -11,6 +11,11 @@
 - New fields of a score, beside title, subtitle, composer, arranger and lyricist: `poet`, `translator`, `copyright`,
   `work-number`, `movement-number`, `movement-title` and `source`, as in `meta copyright "© 2026 A. Nonymous"`. MusicXML has
   them all, Humdrum all but the source, and MIDI export the title and the copyright. A movement title is no longer read as the subtitle.
+- Music without a meter: after `meter b5 free` each bar becomes as long as the notes written in it, and `meter b5 X` prints a
+  large X. `meter b5 7/4 --hidden` keeps a meter in force without printing it. MusicXML import and export keep all three. The
+  meter that import gives to a bar longer than the file's own meter is now hidden, because the file does not print it.
+- `size ADDRESS small` draws notes small and plays them, as in a cadenza. MusicXML import dropped the size of such notes. An earlier
+  version reports a project with a free meter or small notes as damaged; the file is intact.
 - MIDI export no longer stops on a bar of more than 255 beats, which an imported score without a meter can have.
 - The MCP server tells an agent the workflow, the bar text and the addresses as it connects, not only to call `guide`.
 - Harmonics: `harmonic ADDRESS` writes the small circle, `harmonic ADDRESS artificial` a diamond a fourth above the note, and

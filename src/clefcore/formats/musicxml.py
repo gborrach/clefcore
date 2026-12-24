@@ -409,13 +409,15 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         moved = changed or transposition != before
         wk = written_key(score.key_of(part, index), transposition)
         m = score.meter_at(index)
-        short = bar.length < m.length * score.tpq
+        short = bar.length < score.full_bar(index)
         if index == 0 or index in key_changes or moved:
             attrs.append(f"<key><fifths>{wk.fifths}</fifths><mode>{wk.mode}</mode></key>")
         if index == 0 or index in meter_changes:
-            symbol = f' symbol="{m.symbol}"' if m.symbol else ""
+            symbol = f' symbol="{m.symbol}"' if m.symbol and not m.free else ""
             beats = "+".join(str(g) for g in m.groups) if len(m.groups) > 1 else str(m.numerator)
-            attrs.append(f"<time{symbol}><beats>{beats}</beats><beat-type>{m.denominator}</beat-type></time>")
+            symbol += ' print-object="no"' if m.hidden else ""
+            attrs.append(f"<time><senza-misura>{'X' if m.symbol == 'x' else ''}</senza-misura></time>" if m.free else
+                         f"<time{symbol}><beats>{beats}</beats><beat-type>{m.denominator}</beat-type></time>")
         if index == 0:
             if part.staves > 1:
                 attrs.append(f"<staves>{part.staves}</staves>")
@@ -791,7 +793,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             x.append(f'<instrument id="{instrument}"/>')
         x.append(f"<voice>{voice}</voice>")
         if type_:
-            x.append((f'<type size="cue">{type_}</type>' if cue else f"<type>{type_}</type>") + "<dot/>" * dots)
+            x.append((f'<type size="cue">{type_}</type>' if cue or e.look and chosen(e.look, "size") else f"<type>{type_}</type>") + "<dot/>" * dots)
         if h is not None and not h.pitch.drum:
             acc = accidentals.show(h.pitch)
             if h.courtesy:                    # shown although the key or the bar already says it

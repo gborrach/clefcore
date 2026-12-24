@@ -212,6 +212,9 @@ def timewise_to_partwise(root: ET.Element) -> ET.Element:
 
 def _meter(time: ET.Element) -> Meter:
     """Normalise mixed denominators to a common unit without losing beat boundaries."""
+    free = time.find("senza-misura")
+    if free is not None:
+        return Meter(4, 4, "x" if (free.text or "").strip() in ("X", "x") and time.get("print-object") != "no" else "free")
     beats, units = time.findall("beats"), time.findall("beat-type")
     if len(beats) != len(units) or not beats:
         raise ValueError("unpaired beats and beat-type")
@@ -225,7 +228,7 @@ def _meter(time: ET.Element) -> Meter:
         raise ValueError("meter groups must be positive")
     symbol = time.get("symbol", "")
     return Meter(sum(groups), unit, symbol if symbol in ("common", "cut") else "",
-                 groups if len(groups) > 1 else ())
+                 groups if len(groups) > 1 else (), time.get("print-object") == "no")
 
 
 def _text(e: ET.Element | None, path: str, default: str = "") -> str:
@@ -383,6 +386,7 @@ class _Note:
     tie_stop: bool = False                           # explicitly receives a tie in the source
     beam: str = ""                                   # begin | continue | end of the note's <beam>
     stem: str = ""
+    small: bool = False                              # drawn small, and played
     sides: tuple[tuple[str, str], ...] = ()          # (mark, above | below) as the file places it
     tuplet: Look = ()                                # choices about the tuplet that starts here (TUPLET_LOOKS)
     look: Look = ()                                  # of the note head: its colour, the side of its tie; of a rest: its height
@@ -818,12 +822,12 @@ class _Scan:
                 self.divisions = _whole(a, "divisions", "1") or 1
                 self.divisions_used.add(self.divisions)
             t = a.find("time")
-            if t is not None and t.find("beats") is not None:
+            if t is not None and (t.find("beats") is not None or t.find("senza-misura") is not None):
                 try:
                     self.meter = _meter(t)
                     self.nominal = self.meter.length
                     main = self.meters[self.index] if self.ids and self.index < len(self.meters) else self.meter
-                    if replace(self.meter, symbol="") != replace(main, symbol=""):         # C is 4/4
+                    if self.meter.free != main.free or (self.meter.numerator, self.meter.denominator, self.meter.groups) != (main.numerator, main.denominator, main.groups):   # C is 4/4
                         self.lost["meter of a later part", self.index] += 1
                 except (ValueError, ZeroDivisionError):
                     pass
@@ -1188,14 +1192,14 @@ class _Reader:
     # ---- bars: lengths, numbers, meters and keys from the first part ----
     def _bars(self, measures: list[ET.Element], reach: list[Q]) -> tuple[list[Bar], list]:
         """`measures` holds the <attributes> of the first part."""
-        bars, meters = [], []
+        bars, meters, printed = [], [], set()
         meter = Meter(4, 4)
         start = Q(0)
         single = len(measures) == 1
         for index, measure in enumerate(measures):
             for a in measure:
                 t = a.find("time")
-                if t is not None and t.find("beats") is not None:
+                if t is not None and (t.find("beats") is not None or t.find("senza-misura") is not None):
                     try:
                         meter = _meter(t)
                         if len(t.findall("beats")) > 1:
@@ -1203,11 +1207,17 @@ class _Reader:
                                 f"bar {index + 1}: a composite meter with several denominators is read as {meter.text}")
                     except ValueError:
                         self.report.alter(f"bar {index + 1}: invalid meter, keeping the previous meter")
+                    if not meter.hidden:
+                        printed.add(index)
                     if not meters or meters[-1][1] != meter:
                         meters.append((index, meter))
             length = reach[index] or meter.length                                # the part that reaches furthest
             if not meters:
                 meters.append((0, meter))
+            if meter.free:
+                bars.append([index, start, length, meter])
+                start += length
+                continue
             musical = (length * 16).denominator == 1 or (length * 12).denominator == 1
             if 0 < length - meter.length < Q(1, 16) and not musical:      # rounded lengths that add up past the bar
                 length = meter.length
@@ -1218,23 +1228,24 @@ class _Reader:
             start += length
         # pickup, renumbering and irregular bars
         out = []
-        pickup = len(bars) > 1 and bars[0][2] < bars[0][3].length
+        pickup = len(bars) > 1 and bars[0][2] < bars[0][3].length and not bars[0][3].free
         # a short first bar is a pickup; it is numbered 0 unless the file prints it as bar 1
         first_number = 0 if pickup and not (measures[0].get("number") == "1"
                                             and measures[0].get("implicit") != "yes") else 1
         meters_out = list(meters)
         for i, (index, start, length, meter) in enumerate(bars):
             number = i + first_number
-            if length > meter.length:          # a long bar becomes a meter change; a short one stays short
+            if length > meter.length and not meter.free:          # a long bar becomes a meter change; a short one stays short
                 fixed = _meter_for(length, meter)
+                fixed = replace(fixed, hidden=i not in printed and not fixed.free)      # the file does not print it
                 meters_out = [m for m in meters_out if m[0] != i] + [(i, fixed)]
                 if i + 1 < len(bars) and not any(m[0] == i + 1 for m in meters_out):
-                    meters_out.append((i + 1, meter))
-                self.report.notes.append(f"bar {number}: an irregular length of {length} quarters is written as "
-                                         f"a meter of {fixed.text}")
+                    meters_out.append((i + 1, replace(meter, hidden=meter.hidden or i + 1 not in printed)))
+                self.report.notes.append(f"bar {number}: an irregular length of {length} quarters is written "
+                                         + ("without a meter" if fixed.free else f"as a meter of {fixed.text}"))
             counted = not (i > 0 and measures[i].get("implicit") == "yes") if i < len(measures) else True
             out.append(Bar(number, start, length, counted=counted))
-        if len(bars) == 1 and bars[0][2] > bars[0][3].length:
+        if len(bars) == 1 and bars[0][2] > bars[0][3].length and not bars[0][3].free:
             fixed = _meter_for(bars[0][2], bars[0][3])
             meters_out = [(0, fixed)]
         numbers = [m.get("number") for m in measures]
@@ -1571,7 +1582,7 @@ class _Reader:
         rows = [(0, self.sounds.get(instrument_id)), *sounds]
         part = tidy_part(replace(part, sounds=tuple((at, _sound(m, part.instrument_at(at))) for at, m in rows if at < end)))
         part = settle(part, [b.start for b in bars], self.stems, self.sides, self.brackets, self.beam_marks,
-                      self.details or any(not e.heads and e.look for e in events))
+                      self.details or any(not e.heads and chosen(e.look, "position") for e in events))
         if self.tuplet_spans:
             from ..score.change import prune_tuplets
             wanted = tuple(Tuplet(_id(next_id, "t"), st, v, a, b, x, y)
@@ -1802,7 +1813,8 @@ class _Reader:
                                  + [("tremolo", typ, strokes) for typ, strokes in tremolo_lines]),
                      tie_stop=any(x.get("type") in ("stop", "continue")
                                   for x in ties + tied),
-                     beam=beam, stem=stem if stem in STEMS else "", sides=tuple(sides), tuplet=tuplet,
+                     beam=beam, stem=stem if stem in STEMS else "",
+                     small=grace is None and e.find("cue") is None and (typ := e.find("type")) is not None and typ.get("size") == "cue", sides=tuple(sides), tuplet=tuplet,
                      look=self._head_look(e, tint, pitch, tied, bool(fingering)) if rest is None else _rest_height(rest),
                      kept=kept)
 
@@ -1873,7 +1885,7 @@ class _Reader:
         if notations is not None and notations.get("print-object") == "no":
             report.missing("hidden notations", bar)
         size = kind.get("size", "full") if kind is not None else "full"
-        if size != "full" and not grace and e.find("cue") is None:       # grace notes and cues are small anyway
+        if size not in ("full", "cue") and not grace and e.find("cue") is None:       # grace notes and cues are small anyway
             report.missing(f"note size {size}", bar)
         filled = notehead.get("filled") if notehead is not None else None
         if filled and kind is not None and (filled == "yes") == (kind.text in ("half", "whole", "breve", "long", "maxima")):
@@ -2231,6 +2243,8 @@ class _Reader:
                     updated = replace(current, heads=tuple(sorted(current.heads + (head,), key=lambda h: h.pitch.midi)),
                                       lyrics=current.lyrics or n.lyrics,
                                       marks=ordered_marks(current.marks + n.marks))
+                    if "cue" in updated.marks and chosen(updated.look, "size"):           # a cue is small, and not played
+                        updated = replace(updated, look=choose(updated.look, "size", ""))
                     _put_back(by_lane[(current.staff, current.voice)], current, updated)
                     current = updated
                     if n.sides:
@@ -2253,12 +2267,14 @@ class _Reader:
             ev = Event(_id(next_id, prefix), staff, voice, n.onset, n.duration, heads,
                        n.marks if heads else tuple(m for m in n.marks if m in REST_MARKS), n.grace, n.display,
                        False, n.hidden and not heads, n.lyrics if heads else (), look=() if heads else n.look)
+            if n.small and "cue" not in ev.marks:
+                ev = replace(ev, look=choose(ev.look, "size", "small"))
             if not heads and n.kept:
                 ev = replace(ev, kept=n.kept)
             if n.whole_bar or (not heads and not n.grace):
                 bi = _bar_of(bars, n.onset)
                 if bi is not None and n.onset == bars[bi].start and n.duration >= bars[bi].length:
-                    ev = replace(ev, duration=bars[bi].length, whole_bar=True)
+                    ev = replace(ev, duration=bars[bi].length, whole_bar=True, look=choose(ev.look, "size", ""))
             by_lane[(staff, voice)].append(ev)
             current = ev
             if heads:
@@ -2996,7 +3012,7 @@ def _meter_for(length: Q, meter: Meter) -> Meter:
         n = length / Q(4, den)
         if n.denominator == 1:
             return Meter(int(n), den)
-    return Meter(max(1, int(length)), 4)
+    return Meter(4, 4, "free")                       # no meter has that length
 
 
 def _whole_number(text: str) -> bool:
