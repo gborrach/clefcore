@@ -130,7 +130,7 @@ def test_an_ornament_of_a_chord_keeps_its_accidental_mark(tmp_path):
 # ---- lines ----
 
 def test_a_reversed_line_goes(tmp_path):
-    score = read(tmp_path, note('C5', notations='<slide type="start"/>') + note('D5', notations='<slide type="stop"/>') + note('E5') + note('F5'))
+    score = read(tmp_path, note('C5', notations='<technical><hammer-on type="start"/></technical>') + note('D5', notations='<technical><hammer-on type="stop"/></technical>') + note('E5') + note('F5'))
     r = apply_batch(score, ['retrograde b1'])
     assert not names(r.score) and len(r.dropped) == 2
 

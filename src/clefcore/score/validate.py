@@ -426,7 +426,7 @@ def _mark_checks(score: Score, part, onsets: set, graces: set, err) -> None:
         if (s.end_staff or s.end_voice) and (s.kind != "slur" or not 1 <= s.end_lane[0] <= part.staves
                                              or not 1 <= s.end_lane[1] <= 4):
             err(where, "only a slur may end in another staff or voice, and on one that exists")
-        if s.kind in ("gliss", "trill", "tremolo") and not ((s.staff, s.voice, s.start) in onsets
+        if s.kind in ("gliss", "slide", "trill", "tremolo") and not ((s.staff, s.voice, s.start) in onsets
                                                            and (s.staff, s.voice, s.end) in onsets):
             err(where, f"a {NOTE_SPAN_NAMES[s.kind]} must start and end on notes of its voice")
         if s.kind == "tremolo" and s.text not in ("", "1", "2", "3", "4"):

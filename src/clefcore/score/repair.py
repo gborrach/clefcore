@@ -169,7 +169,7 @@ def _loose_plans(score: Score) -> list[_Plan]:
             inside = 1 <= s.staff <= p.staves and 0 <= s.start <= s.end <= score.end and (s.start < s.end or s.from_grace)
             if not inside:
                 problem = f"the {name} has no length, or lies outside the score or its staves"
-            elif s.kind in ("slur", "gliss", "trill", "tremolo") and not ((s.staff, s.voice, s.start) in (graces if s.from_grace else notes)
+            elif s.kind in ("slur", "gliss", "slide", "trill", "tremolo") and not ((s.staff, s.voice, s.start) in (graces if s.from_grace else notes)
                                                and (*s.end_lane, s.end) in (graces if s.to_grace else notes)):
                 problem = f"the {name} has no note at one of its ends"
             else:

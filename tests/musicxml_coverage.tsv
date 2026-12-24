@@ -458,11 +458,19 @@ notations	tuplet			usual	the lengths decide; its look is in the attributes
 *	tuplet	show-number	both|none	graphics
 *	tuplet	show-type	none	usual
 *	tuplet	show-type	actual|both	graphics
-notations	glissando			text+graphics
+notations	glissando			text+graphics+audio
 *	glissando	color		graphics
 *	glissando	line-type	dotted|solid|dashed	graphics
 *	glissando	line-type	wavy	usual
-notations	slide			kept
+notations	slide			text+graphics+audio
+*	slide	color		graphics
+*	slide	line-type	dotted|wavy|dashed	graphics
+*	slide	line-type	solid	usual
+*	slide	accelerate	yes	kept
+*	slide	accelerate	no	usual
+*	slide	beats		kept
+*	slide	first-beat		kept
+*	slide	last-beat		kept
 notations	ornaments			usual
 notations	technical			usual
 notations	articulations			usual

@@ -20,7 +20,7 @@ ADDS = {
     "velocity": "velocity R1/b1.1 90", "courtesy": "courtesy R1/b1.1 editorial", "lyric": 'lyrics R1/b1.1 "la"',
     **{m: f"mark R1/b1.2 {'tremolo3' if m == 'tremolo' else m}" for m in MARK_KINDS},
     "dyn": "dyn R/b1.1 p", "text": 'text R/b1.1 "dolce"', "chord": "chord symbol b1.1 Dm7", "figured-bass": "figured-bass b1.1 6",
-    **{k: f"{k} R1/b1.1 b1.4" for k in ("slur", "cresc", "dim", "pedal", "gliss", "beam", "rit", "accel", "rall")},
+    **{k: f"{k} R1/b1.1 b1.4" for k in ("slur", "cresc", "dim", "pedal", "gliss", "slide", "beam", "rit", "accel", "rall")},
     "dashes": 'dashes R1/b1.1 b1.4 "espress."',
     **{k: f"ottava R/b1.1 b1.4 {k}" for k in ("8va", "8vb", "15ma", "15mb")},
     "tuplet": "write b2 | L1: 1 C3 1/12; 1+1/12 C3 1/12; 1+1/6 C3 1/12; 2 r 1/4; 3 r 1/2",

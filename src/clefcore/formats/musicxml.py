@@ -20,11 +20,12 @@ from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
 from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, clef_place, written_key
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
-from ..score.look import ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, usual_side
+from ..score.look import LINED_SPANS, ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
 from ..score.sound import USUAL_VOLUME, sounds_of
 
 Q = Fraction
+NOTE_LINES = {"gliss": "glissando", "slide": "slide", "trill": "wavy-line"}
 ARTICULATION = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "tenuto", "accent": "accent",
                 "marcato": "strong-accent", **{m: m for m in ("soft-accent", "spiccato", "stress", "unstress")}, "breath": "breath-mark", "caesura": "caesura"}
 BAR_STYLE = {**{x: x for x in BARLINES}, "double": "light-light", "final": "light-heavy"}
@@ -345,13 +346,13 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         by_bar[score.bar_of(e.onset)].append(e)
     starts: dict[str, list[tuple[str, int]]] = defaultdict(list)   # event id -> [(type, number)]
     lines: dict[str, list[str]] = defaultdict(list)   # event id -> glissando and trill-line notations
-    for k, s in enumerate(x for x in part.spans if x.kind in ("gliss", "trill")):
+    for k, s in enumerate(x for x in part.spans if x.kind in ("gliss", "slide", "trill")):
         n = k % 6 + 1
         for e in part.events:
             if not e.grace and e.heads and (e.staff, e.voice) == (s.staff, s.voice) and e.onset in (s.start, s.end):
                 typ = "start" if e.onset == s.start else "stop"
-                lines[e.id].append(f'<glissando type="{typ}" number="{n}" line-type="{chosen(s.look, "line") or "wavy"}"'
-                                   f'{_colour(s)}/>' if s.kind == "gliss"
+                lines[e.id].append(f'<{NOTE_LINES[s.kind]} type="{typ}" number="{n}" line-type="{chosen(s.look, "line") or LINED_SPANS[s.kind]}"'
+                                   f'{_colour(s)}' + (f">{escape(s.text)}</{NOTE_LINES[s.kind]}>" if s.text and typ == "start" else "/>") if s.kind in ("gliss", "slide")
                                    else f'<ornaments><wavy-line type="{typ}" number="{n}"/></ornaments>')
     for s in (x for x in part.spans if x.kind == "tremolo"):
         strokes = s.text or "3"
@@ -420,7 +421,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         if span.kind == "beam":
             for bi in range(score.bar_of(span.start), score.bar_of(span.end) + 1):
                 explicit_beams[bi, span.staff, span.voice].append(span)
-        elif span.kind not in ("slur", "gliss", "trill", "tremolo"):
+        elif span.kind not in ("slur", "gliss", "slide", "trill", "tremolo"):
             other_spans.append(span)
     numbers = _kept_numbers(part, other_spans, kept_slurs) if has_kept(part) else {}
     printed_numbers = score.printed_numbers()
@@ -656,8 +657,8 @@ def _kept_numbers(part: Part, spans: list, slurs: dict) -> dict[tuple, dict[int,
     """{(holder, value): {which end: number}}: the new numbers of kept lines that would clash with another line."""
     own = [("dashes", s.start, s.end, k % 6 + 1) for k, s in enumerate(spans)
            if s.kind in WORD_LINES and (s.text or s.kind not in ("cresc", "dim"))]
-    own += [("wavy-line" if s.kind == "trill" else "glissando", s.start, s.end, k % 6 + 1)
-            for k, s in enumerate(x for x in part.spans if x.kind in ("gliss", "trill"))]
+    own += [(NOTE_LINES[s.kind], s.start, s.end, k % 6 + 1)
+            for k, s in enumerate(x for x in part.spans if x.kind in NOTE_LINES)]
     out: dict[tuple, dict[int, str]] = defaultdict(dict)
     for (holder, value, end), number in (*line_numbers(part, own).items(), *slurs.items()):
         out[holder, value][end] = number

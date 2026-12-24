@@ -615,6 +615,43 @@ def _joined_arpeggios(score: Score, numbers: dict[int, str]) -> Score:
     return replace(score, parts=tuple(parts))
 
 
+def _slides(score: Score) -> tuple[Score, list[tuple[int, int]]]:
+    """The slides from a note to a later one of its voice as lines, and where their ends stood: [(bar index, how many)].
+    The others stay among the elements kept from the file: those that begin or end at no note, and those
+    with directions for playback."""
+    parts, read, next_id = [], Counter(), score.next_id
+    for part in score.parts:
+        begun, gone, spans, there = {}, defaultdict(set), [], {(s.staff, s.voice, s.start) for s in part.spans if s.kind == "slide"}
+        for e in part.events:
+            if e.grace or not any(h.kept for h in e.heads):
+                continue
+            ends = [(h.id, v, ET.fromstring(facts(v).xml)) for h in e.heads for v in h.kept if facts(v).name == "slide"]
+            for hid, value, x in sorted(ends, key=lambda row: row[2].get("type") != "stop"):
+                key = e.staff, e.voice, x.get("number", "1")
+                if x.get("type") == "start":
+                    begun[key] = e, hid, value, x
+                elif (first := begun.pop(key, None)) and first[0].onset < e.onset and (e.staff, e.voice, first[0].onset) not in there:
+                    start, start_head, start_value, line = first
+                    if line.get("accelerate") == "yes" or any(line.get(a) for a in ("beats", "first-beat", "last-beat")):
+                        continue
+                    look = choose((), "color", colour(line.get("color")))
+                    if line.get("line-type", "solid") != "solid" and line.get("line-type") in LINES:
+                        look = choose(look, "line", line.get("line-type"))
+                    there.add((e.staff, e.voice, start.onset))
+                    spans.append(Span(next_id, "slide", e.staff, e.voice, start.onset, e.onset, text=_line(line.text), look=look))
+                    next_id += 1
+                    gone[start_head].add(start_value)
+                    gone[hid].add(value)
+                    read[score.bar_of(start.onset)] += 1
+                    read[score.bar_of(e.onset)] += 1
+        if spans:
+            events = tuple(replace(e, heads=tuple(replace(h, kept=tuple(v for v in h.kept if v not in gone[h.id])) if h.id in gone else h
+                                                  for h in e.heads)) if any(h.id in gone for h in e.heads) else e for e in part.events)
+            part = replace(part, events=events, spans=tuple(sorted((*part.spans, *spans), key=span_order)))
+        parts.append(part)
+    return (replace(score, parts=tuple(parts), next_id=next_id) if read else score), list(read.items())
+
+
 def _owned_looks(score: Score) -> Score:
     """The score without choices about tuplets and ties that it does not have: some of a file are read as plain values, and
     a tie into no note is dropped."""
@@ -1171,6 +1208,9 @@ class _Reader:
         score = from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
                                tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid))
+        score, slides = _slides(score) if self.keeping else (score, [])
+        for index, count in slides:
+            self.lost["slide", index] -= count                  # the first pass knows only the element
         score = _plain_accidentals(_owned_looks(_joined_arpeggios(score, self.arpeggios)))
         if self.keeping:
             self._name_kept(score)
@@ -1336,6 +1376,7 @@ class _Reader:
         spans: list[tuple[str, int, int, int, int] | tuple[str, int, int, int, int, int, int, bool, bool, str]] = []
         hairpins = []
         self.of_chords = defaultdict(list)            # a chord symbol -> what is kept with it
+        self.words = {}                               # (kind, number, start) of a glissando -> the words along it
         self.looks = {}                               # (kind, ...) of a line or direction -> its look
         self.stems, self.sides, self.brackets = {}, {}, {}      # by event id
         self.details = False                          # whether a tie has a side or a rest a height
@@ -1839,6 +1880,8 @@ class _Reader:
                     if s.get("type") == "start":
                         side = s.get("placement") or {"over": "above", "under": "below"}.get(s.get("orientation", ""))
                         self._keep_look((kind, s.get("number", "1"), onset), s, side if kind == "slur" else None)
+                        if kind == "gliss" and (s.text or "").strip():
+                            self.words[kind, s.get("number", "1"), onset] = _line(s.text)
         beam = ""
         for b in e.findall("beam"):
             typ = (b.text or "").strip() or b.get("type", "")
@@ -2387,7 +2430,7 @@ class _Reader:
                     # a tremolo keeps its stroke count (the pairing number) in the span's text
                     slur_spans.append((kind, staff, voice, s_at, at, 0, 0, False, False, number)
                                       if kind == "tremolo" else
-                                      (kind, staff, voice, s_at, at, 0, 0, False, False, "", self.looks.get((kind, number, s_at), ())))
+                                      (kind, staff, voice, s_at, at, 0, 0, False, False, self.words.get((kind, number, s_at), ""), self.looks.get((kind, number, s_at), ())))
                 elif at > s_at:
                     report.missing(f"{NOTE_SPAN_NAMES[kind]} into another voice", _bar_number(bars, at))
         for (kind, _), (staff, voice, at) in open_lines.items():

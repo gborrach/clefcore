@@ -77,7 +77,6 @@ def ornament(text):
     (direction('<wedge type="crescendo" niente="yes" line-type="dashed"/>') + note("G") + note("A")
      + direction('<wedge type="stop"/>'), ["wedge niente"]),
     (note("G", '<tied type="start" line-type="dashed"/>') + note("A"), ["tied line-type dashed"]),
-    (note("G", '<glissando type="start">gliss.</glissando>') + note("A", '<glissando type="stop"/>'), ["glissando text"]),
     (note("G", '<technical><fingering substitution="yes">2</fingering></technical>') + note("A"), ["fingering substitution"]),
     (note("G", "<technical><fingering>1</fingering><fingering>2</fingering></technical>") + note("A"),
      ["fingering other than one finger"]),
