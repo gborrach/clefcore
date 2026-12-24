@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from clefcore import ClefcoreError
 from clefcore.interface import ops
 
 pytest.importorskip("numpy")
@@ -33,6 +34,25 @@ def test_an_alignment_written_and_read_back_as_a_match_file(tmp_path):
     assert again["agreement"] == {"pairs_in_file": first["paired"], "found_again": first["paired"], "share": 1.0}
     stored = ops.performance(path, out)["performance"]
     assert stored["note_count"] == first["played_notes"]
+
+
+def test_a_match_file_has_the_notes_of_every_part(tmp_path):
+    pytest.importorskip("partitura")
+    path = str(tmp_path / "a.clef")
+    ops.new(path, bars=1, parts="violin,clarinet-bb")
+    ops.write(path, "violin.11 b1: C5/2 D5\nclarinet.11 b1: C5/2 D5")
+    ops.export(path, str(tmp_path / "a.mid"))
+    assert ops.align(path, str(tmp_path / "a.mid"), match=str(tmp_path / "a.match"))["paired"] == 4
+    assert ops.align(path, str(tmp_path / "a.match"))["agreement"] == {"pairs_in_file": 4, "found_again": 4, "share": 1.0}
+
+
+def test_a_performance_without_notes_makes_no_match_file(tmp_path):
+    path = str(tmp_path / "a.clef")
+    ops.new(path, bars=1, parts="violin")
+    ops.export(path, str(tmp_path / "a.mid"))
+    with pytest.raises(ClefcoreError, match="the performance has no notes") as error:
+        ops.align(path, str(tmp_path / "a.mid"), match=str(tmp_path / "a.match"))
+    assert error.value.code == 2
 
 
 def test_bad_match_names(tmp_path):
