@@ -16,6 +16,7 @@ from pathlib import Path
 from ..collector import resume
 from ..adapters.extras import MissingComponent
 from ..score.model import Score
+from ..score.pitch import MusicError
 from ..formats.musicxml import to_musicxml
 from .perform import Alignment, Played
 
@@ -51,6 +52,8 @@ def _only(score: Score, parts: list[str] | None) -> Score:
 
 def write_match(score: Score, played: list[Played], result: Alignment, out: str | Path,
                 parts: list[str] | None = None, piece: str = "") -> None:
+    if not played:
+        raise MusicError("the performance has no notes, so there is nothing to write in a match file")
     pt = _partitura()
     import numpy as np
     from partitura.performance import PerformedPart
@@ -64,7 +67,7 @@ def write_match(score: Score, played: list[Played], result: Alignment, out: str 
         warnings.simplefilter("ignore")
         source = Path(tmp) / "score.musicxml"
         source.write_text(to_musicxml(_only(score, parts), ids=True), encoding="utf-8")
-        written = pt.load_musicxml(str(source))
+        written = pt.score.merge_parts(pt.load_musicxml(str(source)).parts)         # partitura writes the first part alone
         pt.save_match(alignment, PerformedPart.from_note_array(notes), written, out=str(out),
                       piece=piece or None)
 

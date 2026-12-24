@@ -1,0 +1,3065 @@
+{
+ "python": {
+  "names": [
+   "ClefcoreError",
+   "Project",
+   "__version__"
+  ],
+  "methods": {
+   "align": {
+    "performance": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "version": {
+     "by": "name",
+     "default": null,
+     "type": "int | None"
+    },
+    "match": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "unfold": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "append": {
+    "lane": {
+     "by": "position",
+     "type": "str"
+    },
+    "text": {
+     "by": "position",
+     "type": "str"
+    },
+    "start": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "bar": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    }
+   },
+   "apply_structure": {
+    "reference": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "blame": {
+    "bars": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    }
+   },
+   "check": {},
+   "compact": {
+    "keep_last": {
+     "by": "name",
+     "default": 20,
+     "type": "int"
+    }
+   },
+   "compare": {
+    "reference": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "version": {
+     "by": "name",
+     "default": null,
+     "type": "int | None"
+    }
+   },
+   "describe": {
+    "bars": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "part": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "version": {
+     "by": "name",
+     "default": null,
+     "type": "int | None"
+    },
+    "concert": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "diff": {
+    "a": {
+     "by": "position",
+     "type": "int"
+    },
+    "b": {
+     "by": "position",
+     "default": null,
+     "type": "int | None"
+    }
+   },
+   "edit": {
+    "commands": {
+     "by": "position",
+     "type": "list[str]"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    }
+   },
+   "export": {
+    "output": {
+     "by": "position",
+     "type": "str"
+    },
+    "format": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "each": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "unfold": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "as_written": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "without_ornaments": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "without_fermatas": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "bars": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "ties": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "find": {
+    "pattern": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "kind": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "value": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "pitch": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "mark": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "lyrics": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "out_of_range": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "text": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "bpm": {
+     "by": "name",
+     "default": "",
+     "type": "str | int | float"
+    },
+    "tempo": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "range": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    }
+   },
+   "fit": {
+    "performance": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "version": {
+     "by": "name",
+     "default": null,
+     "type": "int | None"
+    },
+    "unfold": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "flatten": {
+    "output": {
+     "by": "position",
+     "type": "str"
+    }
+   },
+   "guide": {
+    "topic": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "list": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "import_file": {
+    "source": {
+     "by": "position",
+     "type": "str"
+    },
+    "path": {
+     "by": "position",
+     "type": "str"
+    },
+    "strict": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "quantize": {
+     "by": "name",
+     "default": "auto",
+     "type": "str"
+    },
+    "author": {
+     "by": "name",
+     "default": "user",
+     "type": "str"
+    }
+   },
+   "info": {},
+   "instruments": {},
+   "invert": {
+    "version": {
+     "by": "position",
+     "type": "int"
+    },
+    "output": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    }
+   },
+   "join": {
+    "a": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "b": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "output": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "keep_signs": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "author": {
+     "by": "name",
+     "default": "user",
+     "type": "str"
+    }
+   },
+   "log": {
+    "limit": {
+     "by": "name",
+     "default": 20,
+     "type": "int"
+    }
+   },
+   "merge": {
+    "base": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "a": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "b": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "output": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "strict": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "keep_signs": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "author": {
+     "by": "name",
+     "default": "user",
+     "type": "str"
+    }
+   },
+   "new": {
+    "path": {
+     "by": "position",
+     "type": "str"
+    },
+    "meter": {
+     "by": "name",
+     "default": "4/4",
+     "type": "str"
+    },
+    "key": {
+     "by": "name",
+     "default": "C",
+     "type": "str"
+    },
+    "bars": {
+     "by": "name",
+     "default": 4,
+     "type": "int"
+    },
+    "parts": {
+     "by": "name",
+     "default": "piano",
+     "type": "str"
+    },
+    "pickup": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "tempo": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "title": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "subtitle": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "composer": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "arranger": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "lyricist": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "poet": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "translator": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "copyright": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "author": {
+     "by": "name",
+     "default": "user",
+     "type": "str"
+    }
+   },
+   "open": {
+    "path": {
+     "by": "position",
+     "type": "str"
+    },
+    "author": {
+     "by": "name",
+     "default": "user",
+     "type": "str"
+    }
+   },
+   "overlay": {
+    "a": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "b": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "output": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "align": {
+     "by": "name",
+     "default": "downbeat",
+     "type": "str"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "author": {
+     "by": "name",
+     "default": "user",
+     "type": "str"
+    }
+   },
+   "performance": {
+    "source": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "clear": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "proof": {
+    "output": {
+     "by": "position",
+     "type": "str"
+    },
+    "parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "version": {
+     "by": "name",
+     "default": null,
+     "type": "int | None"
+    },
+    "engine": {
+     "by": "name",
+     "default": "verovio",
+     "type": "str"
+    }
+   },
+   "redo": {},
+   "reference": {
+    "source": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "clear": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "render": {
+    "output": {
+     "by": "position",
+     "type": "str"
+    },
+    "bars": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "version": {
+     "by": "name",
+     "default": null,
+     "type": "int | None"
+    },
+    "engine": {
+     "by": "name",
+     "default": "verovio",
+     "type": "str"
+    }
+   },
+   "repair": {
+    "codes": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    }
+   },
+   "restore": {
+    "version": {
+     "by": "position",
+     "type": "int | str"
+    }
+   },
+   "show": {
+    "bars": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "part": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "ids": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "marks": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "version": {
+     "by": "name",
+     "default": null,
+     "type": "int | None"
+    },
+    "concert": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "long": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "summary": {
+    "part": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    }
+   },
+   "tag": {
+    "name": {
+     "by": "position",
+     "type": "str"
+    },
+    "version": {
+     "by": "position",
+     "default": null,
+     "type": "int | None"
+    }
+   },
+   "undo": {},
+   "unfold": {
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    }
+   },
+   "upgrade": {},
+   "view": {
+    "kind": {
+     "by": "position",
+     "type": "str"
+    },
+    "bars": {
+     "by": "position",
+     "default": "",
+     "type": "str"
+    },
+    "part": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "version": {
+     "by": "name",
+     "default": null,
+     "type": "int | None"
+    },
+    "as_written": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "without_ornaments": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "without_fermatas": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "written_pitch": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    }
+   },
+   "write": {
+    "text": {
+     "by": "position",
+     "type": "str"
+    },
+    "fill": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    }
+   }
+  }
+ },
+ "command line": {
+  "guide": {
+   "--json": {},
+   "topic": {
+    "left out": true
+   },
+   "--list": {}
+  },
+  "new": {
+   "--json": {},
+   "file": {},
+   "--meter": {},
+   "--key": {},
+   "--bars": {},
+   "--parts": {},
+   "--pickup": {},
+   "--tempo": {},
+   "--title": {},
+   "--subtitle": {},
+   "--composer": {},
+   "--arranger": {},
+   "--lyricist": {},
+   "--poet": {},
+   "--translator": {},
+   "--copyright": {},
+   "--author": {}
+  },
+  "import": {
+   "--json": {},
+   "source": {},
+   "file": {},
+   "--strict": {},
+   "--quantize": {},
+   "--author": {}
+  },
+  "info": {
+   "--json": {},
+   "file": {}
+  },
+  "show": {
+   "--json": {},
+   "file": {},
+   "bars": {
+    "many": true
+   },
+   "--part": {},
+   "--ids": {},
+   "--marks": {},
+   "--at": {},
+   "--concert": {},
+   "--long": {}
+  },
+  "describe": {
+   "--json": {},
+   "file": {},
+   "bars": {
+    "left out": true
+   },
+   "--part": {},
+   "--at": {},
+   "--concert": {}
+  },
+  "view": {
+   "--json": {},
+   "file": {},
+   "kind": {},
+   "bars": {
+    "left out": true
+   },
+   "--part": {},
+   "--at": {},
+   "--as-written": {},
+   "--without-ornaments": {},
+   "--without-fermatas": {},
+   "--written-pitch": {}
+  },
+  "write": {
+   "--json": {},
+   "file": {},
+   "text": {
+    "many": true
+   },
+   "--fill": {},
+   "--dry-run": {},
+   "--message -m": {},
+   "--author": {}
+  },
+  "append": {
+   "--json": {},
+   "file": {},
+   "lane": {},
+   "text": {
+    "many": true
+   },
+   "--from": {},
+   "--in": {},
+   "--dry-run": {},
+   "--message -m": {},
+   "--author": {}
+  },
+  "edit": {
+   "--json": {},
+   "file": {},
+   "commands": {
+    "many": true
+   },
+   "--dry-run": {},
+   "--message -m": {},
+   "--file": {},
+   "--author": {}
+  },
+  "unfold": {
+   "--json": {},
+   "file": {},
+   "--dry-run": {},
+   "--message -m": {},
+   "--author": {}
+  },
+  "performance": {
+   "--json": {},
+   "file": {},
+   "source": {
+    "left out": true
+   },
+   "--clear": {}
+  },
+  "align": {
+   "--json": {},
+   "file": {},
+   "performance": {
+    "left out": true
+   },
+   "--parts": {},
+   "--at": {},
+   "--match": {},
+   "--unfold": {}
+  },
+  "fit": {
+   "--json": {},
+   "file": {},
+   "performance": {
+    "left out": true
+   },
+   "--parts": {},
+   "--at": {},
+   "--unfold": {}
+  },
+  "reference": {
+   "--json": {},
+   "file": {},
+   "source": {
+    "left out": true
+   },
+   "--clear": {}
+  },
+  "compare": {
+   "--json": {},
+   "file": {},
+   "reference": {
+    "left out": true
+   },
+   "--at": {}
+  },
+  "apply-structure": {
+   "--json": {},
+   "file": {},
+   "reference": {
+    "left out": true
+   },
+   "--dry-run": {},
+   "--author": {}
+  },
+  "check": {
+   "--json": {},
+   "file": {}
+  },
+  "repair": {
+   "--json": {},
+   "file": {},
+   "codes": {
+    "left out": true
+   },
+   "--dry-run": {},
+   "--message -m": {},
+   "--author": {}
+  },
+  "render": {
+   "--json": {},
+   "file": {},
+   "output": {},
+   "--bars": {},
+   "--parts": {},
+   "--at": {},
+   "--engine": {}
+  },
+  "proof": {
+   "--json": {},
+   "file": {},
+   "output": {},
+   "--parts": {},
+   "--at": {},
+   "--engine": {}
+  },
+  "export": {
+   "--json": {},
+   "file": {},
+   "output": {},
+   "--format": {},
+   "--parts": {},
+   "--each": {},
+   "--unfold": {},
+   "--as-written": {},
+   "--without-ornaments": {},
+   "--without-fermatas": {},
+   "--bars": {},
+   "--ties": {}
+  },
+  "log": {
+   "--json": {},
+   "file": {},
+   "--limit": {}
+  },
+  "diff": {
+   "--json": {},
+   "file": {},
+   "a": {},
+   "b": {
+    "left out": true
+   }
+  },
+  "restore": {
+   "--json": {},
+   "file": {},
+   "version": {},
+   "--author": {}
+  },
+  "undo": {
+   "--json": {},
+   "file": {},
+   "--author": {}
+  },
+  "redo": {
+   "--json": {},
+   "file": {},
+   "--author": {}
+  },
+  "merge": {
+   "--json": {},
+   "base": {},
+   "a": {},
+   "b": {},
+   "--output": {},
+   "--dry-run": {},
+   "--strict": {},
+   "--keep-signs": {},
+   "--message -m": {},
+   "--author": {}
+  },
+  "invert": {
+   "--json": {},
+   "file": {},
+   "version": {},
+   "--output": {},
+   "--dry-run": {},
+   "--message -m": {},
+   "--author": {}
+  },
+  "join": {
+   "--json": {},
+   "a": {},
+   "b": {},
+   "--output": {},
+   "--dry-run": {},
+   "--keep-signs": {},
+   "--message -m": {},
+   "--author": {}
+  },
+  "overlay": {
+   "--json": {},
+   "a": {},
+   "b": {},
+   "--output": {},
+   "--align": {},
+   "--dry-run": {},
+   "--message -m": {},
+   "--author": {}
+  },
+  "find": {
+   "--json": {},
+   "file": {},
+   "pattern": {
+    "left out": true
+   },
+   "--kind": {},
+   "--value": {},
+   "--pitch": {},
+   "--mark": {},
+   "--lyrics": {},
+   "--out-of-range": {},
+   "--text": {},
+   "--bpm": {},
+   "--tempo": {},
+   "--in": {}
+  },
+  "summary": {
+   "--json": {},
+   "file": {},
+   "part": {
+    "left out": true
+   }
+  },
+  "tag": {
+   "--json": {},
+   "file": {},
+   "name": {},
+   "version": {
+    "left out": true
+   }
+  },
+  "blame": {
+   "--json": {},
+   "file": {},
+   "bars": {
+    "left out": true
+   }
+  },
+  "compact": {
+   "--json": {},
+   "file": {},
+   "--keep-last": {}
+  },
+  "upgrade": {
+   "--json": {},
+   "file": {}
+  },
+  "flatten": {
+   "--json": {},
+   "file": {},
+   "output": {},
+   "--author": {}
+  },
+  "instruments": {
+   "--json": {}
+  },
+  "help": {
+   "topic": {
+    "left out": true
+   }
+  },
+  "mcp": {}
+ },
+ "tools": {
+  "guide": {
+   "required": [],
+   "arguments": {
+    "topic": {
+     "type": "string"
+    },
+    "list": {
+     "type": "boolean"
+    }
+   }
+  },
+  "new": {
+   "required": [
+    "path"
+   ],
+   "arguments": {
+    "path": {
+     "type": "string"
+    },
+    "meter": {
+     "type": "string"
+    },
+    "key": {
+     "type": "string"
+    },
+    "bars": {
+     "type": "integer"
+    },
+    "parts": {
+     "type": "string"
+    },
+    "pickup": {
+     "type": "string"
+    },
+    "tempo": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "subtitle": {
+     "type": "string"
+    },
+    "composer": {
+     "type": "string"
+    },
+    "arranger": {
+     "type": "string"
+    },
+    "lyricist": {
+     "type": "string"
+    },
+    "poet": {
+     "type": "string"
+    },
+    "translator": {
+     "type": "string"
+    },
+    "copyright": {
+     "type": "string"
+    }
+   }
+  },
+  "open": {
+   "required": [
+    "path"
+   ],
+   "arguments": {
+    "path": {
+     "type": "string"
+    }
+   }
+  },
+  "import": {
+   "required": [
+    "source",
+    "path"
+   ],
+   "arguments": {
+    "source": {
+     "type": "string"
+    },
+    "path": {
+     "type": "string"
+    },
+    "strict": {
+     "type": "boolean"
+    },
+    "quantize": {
+     "type": "string"
+    }
+   }
+  },
+  "info": {
+   "required": [],
+   "arguments": {}
+  },
+  "show": {
+   "required": [],
+   "arguments": {
+    "bars": {
+     "type": "string"
+    },
+    "part": {
+     "type": "string"
+    },
+    "ids": {
+     "type": "boolean"
+    },
+    "marks": {
+     "type": "boolean"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "concert": {
+     "type": "boolean"
+    },
+    "long": {
+     "type": "boolean"
+    }
+   }
+  },
+  "describe": {
+   "required": [],
+   "arguments": {
+    "bars": {
+     "type": "string"
+    },
+    "part": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "concert": {
+     "type": "boolean"
+    }
+   }
+  },
+  "view": {
+   "required": [
+    "kind"
+   ],
+   "arguments": {
+    "kind": {
+     "type": "string"
+    },
+    "bars": {
+     "type": "string"
+    },
+    "part": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "as_written": {
+     "type": "boolean"
+    },
+    "without_ornaments": {
+     "type": "boolean"
+    },
+    "without_fermatas": {
+     "type": "boolean"
+    },
+    "written_pitch": {
+     "type": "boolean"
+    }
+   }
+  },
+  "write": {
+   "required": [
+    "text"
+   ],
+   "arguments": {
+    "text": {
+     "type": "string"
+    },
+    "fill": {
+     "type": "boolean"
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "append": {
+   "required": [
+    "lane",
+    "text"
+   ],
+   "arguments": {
+    "lane": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "start": {
+     "type": "string"
+    },
+    "bar": {
+     "type": "string"
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "edit": {
+   "required": [
+    "commands"
+   ],
+   "arguments": {
+    "commands": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "unfold": {
+   "required": [],
+   "arguments": {
+    "dry_run": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "performance": {
+   "required": [],
+   "arguments": {
+    "source": {
+     "type": "string"
+    },
+    "clear": {
+     "type": "boolean"
+    }
+   }
+  },
+  "align": {
+   "required": [],
+   "arguments": {
+    "performance": {
+     "type": "string"
+    },
+    "parts": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "match": {
+     "type": "string"
+    },
+    "unfold": {
+     "type": "boolean"
+    }
+   }
+  },
+  "fit": {
+   "required": [],
+   "arguments": {
+    "performance": {
+     "type": "string"
+    },
+    "parts": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "unfold": {
+     "type": "boolean"
+    }
+   }
+  },
+  "reference": {
+   "required": [],
+   "arguments": {
+    "source": {
+     "type": "string"
+    },
+    "clear": {
+     "type": "boolean"
+    }
+   }
+  },
+  "compare": {
+   "required": [],
+   "arguments": {
+    "reference": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    }
+   }
+  },
+  "apply_structure": {
+   "required": [],
+   "arguments": {
+    "reference": {
+     "type": "string"
+    },
+    "dry_run": {
+     "type": "boolean"
+    }
+   }
+  },
+  "check": {
+   "required": [],
+   "arguments": {}
+  },
+  "repair": {
+   "required": [],
+   "arguments": {
+    "codes": {
+     "type": "string"
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "render": {
+   "required": [
+    "output"
+   ],
+   "arguments": {
+    "output": {
+     "type": "string"
+    },
+    "bars": {
+     "type": "string"
+    },
+    "parts": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "engine": {
+     "type": "string",
+     "enum": [
+      "verovio",
+      "musescore"
+     ]
+    }
+   }
+  },
+  "proof": {
+   "required": [
+    "output"
+   ],
+   "arguments": {
+    "output": {
+     "type": "string"
+    },
+    "parts": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "engine": {
+     "type": "string",
+     "enum": [
+      "verovio",
+      "musescore"
+     ]
+    }
+   }
+  },
+  "export": {
+   "required": [
+    "output"
+   ],
+   "arguments": {
+    "output": {
+     "type": "string"
+    },
+    "format": {
+     "type": "string",
+     "enum": [
+      "musicxml",
+      "mxl",
+      "midi",
+      "kern",
+      "cleft",
+      "mei"
+     ]
+    },
+    "parts": {
+     "type": "string"
+    },
+    "each": {
+     "type": "boolean"
+    },
+    "unfold": {
+     "type": "boolean"
+    },
+    "as_written": {
+     "type": "boolean"
+    },
+    "without_ornaments": {
+     "type": "boolean"
+    },
+    "without_fermatas": {
+     "type": "boolean"
+    },
+    "bars": {
+     "type": "string"
+    },
+    "ties": {
+     "type": "boolean"
+    }
+   }
+  },
+  "log": {
+   "required": [],
+   "arguments": {
+    "limit": {
+     "type": "integer"
+    }
+   }
+  },
+  "diff": {
+   "required": [
+    "a"
+   ],
+   "arguments": {
+    "a": {
+     "type": "integer"
+    },
+    "b": {
+     "type": "integer"
+    }
+   }
+  },
+  "restore": {
+   "required": [
+    "version"
+   ],
+   "arguments": {
+    "version": {
+     "type": [
+      "integer",
+      "string"
+     ]
+    }
+   }
+  },
+  "undo": {
+   "required": [],
+   "arguments": {}
+  },
+  "redo": {
+   "required": [],
+   "arguments": {}
+  },
+  "merge": {
+   "required": [
+    "base",
+    "a",
+    "b"
+   ],
+   "arguments": {
+    "base": {
+     "type": "string"
+    },
+    "a": {
+     "type": "string"
+    },
+    "b": {
+     "type": "string"
+    },
+    "output": {
+     "type": "string"
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "strict": {
+     "type": "boolean"
+    },
+    "keep_signs": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "invert": {
+   "required": [
+    "version"
+   ],
+   "arguments": {
+    "version": {
+     "type": "integer"
+    },
+    "output": {
+     "type": "string"
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "join": {
+   "required": [
+    "a",
+    "b"
+   ],
+   "arguments": {
+    "a": {
+     "type": "string"
+    },
+    "b": {
+     "type": "string"
+    },
+    "output": {
+     "type": "string"
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "keep_signs": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "overlay": {
+   "required": [
+    "a",
+    "b"
+   ],
+   "arguments": {
+    "a": {
+     "type": "string"
+    },
+    "b": {
+     "type": "string"
+    },
+    "output": {
+     "type": "string"
+    },
+    "align": {
+     "type": "string",
+     "enum": [
+      "downbeat",
+      "bar"
+     ]
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "message": {
+     "type": "string"
+    }
+   }
+  },
+  "find": {
+   "required": [],
+   "arguments": {
+    "pattern": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "value": {
+     "type": "string"
+    },
+    "pitch": {
+     "type": "string"
+    },
+    "mark": {
+     "type": "string"
+    },
+    "lyrics": {
+     "type": "string"
+    },
+    "out_of_range": {
+     "type": "boolean"
+    },
+    "text": {
+     "type": "string"
+    },
+    "bpm": {
+     "type": "string"
+    },
+    "tempo": {
+     "type": "string"
+    },
+    "range": {
+     "type": "string"
+    }
+   }
+  },
+  "summary": {
+   "required": [],
+   "arguments": {
+    "part": {
+     "type": "string"
+    }
+   }
+  },
+  "tag": {
+   "required": [
+    "name"
+   ],
+   "arguments": {
+    "name": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    }
+   }
+  },
+  "blame": {
+   "required": [],
+   "arguments": {
+    "bars": {
+     "type": "string"
+    }
+   }
+  },
+  "compact": {
+   "required": [],
+   "arguments": {
+    "keep_last": {
+     "type": "integer"
+    }
+   }
+  },
+  "instruments": {
+   "required": [],
+   "arguments": {}
+  }
+ },
+ "edit commands": {
+  "accel": [
+   "accel START END",
+   "accel START END \"WORDS\""
+  ],
+  "add": [
+   "add note ADDRESS PITCH...",
+   "add instrument INSTRUMENT [--id ID] [--name \"NAME\"]",
+   "add pickup LENGTH"
+  ],
+  "append": [
+   "append VOICE: ITEMS",
+   "append VOICE in bN: ITEMS",
+   "append VOICE from ADDRESS: ITEMS"
+  ],
+  "arpeggio": [
+   "arpeggio ADDRESS [SHAPE]",
+   "arpeggio ADDRESS [SHAPE] across"
+  ],
+  "augment": [
+   "augment RANGE [to bN]"
+  ],
+  "bar": [
+   "bar bN length LENGTH",
+   "bar bN count SWITCH",
+   "bar bN system-break SWITCH",
+   "bar bN page-break SWITCH"
+  ],
+  "barline": [
+   "barline bN STYLE"
+  ],
+  "beam": [
+   "beam START END"
+  ],
+  "bracket": [
+   "bracket ADDRESS SWITCH",
+   "bracket ADDRESS auto"
+  ],
+  "breath": [
+   "breath ADDRESS [SHAPE]"
+  ],
+  "caesura": [
+   "caesura ADDRESS [SHAPE]"
+  ],
+  "change": [
+   "change instrument ID INSTRUMENT",
+   "change instrument ID/bN INSTRUMENT",
+   "change instrument ID concert"
+  ],
+  "chord": [
+   "chord symbol ADDRESS SYMBOL"
+  ],
+  "clef": [
+   "clef ADDRESS CLEF"
+  ],
+  "color": [
+   "color ADDRESS[:PITCH] COLOR",
+   "color KIND ADDRESS COLOR",
+   "color ID COLOR",
+   "color ... auto"
+  ],
+  "copy": [
+   "copy RANGE",
+   "copy RANGE to bN"
+  ],
+  "courtesy": [
+   "courtesy ADDRESS[:PITCH] [KIND]"
+  ],
+  "cresc": [
+   "cresc START END",
+   "cresc START END \"WORDS\""
+  ],
+  "cross-staff": [
+   "cross-staff ADDRESS yes",
+   "cross-staff RANGE yes",
+   "cross-staff ... auto"
+  ],
+  "cut": [
+   "cut RANGE"
+  ],
+  "dashes": [
+   "dashes START END \"WORDS\""
+  ],
+  "delete": [
+   "delete ADDRESS[:PITCH]",
+   "delete ADDRESS --shift",
+   "delete RANGE",
+   "delete bars bA-bB"
+  ],
+  "dim": [
+   "dim START END",
+   "dim START END \"WORDS\""
+  ],
+  "diminish": [
+   "diminish RANGE [to bN]"
+  ],
+  "duplicate": [
+   "duplicate instrument ID [--id NEW] [--name \"NAME\"]"
+  ],
+  "dyn": [
+   "dyn ADDRESS VALUE",
+   "dyn ADDRESS VALUE=N",
+   "dyn ADDRESS --text WORDS [--velocity N]"
+  ],
+  "enharmonic": [
+   "enharmonic ADDRESS[:PITCH]",
+   "enharmonic RANGE SIDE"
+  ],
+  "figured-bass": [
+   "figured-bass ADDRESS FIGURE..."
+  ],
+  "fingering": [
+   "fingering ADDRESS[:PITCH] FINGER"
+  ],
+  "font": [
+   "font KIND ADDRESS FONT",
+   "font ID FONT",
+   "font ... auto"
+  ],
+  "frame": [
+   "frame KIND ADDRESS FRAME",
+   "frame ID FRAME",
+   "frame ... auto"
+  ],
+  "gliss": [
+   "gliss START END",
+   "gliss START END \"WORDS\""
+  ],
+  "glissando": [
+   "glissando START END",
+   "glissando START END \"WORDS\""
+  ],
+  "grace": [
+   "grace ADDRESS PITCH [LENGTH] [KIND]"
+  ],
+  "group": [
+   "group FIRST LAST [SYMBOL] [\"NAME\"] [--short \"NAME\"] [--no-barline]"
+  ],
+  "harmonic": [
+   "harmonic ADDRESS",
+   "harmonic ADDRESS artificial",
+   "harmonic ADDRESS off"
+  ],
+  "insert": [
+   "insert notes [VOICE] before|after ADDRESS: ITEMS",
+   "insert bars COUNT after bN",
+   "insert bars COUNT before bN",
+   "insert bars COUNT at end"
+  ],
+  "invert": [
+   "invert RANGE [around PITCH]"
+  ],
+  "join": [
+   "join voices VOICE VOICE [in RANGE]"
+  ],
+  "jump": [
+   "jump bN KIND [NAME]"
+  ],
+  "key": [
+   "key bN KEY [--hidden | --force]",
+   "key PART/bN KEY [--hidden | --force]",
+   "key PART/bN off"
+  ],
+  "kit": [
+   "kit PART SOUND PLACE [HEAD]",
+   "kit PART SOUND auto"
+  ],
+  "let-ring": [
+   "let-ring ADDRESS"
+  ],
+  "line": [
+   "line KIND ADDRESS LINE",
+   "line ID LINE",
+   "line pedal ADDRESS PEDAL",
+   "line ... auto"
+  ],
+  "lv": [
+   "lv ADDRESS"
+  ],
+  "lyrics": [
+   "lyrics ADDRESS \"TEXT\" [--verse N]"
+  ],
+  "mark": [
+   "mark ADDRESS MARK..."
+  ],
+  "meta": [
+   "meta FIELD [\"TEXT\"]"
+  ],
+  "meter": [
+   "meter bN METER [--keep-bars | --pad-bars] [--hidden | --force]",
+   "meter bN free",
+   "meter bN X"
+  ],
+  "move": [
+   "move instrument ID before OTHER",
+   "move instrument ID after OTHER"
+  ],
+  "movement": [
+   "movement bN \"TITLE\""
+  ],
+  "notehead": [
+   "notehead ADDRESS[:PITCH] SHAPE"
+  ],
+  "octave": [
+   "octave DIRECTION RANGE",
+   "octave line START END LINE [--keep-written]"
+  ],
+  "ornament": [
+   "ornament ADDRESS NAME [ACCIDENTAL]",
+   "ornament ADDRESS turn ACCIDENTAL [ACCIDENTAL]"
+  ],
+  "ottava": [
+   "ottava START END LINE [--keep-written]"
+  ],
+  "paste": [
+   "paste [ID/]bN [--octave DIRECTION]"
+  ],
+  "pedal": [
+   "pedal START END"
+  ],
+  "pitch": [
+   "pitch ADDRESS:OLD NEW"
+  ],
+  "place": [
+   "place ADDRESS MARK SIDE",
+   "place ADDRESS[:PITCH] tie|fingering SIDE",
+   "place ADDRESS tuplet SIDE",
+   "place KIND ADDRESS SIDE",
+   "place ID SIDE",
+   "place ... auto"
+  ],
+  "point": [
+   "point ADDRESS down",
+   "point ADDRESS auto"
+  ],
+  "position": [
+   "position ADDRESS[:SOUND] PLACE",
+   "position ADDRESS[:SOUND] auto",
+   "position REST PLACE",
+   "position REST auto"
+  ],
+  "rall": [
+   "rall START END",
+   "rall START END \"WORDS\""
+  ],
+  "regroup": [
+   "regroup RANGE"
+  ],
+  "rehearsal": [
+   "rehearsal bN TEXT"
+  ],
+  "remove": [
+   "remove dyn ADDRESS [--text]",
+   "remove KIND ADDRESS",
+   "remove KIND ID",
+   "remove chord symbol ADDRESS",
+   "remove kept ADDRESS",
+   "remove grace ADDRESS[:PITCH] [after]",
+   "remove tuplet ADDRESS",
+   "remove lyrics ADDRESS [--verse N]",
+   "remove lyric ADDRESS [--verse N]",
+   "remove rehearsal bN",
+   "remove movement bN",
+   "remove repeat RANGE",
+   "remove volta bN",
+   "remove jump bN [KIND]",
+   "remove group ID",
+   "remove meter bN [--keep-bars | --pad-bars]",
+   "remove key bN",
+   "remove key PART/bN",
+   "remove clef ADDRESS",
+   "remove tempo ADDRESS",
+   "remove instrument ID",
+   "remove instrument ID/bN",
+   "remove voice LANE/bA[-bB]",
+   "remove title",
+   "remove ID"
+  ],
+  "rename": [
+   "rename instrument ID \"NAME\""
+  ],
+  "repeat": [
+   "repeat RANGE [TIMES]"
+  ],
+  "replace": [
+   "replace OLD NEW [in RANGE]"
+  ],
+  "retrograde": [
+   "retrograde RANGE"
+  ],
+  "rit": [
+   "rit START END",
+   "rit START END \"WORDS\""
+  ],
+  "set": [
+   "set length ADDRESS LENGTH",
+   "set length ADDRESS LENGTH --shift",
+   "set voice ADDRESS N",
+   "set staff ADDRESS STAFF"
+  ],
+  "shift": [
+   "shift ADDRESS right LENGTH",
+   "shift ADDRESS left LENGTH"
+  ],
+  "size": [
+   "size ADDRESS small",
+   "size RANGE small",
+   "size ... auto"
+  ],
+  "slide": [
+   "slide START END",
+   "slide START END \"WORDS\""
+  ],
+  "slur": [
+   "slur START END [from-grace] [to-grace]"
+  ],
+  "sound": [
+   "sound PART program N",
+   "sound PART volume N",
+   "sound PART pan N",
+   "sound PART auto",
+   "sound PART/bN ..."
+  ],
+  "spelling": [
+   "spelling chord ADDRESS TEXT",
+   "spelling chord ADDRESS auto"
+  ],
+  "split": [
+   "split chord ADDRESS [--voice N]"
+  ],
+  "staff-lines": [
+   "staff-lines PART N",
+   "staff-lines PART auto"
+  ],
+  "stem": [
+   "stem ADDRESS DIRECTION",
+   "stem ADDRESS auto"
+  ],
+  "swap": [
+   "swap voices VOICE VOICE [in RANGE]"
+  ],
+  "tempo": [
+   "tempo ADDRESS BPM [UNIT] [\"TEXT\"] [--shown \"MARK\" | --hidden]"
+  ],
+  "text": [
+   "text ADDRESS \"WORDS\""
+  ],
+  "tie": [
+   "tie ADDRESS[:PITCH]",
+   "tie ADDRESS[:PITCH] to VOICE",
+   "tie ADDRESS[:PITCH] from-before"
+  ],
+  "transpose": [
+   "transpose RANGE DIRECTION INTERVAL"
+  ],
+  "transposition": [
+   "transposition PART PITCH",
+   "transposition PART up|down INTERVAL",
+   "transposition PART sounding",
+   "transposition PART off",
+   "transposition PART/bN ..."
+  ],
+  "tremolo": [
+   "tremolo ADDRESS STROKES",
+   "tremolo START END [STROKES]"
+  ],
+  "trill": [
+   "trill START END"
+  ],
+  "tuplet": [
+   "tuplet A:N START END",
+   "tuplet A:N START END A:N START END ..."
+  ],
+  "tuplet-note": [
+   "tuplet-note ADDRESS SHOWN",
+   "tuplet-note ADDRESS auto"
+  ],
+  "tuplet-number": [
+   "tuplet-number ADDRESS SHOWN",
+   "tuplet-number ADDRESS auto"
+  ],
+  "unfold": [
+   "unfold"
+  ],
+  "unmark": [
+   "unmark ADDRESS MARK..."
+  ],
+  "untie": [
+   "untie ADDRESS[:PITCH] [--chain]"
+  ],
+  "velocity": [
+   "velocity ADDRESS[:PITCH] N"
+  ],
+  "volta": [
+   "volta RANGE NUMBERS [--open] [--text \"TEXT\"]"
+  ],
+  "write": [
+   "write [--fill] VOICE bN: ITEMS [| ITEMS]",
+   "write [--fill] bN | VOICE: LONG [| VOICE: LONG]",
+   "write RANGE abc: \"ABC\""
+  ],
+  "written-key": [
+   "written-key PART KEY",
+   "written-key PART flats",
+   "written-key PART sharps",
+   "written-key PART auto"
+  ]
+ },
+ "elements": [
+  "15ma",
+  "15mb",
+  "8va",
+  "8vb",
+  "accel",
+  "accent",
+  "arpeggio",
+  "arranger",
+  "bar",
+  "barline",
+  "beam",
+  "bracket",
+  "breath",
+  "caesura",
+  "chord",
+  "clef",
+  "color",
+  "composer",
+  "copyright",
+  "courtesy",
+  "cresc",
+  "cross-staff",
+  "cue",
+  "dashes",
+  "dim",
+  "down-bow",
+  "dyn",
+  "expression",
+  "fermata",
+  "figured-bass",
+  "fingering",
+  "font",
+  "frame",
+  "gliss",
+  "grace",
+  "group",
+  "harmonic",
+  "instrument",
+  "inverted-turn",
+  "jump",
+  "kept",
+  "key",
+  "kit",
+  "line",
+  "lv",
+  "lyric",
+  "lyricist",
+  "marcato",
+  "measure-repeat",
+  "meter",
+  "mordent",
+  "movement",
+  "movement-number",
+  "movement-title",
+  "note",
+  "notehead",
+  "open-string",
+  "ornament-accidental",
+  "page-break",
+  "pedal",
+  "place",
+  "poet",
+  "point",
+  "position",
+  "rall",
+  "rehearsal",
+  "repeat",
+  "rest",
+  "rit",
+  "size",
+  "slide",
+  "slur",
+  "snap-pizzicato",
+  "soft-accent",
+  "sound",
+  "source",
+  "spelling",
+  "spiccato",
+  "staccatissimo",
+  "staccato",
+  "staff-lines",
+  "stem",
+  "stopped",
+  "stress",
+  "subtitle",
+  "system-break",
+  "tempo",
+  "tenuto",
+  "text",
+  "tie",
+  "title",
+  "translator",
+  "transposition",
+  "tremolo",
+  "trill",
+  "tuplet",
+  "tuplet-note",
+  "tuplet-number",
+  "turn",
+  "uncounted",
+  "unstress",
+  "up-bow",
+  "upper-mordent",
+  "velocity",
+  "voice",
+  "volta",
+  "work-number",
+  "written-key"
+ ],
+ "views": [
+  "notation",
+  "graphics",
+  "playback"
+ ],
+ "answers": {
+  "align": {
+   "bars": "list",
+   "bars[]": "object",
+   "bars[].bar": "number",
+   "bars[].extra": "list",
+   "bars[].extra[]": "object",
+   "bars[].extra[].id": "str",
+   "bars[].extra[].name": "str",
+   "bars[].missing": "list",
+   "bars[].paired": "number",
+   "bars[].start_s": "number",
+   "bars[].tempo": "number",
+   "bars[].written": "number",
+   "bars[].written_bar": "number",
+   "extra_count": "number",
+   "match": "str",
+   "missing_count": "number",
+   "ok": "bool",
+   "paired": "number",
+   "played_notes": "number",
+   "precision": "number",
+   "recall": "number",
+   "schema": "str",
+   "version": "number",
+   "written_notes": "number"
+  },
+  "append": {
+   "bars": "list",
+   "bars[]": "number",
+   "changed": "bool",
+   "dropped": "list",
+   "dry_run": "bool",
+   "left_out": "list",
+   "notes": "list",
+   "notes[]": "str",
+   "ok": "bool",
+   "preview": "str",
+   "schema": "str",
+   "version": "number",
+   "warnings": "list"
+  },
+  "apply-structure": {
+   "changed": "bool",
+   "changes": "list",
+   "dry_run": "bool",
+   "ok": "bool",
+   "schema": "str",
+   "version": "number"
+  },
+  "blame": {
+   "bars": "list",
+   "bars[]": "object",
+   "bars[].author": "str",
+   "bars[].bar": "number",
+   "bars[].message": "str",
+   "bars[].version": "number",
+   "ok": "bool",
+   "schema": "str",
+   "version": "number"
+  },
+  "check": {
+   "ok": "bool",
+   "schema": "str",
+   "valid": "bool",
+   "version": "number",
+   "warnings": "list"
+  },
+  "compact": {
+   "kept_versions": "list",
+   "kept_versions[]": "number",
+   "merged": "number",
+   "ok": "bool",
+   "schema": "str",
+   "version": "number"
+  },
+  "compare": {
+   "bars": "list",
+   "bars[]": "object",
+   "bars[].bar": "number",
+   "bars[].lengths": "list",
+   "bars[].lengths[]": "str",
+   "bars[].missing": "list",
+   "bars[].missing[]": "str",
+   "bars[].part": "str",
+   "matched": "number",
+   "note_f1": "number",
+   "ok": "bool",
+   "reference_name": "str",
+   "reference_notes": "number",
+   "same": "bool",
+   "schema": "str",
+   "score_notes": "number",
+   "structure": "list",
+   "structure[]": "str",
+   "version": "number"
+  },
+  "describe": {
+   "ok": "bool",
+   "schema": "str",
+   "text": "str",
+   "version": "number"
+  },
+  "diff": {
+   "a": "number",
+   "b": "number",
+   "bars": "list",
+   "bars[]": "object",
+   "bars[].after": "str",
+   "bars[].bar": "number",
+   "bars[].before": "str",
+   "marks_added": "list",
+   "marks_added[]": "str",
+   "marks_removed": "list",
+   "ok": "bool",
+   "schema": "str"
+  },
+  "edit": {
+   "bars": "list",
+   "bars[]": "number",
+   "changed": "bool",
+   "dropped": "list",
+   "dry_run": "bool",
+   "left_out": "list",
+   "notes": "list",
+   "ok": "bool",
+   "preview": "str",
+   "reason": "str",
+   "schema": "str",
+   "version": "number",
+   "warnings": "list"
+  },
+  "errors": {
+   "closest": "list",
+   "closest[]": "str",
+   "command": "str",
+   "command_index": "number",
+   "conflicts": "list",
+   "conflicts[]": "object",
+   "conflicts[].detail": "str",
+   "conflicts[].kind": "str",
+   "conflicts[].parts": "list",
+   "error": "str",
+   "exit_code": "number",
+   "ok": "bool",
+   "query": "str",
+   "schema": "str",
+   "suggestion": "str"
+  },
+  "export": {
+   "files": "list",
+   "files[]": "str",
+   "format": "str",
+   "ok": "bool",
+   "schema": "str",
+   "version": "number"
+  },
+  "find": {
+   "count": "number",
+   "found": "list",
+   "found[]": "object",
+   "found[].address": "str",
+   "found[].bar": "number",
+   "found[].event": "str",
+   "found[].id": "str",
+   "found[].kind": "str",
+   "found[].matched_by": "list",
+   "found[].matched_by[]": "str",
+   "found[].notes": "list",
+   "found[].notes[]": "str",
+   "found[].part": "str",
+   "found[].verse": "number",
+   "ok": "bool",
+   "schema": "str",
+   "version": "number"
+  },
+  "fit": {
+   "bars": "list",
+   "bars[]": "object",
+   "bars[].bar": "number",
+   "bars[].fit": "number",
+   "bars[].max_dev": "number",
+   "bars[].mean_dev": "number",
+   "bars[].positions": "number",
+   "bars[].tempo": "number",
+   "bars[].written_bar": "number",
+   "mean_fit": "number",
+   "ok": "bool",
+   "paired": "number",
+   "played_notes": "number",
+   "schema": "str",
+   "version": "number",
+   "written_notes": "number"
+  },
+  "flatten": {
+   "file": "str",
+   "from_version": "number",
+   "ok": "bool",
+   "schema": "str",
+   "version": "number"
+  },
+  "guide": {
+   "clefcore": "str",
+   "entries": "list",
+   "entries[]": "object",
+   "entries[].examples": "list",
+   "entries[].examples[]": "str",
+   "entries[].kind": "str",
+   "entries[].name": "str",
+   "entries[].notes": "str",
+   "entries[].options": "list",
+   "entries[].options[]": "object",
+   "entries[].options[].help": "str",
+   "entries[].options[].option": "str",
+   "entries[].summary": "str",
+   "entries[].syntax": "list",
+   "entries[].syntax[]": "object",
+   "entries[].syntax[].form": "str",
+   "entries[].syntax[].help": "str",
+   "entries[].values": "list",
+   "entries[].values[]": "object",
+   "entries[].values[].help": "str",
+   "entries[].values[].name": "str",
+   "ok": "bool",
+   "schema": "str",
+   "text": "str",
+   "topic": "str",
+   "topics": "list",
+   "topics[]": "object",
+   "topics[].kind": "str",
+   "topics[].name": "str",
+   "topics[].summary": "str"
+  },
+  "import": {
+   "bar_count": "number",
+   "file": "str",
+   "lossless": "bool",
+   "ok": "bool",
+   "parts": "list",
+   "parts[]": "str",
+   "report": "object",
+   "report.altered": "list",
+   "report.altered[]": "str",
+   "report.kept": "object",
+   "report.not_represented": "object",
+   "report.notes": "list",
+   "report.notes[]": "str",
+   "schema": "str",
+   "version": "number",
+   "warnings": "list"
+  },
+  "info": {
+   "bar_count": "number",
+   "first_bar": "number",
+   "keys": "list",
+   "keys[]": "str",
+   "last_bar": "number",
+   "meta": "object",
+   "meta.*": "str",
+   "meters": "list",
+   "meters[]": "str",
+   "not_counted": "list",
+   "ok": "bool",
+   "parts": "list",
+   "parts[]": "object",
+   "parts[].clefs": "list",
+   "parts[].clefs[]": "str",
+   "parts[].id": "str",
+   "parts[].instrument": "str",
+   "parts[].name": "str",
+   "parts[].staves": "number",
+   "parts[].transposition": "list",
+   "parts[].transposition[]": "str",
+   "pickup": "bool",
+   "schema": "str",
+   "tempos": "list",
+   "tempos[]": "str",
+   "version": "number"
+  },
+  "instruments": {
+   "instruments": "list",
+   "instruments[]": "object",
+   "instruments[].clefs": "list",
+   "instruments[].clefs[]": "str",
+   "instruments[].key": "str",
+   "instruments[].name": "str",
+   "instruments[].staves": "number",
+   "instruments[].transposition_semitones": "number",
+   "ok": "bool",
+   "schema": "str"
+  },
+  "invert": {
+   "bars": "list",
+   "bars[]": "number",
+   "dry_run": "bool",
+   "file": "str",
+   "ok": "bool",
+   "preview": "str",
+   "schema": "str",
+   "state_of": "number",
+   "version": "number"
+  },
+  "join": {
+   "bar_count": "number",
+   "changes": "list",
+   "changes[]": "object",
+   "changes[].bar": "number",
+   "changes[].bpm": "number",
+   "changes[].kind": "str",
+   "changes[].text": "str",
+   "conflicts": "list",
+   "dry_run": "bool",
+   "file": "str",
+   "join_bar": "number",
+   "left_out": "list",
+   "left_out[]": "str",
+   "mapping": "list",
+   "mapping[]": "object",
+   "mapping[].joins": "str",
+   "mapping[].part": "str",
+   "ok": "bool",
+   "preview": "str",
+   "schema": "str",
+   "valid": "bool",
+   "version": "number"
+  },
+  "log": {
+   "ok": "bool",
+   "schema": "str",
+   "version": "number",
+   "versions": "list",
+   "versions[]": "object",
+   "versions[].author": "str",
+   "versions[].bars": "list",
+   "versions[].bars[]": "number",
+   "versions[].message": "str",
+   "versions[].version": "number"
+  },
+  "merge": {
+   "bars": "list",
+   "bars[]": "number",
+   "clean": "bool",
+   "conflicts": "list",
+   "dropped": "list",
+   "dry_run": "bool",
+   "file": "str",
+   "left_out": "list",
+   "ok": "bool",
+   "preview": "str",
+   "schema": "str",
+   "version": "number"
+  },
+  "new": {
+   "bar_count": "number",
+   "file": "str",
+   "ok": "bool",
+   "parts": "list",
+   "parts[]": "str",
+   "schema": "str",
+   "show": "str",
+   "version": "number"
+  },
+  "open": {
+   "bar_count": "number",
+   "first_bar": "number",
+   "keys": "list",
+   "keys[]": "str",
+   "last_bar": "number",
+   "meta": "object",
+   "meta.*": "str",
+   "meters": "list",
+   "meters[]": "str",
+   "ok": "bool",
+   "parts": "list",
+   "parts[]": "object",
+   "parts[].clefs": "list",
+   "parts[].clefs[]": "str",
+   "parts[].id": "str",
+   "parts[].instrument": "str",
+   "parts[].name": "str",
+   "parts[].staves": "number",
+   "parts[].transposition": "list",
+   "parts[].transposition[]": "str",
+   "pickup": "bool",
+   "tempos": "list",
+   "tempos[]": "str",
+   "version": "number"
+  },
+  "overlay": {
+   "align": "str",
+   "bar_count": "number",
+   "conflicts": "list",
+   "conflicts[]": "object",
+   "conflicts[].detail": "str",
+   "conflicts[].kind": "str",
+   "conflicts[].parts": "list",
+   "dry_run": "bool",
+   "instrumentation": "list",
+   "instrumentation[]": "object",
+   "instrumentation[].instrument": "str",
+   "instrumentation[].part": "str",
+   "instrumentation[].source": "str",
+   "instrumentation[].staves": "number",
+   "notes": "list",
+   "ok": "bool",
+   "preview": "str",
+   "schema": "str",
+   "valid": "bool"
+  },
+  "performance": {
+   "ok": "bool",
+   "performance": "null or object",
+   "performance.name": "str",
+   "performance.note_count": "number",
+   "performance.seconds": "number",
+   "performance.sha256": "str",
+   "schema": "str",
+   "version": "number"
+  },
+  "proof": {
+   "files": "list",
+   "files[]": "str",
+   "ok": "bool",
+   "schema": "str",
+   "version": "number"
+  },
+  "redo": {
+   "ok": "bool",
+   "schema": "str",
+   "state_of": "number",
+   "version": "number"
+  },
+  "reference": {
+   "ok": "bool",
+   "reference": "null or object",
+   "reference.bar_count": "number",
+   "reference.name": "str",
+   "reference.parts": "list",
+   "reference.parts[]": "str",
+   "reference.sha256": "str",
+   "schema": "str",
+   "version": "number"
+  },
+  "render": {
+   "files": "list",
+   "files[]": "str",
+   "ok": "bool",
+   "schema": "str",
+   "version": "number"
+  },
+  "repair": {
+   "changed": "bool",
+   "dry_run": "bool",
+   "ok": "bool",
+   "reason": "str",
+   "schema": "str",
+   "version": "number"
+  },
+  "restore": {
+   "ok": "bool",
+   "restored": "number",
+   "schema": "str",
+   "version": "number"
+  },
+  "show": {
+   "marks": "str",
+   "ok": "bool",
+   "schema": "str",
+   "text": "str",
+   "version": "number"
+  },
+  "summary": {
+   "ok": "bool",
+   "parts": "list",
+   "parts[]": "object",
+   "parts[].dynamics": "list",
+   "parts[].dynamics[]": "str",
+   "parts[].empty_bars": "list",
+   "parts[].grace_note_count": "number",
+   "parts[].highest": "str",
+   "parts[].highest_sounding": "str",
+   "parts[].id": "str",
+   "parts[].instrument": "str",
+   "parts[].lowest": "str",
+   "parts[].lowest_sounding": "str",
+   "parts[].note_count": "number",
+   "parts[].notes_per_bar": "object",
+   "parts[].notes_per_bar.*": "number",
+   "parts[].out_of_range": "number",
+   "parts[].rest_count": "number",
+   "schema": "str",
+   "version": "number"
+  },
+  "tag": {
+   "ok": "bool",
+   "schema": "str",
+   "tag": "str",
+   "tagged": "number",
+   "tags": "object",
+   "tags.*": "number",
+   "version": "number"
+  },
+  "undo": {
+   "ok": "bool",
+   "schema": "str",
+   "state_of": "number",
+   "version": "number"
+  },
+  "unfold": {
+   "bar_count": "number",
+   "changed": "bool",
+   "dry_run": "bool",
+   "ok": "bool",
+   "preview": "str",
+   "schema": "str",
+   "version": "number"
+  },
+  "upgrade": {
+   "ok": "bool",
+   "schema": "str",
+   "upgraded_chunks": "number",
+   "version": "number"
+  },
+  "view": {
+   "graphics": "object",
+   "graphics.above": "list",
+   "graphics.bars": "list",
+   "graphics.bars[]": "object",
+   "graphics.bars[].bar": "number",
+   "graphics.bars[].barline": "str",
+   "graphics.bars[].printed_number": "number",
+   "graphics.bars[].repeat_end": "number",
+   "graphics.bars[].repeat_start": "bool",
+   "graphics.groups": "list",
+   "graphics.heading": "object",
+   "graphics.heading.*": "str",
+   "graphics.meters": "list",
+   "graphics.meters[]": "object",
+   "graphics.meters[].bar": "number",
+   "graphics.meters[].meter": "str",
+   "graphics.parts": "list",
+   "graphics.parts[]": "object",
+   "graphics.parts[].abbreviation": "str",
+   "graphics.parts[].clefs": "list",
+   "graphics.parts[].clefs[]": "object",
+   "graphics.parts[].clefs[].address": "str",
+   "graphics.parts[].clefs[].clef": "str",
+   "graphics.parts[].clefs[].staff": "number",
+   "graphics.parts[].id": "str",
+   "graphics.parts[].keys": "list",
+   "graphics.parts[].keys[]": "object",
+   "graphics.parts[].keys[].bar": "number",
+   "graphics.parts[].keys[].sharps": "number",
+   "graphics.parts[].label": "str",
+   "graphics.parts[].lines": "list",
+   "graphics.parts[].lines[]": "object",
+   "graphics.parts[].lines[].from": "str",
+   "graphics.parts[].lines[].id": "str",
+   "graphics.parts[].lines[].kind": "str",
+   "graphics.parts[].lines[].to": "str",
+   "graphics.parts[].measure_repeats": "list",
+   "graphics.parts[].notes": "list",
+   "graphics.parts[].notes[]": "object",
+   "graphics.parts[].notes[].accidental": "str",
+   "graphics.parts[].notes[].bar": "number",
+   "graphics.parts[].notes[].beat": "str",
+   "graphics.parts[].notes[].id": "str",
+   "graphics.parts[].notes[].lyrics": "list",
+   "graphics.parts[].notes[].lyrics[]": "object",
+   "graphics.parts[].notes[].lyrics[].text": "str",
+   "graphics.parts[].notes[].lyrics[].verse": "number",
+   "graphics.parts[].notes[].pitch": "str",
+   "graphics.parts[].notes[].signs": "list",
+   "graphics.parts[].notes[].signs[]": "str",
+   "graphics.parts[].notes[].slash": "bool",
+   "graphics.parts[].notes[].small": "bool",
+   "graphics.parts[].notes[].staff": "number",
+   "graphics.parts[].notes[].staff_position": "number",
+   "graphics.parts[].notes[].type": "str",
+   "graphics.parts[].notes[].voice": "number",
+   "graphics.parts[].octave_lines": "list",
+   "graphics.parts[].rests": "list",
+   "graphics.parts[].rests[]": "object",
+   "graphics.parts[].rests[].bar": "number",
+   "graphics.parts[].rests[].beat": "str",
+   "graphics.parts[].rests[].id": "str",
+   "graphics.parts[].rests[].staff": "number",
+   "graphics.parts[].rests[].type": "str",
+   "graphics.parts[].rests[].voice": "number",
+   "graphics.parts[].set_beams": "list",
+   "graphics.parts[].staves": "number",
+   "graphics.parts[].words_and_signs": "list",
+   "graphics.parts[].words_and_signs[]": "object",
+   "graphics.parts[].words_and_signs[].address": "str",
+   "graphics.parts[].words_and_signs[].id": "str",
+   "graphics.parts[].words_and_signs[].kind": "str",
+   "graphics.parts[].words_and_signs[].value": "str",
+   "graphics.tempos": "list",
+   "graphics.tempos[]": "object",
+   "graphics.tempos[].at": "str",
+   "graphics.tempos[].bpm": "number",
+   "graphics.tempos[].text": "str",
+   "graphics.tempos[].unit": "str",
+   "graphics.voltas": "list",
+   "notation": "object",
+   "notation.bars": "list",
+   "notation.bars[]": "object",
+   "notation.bars[].bar": "number",
+   "notation.bars[].length": "str",
+   "notation.bars[].repeat_end": "number",
+   "notation.bars[].repeat_start": "bool",
+   "notation.bars[].start": "str",
+   "notation.jumps": "list",
+   "notation.keys": "list",
+   "notation.keys[]": "object",
+   "notation.keys[].bar": "number",
+   "notation.keys[].key": "str",
+   "notation.meta": "object",
+   "notation.meta.*": "str",
+   "notation.meters": "list",
+   "notation.meters[]": "object",
+   "notation.meters[].bar": "number",
+   "notation.meters[].meter": "str",
+   "notation.movements": "list",
+   "notation.parts": "list",
+   "notation.parts[]": "object",
+   "notation.parts[].directions": "list",
+   "notation.parts[].directions[]": "object",
+   "notation.parts[].directions[].address": "str",
+   "notation.parts[].directions[].id": "str",
+   "notation.parts[].directions[].kind": "str",
+   "notation.parts[].directions[].value": "str",
+   "notation.parts[].id": "str",
+   "notation.parts[].instrument": "str",
+   "notation.parts[].keys": "list",
+   "notation.parts[].keys[]": "object",
+   "notation.parts[].keys[].bar": "number",
+   "notation.parts[].keys[].key": "str",
+   "notation.parts[].name": "str",
+   "notation.parts[].notes": "list",
+   "notation.parts[].notes[]": "object",
+   "notation.parts[].notes[].bar": "number",
+   "notation.parts[].notes[].beat": "str",
+   "notation.parts[].notes[].event": "str",
+   "notation.parts[].notes[].grace": "str",
+   "notation.parts[].notes[].id": "str",
+   "notation.parts[].notes[].lyrics": "list",
+   "notation.parts[].notes[].lyrics[]": "object",
+   "notation.parts[].notes[].lyrics[].syllabic": "str",
+   "notation.parts[].notes[].lyrics[].text": "str",
+   "notation.parts[].notes[].lyrics[].verse": "number",
+   "notation.parts[].notes[].marks": "list",
+   "notation.parts[].notes[].marks[]": "str",
+   "notation.parts[].notes[].pitch": "str",
+   "notation.parts[].notes[].staff": "number",
+   "notation.parts[].notes[].start": "str",
+   "notation.parts[].notes[].value": "str",
+   "notation.parts[].notes[].voice": "number",
+   "notation.parts[].rests": "list",
+   "notation.parts[].rests[]": "object",
+   "notation.parts[].rests[].bar": "number",
+   "notation.parts[].rests[].beat": "str",
+   "notation.parts[].rests[].id": "str",
+   "notation.parts[].rests[].staff": "number",
+   "notation.parts[].rests[].start": "str",
+   "notation.parts[].rests[].value": "str",
+   "notation.parts[].rests[].voice": "number",
+   "notation.parts[].spans": "list",
+   "notation.parts[].spans[]": "object",
+   "notation.parts[].spans[].from": "str",
+   "notation.parts[].spans[].id": "str",
+   "notation.parts[].spans[].kind": "str",
+   "notation.parts[].spans[].to": "str",
+   "notation.parts[].transposition": "list",
+   "notation.parts[].transposition[]": "object",
+   "notation.parts[].transposition[].address": "str",
+   "notation.parts[].transposition[].sounding": "str",
+   "notation.parts[].transposition[].written": "str",
+   "notation.parts[].tuplets": "list",
+   "notation.pitch": "str",
+   "notation.rehearsal": "list",
+   "notation.tempos": "list",
+   "notation.tempos[]": "object",
+   "notation.tempos[].at": "str",
+   "notation.tempos[].bpm": "number",
+   "notation.tempos[].text": "str",
+   "notation.tempos[].unit": "str",
+   "notation.voltas": "list",
+   "ok": "bool",
+   "playback": "object",
+   "playback.parts": "list",
+   "playback.parts[]": "object",
+   "playback.parts[].id": "str",
+   "playback.parts[].notes": "list",
+   "playback.parts[].notes[]": "object",
+   "playback.parts[].notes[].bar": "number",
+   "playback.parts[].notes[].duration": "number",
+   "playback.parts[].notes[].id": "str",
+   "playback.parts[].notes[].length": "str",
+   "playback.parts[].notes[].ornament": "str",
+   "playback.parts[].notes[].pitch": "number",
+   "playback.parts[].notes[].seconds": "number",
+   "playback.parts[].notes[].start": "str",
+   "playback.parts[].notes[].velocity": "number",
+   "playback.parts[].pedal": "list",
+   "playback.parts[].program": "number",
+   "playback.played": "bool",
+   "playback.tempos": "list",
+   "playback.tempos[]": "object",
+   "playback.tempos[].quarters_per_minute": "number",
+   "playback.tempos[].seconds": "number",
+   "playback.tempos[].start": "str",
+   "schema": "str",
+   "version": "number"
+  },
+  "write": {
+   "bars": "list",
+   "bars[]": "number",
+   "changed": "bool",
+   "dropped": "list",
+   "dry_run": "bool",
+   "left_out": "list",
+   "notes": "list",
+   "ok": "bool",
+   "preview": "str",
+   "schema": "str",
+   "version": "number",
+   "warnings": "list"
+  }
+ }
+}
