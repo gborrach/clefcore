@@ -79,15 +79,19 @@ _ALL = (
         values=(ADDRESS, PITCH, INSTRUMENT, LENGTH)),
     Command("set", "change the length, voice or staff of a note", (
         ("set length ADDRESS LENGTH", "later notes in the bar give way; the note stays within the bar"),
+        ("set length ADDRESS LENGTH --shift", "the later notes of the voice move instead; without a meter the bar changes its length"),
         ("set voice ADDRESS N", "move the note to another voice of its staff"),
         ("set staff ADDRESS STAFF", "move the note to another staff")),
-        ("set length b1.1 1/2", "set voice b1.1 2", "set staff R1/b3.3 L"),
+        ("set length b1.1 1/2", "set length b1.1 1/8 --shift", "set voice b1.1 2", "set staff R1/b3.3 L"),
+        options=(("--shift", "move the later notes of the voice in the bar"),),
         values=(NOTE, LENGTH, ("N", "1 to 4; the target must be free there"), ("STAFF", "R, L or a staff number"))),
     Command("delete", "delete notes or bars", (
         ("delete ADDRESS[:PITCH]", "one note, or the whole chord, which becomes a rest"),
+        ("delete ADDRESS --shift", "the note, chord or rest goes, and the later notes of the voice in the bar take its place"),
         ("delete RANGE", "empty whole bars"),
         ("delete bars bA-bB", "remove bars from every part")),
-        ("delete b1.1:E4", "delete b1-b2", "delete bars b3-b4"), values=(NOTE, RANGE)),
+        ("delete b1.1:E4", "delete b1.1 --shift", "delete b1-b2", "delete bars b3-b4"),
+        options=(("--shift", "move the later notes of the voice in the bar"),), values=(NOTE, RANGE)),
     Command("tie", "tie notes to the same pitch in the next chord", (
         ("tie ADDRESS[:PITCH]", "tie within the voice"),
         ("tie ADDRESS[:PITCH] to VOICE", "tie into another staff or voice")),
@@ -320,9 +324,11 @@ _ALL = (
         values=(ADDRESS, BAR, PART, ("KIND", _one_of(KINDS) + "; also the short names of marks, such as stacc; for a jump: "
                                      + _one_of(MARKERS + JUMPS)))),
     # ---- bars and structure ----
-    Command("insert", "insert empty bars", (
+    Command("insert", "insert notes that move the later ones, or empty bars", (
+        ("insert notes [VOICE] before|after ADDRESS: ITEMS", "the later notes of the voice move inside the bar; without a meter the bar grows"),
         ("insert bars COUNT after bN", ""), ("insert bars COUNT before bN", ""), ("insert bars COUNT at end", "")),
-        ("insert bars 2 after b2", "insert bars 1 before b1", "insert bars 4 at end"), values=(BAR,)),
+        ("insert bars 2 after b2", "insert bars 1 before b1", "insert bars 4 at end", "insert notes before b1.1: E5 1/8; D5 1/8"),
+        values=(BAR, VOICE, ADDRESS, ("ITEMS", "NOTES LENGTH [MARKS] without beats, separated by `;`"))),
     Command("meter", "change the meter from a bar on", (
         ("meter bN METER [--keep-bars | --pad-bars] [--hidden]", "lays the bars out again up to the next meter change"),
         ("meter bN free", "no meter from there on: each bar becomes as long as the notes written in it"),

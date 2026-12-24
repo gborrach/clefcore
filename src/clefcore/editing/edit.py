@@ -56,7 +56,7 @@ class BatchResult:
     clipboard: dict | None = None
     dropped: tuple[str, ...] = ()    # what the batch took from the elements that Clefcore keeps without understanding them
     left_out: tuple[str, ...] = ()   # signs that the batch made say what is in force already
-    notes: tuple[str, ...] = ()      # what the commands say: where a voice goes on
+    notes: tuple[str, ...] = ()      # what the commands say: where a voice goes on, the notes that gave way
 
 
 def say(subject, text: str) -> None:
@@ -484,12 +484,34 @@ def _apply_command(score: Score, line: str) -> Score:
         if not items:
             raise MusicError("give items without beats, e.g. `C4 1/4; D4 1/8; E4 1/8`")
         return append(score, lane, items, start, int(m.group(3)) if m.group(3) else None)
+    if verb == "insert" and rest.split(None, 1)[:1] == ["notes"]:
+        return _insert_notes(score, rest)
     args = shlex.split(rest)
     handler = COMMANDS.get(verb)
     if handler is None:
         raise MusicError(unknown_command(verb))
     args = _ids_to_addresses(score, verb, args)
     return handler(score, args)
+
+
+def _insert_notes(score: Score, rest: str) -> Score:
+    """insert notes [VOICE] before|after ADDRESS: ITEMS"""
+    from .inbar import insert_notes
+    m = re.match(r"^notes\s+(?:(\S+)\s+)?(before|after)\s+(\S+)\s*:\s*(.*)$", rest)
+    if not m or not m.group(4).strip():
+        raise MusicError("use `insert notes before b5.3: E6 1/8; D6 1/8` or `insert notes violin.11 after b5.3: ...`")
+    lane = parse_lane(m.group(1)) if m.group(1) else None
+    if _NOTE_ID.match(m.group(3)):
+        part, e, _ = _by_id(score, m.group(3))
+        if lane and _lane(score, lane) != (part, e.staff, e.voice):
+            raise MusicError(f"{m.group(3)} is not in {m.group(1)}")
+    else:
+        a = parse_address(m.group(3))
+        if lane:
+            part, staff, voice = _lane(score, lane)
+            a = replace(a, part=part.id, lane=Lane(part.id, staff, voice))
+        (part, e), = _events_at(score, a, need_notes=False)
+    return insert_notes(score, part.id, e, [parse_item(t, False)[1] for t in split_items(m.group(4))], m.group(2) == "after")
 
 
 _NOTE_ID = re.compile(r"^[ner]\d{6,}$")
@@ -1043,6 +1065,14 @@ def _untie_into(score: Score, pid: str, e: Event, pitch) -> Score:
 def cmd_delete(score: Score, args: list[str]) -> Score:
     _need(args, 1, "delete ADDRESS[:PITCH] (a note of a chord, or the whole chord, becomes a rest)")
     a = parse_address(args[0])
+    if args[1:] == ["--shift"]:
+        from .inbar import delete_and_shift
+        (part, e), = _events_at(score, a, need_notes=False)
+        if a.pitch and len(e.heads) > 1:
+            raise MusicError("the other notes of the chord stay, so nothing moves; leave out --shift")
+        return delete_and_shift(score, part.id, e)
+    if args[1:]:
+        raise MusicError("delete ADDRESS[:PITCH] [--shift]")
     (part, e), = _events_at(score, a)
     if e.grace:
         heads = tuple(h for h in e.heads if a.pitch and h.pitch != a.pitch)
@@ -1782,7 +1812,7 @@ def cmd_insert(score: Score, args: list[str]) -> Score:
         args = [args[0], args[1], "after", f"b{score.bars[-1].number}"]
     _need(args, 4, "insert bars COUNT after bN, before bN or at end")
     if args[0] != "bars" or args[2] not in ("after", "before"):
-        raise MusicError("usage: insert bars COUNT after bN, before bN or at end")
+        raise MusicError("usage: insert bars COUNT after bN, before bN or at end; insert notes [VOICE] before|after ADDRESS: ITEMS")
     count = int(args[1])
     if count < 1:
         raise MusicError("insert at least one bar")

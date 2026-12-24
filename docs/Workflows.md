@@ -178,14 +178,19 @@ concerto.edit([
 print(concerto.show("b2")["text"])
 ```
 
-Go on without writing the bar again. The bar becomes longer.
+Go on and correct it without writing the bar again. The later notes move, and the bar changes its length.
 
 ```python
 from clefcore import Project
 
 concerto = Project.open("concerto.clef")
 print(concerto.append("violin.11", "G5 1/8; F5 1/8; G5 1/2", bar="b2")["notes"])     # where the next note goes
-concerto.edit(["size violin/b2 small"])
+concerto.edit([
+    "insert notes before violin/b2.3: E6 1/8; F6 1/8",
+    "set length violin/b2.1 1/4 --shift",
+    "delete violin/b2.2 --shift",
+    "size violin/b2 small",
+])
 print(concerto.show("b2")["text"])
 ```
 
