@@ -4,8 +4,9 @@ from __future__ import annotations
 from clefcore.editing.edit import apply_batch, same_music
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
-from clefcore.score.model import new_score
-from clefcore.score.pitch import Key, parse_key, parse_meter
+from clefcore.score.pitch import Key
+
+from helpers import empty
 
 
 def _again(tmp_path, score):
@@ -15,7 +16,7 @@ def _again(tmp_path, score):
 
 
 def _score(instruments=("piano",), lines=(), key="C", bars=2):
-    score = new_score(parse_meter("4/4"), parse_key(key), bars=bars, instruments=instruments)
+    score = empty(key=key, bars=bars, parts=instruments)
     return apply_batch(score, list(lines)).score
 
 

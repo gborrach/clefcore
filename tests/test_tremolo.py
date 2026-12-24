@@ -11,16 +11,17 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from clefcore.editing.cleftext import show_marks
-from clefcore.editing.edit import apply_batch
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.interface import ops
-from clefcore.score.model import canonical, document, from_dict, new_score
-from clefcore.score.pitch import MusicError, parse_key, parse_meter
+from clefcore.score.model import canonical, document, from_dict
+from clefcore.score.pitch import MusicError
+
+from helpers import score_of
 
 
 def _score(commands=("write b1 | 11: 1 C4 1/2; 3 D4 1/2",), parts=("violin",), bars=1):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), bars, parts), list(commands)).score
+    return score_of(*commands, bars=bars, parts=parts)
 
 
 def _tremolos(s):

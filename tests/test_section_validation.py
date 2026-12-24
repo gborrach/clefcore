@@ -7,14 +7,15 @@ import pytest
 from clefcore.editing.edit import apply_batch
 from clefcore.score.join import join
 from clefcore.editing.overlay import overlay
-from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter, parse_pitch
+from clefcore.score.pitch import parse_pitch
+
+from helpers import empty
 
 validation = import_module("clefcore.score.validate")
 
 
 def passage():
-    score = new_score(parse_meter("4/4"), parse_key("C"), 4, ("violin",))
+    score = empty()
     return apply_batch(score, [f"write b{n} | 11: 1 C5 1/2; 3 D5 1/2"
                                for n in range(1, 5)]).score
 

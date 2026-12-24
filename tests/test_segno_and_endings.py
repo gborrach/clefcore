@@ -5,14 +5,14 @@ import pytest
 
 from clefcore.editing.cleftext import show_marks
 from clefcore.editing.edit import EditError, apply_batch
-from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.review.describe import describe
 from clefcore.review.views import views
-from clefcore.score.model import from_dict, new_score, to_dict
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.model import from_dict, to_dict
 from clefcore.score.unfold import playing_order, unfold
 from clefcore.score.validate import errors, validate
+
+from helpers import one_part, read_back, read_text, score_of
 
 
 def sign(kind, name="", words=False):
@@ -35,15 +35,9 @@ def note(step="C", tie=""):
 
 
 def read(tmp_path, *bars):
-    first = "<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>"
-    body = "".join(f'<measure number="{i + 1}">{first if not i else ""}{b}</measure>' for i, b in enumerate(bars))
-    path = tmp_path / "a.musicxml"
-    path.write_text("<score-partwise><part-list><score-part id='P1'><part-name>Flute</part-name></score-part></part-list>"
-                    f"<part id='P1'>{body}</part></score-partwise>", encoding="utf-8")
-    score, report = read_musicxml(path)
+    score, report = read_text(tmp_path, one_part(*bars, name="Flute"))
     assert not errors(validate(score))
-    path.write_text(to_musicxml(score), encoding="utf-8")
-    again = read_musicxml(path)[0]
+    _, again, _ = read_back(tmp_path, score)
     assert (again.jumps, again.voltas) == (score.jumps, score.voltas) and from_dict(to_dict(score)) == score
     return score, report
 
@@ -57,7 +51,7 @@ def jumps(score):
 
 
 def blank(bars, *commands):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), bars, ("flute",)), list(commands)).score
+    return score_of(*commands, bars=bars, parts=("flute",))
 
 
 def test_a_dal_segno_goes_to_the_sign_of_its_name(tmp_path):

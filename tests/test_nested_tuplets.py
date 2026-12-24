@@ -14,6 +14,8 @@ from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
+from helpers import empty
+
 # Finale's test bar: an eighth triplet whose last two eighths hold a triplet, a quarter, then a
 # triplet whose first two eighths hold a triplet, and a quarter
 BAR = ("write b1 | 11: 1 E5 1/12; 1+1/12 D5 1/18; 1+5/36 C5 1/18; 1+7/36 B4 1/18; 2 C5 1/4; "
@@ -26,7 +28,7 @@ DEEP = ["tuplet 3:2 b1.1 b1.1+7/36 3:2 b1.1+1/12 b1.1+7/36 3:2 b1.1+5/36 b1.1+7/
 
 
 def flute():
-    return new_score(parse_meter("4/4"), parse_key("C"), 1, ("flute",))
+    return empty(bars=1, parts=("flute",))
 
 
 def nested():

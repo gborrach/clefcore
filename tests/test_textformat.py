@@ -5,13 +5,15 @@ import pytest
 
 from clefcore.interface import ops
 from clefcore.editing.edit import apply_batch
-from clefcore.score.model import canonical, new_score
-from clefcore.score.pitch import MusicError, parse_key, parse_meter
+from clefcore.score.model import canonical
+from clefcore.score.pitch import MusicError
 from clefcore.formats.textformat import dumps, loads, to_document
+
+from helpers import empty
 
 
 def _rich():
-    s = new_score(parse_meter("3/4"), parse_key("Eb"), 4, ("piano", "voice"))
+    s = empty(meter="3/4", key="Eb", parts=("piano", "voice"))
     return apply_batch(s, [
         "add pickup 1/4",
         "write b0 | piano.R1: 3 gD5 1/16; 3 Eb5 1/4",

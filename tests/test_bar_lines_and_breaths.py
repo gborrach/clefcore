@@ -8,13 +8,14 @@ from clefcore.editing.edit import EditError, apply_batch
 from clefcore.formats.kern import to_kern
 from clefcore.formats.midi import to_midi
 from clefcore.formats.musicxml import to_musicxml
-from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.formats.textformat import dumps, loads, to_document
 from clefcore.review.describe import describe
 from clefcore.review.views import views
 from clefcore.score.model import BARLINES, BREATHS, CAESURAS, new_score
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.unfold import unfold
+
+from helpers import read_back
 
 KERN = {"regular": "", "double": "||", "final": "|!", "dashed": ":", "dotted": ".", "heavy": "!", "heavy-heavy": "!!",
         "heavy-light": "!|", "short": "'", "tick": "`", "none": "-"}
@@ -29,9 +30,7 @@ def score():
 
 
 def again(score, tmp_path):
-    path = tmp_path / "a.musicxml"
-    path.write_text(to_musicxml(score), encoding="utf-8")
-    read, report = read_musicxml(path)
+    _, read, report = read_back(tmp_path, score)
     assert report.lossless and not report.kept
     return read
 

@@ -5,10 +5,11 @@ from clefcore.editing.cleftext import show, show_marks
 from clefcore.formats.musicxml import to_musicxml, write_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.formats.textformat import dumps, loads, to_document
-from clefcore.history.project import Project
 from clefcore.interface import ops
 from clefcore.score.look import chosen
 from clefcore.score.model import NOTEHEADS, from_dict, to_dict
+
+from helpers import score_in
 
 ALL = ["stem b1.1 up", "stem b1.2 none", "place b1.1 stacc above", "place b2.1 fermata below", "color b1.1 #c00000",
        "place dyn b1.1 above", "color dyn b1.1 #0000C0", "place text b2.1 below", "place slur b1.1 below", "line slur b1.1 dashed",
@@ -26,10 +27,6 @@ def _project(tmp_path, *commands, name="s"):
     return path
 
 
-def _score(path):
-    return Project.open(path).score
-
-
 def _looks(score):
     """Every choice of a one-part score, without ids."""
     p = score.parts[0]
@@ -41,7 +38,7 @@ def _looks(score):
 
 
 def test_every_choice_survives_every_format(tmp_path):
-    score = _score(_project(tmp_path, *ALL))
+    score = score_in(_project(tmp_path, *ALL))
     assert len(_looks(score)) == len(ALL)
     assert from_dict(to_dict(score)) == score
     assert loads(dumps(to_document(score))) == score
@@ -52,16 +49,16 @@ def test_every_choice_survives_every_format(tmp_path):
 
 def test_auto_takes_every_choice_back(tmp_path):
     path = _project(tmp_path)
-    before = _score(path)
+    before = score_in(path)
     ops.edit(path, ALL)
     ops.edit(path, [" ".join([*c.split(" ")[:-1], "auto"]) for c in ALL])
-    assert _score(path).parts == before.parts
+    assert score_in(path).parts == before.parts
 
 
 def test_the_usual_side_and_line_are_not_stored(tmp_path):
     path = _project(tmp_path, "place dyn b1.1 below", "place text b2.1 above", "line slur b1.1 solid", "line glissando b2.1 wavy",
                     "color b1.1 #000000")
-    assert _looks(_score(path)) == []
+    assert _looks(score_in(path)) == []
 
 
 @pytest.mark.parametrize("bad", ["stem b1.1 left", "stem b4.1 up", "stem b1.1", "place b1.2 stacc above", "place b1.1 arp above",
@@ -77,16 +74,16 @@ def test_what_cannot_be_chosen_is_refused(tmp_path, bad):
 def test_a_choice_stays_with_its_note(tmp_path):
     path = _project(tmp_path, "stem b1.1 up", "color b1.1 #C00000", "place b1.1 stacc above")
     ops.edit(path, ["pitch b1.1:E5 A5", "transpose b1 up P4", "insert bars 1 before b1"])
-    e = next(e for e in _score(path).parts[0].events if e.heads)
+    e = next(e for e in score_in(path).parts[0].events if e.heads)
     assert dict(e.look) == {"stem": "up", "staccato": "above"} and dict(e.heads[0].look) == {"color": "#C00000"}
     ops.edit(path, ["unmark b2.1 stacc"])
-    assert dict(next(e for e in _score(path).parts[0].events if e.heads).look) == {"stem": "up"}
+    assert dict(next(e for e in score_in(path).parts[0].events if e.heads).look) == {"stem": "up"}
 
 
 def test_a_copy_takes_the_choices_along(tmp_path):
     path = _project(tmp_path, *ALL[:10])
     ops.edit(path, ["copy b1 to b4"])
-    score = _score(path)
+    score = score_in(path)
     first, last = ([(dict(e.look), [dict(h.look) for h in e.heads]) for e in score.parts[0].events
                     if score.bars[k].start <= e.onset < score.bars[k].end] for k in (0, 3))
     assert first == last and any(look for look, _ in first)
@@ -94,7 +91,7 @@ def test_a_copy_takes_the_choices_along(tmp_path):
 
 def test_the_bracket_belongs_to_the_whole_tuplet(tmp_path):
     path = _project(tmp_path, "bracket b3.1+1/6 yes")
-    assert _looks(_score(path)) == [("event", "8", "bracket", "yes")]
+    assert _looks(score_in(path)) == [("event", "8", "bracket", "yes")]
 
 
 def test_the_graphics_view_shows_choices(tmp_path):
@@ -149,7 +146,7 @@ def test_sides_lines_and_colours_of_a_file(tmp_path):
 
 
 def test_a_score_without_choices_says_nothing_about_them(tmp_path):
-    xml = to_musicxml(_score(_project(tmp_path)))
+    xml = to_musicxml(score_in(_project(tmp_path)))
     assert "<stem>" not in xml and "color=" not in xml and "bracket=" not in xml
 
 
@@ -180,7 +177,7 @@ def _rich(tmp_path, *commands):
 
 def test_every_further_choice_survives_every_format(tmp_path):
     path = _rich(tmp_path, *MORE)
-    score = _score(path)
+    score = score_in(path)
     assert len(_looks(score)) == len(MORE) - 1                         # a note head is not a choice of this kind
     assert from_dict(to_dict(score)) == score and loads(dumps(to_document(score))) == score
     write_musicxml(score, tmp_path / "s.musicxml")
@@ -192,7 +189,7 @@ def test_every_further_choice_survives_every_format(tmp_path):
 def test_auto_takes_every_further_choice_back(tmp_path):
     path = _rich(tmp_path, *MORE)
     ops.edit(path, [" ".join([*c.split(" ")[:-1], "auto" if "notehead" not in c else "off"]) for c in MORE])
-    assert _looks(_score(path)) == []
+    assert _looks(score_in(path)) == []
 
 
 @pytest.mark.parametrize("bad", ["font dyn b1.1 bold", "font text b2.1 heavy", "frame slur b1.1 circle", "place b1.1 tie above", "place b1.1 fingering above",
@@ -206,9 +203,9 @@ def test_what_has_no_such_choice_is_refused(tmp_path, bad):
 
 def test_a_rest_keeps_its_height_in_another_clef(tmp_path):
     path = _rich(tmp_path, "position b4.1 G5")
-    assert "<display-step>G</display-step><display-octave>5</display-octave>" in to_musicxml(_score(path))
+    assert "<display-step>G</display-step><display-octave>5</display-octave>" in to_musicxml(score_in(path))
     ops.edit(path, ["clef b1 bass"])
-    assert "<display-step>B</display-step><display-octave>3</display-octave>" in to_musicxml(_score(path))
+    assert "<display-step>B</display-step><display-octave>3</display-octave>" in to_musicxml(score_in(path))
 
 
 def test_the_graphics_view_shows_the_further_choices(tmp_path):
@@ -237,7 +234,7 @@ def test_the_usual_side_of_ties_and_tuplets_in_a_file_is_not_stored(tmp_path):
 def test_a_side_shows_only_while_there_is_a_tie_or_a_finger(tmp_path):
     path = _rich(tmp_path, "place b1.3:D5 tie below", "place b1.2 fingering below", "untie b1.3", "fingering b1.2 off")
     assert not any("sides" in n for n in ops.view(path, "graphics")["graphics"]["parts"][0]["notes"] if n["pitch"] in ("C5", "D5"))
-    assert "orientation" not in to_musicxml(_score(path))
+    assert "orientation" not in to_musicxml(score_in(path))
 
 
 def test_a_side_without_a_tie_or_a_tuplet_in_a_file_is_dropped(tmp_path):
@@ -249,7 +246,7 @@ def test_a_group_has_a_short_name(tmp_path):
     path = str(tmp_path / "g.clef")
     ops.new(path, bars=2, parts="violin,viola")
     ops.edit(path, ['group violin viola bracket "Strings" --short "Str."'])
-    score = _score(path)
+    score = score_in(path)
     assert from_dict(to_dict(score)) == score and loads(dumps(to_document(score))) == score
     write_musicxml(score, tmp_path / "g.musicxml")
     assert read_musicxml(tmp_path / "g.musicxml")[0].groups == score.groups and score.groups[0].short == "Str."
@@ -261,5 +258,5 @@ def test_every_note_head_can_be_written_in_bar_text(tmp_path):
     ops.new(path, bars=1, parts="flute")
     for head in NOTEHEADS:
         ops.write(path, f"b1 | 11: 1 C5/{head} 1")
-        assert _score(path).parts[0].events[0].heads[0].notehead == head
-        assert f"C5/{head}" in show(_score(path))
+        assert score_in(path).parts[0].events[0].heads[0].notehead == head
+        assert f"C5/{head}" in show(score_in(path))

@@ -10,12 +10,13 @@ from clefcore.editing.edit import EditError, apply_batch, same_music
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.formats.textformat import dumps, loads, to_document
-from clefcore.score.model import from_dict, new_score, to_dict
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.model import from_dict, to_dict
+
+from helpers import empty
 
 
 def _score(bars=4):
-    s = new_score(parse_meter("4/4"), parse_key("C"), bars=bars, instruments=("piano",))
+    s = empty(bars=bars, parts=("piano",))
     return apply_batch(s, ["write b1 | R1: 1 C5 1", "write b2 | R1: 1 D5 1"]).score
 
 

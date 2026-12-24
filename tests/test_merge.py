@@ -2,26 +2,24 @@
 import pytest
 
 from clefcore.interface import ops
-from clefcore.editing.edit import apply_batch, bar_contents
+from clefcore.editing.edit import bar_contents
 from clefcore.editing.merge import MergeError, apply_patch, diff, three_way
 from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
+
+from helpers import edited
 
 
 def _base(bars=8):
     return new_score(parse_meter("4/4"), parse_key("C"), bars, ("flute",), meta={"title": "T"})
 
 
-def _edited(score, *commands):
-    return apply_batch(score, list(commands)).score
-
-
 # ---- three-way merge ---------------------------------------------------------------------------
 
 def test_a_bar_one_side_changed_takes_that_side():
     base = _base()
-    a = _edited(base, "dyn b2 p")
-    b = _edited(base, "dyn b4 f")
+    a = edited(base, "dyn b2 p")
+    b = edited(base, "dyn b4 f")
     r = three_way(base, a, b)
     assert r.clean and r.conflicts == ()
     merged = bar_contents(r.score)
@@ -31,8 +29,8 @@ def test_a_bar_one_side_changed_takes_that_side():
 
 def test_a_bar_both_changed_the_same_way_is_not_a_conflict():
     base = _base()
-    a = _edited(base, "dyn b2 p")
-    b = _edited(base, "dyn b2 p")
+    a = edited(base, "dyn b2 p")
+    b = edited(base, "dyn b2 p")
     r = three_way(base, a, b)
     assert r.clean
     assert bar_contents(r.score)[2] == bar_contents(a)[2]
@@ -40,8 +38,8 @@ def test_a_bar_both_changed_the_same_way_is_not_a_conflict():
 
 def test_a_bar_both_changed_differently_is_a_conflict_left_at_the_base():
     base = _base()
-    a = _edited(base, "dyn b2 p")
-    b = _edited(base, "dyn b2 f")
+    a = edited(base, "dyn b2 p")
+    b = edited(base, "dyn b2 f")
     r = three_way(base, a, b)
     assert not r.clean
     assert [(c.bar, c.parts) for c in r.conflicts] == [(2, ("flute",))]
@@ -50,8 +48,8 @@ def test_a_bar_both_changed_differently_is_a_conflict_left_at_the_base():
 
 def test_independent_bars_merge_and_a_shared_bar_conflicts_together():
     base = _base()
-    a = _edited(base, "dyn b2 p", "dyn b6 mp")
-    b = _edited(base, "dyn b4 f", "dyn b6 mf")
+    a = edited(base, "dyn b2 p", "dyn b6 mp")
+    b = edited(base, "dyn b4 f", "dyn b6 mf")
     r = three_way(base, a, b)
     assert [c.bar for c in r.conflicts] == [6]
     merged = bar_contents(r.score)
@@ -63,7 +61,7 @@ def test_merge_needs_the_same_bars():
     base = _base(8)
     other = _base(10)
     with pytest.raises(MergeError, match="different bars"):
-        three_way(base, _edited(base, "dyn b2 p"), other)
+        three_way(base, edited(base, "dyn b2 p"), other)
 
 
 def test_merge_needs_the_same_parts():
@@ -77,7 +75,7 @@ def test_merge_needs_the_same_parts():
 
 def test_diff_applies_forward_and_back():
     base = _base()
-    a = _edited(base, "dyn b2 p")
+    a = edited(base, "dyn b2 p")
     patch = diff(base, a)
     assert apply_patch(base, patch).bars == a.bars
     assert bar_contents(apply_patch(base, patch))[2] == bar_contents(a)[2]
@@ -86,7 +84,7 @@ def test_diff_applies_forward_and_back():
 
 def test_a_patch_leaves_the_bars_it_does_not_touch():
     base = _base()
-    a = _edited(base, "dyn b2 p")
+    a = edited(base, "dyn b2 p")
     patch = diff(base, a)
     forward = bar_contents(apply_patch(base, patch))
     assert all(forward[n] == bar_contents(base)[n] for n in (1, 3, 4, 5, 6, 7, 8))
@@ -94,14 +92,14 @@ def test_a_patch_leaves_the_bars_it_does_not_touch():
 
 def test_a_patch_fits_any_copy_of_the_score():
     base = _base()
-    a = _edited(base, "dyn b2 p")
+    a = edited(base, "dyn b2 p")
     patch = diff(base, a)
-    twin = _edited(base, "dyn b8 f")            # a different copy, same bars
+    twin = edited(base, "dyn b8 f")            # a different copy, same bars
     assert bar_contents(apply_patch(twin, patch))[2] == bar_contents(a)[2]
 
 
 def test_a_patch_refuses_a_score_with_other_bars():
-    patch = diff(_base(8), _edited(_base(8), "dyn b2 p"))
+    patch = diff(_base(8), edited(_base(8), "dyn b2 p"))
     with pytest.raises(MergeError, match="does not fit"):
         apply_patch(_base(10), patch)
 
@@ -245,21 +243,21 @@ def test_invert_refuses_a_version_that_changed_the_bars(tmp_path):
 
 def test_merge_keeps_two_parts_in_one_bar_and_allocates_unique_ids():
     base = new_score(parse_meter("4/4"), parse_key("C"), 3, ("violin", "cello"))
-    result = three_way(base, _edited(base, "dyn violin/b1 p"), _edited(base, "dyn cello/b1 f"))
+    result = three_way(base, edited(base, "dyn violin/b1 p"), edited(base, "dyn cello/b1 f"))
     marks = [p.directions[0] for p in result.score.parts]
     assert result.clean and [m.value for m in marks] == ["p", "f"]
     assert len({m.id for m in marks}) == 2 and max(m.id for m in marks) < result.score.next_id
 
 
 def test_patch_moves_a_mark_and_reverts_tempo():
-    a = _edited(_base(), "dyn b1 p")
-    b = _edited(_base(), "dyn b1.3 p", "tempo b2 86")
+    a = edited(_base(), "dyn b1 p")
+    b = edited(_base(), "dyn b1.3 p", "tempo b2 86")
     patch = diff(a, b)
     result = apply_patch(a, patch)
     assert result.tempos == b.tempos and bar_contents(result) == bar_contents(b)
     assert apply_patch(result, patch, reverse=True).tempos == a.tempos
     with pytest.raises(MergeError, match="conflicts"):
-        apply_patch(_edited(_base(), "dyn b1 f"), patch)
+        apply_patch(edited(_base(), "dyn b1 f"), patch)
 
 
 def test_tempo_change_is_reported_in_preview(tmp_path):
@@ -270,8 +268,8 @@ def test_tempo_change_is_reported_in_preview(tmp_path):
 def test_merge_keeps_changes_in_last_bar_with_a_warm_index():
     base = _base()
     base.bar_events("flute")
-    a = _edited(base, "tempo b8 90", "dyn b8 f")
-    b = _edited(base, "dyn b1 p")
+    a = edited(base, "tempo b8 90", "dyn b8 f")
+    b = edited(base, "dyn b1 p")
     s = three_way(base, a, b).score
     assert s.tempos == a.tempos
     assert [d.value for d in s.parts[0].directions] == ["p", "f"]

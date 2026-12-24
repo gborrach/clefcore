@@ -3,11 +3,11 @@ import re
 
 import pytest
 
-from clefcore.formats.musicxml import write_musicxml
-from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.history.project import Project
 from clefcore.interface import ops
 from clefcore.interface.ops import ClefcoreError
+
+from helpers import read_back, score_in
 
 
 @pytest.fixture
@@ -28,10 +28,7 @@ def marks(score):
 
 
 def again(path, tmp_path, change=lambda text: text):
-    file = tmp_path / "t.musicxml"
-    write_musicxml(Project.open(path).score, file)
-    file.write_text(change(file.read_text(encoding="utf-8")), encoding="utf-8")
-    return file.read_text(encoding="utf-8"), *read_musicxml(file)
+    return read_back(tmp_path, score_in(path), change)
 
 
 # ---- words with a dashed line -------------------------------------------------------------------

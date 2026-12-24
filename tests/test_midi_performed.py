@@ -9,13 +9,15 @@ from fractions import Fraction as Q
 import pytest
 
 from clefcore.interface import ops
-from clefcore.editing.cleftext import show, show_marks
+from clefcore.editing.cleftext import show_marks
 from clefcore.editing.edit import apply_batch
 from clefcore.formats.midi import read_midi, to_midi, _track
 from clefcore.score.model import new_score
 from clefcore.score.pitch import Meter, MusicError, parse_key, parse_meter
 from clefcore.formats.quantize import looks_performed, quantise
 from clefcore.score.validate import errors, validate
+
+from helpers import empty
 
 TPQ = 480
 
@@ -32,7 +34,7 @@ def smf(notes, tpq=TPQ, pedal=(), program=0):
 
 def play(score_lines, rng, sigma=20, meter="4/4"):
     """A notated melody (cleftext lines for a flute) played with human timing at 480 ticks."""
-    s = new_score(parse_meter(meter), parse_key("C"), len(score_lines), ("flute",))
+    s = empty(meter=meter, bars=len(score_lines), parts=("flute",))
     s = apply_batch(s, [f"write {x}" for x in score_lines]).score
     from clefcore.formats.midi import parse_smf
     tpq, tracks, _ = parse_smf(to_midi(s))

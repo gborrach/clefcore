@@ -4,12 +4,13 @@ from __future__ import annotations
 import pytest
 
 from clefcore.editing.edit import _musical, _touched_all, apply_batch, same_music, touched_bars
-from clefcore.score.model import BarIndex, new_score
+from clefcore.score.model import BarIndex
 from clefcore.formats.musicxml import to_musicxml
-from clefcore.score.pitch import parse_key, parse_meter
+
+from helpers import empty
 
 def duo():
-    s = new_score(parse_meter("4/4"), parse_key("C"), 4, ("piano", "violin"))
+    s = empty(parts=("piano", "violin"))
     lines = [f"write b{n} | piano.R1: 1 E5 1/4; 2 G4 1/4; 3 C5 1/2 | piano.L1: 1 C3 1 | violin.11: 1 G5 1/2; 3 A5 1/2"
              for n in range(1, 5)]
     return apply_batch(s, lines + ["dyn piano.R/b1.1 p", "slur violin/b2.1 b2.3"]).score
@@ -64,7 +65,6 @@ def test_write_many_bars_matches_writing_them_one_by_one():
     for line in lines:
         one = apply_batch(one, [line]).score
     assert to_musicxml(together) == to_musicxml(one)
-
 
 
 def test_every_version_rebuilds_across_chunks(tmp_path):

@@ -10,12 +10,14 @@ from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
 
+from helpers import empty
+
 FOUR = "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4"
 NEXT = "write b2 | 11: 1 G5 1/2; 3 A5 1/2"
 
 
 def make(*commands, bars=3, parts=("violin",), meter="4/4"):
-    return apply_batch(new_score(parse_meter(meter), parse_key("C"), bars, parts), commands).score
+    return apply_batch(empty(meter=meter, bars=bars, parts=parts), commands).score
 
 
 def after(score, *commands):

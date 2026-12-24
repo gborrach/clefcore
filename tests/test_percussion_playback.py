@@ -1,15 +1,14 @@
 """Percussion and notes with a pitch in one part, strokes read from MIDI, and what `align` compares."""
 import pytest
 
-from clefcore.editing.edit import apply_batch
 from clefcore.formats.midi import parse_smf, read_midi, to_midi
 from clefcore.interface import ops
-from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
+
+from helpers import score_of
 
 
 def score(*commands, bars=2, parts=("violin",)):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), bars, parts), list(commands)).score
+    return score_of(*commands, bars=bars, parts=parts)
 
 
 def played(s):

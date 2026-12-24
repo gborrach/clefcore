@@ -8,12 +8,12 @@ from clefcore.interface import ops
 from clefcore.editing.edit import apply_command
 from clefcore.editing.overlay import OverlayError, overlay
 from clefcore.history.project import Project
-from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
+
+from helpers import empty
 
 
 def _score(meter="4/4", key="C", bars=4, parts=("violin",), pickup=None):
-    return new_score(parse_meter(meter), parse_key(key), bars, parts, pickup=pickup)
+    return empty(meter=meter, key=key, bars=bars, parts=parts, pickup=pickup)
 
 
 def _project(tmp_path, name, score):

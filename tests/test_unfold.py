@@ -13,10 +13,12 @@ from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
+from helpers import empty
+
 
 def _score(bars: int, structure: list[str]):
     """One whole note a bar in the right hand, C4 D4 E4..., then the structure commands."""
-    s = new_score(parse_meter("4/4"), parse_key("C"), bars=bars, instruments=("piano",))
+    s = empty(bars=bars, parts=("piano",))
     names = "CDEFGAB"
     notes = [f"write b{n} | R1: 1 {names[(n - 1) % 7]}{4 + (n - 1) // 7} 1" for n in range(1, bars + 1)]
     return apply_batch(s, notes + structure).score
@@ -81,7 +83,7 @@ def test_a_score_without_repeats_is_returned_as_it_is():
 def _verse_score(structure: list[str], verses: dict[int, str]):
     """Two bars of quarter notes, then `structure`, then one lyric per verse on the first note of
     bar 1. `verses` maps a 1-based verse number to its space-separated syllables."""
-    s = new_score(parse_meter("4/4"), parse_key("C"), bars=2, instruments=("violin",))
+    s = empty(bars=2)
     cmds = ["write b1 | 11: 1 C4 1/4; 2 D4 1/4; 3 E4 1/4; 4 F4 1/4",
             "write b2 | 11: 1 G4 1/4; 2 A4 1/4; 3 B4 1/4; 4 C5 1/4"] + structure
     for verse, text in verses.items():

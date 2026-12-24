@@ -18,11 +18,13 @@ from clefcore.score.model import from_dict, new_score, to_dict
 from clefcore.score.pitch import MusicError, parse_key, parse_meter, parse_pitch
 from clefcore.score.validate import validate
 
+from helpers import empty
+
 BEAT = "write b1 | drums.11: 1 kick+hihat 1/4; 2 snare+hihat 1/4; 3 kick 1/4; 4 snare 1/8; 4+1/8 snare 1/8"
 
 
 def drums(*commands, parts=("drums",), bars=2):
-    score = new_score(parse_meter("4/4"), parse_key("D"), bars, parts)
+    score = empty(key="D", bars=bars, parts=parts)
     return apply_batch(score, [BEAT, *commands]).score
 
 

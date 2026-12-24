@@ -19,9 +19,11 @@ from clefcore.score.model import from_dict, new_score, to_dict
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
+from helpers import empty
+
 
 def piece():
-    s = new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",))
+    s = empty(bars=2)
     return apply_batch(s, ["write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2",
                            "write b2 | 11: 1 F5 1/4; 2 E5 1/4; 3 D5 1/2",
                            "change instrument violin/b2 clarinet-bb"]).score

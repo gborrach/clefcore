@@ -7,10 +7,8 @@ playback repeats (`Bar.repeat_start`/`repeat_end`), which expand on playback.
 """
 from __future__ import annotations
 
-import re
 from dataclasses import replace
 
-import pytest
 
 from clefcore.editing.cleftext import show
 from clefcore.editing.edit import apply_batch
@@ -20,9 +18,11 @@ from clefcore.score.model import excerpt, from_dict, new_score, to_dict
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
+from helpers import empty
+
 
 def _score(bars=4):
-    s = new_score(parse_meter("4/4"), parse_key("C"), bars, ("flute",))
+    s = empty(bars=bars, parts=("flute",))
     return apply_batch(s, [f"write b{b} | 11: 1 C4 1/4; 2 D4 1/4; 3 E4 1/4; 4 F4 1/4"
                            for b in range(1, bars + 1)]).score
 

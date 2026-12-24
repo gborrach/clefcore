@@ -10,13 +10,11 @@ from clefcore.score.pitch import MusicError, parse_interval, parse_key, parse_me
 from clefcore.editing.cleftext import show, show_marks
 from clefcore.score.validate import errors, validate
 
+from helpers import edited, empty
+
 
 def score(meter="4/4", key="C", bars=2, parts=("piano",), pickup=None):
-    return new_score(parse_meter(meter), parse_key(key), bars, parts, pickup)
-
-
-def run(s, *commands):
-    return apply_batch(s, list(commands)).score
+    return empty(meter=meter, key=key, bars=bars, parts=parts, pickup=pickup)
 
 
 # ---- primitives ------------------------------------------------------------------------------
@@ -59,24 +57,24 @@ LINES = [
 
 
 def test_show_round_trips_through_write():
-    s = run(score(key="G"), *("write " + line for line in LINES))
+    s = edited(score(key="G"), *("write " + line for line in LINES))
     text = show(s)
-    again = run(score(key="G"), *("write " + line for line in text.splitlines()))
+    again = edited(score(key="G"), *("write " + line for line in text.splitlines()))
     assert show(again) == text
     assert "b2 | R1: 1 A4 1/12; 1+1/12 B4 1/12; 1+1/6 C5 1/12; 2 gC5 1/8; 2 Bb4 1/2. | R2: 1 F4 1/2; 3 E4 1/2" in text
 
 
 def test_json_is_canonical_and_round_trips():
-    s = run(score(), "write " + LINES[0], "dyn b1.1 p", "slur R1/b1.1 b1.3", "tempo b1 96 1/4 \"Allegro\"")
+    s = edited(score(), "write " + LINES[0], "dyn b1.1 p", "slur R1/b1.1 b1.3", "tempo b1 96 1/4 \"Allegro\"")
     assert from_dict(to_dict(s)) == s
     assert canonical(from_dict(to_dict(s))) == canonical(s)
-    assert score_hash(s) == score_hash(run(score(), "write " + LINES[0], "dyn b1.1 p", "slur R1/b1.1 b1.3",
+    assert score_hash(s) == score_hash(edited(score(), "write " + LINES[0], "dyn b1.1 p", "slur R1/b1.1 b1.3",
                                             "tempo b1 96 1/4 \"Allegro\""))
 
 
 def test_pickup_beats_are_counted_as_printed():
     s = score(meter="3/4", bars=2, parts=("flute",), pickup=F(1))
-    s = run(s, "write b0 | 11: 3 G4 1/4", "write b1 | 11: 1 C5 1/2.", "write b2 | 11: 1 B4 1/2.")
+    s = edited(s, "write b0 | 11: 3 G4 1/4", "write b1 | 11: 1 C5 1/2.", "write b2 | 11: 1 B4 1/2.")
     assert show(s).splitlines()[0] == "b0 | 11: 3 G4 1/4"
     assert not errors(validate(s))
 
@@ -104,12 +102,12 @@ def test_error_names_the_command():
 
 
 def test_fill_completes_a_bar_with_rests():
-    s = run(score(), "write --fill b1 | R1: 2 C5 1/8")
+    s = edited(score(), "write --fill b1 | R1: 2 C5 1/8")
     assert show(s, 1, 1).startswith("b1 | R1: 1 r 1/4; 2 C5 1/8; 2+1/8 r 1/8; 3 r 1/2")
 
 
 def test_range_warning_is_not_an_error_and_names_the_range():
-    s = run(score(parts=("flute",)), "write b1 | 11: 1 C3 1")
+    s = edited(score(parts=("flute",)), "write b1 | 11: 1 C3 1")
     issues = validate(s)
     assert not errors(issues)
     msg = next(i.message for i in issues if "practical range" in i.message)
@@ -118,20 +116,20 @@ def test_range_warning_is_not_an_error_and_names_the_range():
 
 def test_range_warning_uses_the_in_effect_transposition():
     # a B-flat clarinet sounds a whole step down: written D#3 sounds as 49, below its range of 50
-    s = run(score(parts=("clarinet-bb",)), "write b1 | 11: 1 D#3 1")
+    s = edited(score(parts=("clarinet-bb",)), "write b1 | 11: 1 D#3 1")
     assert [i.message for i in validate(s) if "practical range" in i.message] == \
         ["D#3 is outside the practical range of Clarinet in B♭ (D3-G6)"]
 
 
 def test_a_catch_all_instrument_never_warns_about_range():
-    s = run(score(parts=("staff",)), "write b1 | 11: 1 C1 1")
+    s = edited(score(parts=("staff",)), "write b1 | 11: 1 C1 1")
     assert not [i for i in validate(s) if "practical range" in i.message]
 
 
 # ---- append ----------------------------------------------------------------------------------
 
 def test_append_ties_across_bars_and_adds_bars():
-    s = run(score(meter="3/4", bars=1, parts=("violin",)), "append 11: C5 1/2; D5 1/2; E5 1; F5 1/8")
+    s = edited(score(meter="3/4", bars=1, parts=("violin",)), "append 11: C5 1/2; D5 1/2; E5 1; F5 1/8")
     lines = show(s).splitlines()
     assert lines[0] == "b1 | 11: 1 C5 1/2; 3 D5~ 1/4"
     assert lines[1] == "b2 | 11: 1 D5 1/4; 2 E5~ 1/2"
@@ -140,7 +138,7 @@ def test_append_ties_across_bars_and_adds_bars():
 
 
 def test_append_from_an_address_over_rests_only():
-    s = run(score(parts=("violin",)), "append 11 from b1.3: G4 1/4; A4 1/4")
+    s = edited(score(parts=("violin",)), "append 11 from b1.3: G4 1/4; A4 1/4")
     assert show(s, 1, 1) == "b1 | 11: 1 r 1/2; 3 G4 1/4; 4 A4 1/4"
     with pytest.raises(EditError):
         apply_batch(s, ["append 11 from b1.2: C5 1/2"])
@@ -149,44 +147,44 @@ def test_append_from_an_address_over_rests_only():
 # ---- marks and other edits -------------------------------------------------------------------
 
 def test_marks_round_trip_as_commands():
-    s = run(score(), "write " + LINES[0], "dyn b1.1 p", "text b1.2 \"dolce\"", "slur R1/b1.1 b1.3",
-            "cresc b1.1 b2.end", "pedal L/b1.1 b1.4", "mark b1.3:C5 ferm")
+    s = edited(score(), "write " + LINES[0], "dyn b1.1 p", "text b1.2 \"dolce\"", "slur R1/b1.1 b1.3",
+               "cresc b1.1 b2.end", "pedal L/b1.1 b1.4", "mark b1.3:C5 ferm")
     marks = show_marks(s).splitlines()
     assert marks == ["dyn R/b1.1 p", 'text R/b1.2 "dolce"', "cresc R/b1.1 b2.end", "slur R1/b1.1 b1.3",
                      "pedal L/b1.1 b1.4"]
-    again = run(score(), "write " + LINES[0], "mark b1.3:C5 ferm", *marks)
+    again = edited(score(), "write " + LINES[0], "mark b1.3:C5 ferm", *marks)
     assert show_marks(again) == show_marks(s)
 
 
 def test_pitch_delete_tie_and_transpose():
-    s = run(score(), "write " + LINES[0])
-    s = run(s, "pitch b1.1:D5 Eb5")
+    s = edited(score(), "write " + LINES[0])
+    s = edited(s, "pitch b1.1:D5 Eb5")
     assert "1 Eb5 1/4 stacc" in show(s, 1, 1)
-    s2 = run(s, "pitch b1.3:C5 D5")  # the tie into the changed note is cleared
+    s2 = edited(s, "pitch b1.3:C5 D5")  # the tie into the changed note is cleared
     assert "C5~" not in show(s2, 1, 1)
-    s3 = run(s, "delete b1.2:B4")
+    s3 = edited(s, "delete b1.2:B4")
     assert "2 D5 1/8" in show(s3, 1, 1)
-    s4 = run(s, "transpose b1 up M2")
+    s4 = edited(s, "transpose b1 up M2")
     assert show(s4, 1, 1).startswith("b1 | R1: 1 F5 1/4 stacc; 2 C#5+E5 1/8; 2+1/8 D5~ 1/8")
 
 
 def test_bars_insert_delete_copy_and_meter():
-    s = run(score(parts=("violin",), bars=2), "write b1 | 11: 1 C5 1", "write b2 | 11: 1 D5 1", "rehearsal b2 A")
-    s1 = run(s, "insert bars 1 after b1")
+    s = edited(score(parts=("violin",), bars=2), "write b1 | 11: 1 C5 1", "write b2 | 11: 1 D5 1", "rehearsal b2 A")
+    s1 = edited(s, "insert bars 1 after b1")
     assert [line.split(" | ")[1] for line in show(s1).splitlines()] == ["11: 1 C5 1", "11: 1 R 1", "11: 1 D5 1"]
     assert s1.rehearsal == ((2, "A"),)
-    s2 = run(s1, "delete bars b2")
+    s2 = edited(s1, "delete bars b2")
     assert show(s2) == show(s)
-    s3 = run(s, "copy b1 to b4")
+    s3 = edited(s, "copy b1 to b4")
     assert show(s3).splitlines()[3] == "b4 | 11: 1 C5 1"
-    s4 = run(s, "insert bars 1 after b2", "meter b3 3/4", "write b3 | 11: 1 E5 1/2.")
+    s4 = edited(s, "insert bars 1 after b2", "meter b3 3/4", "write b3 | 11: 1 E5 1/2.")
     assert s4.bars[2].length == 3 and not errors(validate(s4))
     with pytest.raises(EditError):
         apply_batch(s, ["meter b1 3/4"])
 
 
 def test_parts_and_transposing_instruments():
-    s = run(score(parts=("piano",)), "add instrument clarinet-bb --id cl", "write b1 | cl.11: 1 D5 1")
+    s = edited(score(parts=("piano",)), "add instrument clarinet-bb --id cl", "write b1 | cl.11: 1 D5 1")
     assert [p.id for p in s.parts] == ["piano", "cl"]
     assert "cl.11: 1 D5 1" in show(s, 1, 1)
     with pytest.raises(EditError):
@@ -194,7 +192,7 @@ def test_parts_and_transposing_instruments():
 
 
 def test_changing_nothing_is_reported():
-    s = run(score(), "write " + LINES[0])
+    s = edited(score(), "write " + LINES[0])
     r = apply_batch(s, ["write " + LINES[0]])
     assert not r.changed and r.bars == [] and r.score is s
 
@@ -202,7 +200,7 @@ def test_changing_nothing_is_reported():
 # ---- regressions -----------------------------------------------------------------------------
 
 def test_rests_complete_an_offbeat_tuplet():
-    s = run(score(), "append R1: C5 1/2; E5 1/8; G5 1/12")
+    s = edited(score(), "append R1: C5 1/2; E5 1/8; G5 1/12")
     assert show(s, 1, 1).startswith("b1 | R1: 1 C5 1/2; 3 E5 1/8; 3+1/8 G5 1/12; 3+5/24 r 1/24; 4 r 1/4")
     assert not errors(validate(s))
 
@@ -215,10 +213,10 @@ def test_a_tuplet_must_add_up_to_a_plain_value():
 
 
 def test_slurs_never_end_on_rests():
-    s = run(score(bars=3), "append R1: C5 1/4; D5 1/4; E5 1/4; F5 1/4; G5 1; A5 1", "slur b1.1:C5 b3.1:A5")
-    copied = run(s, "insert bars 2 after b3", "copy b1-b2 to b4")
+    s = edited(score(bars=3), "append R1: C5 1/4; D5 1/4; E5 1/4; F5 1/4; G5 1; A5 1", "slur b1.1:C5 b3.1:A5")
+    copied = edited(s, "insert bars 2 after b3", "copy b1-b2 to b4")
     assert show_marks(copied).count("slur") == 1          # the slur reaches b3, outside the copied bars
-    deleted = run(s, "delete b3.1:A5")
+    deleted = edited(s, "delete b3.1:A5")
     assert "slur" not in show_marks(deleted)
 
 
@@ -231,7 +229,7 @@ STRUCTURE = ['lyrics soprano/b1.1 "Hap- py birth- day _ to you,"', 'lyrics sopra
 
 
 def song():
-    return run(score(meter="3/4", key="F", bars=4, parts=("soprano", "piano")), MELODY, *STRUCTURE)
+    return edited(score(meter="3/4", key="F", bars=4, parts=("soprano", "piano")), MELODY, *STRUCTURE)
 
 
 def test_lyrics_skip_tied_notes_and_extend_melismas():
@@ -249,14 +247,14 @@ def test_structure_round_trips_as_commands():
     marks = show_marks(s).splitlines()
     assert marks[:6] == ['group soprano piano bracket "Choir"', "repeat b1-b2 3", "volta b2 1", "volta b3 2 --open",
                          "jump b1 segno", "jump b2 fine"]
-    again = run(score(meter="3/4", key="F", bars=4, parts=("soprano", "piano")), MELODY, *marks)
+    again = edited(score(meter="3/4", key="F", bars=4, parts=("soprano", "piano")), MELODY, *marks)
     assert show_marks(again) == show_marks(s) and from_dict(to_dict(again)) == again
 
 
 def test_structure_follows_inserted_and_deleted_bars():
-    s = run(song(), "insert bars 1 after b1")
+    s = edited(song(), "insert bars 1 after b1")
     assert "repeat b1-b3 3" in show_marks(s) and "volta b3 1" in show_marks(s) and "jump b5 dc-al-fine" in show_marks(s)
-    s2 = run(s, "delete bars b2")
+    s2 = edited(s, "delete bars b2")
     assert show_marks(s2) == show_marks(song())
 
 

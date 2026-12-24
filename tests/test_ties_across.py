@@ -14,10 +14,12 @@ from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
+from helpers import empty
+
 
 def piece():
     # voice 1's C5 at beat 4 ties into voice 2 of the next bar
-    s = new_score(parse_meter("4/4"), parse_key("C"), 2, ("piano",))
+    s = empty(bars=2, parts=("piano",))
     return apply_batch(s, ["write b1 R1: 1 E5 1/2.; 4 C5~R2 1/4 | L1: 1 C3 1",
                            "write b2 R1: 1 G5 1/2; 3 A5 1/2 | R2: 1 C5 1/2; 3 r 1/2 | L1: 1 C3 1"]).score
 
@@ -190,7 +192,7 @@ def test_enharmonic_tie_needs_an_explicit_stop_on_import(tmp_path):
 
 def tied_pair():
     # a tied C5 pair on R1: the note at b1.2 ties into the note at b1.3
-    s = new_score(parse_meter("4/4"), parse_key("C"), 1, ("piano",))
+    s = empty(bars=1, parts=("piano",))
     return apply_batch(s, ["write b1 | R1: 1 C5 1/4; 2 C5~ 1/4; 3 C5 1/2 | L1: 1 r 1"]).score
 
 

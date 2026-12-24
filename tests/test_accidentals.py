@@ -3,16 +3,15 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from clefcore.editing.edit import apply_batch
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.review.views import views
-from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
+
+from helpers import score_of
 
 
 def score(*commands, parts="piano", key="C", bars=1):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key(key), bars, (parts,)), list(commands)).score
+    return score_of(*commands, key=key, bars=bars, parts=(parts,))
 
 
 def written(s):

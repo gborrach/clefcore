@@ -11,9 +11,11 @@ import pytest
 from clefcore.editing.edit import apply_batch
 from clefcore.formats.midi import parse_smf, to_midi
 from clefcore.formats.musicxml import to_musicxml
-from clefcore.score.model import excerpt, from_dict, new_score, to_dict
-from clefcore.score.pitch import MusicError, parse_key, parse_meter
+from clefcore.score.model import excerpt, from_dict, to_dict
+from clefcore.score.pitch import MusicError
 from clefcore.score.validate import errors, validate
+
+from helpers import empty
 
 SCHEMA = Path(__file__).parent / "schema"
 xsd = pytest.mark.skipif(not (SCHEMA / "musicxml.xsd").is_file() or not shutil.which("xmllint"),
@@ -23,7 +25,7 @@ xsd = pytest.mark.skipif(not (SCHEMA / "musicxml.xsd").is_file() or not shutil.w
 def chain(bars: int):
     """`bars` whole C5s, every note tied to the next but the last, so bars 1..bars-1 each give a
     tie and bars 2..bars each receive one."""
-    s = new_score(parse_meter("4/4"), parse_key("C"), bars, ("violin",))
+    s = empty(bars=bars)
     writes = [f"write b{i} 11: 1 C5~ 1" for i in range(1, bars)]
     writes.append(f"write b{bars} 11: 1 C5 1")
     return apply_batch(s, writes).score
@@ -31,14 +33,14 @@ def chain(bars: int):
 
 def two_bar_tie():
     """A self-contained tie in bars 2-3: bar 1 and bar 4 untied, bar 2 tied into bar 3."""
-    s = new_score(parse_meter("4/4"), parse_key("C"), 4, ("violin",))
+    s = empty()
     return apply_batch(s, ["write b1 11: 1 C5 1", "write b2 11: 1 C5~ 1",
                            "write b3 11: 1 C5 1", "write b4 11: 1 C5 1"]).score
 
 
 def incoming_tie():
     """A tie that runs into bar 2: bar 1 tied into bar 2, bars 2 and 3 untied."""
-    s = new_score(parse_meter("4/4"), parse_key("C"), 3, ("violin",))
+    s = empty(bars=3)
     return apply_batch(s, ["write b1 11: 1 C5~ 1", "write b2 11: 1 C5 1",
                            "write b3 11: 1 C5 1"]).score
 

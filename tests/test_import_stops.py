@@ -9,6 +9,8 @@ from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter, written_key
 from clefcore.score.validate import errors, validate
 
+from helpers import one_part, read_text
+
 FIRST = "<attributes><divisions>{}</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>"
 
 
@@ -17,11 +19,7 @@ def note(pitch, duration, voice="1"):
 
 
 def read(tmp_path, *measures, name="Violin"):
-    path = tmp_path / "a.musicxml"
-    body = "".join(f'<measure number="{k}">{m}</measure>' for k, m in enumerate(measures, 1))
-    path.write_text(f'<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>{name}</part-name></score-part></part-list>'
-                    f'<part id="P1">{body}</part></score-partwise>', encoding="utf-8")
-    score, report = read_musicxml(str(path))
+    score, report = read_text(tmp_path, one_part(*measures, first="", name=name))
     assert not errors(validate(score))
     return score, report
 

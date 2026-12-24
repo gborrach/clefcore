@@ -17,11 +17,13 @@ from clefcore.score.model import from_dict, new_score, to_dict
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
+from helpers import score_of
+
 MUSIC = ["write b1 | L1: 1 C3 1/8; 1+1/8 G3 1/8; 2 E4 1/8; 2+1/8 G4 1/8; 3 C3 1/2 | R1: 1 C5 1", "write b2 | L1: 1 C3 1 | R1: 1 C5 1"]
 
 
 def piano(*commands, bars=2):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), bars, ("piano",)), [*MUSIC, *commands]).score
+    return score_of(*MUSIC, *commands, bars=bars, parts=("piano",))
 
 
 def back(score, tmp_path):

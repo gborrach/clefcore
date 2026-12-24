@@ -8,14 +8,12 @@ from clefcore.interface import ops
 from clefcore.interface.cli import main
 from clefcore.interface.mcp import TOOLS
 from clefcore.formats.musicxml import to_musicxml
-from clefcore.editing.edit import apply_batch
-from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
+
+from helpers import score_of
 
 
 def _files(tmp_path):
-    ref = apply_batch(new_score(parse_meter("4/4"), parse_key("D"), 2, ("piano",)),
-                      ["write b1 | R1: 1 C5 1/2; 3 D5 1/2", "write b2 | R1: 1 E5 1", "rehearsal b2 A"]).score
+    ref = score_of("write b1 | R1: 1 C5 1/2; 3 D5 1/2", "write b2 | R1: 1 E5 1", "rehearsal b2 A", key="D", bars=2, parts=("piano",))
     (tmp_path / "ref.musicxml").write_text(to_musicxml(ref), encoding="utf-8")
     ops.new(str(tmp_path / "s.clef"), bars=2)
     ops.write(str(tmp_path / "s.clef"), "b1 | R1: 1 C5 1/2; 3 D5 1/2")

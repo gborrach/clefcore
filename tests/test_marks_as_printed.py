@@ -13,13 +13,14 @@ from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.review.describe import describe
 from clefcore.review.views import views
-from clefcore.score.model import from_dict, new_score, to_dict
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.model import from_dict, to_dict
 from clefcore.score.validate import errors, validate
+
+from helpers import empty
 
 
 def make(*commands, parts=("violin",)):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), 4, parts), commands).score
+    return apply_batch(empty(parts=parts), commands).score
 
 
 def load(tmp_path, text):

@@ -17,12 +17,14 @@ from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.score.harmony import (figured_bass_xml, figures_text, harmony_xml, parse_figures,
                                     parse_symbol, symbol_text, transpose_symbol)
-from clefcore.score.model import Direction, new_score
-from clefcore.score.pitch import MusicError, parse_key, parse_meter
+from clefcore.score.model import Direction
+from clefcore.score.pitch import MusicError
+
+from helpers import score_of
 
 
 def _score(commands=("write b1 | R1: 1 C4 1 | L1: 1 C2 1",), parts=("piano",), bars=1):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), bars, parts), list(commands)).score
+    return score_of(*commands, bars=bars, parts=parts)
 
 
 # ---- chord degrees: the grammar ------------------------------------------------------------------
