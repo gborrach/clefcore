@@ -4,7 +4,7 @@
 **Home** · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-<p align="center"><img src="assets/figures/logo-card.png" alt="clefcore" width="320"></p>
+<p align="center"><img src="assets/figures/logo-card.png" alt="clefcore" width="480"></p>
 
 Write music in plain text, validate each change and keep the score and its history in one
 `.clef` file. Use the same editing language from the command line, Python or an MCP client.
@@ -14,10 +14,12 @@ R1 b1: F#5/4 A5 D6
 L1 b1: D3/4 A3+D4+F#4/2
 ```
 
-<p align="center"><img src="assets/figures/bar-text.png" width="700" alt="A bar for piano, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note."></p>
+<p align="center"><img src="assets/figures/bar-text.png" width="560" alt="A bar for piano, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note."></p>
 
 New here? Read [Getting started](Getting-started.md), then [Bar text](Bar-text.md), and keep [Commands](Commands.md) open
 while you edit.
+
+These pages describe the `main` branch. The [changelog](../CHANGELOG.md) lists under *Unreleased* what is not on PyPI yet.
 
 ## Learn
 
