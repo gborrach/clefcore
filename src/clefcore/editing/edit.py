@@ -1552,25 +1552,9 @@ def _rebar(score: Score, index: int, meter) -> Score:
             if len(pieces) == 1:
                 events.append(replace(e, whole_bar=False) if e.whole_bar else e)
                 continue
-            t = e.onset
             later[e.staff, e.voice, e.onset] = e.end - pieces[-1]
-            for k, d in enumerate(pieces):
-                last = k == len(pieces) - 1
-                if k:
-                    score, (eid,) = score.new_ids("e")
-                    score, hids = score.new_ids("n", len(e.heads))
-                else:
-                    eid, hids = e.id, [h.id for h in e.heads]
-                # every piece but the last ties to the next; the last keeps the note's own tie
-                heads = tuple(replace(h, id=hid, courtesy=h.courtesy if not k else "", fingering=h.fingering if not k else "",
-                                      velocity=h.velocity if not k else 0)
-                              if last else
-                              replace(h, id=hid, tie=True, tie_staff=0, tie_voice=0, courtesy=h.courtesy if not k else "",
-                                      fingering=h.fingering if not k else "", velocity=h.velocity if not k else 0)
-                              for h, hid in zip(e.heads, hids))
-                events.append(replace(e, id=eid, onset=t, duration=d, heads=heads, whole_bar=False,
-                                      marks=e.marks if not k else (), lyrics=e.lyrics if not k else ()))
-                t += d
+            score, tied = in_pieces(score, e, pieces)
+            events += tied
         if any(s.kind in ("gliss", "slide") and (s.staff, s.voice, s.start) in later for s in part.spans):       # they leave the last piece
             part = replace(part, spans=tuple(sorted((replace(s, start=later.get((s.staff, s.voice, s.start), s.start))
                                                      if s.kind in ("gliss", "slide") else s for s in part.spans), key=span_order)))
@@ -1901,6 +1885,24 @@ def cmd_transpose(score: Score, args: list[str]) -> Score:
             if directions != part.directions:
                 score = score.with_part(replace(part, directions=directions))
     return score
+
+
+def in_pieces(score: Score, e: Event, pieces: list[int]) -> tuple[Score, list[Event]]:
+    """A note or chord as tied notes of these lengths. The first keeps the ids, the signs and the lyrics, the last the note's own tie."""
+    out, t = [], e.onset
+    for k, d in enumerate(pieces):
+        if k:
+            score, (eid,) = score.new_ids("e")
+            score, hids = score.new_ids("n", len(e.heads))
+        else:
+            eid, hids = e.id, [h.id for h in e.heads]
+        own = {} if k == len(pieces) - 1 else {"tie": True, "tie_staff": 0, "tie_voice": 0}
+        plain_head = {"courtesy": "", "fingering": "", "velocity": 0} if k else {}
+        heads = tuple(replace(h, id=hid, **own, **plain_head) for h, hid in zip(e.heads, hids))
+        out.append(replace(e, id=eid, onset=t, duration=d, heads=heads, whole_bar=False,
+                           marks=() if k else e.marks, lyrics=() if k else e.lyrics))
+        t += d
+    return score, out
 
 
 def _shift_all(score: Score, at: int, delta: int, drop: tuple[int, int] | None = None, *,

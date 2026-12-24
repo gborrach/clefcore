@@ -469,6 +469,12 @@ _ALL = (
         ('group violin piano bracket "All"', 'group violin piano bracket "Strings" --short "Str."', "group violin piano brace --no-barline"),
         options=(("--short NAME", "the name on the systems after the first"), ("--no-barline", "do not draw bar lines through the group")),
         values=(("FIRST, LAST", "part ids, top to bottom"), ("SYMBOL", _one_of(GROUP_SYMBOLS) + " (default bracket)"))),
+    Command("shift", "move the music from a place on", (
+        ("shift ADDRESS right LENGTH", "rests come in, and bars at the end when the notes need them"),
+        ("shift ADDRESS left LENGTH", "it takes the place of what stood before the address for that length"),),
+        ("shift b3 right 1/4", "shift b3 left 1/2", "shift violin/b2.3 right 1/2"),
+        values=(("ADDRESS", "a bar or beat; with a part, a staff or a voice before it, only that moves"),
+                ("LENGTH", "in whole notes: 1/4, 3/8, 1/4., 2"))),
     # ---- composition aids ----
     Command("augment", "double the lengths", (("augment RANGE [to bN]", "in place, or from another bar on"),),
             ("augment b1-b2 to b5",), values=(RANGE, BAR)),

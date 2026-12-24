@@ -1221,8 +1221,13 @@ def cmd_unfold(score: Score, args: list[str]) -> Score:
     return score
 
 
+def cmd_shift(score: Score, args: list[str]) -> Score:
+    from .shift import cmd_shift
+    return cmd_shift(score, args)
+
+
 COMMANDS = {
-    "remove": cmd_remove, "regroup": cmd_regroup, "unfold": cmd_unfold,
+    "remove": cmd_remove, "shift": _tie_safe(cmd_shift), "regroup": cmd_regroup, "unfold": cmd_unfold,
     "copy": cmd_copy, "cut": cmd_cut, "paste": cmd_paste, "delete": cmd_delete,
     "add": cmd_add, "set": cmd_set, "split": cmd_split, "swap": _tie_safe(cmd_swap), "join": cmd_join,
     "enharmonic": _tie_safe(cmd_enharmonic), "octave": lambda s, a: _ottava(s, a[1:]) if a[:1] == ["line"] else _tie_safe(cmd_octave)(s, a), "replace": _tie_safe(cmd_replace),
