@@ -76,7 +76,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | Action | Examples and behaviour |
 |:---|:---|
 | write a bar | `write b5 \| R1: 1 E5 1/2; 3 D5 1/2` (`write --fill ...` fills gaps) |
-| append to a voice | `append R1: E5 1/4; D5 1/4` or `append R1 from b5.3: ...` |
+| append to a voice | `append R1: E5 1/4; D5 1/4`, `append R1 in b5: ...` (completes that bar and never goes past it; without a meter the bar grows) or `append R1 from b5.3: ...` |
 | write ABC (needs music21) | `write soprano/b1-b4 abc: "E2 D2 C4 \| G6 E2 \| ..."` (meter and key from the score, L:1/8 unless given) |
 | change a pitch | `pitch b4.2:E4 Eb4` |
 | add a note to a chord | `add note b3.1 G4` (on a rest, it becomes a note) |

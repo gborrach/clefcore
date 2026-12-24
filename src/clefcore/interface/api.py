@@ -82,8 +82,8 @@ class Project:
     def write(self, text: str, fill: bool = False, dry_run: bool = False, message: str = "") -> dict:
         return ops.write(self.path, text, fill, dry_run, self.author, message)
 
-    def append(self, lane: str, text: str, start: str = "", dry_run: bool = False, message: str = "") -> dict:
-        return ops.append(self.path, lane, text, start, dry_run, self.author, message)
+    def append(self, lane: str, text: str, start: str = "", dry_run: bool = False, message: str = "", bar: str = "") -> dict:
+        return ops.append(self.path, lane, text, start, dry_run, self.author, message, bar)
 
     def edit(self, commands: list[str], dry_run: bool = False, message: str = "") -> dict:
         return ops.edit(self.path, commands, dry_run, self.author, message)

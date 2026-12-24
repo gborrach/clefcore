@@ -160,7 +160,7 @@ def human(command: str, r: dict) -> str:
             return "\n".join(["nothing changed: " + r.get("note", "")] + [f"left out {x}: already in force" for x in r["left_out"]])
         where = f"bars {_ranges(r['bars'])}" if r["bars"] else "marks"
         head = f"would change {where}:\n{r['preview']}" if r.get("dry_run") else f"version {r['version']}: changed {where}"
-        return "\n".join([head] + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r["warnings"])
+        return "\n".join([head] + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r.get("notes", []) + r["warnings"])
     if command == "compare":
         lines = list(r["structure"])
         for b in r["bars"]:

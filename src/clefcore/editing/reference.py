@@ -64,8 +64,9 @@ _ALL = (
         values=(BAR, VOICE, ("ITEMS", "BEAT NOTES LENGTH [MARKS], separated by `;`; see `clefcore guide bar-text`"))),
     Command("append", "continue a voice across bar lines", (
         ("append VOICE: ITEMS", "continue after the last note of the voice"),
+        ("append VOICE in bN: ITEMS", "after the last note of the voice in that bar, never past the bar; without a meter the bar grows"),
         ("append VOICE from ADDRESS: ITEMS", "start at a position that holds rests")),
-        ("append R1: E5 1/4; D5 1/4", "append R1 from b5.3: E5 1/4; D5 1/4"),
+        ("append R1: E5 1/4; D5 1/4", "append R1 in b5: E5 1/4; D5 1/4", "append R1 from b5.3: E5 1/4; D5 1/4"),
         values=(VOICE, ADDRESS, ("ITEMS", "NOTES LENGTH [MARKS] without beats, separated by `;`"))),
     Command("pitch", "change the pitch of one note", (("pitch ADDRESS:OLD NEW", "replace the note OLD with NEW"),),
             ("pitch b1.1:E4 Eb4",), values=(ADDRESS, ("OLD, NEW", PITCH[1]))),

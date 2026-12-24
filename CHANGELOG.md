@@ -14,6 +14,8 @@
 - Music without a meter: after `meter b5 free` each bar becomes as long as the notes written in it, and `meter b5 X` prints a
   large X. `meter b5 7/4 --hidden` keeps a meter in force without printing it. MusicXML import and export keep all three. The
   meter that import gives to a bar longer than the file's own meter is now hidden, because the file does not print it.
+- `append VOICE in b5: ...` (`--in b5`, `bar` in MCP and Python) completes one bar after the last note of the voice and never
+  goes past it. Without a meter the bar grows. The answer of `append` says where the next note goes.
 - `size ADDRESS small` draws notes small and plays them, as in a cadenza. MusicXML import dropped the size of such notes. An earlier
   version reports a project with a free meter or small notes as damaged; the file is intact.
 - MIDI export no longer stops on a bar of more than 255 beats, which an imported score without a meter can have.

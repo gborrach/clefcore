@@ -11,7 +11,7 @@ Over MCP, call `guide` with `list` or `topic`.
 ## Workflow
 
 1. `clefcore new song.clef --parts piano --meter 3/4 --key G --bars 8 --title "Waltz" --tempo "120 1/4"`
-2. Write bars with `clefcore write` (replace a voice in a bar) or `clefcore append` (continue a voice).
+2. Write bars with `clefcore write` (replace a voice in a bar) or `clefcore append` (continue a voice, or complete one bar).
 3. Add dynamics, slurs and other marks with `clefcore edit`.
 4. `clefcore show song.clef` (add `--marks` for marks) to read back what you wrote; `clefcore check` to validate.
    When check finds a problem it can fix, `clefcore repair song.clef --dry-run` previews the named repairs and
@@ -120,18 +120,21 @@ To take anything else away, use `remove` with its kind and the id or the address
 ## Music without a meter
 
 `meter b5 free` (or `new --meter free`) starts music without a meter. Nothing is printed, and each bar becomes as long as
-the notes that `write` puts in it: `4 F5 1/2; 6 E5 1/8; ...` for as long as the music needs. Addresses count quarters. Other
-parts rest, or their voices fill the bar with rests. `append` needs a meter, so use `write`. `meter b5 X` prints a large X,
+the notes written in it. Addresses count quarters. The other voices fill the bar with rests. `meter b5 X` prints a large X,
 which some notation programs leave out. `meter b9 4/4` prints a meter again. To keep a meter that is not printed, use
 `meter b5 7/4 --hidden`.
 
 A cadenza is one free bar of small notes, which are still played (`cue` notes are not):
 
     meter b5 free
-    write b5 | violin.11: 1 G5 1/8; 1+1/8 A5 1/8; 2 B5 1/8; 2+1/8 C6 1/8; 3 A5 1/1 tr
+    append violin.11 in b5: G5 1/8; A5 1/8; B5 1/8; C6 1/8
+    append violin.11 in b5: A5 1/1 tr
     size violin/b5 small
     text violin/b5.1 "Cadenza"
     meter b6 4/4
+
+Do not write a long bar again to go on with it. `append VOICE in b5: ...` goes on where the voice ends, and the answer says
+where the next note goes. In a bar with a meter it works too, as long as the notes fit.
 
 ## Bar text (cleftext)
 

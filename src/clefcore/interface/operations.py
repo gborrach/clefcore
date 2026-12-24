@@ -152,8 +152,10 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("lane", help="e.g. R1, L1, 11, violin.11", required=True, positional=True),
         Param("text", "text", "items without beats, e.g. 'C4 1/4; D4 1/8; E4 1/8'", required=True, positional=True),
         Param("start", help="start at an address, over rests, e.g. b5.3", default="", cli="--from"),
+        Param("bar", help="go on in this bar and not past it, e.g. b5; the bar after the last is added", default="", cli="--in"),
         DRY_RUN, MESSAGE,
-    ), author=True, tool_summary="Continue a voice with items without beats; ties across bar lines and adds bars."),
+    ), author=True, tool_summary="Continue a voice with items without beats; ties across bar lines and adds bars. `bar` completes one bar. "
+                     "The answer says where the next note goes."),
     Operation("edit", "apply edit commands as one atomic batch", ops.edit, (
         Param("commands", "commands", "commands, or - (or nothing) to read one per line from standard input",
               required=True, positional=True, mcp_help="edit commands, one per item, e.g. slur R1/b1.1 b2.1"),
