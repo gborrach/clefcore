@@ -250,7 +250,7 @@ note	type			usual	the length decides
 *	type	size	full	usual
 *	type	size	cue|grace-cue|large	reported
 note	dot			usual	the length decides
-note	accidental			usual	the pitch decides; its extra signs are attributes
+note	accidental			graphics	one that the key and the bar do not ask for; for the others the pitch decides
 note	accidental		flat-up|arrow-up|double-slash-flat|flat-2|sharp-down|double-sharp-down|sharp-1|flat-3|sharp-up|double-sharp-up|sharp-2|flat-4|natural-down|flat-flat-down|slash-quarter-sharp|sharp-3|sori|natural-up|flat-flat-up|slash-sharp|sharp-5|koron|flat-down|arrow-down|slash-flat|flat-1|other	reported
 *	accidental	bracket	yes	graphics
 *	accidental	bracket	no	usual

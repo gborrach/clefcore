@@ -1037,12 +1037,12 @@ def cmd_tie(score: Score, args: list[str], on: bool = True) -> Score:
 
 
 def cmd_courtesy(score: Score, args: list[str]) -> Score:
-    """courtesy ADDRESS[:PITCH] [cautionary|editorial|off]: show the accidental although the key or the
-    bar already says it (cautionary: in parentheses; editorial: in brackets)."""
-    _need(args, 1, "courtesy ADDRESS[:PITCH] [cautionary|editorial|off], e.g. courtesy b5.1:F#5")
+    """courtesy ADDRESS[:PITCH] [cautionary|editorial|plain|off]: show the accidental although the key or the
+    bar already says it (cautionary: in parentheses; editorial: in brackets; plain: without either)."""
+    _need(args, 1, "courtesy ADDRESS[:PITCH] [cautionary|editorial|plain|off], e.g. courtesy b5.1:F#5")
     kind = args[1] if len(args) > 1 else "cautionary"
-    if len(args) > 2 or kind not in ("cautionary", "editorial", "off"):
-        raise MusicError("courtesy ADDRESS[:PITCH] [cautionary|editorial|off], e.g. courtesy b5.1:F#5 editorial")
+    if len(args) > 2 or kind not in ("cautionary", "editorial", "plain", "off"):
+        raise MusicError("courtesy ADDRESS[:PITCH] [cautionary|editorial|plain|off], e.g. courtesy b5.1:F#5 editorial")
     a = parse_address(args[0])
     (part, e), = _events_at(score, a)
     if not e.heads:

@@ -11,6 +11,8 @@
 - New fields of a score, beside title, subtitle, composer, arranger and lyricist: `poet`, `translator`, `copyright`,
   `work-number`, `movement-number`, `movement-title` and `source`, as in `meta copyright "© 2026 A. Nonymous"`. MusicXML has
   them all, Humdrum all but the source, and MIDI export the title and the copyright. A movement title is no longer read as the subtitle.
+- An accidental that the key or the bar already gives can be shown without parentheses: `courtesy ADDRESS plain`, or `F#5!` in
+  bar text. MusicXML import dropped these, and put parentheses around those that a file asks to show without them.
 - More choices about the look, kept from MusicXML and set by commands: `font` and `frame` for words, `place` for ties, finger
   numbers and tuplets, `tuplet-number` and `tuplet-note`, `position` for rests, `line pedal` (a line, Ped. and a star, or
   both), `point` for a marcato that points down, `notehead none`, and `group ... --short "Str."` for the short name of a group.

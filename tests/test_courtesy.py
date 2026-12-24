@@ -71,3 +71,31 @@ def test_transposing_part_courtesy_uses_written_key_after_change(tmp_path):
     restored, _ = read_musicxml(path)
     assert [(h.pitch, h.courtesy) for e in restored.parts[0].events for h in e.heads] == [
         (h.pitch, h.courtesy) for e in score.parts[0].events for h in e.heads]
+
+
+def test_a_plain_accidental_that_is_not_needed(tmp_path):
+    path = str(tmp_path / "p.clef")
+    ops.new(path, bars=1, parts="flute", key="G")
+    ops.write(path, "b1 | 11: 1 F#5! 1/4; 2 F#5 1/4; 3 C5 1/4; 4 Fn5 1/4")
+    ops.edit(path, ["courtesy b1.3 plain"])
+    line = ops.show_text(path, "b1")["text"]
+    assert "F#5! 1/4" in line and "C5! 1/4" in line
+    out = tmp_path / "p.musicxml"
+    ops.export(path, str(out))
+    shown = [(a.text, a.get("parentheses")) for a in ET.parse(out).iter("accidental")]
+    assert shown == [("sharp", "no"), ("natural", "no"), ("natural", None)]
+    for name in ("p.musicxml", "p.cleft"):
+        ops.export(path, str(tmp_path / name))
+        ops.import_file(str(tmp_path / name), str(tmp_path / f"{name}.clef"))
+        assert ops.show_text(str(tmp_path / f"{name}.clef"), "b1")["text"] == line
+
+
+def test_import_keeps_a_plain_accidental_only_where_it_is_not_needed(tmp_path):
+    path = _song(tmp_path)
+    out = tmp_path / "s.musicxml"
+    ops.export(path, str(out))
+    text = out.read_text(encoding="utf-8").replace(' cautionary="yes" parentheses="yes"', "").replace(' editorial="yes" bracket="yes"', "")
+    out.write_text(text, encoding="utf-8")
+    back = str(tmp_path / "back.clef")
+    ops.import_file(str(out), back)
+    assert ops.show_text(back, "b1-b2")["text"].count("!") == 2        # not the natural that bar 1 needs

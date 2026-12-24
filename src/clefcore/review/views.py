@@ -17,7 +17,7 @@ from fractions import Fraction
 
 from ..editing.cleftext import _bare, address_text, kept_address, tie_text
 from ..formats.midi import sounding, spell, tempo_points
-from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
+from ..formats.musicxml import ACCIDENTAL_NAMES, AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.look import chosen, head_look, is_side
@@ -220,7 +220,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                                  [s for s in beam_spans if (s.staff, s.voice) == (staff, voice)
                                   and s.start < bar.end and s.end >= bar.start])
             transposition = p.transposition_at(bar.start)
-            accidentals = _AccidentalState(written_key(score.key_of(p, index), transposition))
+            accidentals = AccidentalState(written_key(score.key_of(p, index), transposition))
             for e in events:
                 shape = _shape(score, e, tuplets.get(e.id))
                 place = {**_place(score, index, e), **shape}

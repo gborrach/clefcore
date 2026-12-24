@@ -132,7 +132,7 @@ class Head:
     tie: bool = False
     tie_staff: int = 0               # a tie into another staff or voice; 0: the same
     tie_voice: int = 0
-    courtesy: str = ""               # "" | cautionary | editorial: an accidental shown although not needed
+    courtesy: str = ""               # "" | cautionary | editorial | plain: an accidental shown although not needed
     notehead: str = ""               # "" (normal) or one of NOTEHEADS
     fingering: str = ""              # "" or a finger, 0 to 5
     velocity: int = 0                # how loud it is played, 1 to 127 as in MIDI; 0: from the dynamics

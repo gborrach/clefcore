@@ -104,7 +104,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | velocity of a note | `velocity b3.1:E5 100` (1 to 127, as in MIDI; it overrides the dynamics), `velocity b3.1 off` (every note there); in a bar: `E5=100`, `C4+E4=90+G4` |
 | notehead | `notehead b3.1 diamond` (diamond, cross, x, slash, triangle, circle-x, paren, none), `notehead b3.1 off`; in a bar: `C5/diamond` |
 | regroup rhythms to the meter | `regroup b5-b8` (ties cut along the beats, held notes joined; what sounds stays the same) |
-| courtesy accidental | `courtesy b5.1:F#5` (in parentheses), `courtesy b5.1:F#5 editorial` (in brackets), `courtesy b5.1 off`; in a bar: `F#5?` and `F#5??` |
+| courtesy accidental | `courtesy b5.1:F#5` (in parentheses), `courtesy b5.1:F#5 editorial` (in brackets), `courtesy b5.1:F#5 plain` (without either), `courtesy b5.1 off`; in a bar: `F#5?`, `F#5??` and `F#5!` |
 | grace notes | `grace b1.2 A5` (an eighth-note acciaccatura), `grace b1.2 G5 1/16 appoggiatura`, `grace b1.2 E5 after`; `remove grace b1.2` (all before), `remove grace b1.2:A5` (only A5), `remove grace b1.2 after` (all after) |
 | explicit tuplet | `tuplet 2:3 b1.1 b1.2+1/16` (a duplet in 6/8: write the notes at their sounding length, then group first to last); `tuplet 3:2 b1.1 b1.1+7/36 3:2 b1.1+1/12 b1.1+7/36` (a triplet inside a triplet: the outer one, then each inner one); `remove tuplet b1.1` |
 | spelling | `enharmonic b3.1` (F# becomes Gb, the whole tie chain follows; naturals change only to a single accidental, E to Fb), `enharmonic b1-b8 flats` or `sharps` |

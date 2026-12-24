@@ -25,14 +25,13 @@ from functools import lru_cache
 from ..score.model import (NOTEHEADS, event_id, ordered_marks, Event, Head, Lyric, Part, Score, _f, _q, _t, document, from_dict,
                            kept_notes, id_number, id_text, needed_tpq, rescale, sorted_events)
 from ..score.pitch import ACC_PATTERN, DRUM_PATTERN, MusicError, parse_pitch_cached
-from ..score.text import GRACE_PREFIX, GRACE_TEXT, MARK_SHORT, decor_text, format_whole, parse_whole
+from ..score.text import COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_SHORT, decor_text, format_whole, parse_whole
 
 Q = Fraction
 FORMAT = "clefcore/2"
 SHORT_MARK = {v: k for k, v in MARK_SHORT.items()}
-_HEAD = re.compile(rf"^([A-G](?:{ACC_PATTERN}|x)?-?\d+|{DRUM_PATTERN})(\?\??)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{{1,3}}))?"
+_HEAD = re.compile(rf"^([A-G](?:{ACC_PATTERN}|x)?-?\d+|{DRUM_PATTERN})(\?\??|!)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{{1,3}}))?"
                    r"(~(?:[RL1-9][1-4])?)?(?:@([a-z]\d+))?$")
-_COURTESY = {"": "", "cautionary": "?", "editorial": "??"}
 
 
 # ---- small cached conversions ----------------------------------------------------------------
@@ -373,7 +372,7 @@ def _parse_item(part, lanes, bar_start, frame, staff, voice, item, ids, event_la
         if tie and len(tie) > 1:
             s, v = lanes[tie[1:]]
             tie_staff, tie_voice = (s if s != staff else 0), (v if v != voice else 0)
-        courtesy = {None: "", "?": "cautionary", "??": "editorial"}[m.group(2)]
+        courtesy = COURTESY[m.group(2) or ""]
         if m.group(3) and m.group(3) not in NOTEHEADS:
             raise ValueError(f"unknown notehead {m.group(3)!r}")
         velocity = int(m.group(5) or 0)

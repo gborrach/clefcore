@@ -133,7 +133,8 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
     `C4+E4+G4`; `r` a rest; `R` a whole-bar rest. A `~` after a pitch ties it to the same pitch
     in the next chord of the voice: `C5~`; `C5~R2` (or `~12`) ties it into the chord that starts
     there in another voice or staff. `F#5?` shows an accidental the key or the bar already
-    gives (a courtesy accidental, in parentheses); `F#5??` an editorial one (in brackets).
+    gives (a courtesy accidental, in parentheses); `F#5??` an editorial one (in brackets);
+    `F#5!` shows it plain.
     `E5=100` plays that note at velocity 100 (1 to 127), whatever the dynamics; `velocity
     b3.1:E5 100` sets it on a written note.
     Grace notes: `g` (acciaccatura) or `G`
