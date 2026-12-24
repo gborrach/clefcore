@@ -766,10 +766,13 @@ def needed_accidentals(part: Part, key: Key, events: list[Event]) -> dict[int, s
     """{id of a head: the accidental to draw} for the notes of one bar that need one. An accidental holds for its line of the staff that
     a note is drawn on, in every voice, to the end of the bar. Two alterations on one line at one moment are both drawn, and so is
     the next one there."""
+    given = {step: key.alter_of(step) for step in STEPS}
+    if all(h.pitch.drum or h.pitch.alter == given[h.pitch.step] for e in events for h in e.heads):
+        return {}                                  # most bars: every note is as the key says
     staves: dict[int, list] = defaultdict(list)
     lane, count, ends = None, 0, 0
-    for e in sorted(events, key=lambda e: (e.staff, e.voice, e.onset, lane_rank(e))):
-        if lane != (here := (e.staff, e.voice, e.onset, lane_rank(e))):
+    for here, e in sorted((((e.staff, e.voice, e.onset, lane_rank(e)), e) for e in events), key=lambda row: row[0]):
+        if lane != here:
             lane, count = here, 0
         count += 1
         if not e.grace:
@@ -788,7 +791,7 @@ def needed_accidentals(part: Part, key: Key, events: list[Event]) -> dict[int, s
                 there.setdefault((h.pitch.step, h.pitch.octave), set()).add(h.pitch.alter)
             for h in heads:
                 line = h.pitch.step, h.pitch.octave
-                if len(there[line]) > 1 or said.get(line, key.alter_of(h.pitch.step)) != h.pitch.alter:
+                if len(there[line]) > 1 or said.get(line, given[h.pitch.step]) != h.pitch.alter:
                     needed[h.id] = ACCIDENTAL_NAMES[h.pitch.alter]
             for line, alters in there.items():
                 said[line] = next(iter(alters)) if len(alters) == 1 else None
