@@ -40,10 +40,10 @@ score.edit(["copy b1 to b2", "transpose b2 up P4"])
 
 ## Install
 
-Python 3.10 or later. The project is in alpha, so ask pip for prereleases.
+Python 3.10 or later. The project is in alpha.
 
 ```bash
-python -m pip install --pre clefcore
+python -m pip install clefcore
 ```
 
 Files, commands and APIs may change during the alpha series. Keep a copy of your original scores.
@@ -53,7 +53,7 @@ Files, commands and APIs may change during the alpha series. Keep a copy of your
 Drawing, some file formats and performance alignment need other libraries, listed in [Scope](#scope). Install one extra or several.
 
 ```bash
-python -m pip install --pre "clefcore[render,import]"
+python -m pip install "clefcore[render,import]"
 ```
 
 With `[render]`, `score.render("violin-example.png")` draws the violin example. MuseScore and Audiveris are applications that

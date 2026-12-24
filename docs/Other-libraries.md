@@ -9,7 +9,7 @@ music21 analyses music and reads more formats, Verovio engraves, and partitura p
 for computation. Scores move between them as MusicXML.
 
 ```bash
-python -m pip install --pre "clefcore[import,render,align,match]"
+python -m pip install "clefcore[import,render,align,match]"
 ```
 
 Run the examples in order, in an empty directory.
