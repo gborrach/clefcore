@@ -3,6 +3,8 @@ import random
 from dataclasses import replace
 from fractions import Fraction as Q
 
+import pytest
+
 from clefcore.editing.edit import apply_batch
 from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
@@ -102,3 +104,24 @@ def test_change_indexes_match_scan_and_follow_map_identity():
                        keys=(keys[0], keys[2], (1, keys[1][1])))
     assert unsorted.meter_at(3) == meters[1][1]
     assert unsorted.key_at(3) == keys[1][1]
+
+
+def test_events_at_matches_cold_and_warm_groups():
+    from dataclasses import replace
+    from clefcore.editing.edit import _events_at
+    from clefcore.editing.cleftext import parse_address
+    from clefcore.score.pitch import MusicError
+
+    score = new_score(parse_meter("4/4"), parse_key("C"), 2, ("piano",))
+    score = apply_batch(score, ["write b1 | R1: 1 C5 1/2; 3 r 1/2 | R2: 1 E5 1/2; 3 r 1/2",
+                                "write b2 | R1: 1 D5 1"]).score
+    cold = replace(score)
+    warm = replace(score)
+    warm.bar_events("piano")
+    for address in ("R1/b1.1", "R2/b1.1", "R1/b2.1"):
+        assert _events_at(cold, parse_address(address)) == _events_at(warm, parse_address(address))
+    for candidate in (cold, warm):
+        with pytest.raises(MusicError, match="several events"):
+            _events_at(candidate, parse_address("b1.1"))
+        with pytest.raises(MusicError, match="no note"):
+            _events_at(candidate, parse_address("R1/b1.3"))

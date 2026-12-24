@@ -58,3 +58,18 @@ def test_find_musicxml_roundtrip(piece, tmp_path):
     for args in (dict(tempo="con brio"), dict(bpm=72.5), dict(text="sotto voce"), dict(text="trio")):
         same = [[{k: v for k, v in hit.items() if k != "id"} for hit in p.find(**args)["found"]] for p in (imported, piece)]
         assert same[0] == same[1]
+
+
+def test_find_and_summary_of_a_melody(tmp_path):
+    path = str(tmp_path / "a.clef")
+    ops.new(path, bars=3, parts="violin")
+    ops.write(path, "b1 | 11: 1 C5 1/4 stacc; 2 D5 1/4; 3 E5 1/2\nb2 | 11: 1 C6 1/4; 2 D6 1/4; 3 G3 1/2")
+    assert [h["address"] for h in ops.find(path, "C5 1/4; D5 1/4")["found"]] == ["11/b1.1"]
+    assert [h["address"] for h in ops.find(path, "C; D")["found"]] == ["11/b1.1", "11/b2.1"]
+    assert ops.find(path, mark="stacc")["count"] == 1 and ops.find(path, pitch="E5")["count"] == 1
+    assert ops.find(path, out_of_range=True)["count"] == 0
+    assert ops.find(path, pitch="C", range="b2")["found"][0]["address"] == "11/b2.1"
+    s = ops.summary(path)["parts"][0]
+    assert (s["note_count"], s["lowest"], s["highest"], s["empty_bars"]) == (6, "G3", "D6", [3])
+    with pytest.raises(ops.ClefcoreError):
+        ops.find(path)

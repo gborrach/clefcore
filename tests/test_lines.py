@@ -9,6 +9,8 @@ from clefcore.interface import ops
 from clefcore.history.project import Project
 from clefcore.editing.cleftext import show_marks
 
+from helpers import edited, empty
+
 
 def _song(tmp_path):
     path = str(tmp_path / "s.clef")
@@ -146,3 +148,26 @@ def test_keep_written_octave_line(tmp_path, kind, pitch):
     for bad in (command, "ottava R1/b1.1 L1/b1.1 8va", "ottava R1/b1.3 b1.3 8va --bad"):
         with pytest.raises(ops.ClefcoreError):
             ops.edit(path, [bad])
+
+
+def test_slurs_never_end_on_rests():
+    s = edited(empty(bars=3, parts=("piano",)), "append R1: C5 1/4; D5 1/4; E5 1/4; F5 1/4; G5 1; A5 1", "slur b1.1:C5 b3.1:A5")
+    copied = edited(s, "insert bars 2 after b3", "copy b1-b2 to b4")
+    assert show_marks(copied).count("slur") == 1          # the slur reaches b3, outside the copied bars
+    deleted = edited(s, "delete b3.1:A5")
+    assert "slur" not in show_marks(deleted)
+
+
+@pytest.fixture
+def path(tmp_path):
+    path = str(tmp_path / "a.clef")
+    ops.new(path, parts="violin", bars=2)
+    ops.write(path, "11 b1: C5/2 D5")
+    return path
+
+
+def test_an_octave_line_written_again(path):
+    ops.edit(path, ["ottava 11/b1.1 b1.3 8va"])
+    assert not ops.edit(path, ["ottava 11/b1.1 b1.3 8va"])["changed"]
+    ops.edit(path, ["ottava 11/b1.1 b1.3 15ma"])
+    assert [x["event"] for x in ops.find(path, kind="8va,15ma")["found"]] and len(ops.find(path, kind="8va,15ma")["found"]) == 1

@@ -1,5 +1,4 @@
 """An instrument change within a part: the written notes stay, the instrument in effect changes."""
-
 from __future__ import annotations
 
 import tempfile
@@ -8,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from clefcore.editing.edit import apply_batch
+from clefcore.editing.edit import EditError, apply_batch
 from clefcore.formats.midi import parse_smf, to_midi
 from clefcore.score.sound import GM_PROGRAM
 from clefcore.formats.musicxml import to_musicxml
@@ -18,8 +17,9 @@ from clefcore.review.compare import sounding_notes
 from clefcore.score.model import from_dict, new_score, to_dict
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
+from clefcore.editing.cleftext import show
 
-from helpers import empty
+from helpers import edited, empty
 
 
 def piece():
@@ -194,3 +194,46 @@ def test_a_key_of_too_many_sharps_is_written_as_the_one_that_sounds_alike(key, i
     assert written_key(s.key_of(part, 0), part.transposition_at(0)).name == written
     restored, _ = _roundtrip(s)
     assert restored.keys == s.keys and not restored.parts[1].keys
+
+
+def _two_bars(parts=("violin",)):
+    s = empty(bars=2, parts=parts)
+    return edited(s, "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2",
+                  "write b2 | 11: 1 F5 1/4; 2 E5 1/4; 3 D5 1/2")
+
+
+def test_change_instrument_within_a_part_keeps_the_written_notes():
+    s = edited(_two_bars(), "change instrument violin/b2 clarinet-bb")
+    p = s.part("violin")
+    assert p.changes == ((4, "clarinet-bb"),)          # bar 2 starts at tick 4 (tpq 2)
+    assert p.instrument == "violin"                    # the part's own instrument is unchanged
+    assert p.instrument_at(0) == "violin"
+    assert p.instrument_at(4) == "clarinet-bb"
+    assert p.instrument_at(8) == "clarinet-bb"
+    # the written notes are untouched: a mid-part change does not transpose them
+    assert show(s, 1, 2, part="violin") == "b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2\n" \
+                                           "b2 | 11: 1 F5 1/4; 2 E5 1/4; 3 D5 1/2"
+
+
+def test_change_instrument_within_a_part_replaces_and_sorts():
+    s = edited(_two_bars(), "change instrument violin/b2 clarinet-bb", "change instrument violin/b2 oboe")
+    assert s.part("violin").changes == ((4, "oboe"),)          # a second change at the same bar replaces it
+    s = edited(_two_bars(), "change instrument violin/b2 clarinet-bb", "change instrument violin/b1 flute")
+    assert s.part("violin").changes == ((0, "flute"), (4, "clarinet-bb"))   # kept sorted by position
+
+
+def test_change_instrument_within_a_part_refuses_bad_input():
+    s = _two_bars()
+    for bad in ("change instrument violin/x clarinet-bb", "change instrument violin/b9 clarinet-bb",
+                "change instrument violin/b2 nosuchinst", "change instrument violin/b2.1 clarinet-bb"):
+        with pytest.raises(EditError):
+            edited(s, bad)
+
+
+def test_change_instrument_within_a_part_changes_the_sounding_pitch():
+    from clefcore.performance.perform import written_notes
+    s = edited(_two_bars(), "change instrument violin/b2 clarinet-bb")
+    # violin sounds as written; clarinet-bb sounds a whole step below what is written
+    sounding = {w.onset: w.pitch for w in written_notes(s)}
+    assert sounding[Q(0)] == 72          # C5 written, violin: sounds C5
+    assert sounding[Q(4)] == 75          # F5 written, clarinet-bb: sounds D5 (75)

@@ -17,7 +17,7 @@ from clefcore.score.model import new_score
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.score.pitch import parse_key, parse_meter
 
-from helpers import empty
+from helpers import empty, piece, song
 
 SCHEMA = Path(__file__).parent / "schema"
 NEEDED = os.environ.get("CLEFCORE_NEEDS_SCHEMA")         # a missing schema then fails instead of skipping
@@ -84,8 +84,6 @@ def test_writer_output_is_schema_valid(schema, tmp_path):
 
 
 def test_test_pieces_are_schema_valid(schema, tmp_path):
-    from test_core import song
-    from test_io import piece
     for s in (piece(), song()):
         check(schema, to_musicxml(s), tmp_path)
 
@@ -95,7 +93,6 @@ def test_explicit_tuplets_and_midi_imports_are_schema_valid(schema, tmp_path):
     s = apply_batch(new_score(parse_meter("6/8"), parse_key("C"), 1, ("flute",)),
                     ["write b1 | 11: 1 C5 3/16; 2+1/16 D5 3/16; 4 E5 3/8", "tuplet 2:3 b1.1 b1.2+1/16"]).score
     check(schema, to_musicxml(s), tmp_path)
-    from test_io import piece
     (tmp_path / "p.mid").write_bytes(to_midi(piece()))
     check(schema, to_musicxml(read_midi(tmp_path / "p.mid")[0]), tmp_path)
 

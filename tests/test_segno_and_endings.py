@@ -1,6 +1,8 @@
 """Segno and coda with names, jumps without a printed sign, texts of endings, and ties into a second ending."""
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
 import pytest
 
 from clefcore.editing.cleftext import show_marks
@@ -11,6 +13,7 @@ from clefcore.review.views import views
 from clefcore.score.model import from_dict, to_dict
 from clefcore.score.unfold import playing_order, unfold
 from clefcore.score.validate import errors, validate
+from clefcore.formats.musicxml import to_musicxml
 
 from helpers import one_part, read_back, read_text, score_of
 
@@ -153,3 +156,16 @@ def test_a_tie_into_a_second_ending(tmp_path):
 def test_refusals(command, words):
     with pytest.raises(EditError, match=words):
         apply_batch(blank(2, "write b1 | R1: 1 C5 1/2; 3 D5 1/2".replace("R1", "11")), [command])
+
+
+def again(tmp_path, s):
+    _, out, _ = read_back(tmp_path, s)
+    assert not errors(validate(out))
+    return out
+
+
+@pytest.mark.parametrize("name", ['A"', "A&B", "<x>"])
+def test_names_of_signs_with_any_character(tmp_path, name):
+    s = score_of(f"jump b1 segno '{name}'", f"jump b2 tocoda '{name}'", f"jump b3 ds-al-coda '{name}'", f"jump b4 coda '{name}'")
+    ET.fromstring(to_musicxml(s))
+    assert [j.name for j in again(tmp_path, s).jumps if j.kind in ("segno", "coda")] in ([name, name], ["", ""])

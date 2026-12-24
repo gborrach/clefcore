@@ -17,8 +17,8 @@ from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.score.harmony import (figured_bass_xml, figures_text, harmony_xml, parse_figures,
                                     parse_symbol, symbol_text, transpose_symbol)
-from clefcore.score.model import Direction
-from clefcore.score.pitch import MusicError
+from clefcore.score.model import Direction, new_score
+from clefcore.score.pitch import MusicError, parse_key, parse_meter
 
 from helpers import score_of
 
@@ -189,3 +189,19 @@ def test_every_chord_reads_back_the_same_or_is_reported(tmp_path):
                     if degrees and how == "add" and alter and KINDS[kind] and value not in TONES[kind]:
                         degrees = ((value, alter, "alter"),)                    # C7b9 says it
                     assert report.lossless and (found, back) == same.get((kind, degrees), (kind, degrees)), text
+
+
+def test_transpose_moves_chord_symbols_with_their_staff():
+    from clefcore.editing.edit import apply_batch
+    from clefcore.score.harmony import transpose_symbol
+    from clefcore.score.model import new_score
+    from clefcore.score.pitch import parse_key, parse_meter
+    assert transpose_symbol("Cmaj7/E", 1, 2) == "Dmaj7/F#"
+    assert transpose_symbol("D#", 2, 4) == "G"            # F## is written G
+    assert transpose_symbol("N.C.", 1, 2) == "N.C."
+    s = new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",))
+    s = apply_batch(s, ["write b1 11: 1 C5 1", "write b2 11: 1 C5 1", "chord symbol b1.1 C", "chord symbol b2.1 G7"]).score
+    r = apply_batch(s, ["transpose b1 up M2"]).score
+    assert [d.value for d in r.parts[0].directions if d.kind == "chord"] == ["D", "G7"]
+    r = apply_batch(s, ["transpose violin.11/b1-b2 up M2"]).score    # one voice: symbols stay
+    assert [d.value for d in r.parts[0].directions if d.kind == "chord"] == ["C", "G7"]

@@ -16,8 +16,10 @@ from clefcore.review.views import views
 from clefcore.score.join import join
 from clefcore.score.model import excerpt, from_dict, to_dict
 from clefcore.score.unfold import unfold
+from clefcore.editing.cleftext import show
+from clefcore.score.validate import errors, validate
 
-from helpers import edited, empty
+from helpers import edited, empty, melody, read_back
 
 NOTES = ["write b1 | 11: 1 C5 1", "write b3 | 11: 1 C5 1"]
 
@@ -172,3 +174,44 @@ def test_musicxml_declares_each_instrument_of_a_part(tmp_path, command, second):
 
 def test_one_instrument_needs_no_name_on_its_notes():
     assert "<instrument " not in to_musicxml(part("trumpet-c", *NOTES, "transposition trumpet Eb"))
+
+
+def test_concert_pitch_keeps_instrument_and_playback(tmp_path):
+    from clefcore.formats.midi import to_midi
+    from clefcore.formats.musicxml import to_musicxml
+    from clefcore.formats.musicxml_reader import read_musicxml
+
+    s = edited(melody(), "change instrument violin clarinet-bb", "chord symbol b1.1 D")
+    concert = edited(s, "change instrument violin concert")
+    assert "C5" in show(concert, 1, 1)
+    assert concert.parts[0].directions[0].value == "C"
+    assert to_midi(s) == to_midi(concert)
+    assert edited(concert, "change instrument violin concert") == concert
+    path = tmp_path / "concert.musicxml"
+    path.write_text(to_musicxml(concert), encoding="utf-8")
+    assert "<transpose>" not in path.read_text(encoding="utf-8")
+    restored, _ = read_musicxml(path)
+    assert restored.parts[0].instrument == "clarinet-bb-concert"
+    assert edited(concert, "change instrument violin clarinet-bb").parts == s.parts
+    with pytest.raises(EditError):
+        edited(s, "change instrument violin concert extra")
+
+
+def again(tmp_path, s):
+    _, out, _ = read_back(tmp_path, s)
+    assert not errors(validate(out))
+    return out
+
+
+def test_a_transposition_that_changes_inside_a_bar(tmp_path):
+    transpose = "<attributes><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes>"
+    note = lambda d: f"<note><pitch><step>C</step><octave>5</octave></pitch><duration>{d}</duration><voice>1</voice></note>"  # noqa: E731
+    (tmp_path / "in.musicxml").write_text(
+        '<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Clarinet</part-name></score-part></part-list><part id="P1">'
+        '<measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+        f'{note(8)}{transpose}{note(8)}</measure><measure number="2">{note(16)}</measure></part></score-partwise>', encoding="utf-8")
+    first, _ = read_musicxml(str(tmp_path / "in.musicxml"))
+    second = again(tmp_path, first)
+    sounds = lambda s: [h.pitch.midi + s.parts[0].transposition_at(e.onset)[1] for e in s.parts[0].events for h in e.heads]  # noqa: E731
+    assert sounds(first) == sounds(second) == [72, 70, 70]
+    assert [s.quarters(at) for s in (first, second) for at in {at for at, _ in (*s.parts[0].changes, *s.parts[0].transpositions)} if at] == [2, 2]

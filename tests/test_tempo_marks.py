@@ -1,4 +1,4 @@
-"""Tempo marks that print something else than the tempo played, and keys that are in force and not printed."""
+"""Tempo marks that print something else than the tempo played."""
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
@@ -80,35 +80,6 @@ def test_refusals(command):
         make(command)
 
 
-# ---- hidden keys ---------------------------------------------------------------------------------
-
-def test_a_hidden_key_is_in_force(tmp_path):
-    score = make("write b1 | 11: 1 F#4 1", "key b1 D --hidden", "key b3 D")
-    assert [(i, k.name, k.hidden) for i, k in score.keys] == [(0, "D", True), (2, "D", False)]
-    root = ET.fromstring(to_musicxml(score))
-    assert [k.get("print-object") for k in root.iter("key")] == ["no", None] and root.find(".//accidental") is None
-    again, report = load(tmp_path, to_musicxml(score))
-    assert again.keys == score.keys and report.lossless and from_dict(to_dict(score)) == score
-    assert "key b1 D --hidden" in show_settings(score)
-    assert describe(score).count("not printed") == 1
-    assert views(score, ("graphics",))["graphics"]["parts"][0]["keys"][0]["hidden"] is True
-
-
-def test_a_transposing_part_hides_it_too():
-    score = make("key b1 D --hidden", parts=("clarinet-bb",))
-    key = next(ET.fromstring(to_musicxml(score)).iter("key"))
-    assert (key.findtext("fifths"), key.get("print-object")) == ("4", "no")
-
-
-def test_a_key_hidden_in_one_part(tmp_path):
-    score = make("key b2 D", "key cello/b2 D --hidden", parts=("violin", "cello"))
-    again, report = load(tmp_path, to_musicxml(score))
-    assert again.keys == score.keys and report.lossless
-    assert [[(i, k and k.hidden) for i, k in p.keys] for p in again.parts] == [[], [(1, True)]]
-
-
-# ---- files ---------------------------------------------------------------------------------------
-
 def file(direction, key=""):
     return ("<score-partwise><part-list><score-part id='P1'><part-name>Violin</part-name></score-part></part-list><part id='P1'><measure number='1'>"
             f"<attributes><divisions>1</divisions>{key}<time><beats>4</beats><beat-type>4</beat-type></time></attributes>{direction}"
@@ -141,8 +112,3 @@ def test_marks_of_files(tmp_path, direction, expected):
 def test_a_mark_without_a_number_is_reported(tmp_path):
     score, report = load(tmp_path, file(mark("", "Largo", tempo="30")))
     assert marks(score) == [(30, 1, "Largo", "", True)] and "metronome without a number" in report.not_represented
-
-
-def test_a_hidden_c_major_at_the_start_is_nothing(tmp_path):
-    score, _ = load(tmp_path, file("", "<key print-object='no'><fifths>0</fifths></key>"))
-    assert not score.keys[0][1].hidden

@@ -4,12 +4,15 @@ from __future__ import annotations
 import re
 from fractions import Fraction as Q
 
+import pytest
+
 from clefcore.editing.edit import apply_batch
 from clefcore.formats.kern import to_kern
 from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.interface import ops
 
-from helpers import empty, score_of
+from helpers import empty, piece, score_of
 
 
 def piece():
@@ -255,3 +258,33 @@ def test_music21_and_verovio_hear_what_midi_plays(tmp_path):
     assert tk.loadData(text)
     tk.renderToMIDI()
     assert [p for t in range(4) for p in [tk.getMIDIValuesForElement(i)["pitch"] for i in tk.getElementsAtTime(t * 500 + 50)["notes"]]] == heard
+
+
+def test_kern_export_reads_back_in_music21():
+    music21 = pytest.importorskip("music21")
+    from clefcore.formats.kern import kern_pitch, recip, to_kern
+    from clefcore.score.pitch import parse_pitch
+    from fractions import Fraction as F
+    assert [kern_pitch(parse_pitch(p)) for p in ("C4", "C5", "B3", "C2", "F#4", "Bb3")] == \
+        ["c", "cc", "B", "CC", "f#", "B-"]
+    assert [recip(F(x)) for x in ("1", "3/2", "1/3", "4", "2/3")] == ["4", "4.", "12", "1", "6"]
+    text = to_kern(piece())
+    score = music21.converter.parse(text, format="humdrum")
+    midi = sorted(n.pitch.midi for n in score.recurse().notes if n.isNote)
+    assert 74 in midi and len(midi) >= 10
+
+
+def test_kern_has_the_rests_of_a_second_voice_and_the_transposition():
+    from clefcore.formats.kern import to_kern
+    text = to_kern(score_of("write b1 | piano.R2: 1 C5 1", "write b1 | clarinet.11: 1 D5 1", bars=2, parts=("piano", "clarinet-bb")))
+    assert "*ITrd1c2" in text and "1r" in text
+
+
+def test_kern_is_imported(tmp_path):
+    pytest.importorskip("music21")
+    from clefcore.formats.kern import to_kern
+    s = score_of("write b1 | 11: 1 B4 1/4; 2 D5 1/4; 3 G5 1/4", "write b2 | 11: 1 F#5 1/2; 3 D5 1/4", meter="3/4", key="G", bars=2, parts=("flute",))
+    krn = tmp_path / "x.krn"
+    krn.write_text(to_kern(s), encoding="utf-8")
+    out = ops.import_file(str(krn), str(tmp_path / "k.clef"))
+    assert "G5" in ops.show_text(str(tmp_path / "k.clef"), long=True)["text"] and out["report"]["notes"][0].startswith("read")

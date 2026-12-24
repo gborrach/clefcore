@@ -9,8 +9,9 @@ from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.validate import errors, validate
 
-from helpers import empty
+from helpers import empty, score_of
 
 FOUR = "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4"
 NEXT = "write b2 | 11: 1 G5 1/2; 3 A5 1/2"
@@ -149,3 +150,28 @@ def test_a_staff_needs_its_part():
 def test_music_without_a_meter_is_refused():
     with pytest.raises(EditError, match="has no meter"):
         after(make(FOUR, NEXT, "meter b3 free"), "shift b1.3 right 1/4")
+
+
+def kinds(result):
+    return [(s.kind, float(result.score.quarters(s.start)), float(result.score.quarters(s.end))) for s in result.score.parts[0].spans]
+
+
+HALVES = "write 11 b1: C5/1 | D5/1 | E5/4 F5/2."
+
+
+def test_a_tremolo_over_a_bar_line_that_does_not_move():
+    after = apply_batch(score_of(HALVES, "tremolo b1.1 b2.1 3"), ["shift b3.2 right 1/4"])
+    assert kinds(after) == [("tremolo", 0, 4)] and not any("tremolo" in x for x in after.notes)
+
+
+def test_a_tremolo_that_moves_whole_or_in_pieces():
+    before = score_of("write 11 b1: C5/2 D5", "tremolo b1.1 b1.3 3")
+    assert kinds(apply_batch(before, ["shift b1 right 1/2"])) == [("tremolo", 2, 4)]
+    after = apply_batch(before, ["shift b1 right 1/4"])
+    assert not kinds(after) and any("tremolo" in x for x in after.notes) and not errors(validate(after.score))
+
+
+def test_words_over_the_time_that_is_taken_are_named():
+    after = apply_batch(score_of("write 11 b1: C5/4 D5 E5 F5 | G5/1", 'text b1.4 "arco"', "chord symbol b1.4 Dm7"), ["shift b2 left 1/4"])
+    said = " ".join(after.notes)
+    assert "arco at b1.4" in said and "Dm7 at b1.4" in said and not after.score.parts[0].directions
