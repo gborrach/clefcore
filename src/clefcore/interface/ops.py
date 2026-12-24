@@ -9,6 +9,8 @@ import functools
 import inspect
 import os
 from collections.abc import Iterable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from .. import __version__
@@ -43,9 +45,48 @@ class ClefcoreError(Exception):
         return {"schema": SCHEMA, "ok": False, "error": self.message, "exit_code": self.code, **self.details}
 
 
+class Session:
+    """The project that a server goes on using, kept in memory between its calls while the file stays the same."""
+
+    def __init__(self) -> None:
+        self.path, self.project = "", None
+        self.found: tuple | None = None                     # the stamp of the project as the operation got it
+
+    def open(self, path: str) -> Project:
+        if self.project is None or not self.project.is_current():
+            self.project = None                             # freed before the next one is read
+            self.project = Project.open(path)
+        self.found = self.project.stamp
+        return self.project
+
+    @contextmanager
+    def call(self, path: str, reads: bool):
+        """Use the project at a path during one operation. One that may change it leaves it here only if it saved it: after an
+        error, or a change that was not saved, the next call reads the file again."""
+        if not path:                                        # it works on files of its own, as `merge` does
+            yield
+            return
+        if path != self.path:
+            self.path, self.project = path, None
+        self.found = None
+        token = SESSION.set(self)
+        done = False
+        try:
+            yield
+            done = reads or self.found is None or self.project is not None and self.project.stamp != self.found
+        finally:
+            SESSION.reset(token)
+            if not done:
+                self.project = None
+
+
+SESSION: ContextVar[Session | None] = ContextVar("session", default=None)
+
+
 def _open(path: str) -> Project:
+    session = SESSION.get()
     try:
-        return Project.open(path)
+        return session.open(path) if session is not None and path == session.path else Project.open(path)
     except ProjectError as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
 

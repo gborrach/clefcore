@@ -7,8 +7,9 @@
 The scores are made from a seed and hold many kinds of elements, so that each run is also a test: the operations
 must give back the music that they should, and the exit code is 1 when one does not.
 
-Every operation is a call to the MCP server. Its time therefore holds opening the project, and saving it where it
-changes. The memory peak is what Python allocates, measured in a separate run with `tracemalloc`. Tokens are an
+Every operation is a call to an MCP server that has answered `info` on the same project, as in the middle of a session;
+"Open a project" is the first call. Its time holds saving the project where it changes. The memory peak is what Python
+holds and allocates, the project that the server keeps included, measured in a separate run with `tracemalloc`. Tokens are an
 estimate with a fixed rule (see `tokens`), because no tokenizer is among the dependencies: compare them, do not
 read them as the count of a model.
 """
@@ -248,6 +249,8 @@ class Bench:
         self.work.write_bytes(source.read_bytes())
         server = Server()
         server.project = str(self.work)
+        if tool != "open":
+            server.call("info", {})
         message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
 
         def run() -> str:
@@ -267,9 +270,10 @@ class Bench:
                 start = time.perf_counter()
                 answer = run()
                 times.append((time.perf_counter() - start) * 1000)
+            tracemalloc.start()
             run = self.call(label, tool, arguments)
             gc.collect()
-            tracemalloc.start()
+            tracemalloc.reset_peak()
             run()
             peak = tracemalloc.get_traced_memory()[1]
             tracemalloc.stop()

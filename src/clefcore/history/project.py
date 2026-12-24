@@ -20,7 +20,7 @@ import json
 import os
 import tempfile
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -68,6 +68,11 @@ def _music_file(path: Path) -> str:
         return ""
 
 
+def _stamp(found: os.stat_result) -> tuple[int, int, int, int]:
+    """What tells one state of a file from another. Each save makes a new file, so its number on the disk changes too."""
+    return found.st_dev, found.st_ino, found.st_mtime_ns, found.st_size
+
+
 @dataclass
 class Project:
     path: Path
@@ -78,6 +83,7 @@ class Project:
     clipboard: dict | None = None
     reference: dict | None = None     # {"name", "sha256", "spelled", "score"}: compare and apply-structure use it
     performance: dict | None = None   # {"name", "sha256", "notes": [[onset s, offset s, pitch, velocity]]}
+    stamp: tuple[int, int, int, int] | None = field(default=None, compare=False, repr=False)      # of the file as it was read or saved
 
     # ---- create, open, save ----
     @classmethod
@@ -102,7 +108,8 @@ class Project:
         if other := _music_file(path):
             raise ProjectError(f"{path} is {other}, not a project; make one with `clefcore import {path} {path.with_suffix('.clef')}`")
         try:
-            with zipfile.ZipFile(path) as z:
+            with open(path, "rb") as f, zipfile.ZipFile(f) as z:
+                stamp = _stamp(os.fstat(f.fileno()))
                 manifest = json.loads(z.read("manifest.json"))
                 if manifest.get("format") != FORMAT:
                     raise ProjectError(f"{path} is not a clefcore project ({manifest.get('format')!r})")
@@ -126,7 +133,14 @@ class Project:
         if not index or (hashlib.sha256(raw).hexdigest() != index[-1]["hash"]
                          and index[-1]["hash"] != score_hash(score)):
             raise ProjectError(f"{path} is damaged: the score does not match the last version")
-        return cls(path, score, index, chunks, tags, clipboard, reference, performance)
+        return cls(path, score, index, chunks, tags, clipboard, reference, performance, stamp)
+
+    def is_current(self) -> bool:
+        """Whether the file is still the one that this project was read from or saved to."""
+        try:
+            return self.stamp == _stamp(os.stat(self.path))
+        except OSError:
+            return False
 
     def save(self) -> None:
         self._save(canonical_bytes(self.score))
@@ -164,7 +178,9 @@ class Project:
                     z.writestr(info, files[name])
             if os.path.getsize(tmp) > MAX_BYTES:
                 raise ProjectError("the project would exceed 64 MB; export a clean copy with `clefcore export`")
+            stamp = _stamp(os.stat(tmp))
             os.replace(tmp, self.path)
+            self.stamp = stamp
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
