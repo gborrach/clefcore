@@ -5,6 +5,7 @@ command reference (editing/reference.py) and the chapters of guide.md.
 """
 from __future__ import annotations
 
+import re
 from difflib import get_close_matches
 
 from ..editing import lookup
@@ -168,7 +169,8 @@ def _search(words: str) -> list[lookup.Match]:
     operations = [lookup.Entry("operation", op.name, op.summary, tuple((lookup.MEANING, f"{p.arg}: {p.description}") for p in op.params)) for op in OPERATIONS]
     found = lookup.search(words, [*chapters, *lookup.commands(), *operations])
     sure = [m for m in found if m.sure]
-    return sure or ([] if close else found)
+    exact = any(re.search(rf"(?<![\w-]){re.escape(words.strip().lower())}(?![\w-])", m.line.lower()) for m in found)      # a value such as prall, not a slip
+    return sure or ([] if close and not exact else found)
 
 
 def _matches(words: str, found: list[lookup.Match]) -> dict:

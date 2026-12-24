@@ -12,7 +12,7 @@ from typing import Iterable, NamedTuple
 NAME, SUMMARY, MEANING, NOTE = 8, 6, 3, 1             # what a word counts for, by where it stands
 WORDS = {
     "mark": "staccato staccatissimo tenuto accent marcato spiccato articulation fermata hold corona pizzicato bowing bow",
-    "ornament": "trill mordent turn", "trill": "wavy line", "grace": "acciaccatura appoggiatura crushed",
+    "ornament": "trill mordent turn prall short", "trill": "wavy line", "grace": "acciaccatura appoggiatura crushed",
     "cresc": "crescendo hairpin wedge louder", "dim": "diminuendo decrescendo hairpin wedge softer quieter",
     "dyn": "dynamics forte piano loud soft volume", "pedal": "sustain", "slur": "phrase legato", "tie": "hold",
     "rit": "ritardando ritenuto slower", "rall": "rallentando slower", "accel": "accelerando faster",
