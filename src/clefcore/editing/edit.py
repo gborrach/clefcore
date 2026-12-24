@@ -25,6 +25,7 @@ from ..score.look import (ACCIDENTALS, ORNAMENT_ACCIDENTALS, BRACKETS, FONTS, FR
                           TUPLET_NUMBERS, WORDED, choose, chosen, colour, usual_side)
 from ..score.sound import usual_velocity
 from ..score.signs import KEY, METER, Sign, Tidy, leave_out
+from ..score.text import fraction
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_lane,
                      parse_line, parse_range, parse_whole, unknown_mark)
 from .compact import is_compact, parse_compact, parse_sequence
@@ -206,7 +207,10 @@ def _events_at(score: Score, a: Address, need_notes: bool = True) -> list[tuple[
     pos = position(score, a)
     parts = [score.part(a.part)] if a.part or len(score.parts) == 1 else list(score.parts)
     if a.id:
-        return [next((p, e) for p in parts for e in p.events if e.id == a.id or any(h.id == a.id for h in e.heads))]
+        named = next(((p, e) for p in parts for e in p.events if e.id == a.id or any(h.id == a.id for h in e.heads)), None)
+        if named is None:
+            raise MusicError(f"no note or chord with the id {a.id}; `show --ids` prints them")
+        return [named]
     found = []
     for p in parts:
         groups = score.ready_bar_events(p.id)
@@ -726,7 +730,9 @@ def cmd_ottava(score: Score, args: list[str]) -> Score:
                                               for h in e.heads))
                        if e.staff == staff and start <= e.onset < end else e for e in part.events)
         part = replace(part, events=events)
-    spans = sorted(part.spans + (Span(sid, args[2], staff, 0, start, end),), key=span_order)
+    same = [s for s in part.spans if s.kind in OCTAVE_LINES and (s.staff, s.start, s.end) == (staff, start, end)]     # written again
+    spans = sorted((*(s for s in part.spans if s not in same), replace(same[0], kind=args[2]) if same else Span(sid, args[2], staff, 0, start, end)),
+                   key=span_order)
     return score.with_part(replace(part, spans=tuple(spans)))
 
 
@@ -1636,7 +1642,7 @@ def cmd_tempo(score: Score, args: list[str]) -> Score:
     _need(args, 2, usage)
     a = parse_address(args[0])
     try:
-        bpm = Q(args[1])
+        bpm = fraction(args[1])
     except ValueError:
         raise MusicError(f"bad tempo {args[1]!r}: give the beats a minute, then a beat and a text if you want them, "
                          'e.g. tempo b1 96 or tempo b1 96 1/4. "Andante"') from None
@@ -2355,6 +2361,9 @@ def remove_grace(score: Score, args: list[str]) -> Score:
     if a.id:
         return cmd_delete(score, args)
     (part, e), = _events_at(score, replace(a, pitch=None))
+    if a.pitch and not after:                               # `find` names a grace note after its note the same way
+        sides = {x.grace == "after" for x in part.lane(e.staff, e.voice) if x.grace and x.onset == e.onset and a.pitch in {h.pitch for h in x.heads}}
+        after = sides == {True}
     changes = {}
     remaining = False
     for x in part.lane(e.staff, e.voice):

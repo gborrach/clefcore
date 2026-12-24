@@ -1154,7 +1154,10 @@ def restore(path: str, n: int | str, author: str = "user") -> dict:
         raise ClefcoreError(2, str(exc)) from None
     before = project.score
     from ..editing.edit import touched_bars
-    v = project.commit(score, author, f"restore version {n}", [f"# restore {n}"], touched_bars(before, score))
+    try:
+        v = project.commit(score, author, f"restore version {n}", [f"# restore {n}"], touched_bars(before, score))
+    except (ProjectError, OSError) as exc:
+        raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=v, restored=n)
 
 

@@ -30,6 +30,9 @@
 - MIDI. Notes with a pitch in a part that also has percussion sound as notes and no longer as drums, a drum triplet before a rest is read as
   written, and a glissando arrives at the right pitch when the instrument changes. `align` and `fit` leave percussion out, and expect a
   harmonic at the pitch that it sounds.
+- A fraction that divides by zero, an address with an id that is not there and a `restore` that cannot be saved get a message in place of an
+  internal error. The same octave line written twice is stored once, `remove grace` takes the address that `find` gives, and `diff` prints
+  `place dyn`, which `edit` reads.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

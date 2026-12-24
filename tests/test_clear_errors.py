@@ -1,0 +1,60 @@
+"""Wrong input and files that cannot be written get a message, not an internal error; and what one command prints another one reads."""
+import pytest
+
+from clefcore.interface import ops
+
+
+@pytest.fixture
+def path(tmp_path):
+    path = str(tmp_path / "a.clef")
+    ops.new(path, parts="violin", bars=2)
+    ops.write(path, "11 b1: C5/2 D5")
+    return path
+
+
+@pytest.mark.parametrize("command", ["write 11 b1: C4/0", "write 11 b1: C4*1/0", "write 11 b1: [1+1/0] C4/4", "write b1 | 11: 1 C4 1/0", "write b1 | 11: 1+1/0 C4 1/4",
+                                     "tempo b1 1/0", "dyn b1.1+1/0 p", "tempo b1 96 1/0"])
+def test_a_division_by_zero_is_bad_input(path, command):
+    with pytest.raises(ops.ClefcoreError) as caught:
+        ops.edit(path, [command])
+    assert caught.value.code in (1, 2) and "Fraction" not in str(caught.value)
+
+
+@pytest.mark.parametrize("command", ["delete violin.11/b1.1:C5@n999999", "pitch n999999 D5", "mark violin.11/b1.1@n999999 stacc"])
+def test_an_id_that_is_not_there(path, command):
+    with pytest.raises(ops.ClefcoreError, match="999999"):
+        ops.edit(path, [command])
+
+
+@pytest.mark.parametrize("change", [lambda p: ops.restore(p, 0), ops.undo, lambda p: ops.edit(p, ["dyn b1.1 p"])])
+def test_a_version_that_cannot_be_saved(path, monkeypatch, change):
+    def fails(*a):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr("os.replace", fails)
+    with pytest.raises(ops.ClefcoreError, match="No space left") as caught:
+        change(path)
+    assert caught.value.code == 6
+
+
+def test_an_octave_line_written_again(path):
+    ops.edit(path, ["ottava 11/b1.1 b1.3 8va"])
+    assert not ops.edit(path, ["ottava 11/b1.1 b1.3 8va"])["changed"]
+    ops.edit(path, ["ottava 11/b1.1 b1.3 15ma"])
+    assert [x["event"] for x in ops.find(path, kind="8va,15ma")["found"]] and len(ops.find(path, kind="8va,15ma")["found"]) == 1
+
+
+def test_find_and_remove_a_grace_note_after_its_note(path):
+    ops.edit(path, ["grace 11/b1.1 D4 1/8 after"])
+    hit, = ops.find(path, kind="grace")["found"]
+    ops.edit(path, [f"remove grace {hit['address']}"])
+    assert not ops.find(path, kind="grace")["found"]
+    ops.edit(path, ["grace 11/b1.1 D4 1/8 after", "grace 11/b1.1 D4 1/8", "remove grace 11/b1.1:D4"])       # the one before, as always
+    assert "after" in ops.find(path, kind="grace")["found"][0]["event"]
+
+
+def test_diff_prints_commands_that_edit_reads(path):
+    ops.edit(path, ["dyn b1.1 p"])
+    ops.edit(path, ["place dyn b1.1 above"])
+    line, = ops.diff(path, 2)["marks_added"]
+    ops.undo(path)
+    assert line.startswith("place dyn ") and ops.edit(path, [line])["changed"]

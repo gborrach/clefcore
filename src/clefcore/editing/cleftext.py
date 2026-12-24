@@ -17,7 +17,7 @@ from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, WORD_LINES, WRITTEN_ON, Event, Score, sound_dict
 from ..score.notation import nesting
 from ..score.pitch import PITCH_PATTERN, Key, MusicError, Pitch, parse_pitch
-from ..score.text import (COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
+from ..score.text import (COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat, fraction,
                           format_whole, parse_whole)
 
 Q = Fraction
@@ -121,7 +121,7 @@ def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
         if not tokens or not _BEAT.match(tokens[0]):
             raise MusicError(f"item {text!r} needs a beat first, e.g. `1 C4 1/4` or `2+1/8 r 1/8`")
         m = _BEAT.match(tokens.pop(0))
-        beat = (int(m.group(1)), Q(m.group(2)) if m.group(2) else Q(0))
+        beat = (int(m.group(1)), fraction(m.group(2)) if m.group(2) else Q(0))
     elif len(tokens) > 2 and _BEAT.match(tokens[0]):
         raise MusicError(f"item {text!r} starts with a beat, which `append` does not take: "
                          f"write `{' '.join(tokens[1:])}`")
@@ -207,7 +207,7 @@ def parse_address(text: str) -> Address:
     lane = Lane(part, staff, voice) if staff else None
     beat = m.group("beat")
     return Address(lane, part, int(m.group("bar")), int(beat) if beat and beat != "end" else None,
-                   Q(m.group("frac")) if m.group("frac") else Q(0),
+                   fraction(m.group("frac")) if m.group("frac") else Q(0),
                    parse_pitch(m.group("pitch")) if m.group("pitch") else None, beat == "end",
                    int(m.group("id")[1:]) if m.group("id") else 0)
 
@@ -378,7 +378,7 @@ def show_settings(score: Score) -> str:
                 at = address_text(score, p.id, e.staff, e.onset, e.voice, h.pitch.name) if h.look else ""
                 lines += [f"place {at} {name} {value}" if is_side(name) else f"{name} {at} {value}" for name, value in h.look]
         for x, at, kind in [*((d, d.at, d.kind) for d in p.directions), *((s, s.start, s.kind) for s in p.spans)]:
-            lines += [f"{'place' if name == 'placement' else name} {kind} {address_text(score, p.id, x.staff, at)} {_quote(value.strip()) if name == 'spelling' else value}" for name, value in x.look]
+            lines += [f"{'place' if name == 'placement' else name} {'dyn' if kind in ('dynamic', 'other-dynamics') else kind} {address_text(score, p.id, x.staff, at)} {_quote(value.strip()) if name == 'spelling' else value}" for name, value in x.look]
     return "\n".join(lines)
 
 

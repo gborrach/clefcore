@@ -149,6 +149,7 @@ CASES = [
     ("restore a.clef draft", INPUT, "no version or tag 'draft'; versions are 0-1, and there are no tags"),
     ("undo b.clef", INPUT, "nothing to undo"),
     ("undo a.clef @disk full", FILE, "No space left"),
+    ("restore a.clef 0 @disk full", FILE, "No space left"),
     ("undo a.clef @history damaged", INPUT, "cannot undo"),
     ("redo a.clef", INPUT, "nothing to redo"),
     ("merge a.clef b.clef a.clef", INPUT, "bar"),
