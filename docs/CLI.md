@@ -42,7 +42,7 @@ annotate a version. Set `--author` on editing commands or use
 Add `--json` to a project command for a JSON response with `schema` and `ok`.
 Successful responses contain the fields of the operation. These mean the same in all of them:
 
-- `changed`: whether the score changed; `reason` says why it did not. `bars` lists the bars that changed.
+- `changed`: whether the score changed; `reason` says why it did not. `bars` lists the bars that changed, with all those that a changed line, repeat or ending covers.
 - `left_out`: signs that were not written, because they repeat what is in force already, such as a second `4/4`. `dropped`: what went from the
   elements that Clefcore keeps from a MusicXML file without understanding them.
 - `warnings`: problems in the score after the change. `notes`: what else is good to know.

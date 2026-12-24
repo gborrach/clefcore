@@ -2885,7 +2885,7 @@ def _touched_settings(a: Score, b: Score) -> set[int]:
 
 
 def touched_bars(a: Score, b: Score) -> list[int]:
-    """Bar numbers whose contents differ between two scores (bars that exist in one only count).
+    """Bar numbers whose contents differ between two scores (bars that exist in one only count), with every bar that a line covers.
 
     With the same bars and parts, only the parts that changed are compared, and in them only the
     bars that hold an event, span, direction or tuplet present in one score and not the other
@@ -2912,7 +2912,45 @@ def touched_bars(a: Score, b: Score) -> list[int]:
             continue
         ca, cb = _part_contents(p, candidates, bar, index.starts), _part_contents(q, candidates, bar, index.starts)
         found |= {numbers[k] for k in candidates if ca.get(k) != cb.get(k)}
-    return sorted(found)
+    return sorted(found | _covered(a, b))
+
+
+def _lines(score: Score, part: Part | None, other: Part | None) -> dict[tuple, range]:
+    """{what a line is and where: the indices of the bars that it covers}, for the lines of a part that the other one does not
+    hold as the same objects; without a part, for the repeats and the endings."""
+    bars, index = score.bars, score.bar_index_
+    if part is None:
+        out: dict[tuple, range] = {(bars[v.first].number, v.last - v.first, v.numbers, v.open_end, v.text): range(v.first, v.last + 1) for v in score.voltas}
+        opens = 0
+        for i, b in enumerate(bars):
+            opens = i if b.repeat_start else opens
+            if b.repeat_end:
+                out["repeat", bars[opens].number, b.number, b.repeat_end] = range(opens, i + 1)
+        return out
+    same, out = {id(x) for x in other.spans} if other else (), {}
+    for x in part.spans:
+        if id(x) not in same:
+            first = max(0, min(len(bars) - 1, index._floor(x.start)))
+            last = max(first, min(len(bars) - 1, index._floor(x.end if x.kind in NOTE_SPANS else x.end - 1)))
+            out[(bars[first].number, x.start - bars[first].start, x.kind, x.staff, x.voice, x.end - x.start, x.end_staff, x.end_voice,
+                 x.from_grace, x.to_grace, x.text, x.look)] = range(first, last + 1)
+    return out
+
+
+def _covered(a: Score, b: Score) -> set[int]:
+    """The numbers of the bars that a line, a repeat or an ending covers in one of the scores and not in the other: a slur is seen in all of
+    them, and not only where it starts."""
+    found: set[int] = set()
+    theirs = {p.id: p for p in b.parts}
+    pairs = [(p, theirs.pop(p.id, None)) for p in a.parts]
+    for p, q in [*pairs, *((None, q) for q in theirs.values()), (None, None)]:
+        if p is not None and p is q:
+            continue
+        x = _lines(a, p, q) if p or not q else {}
+        y = _lines(b, q, p) if q or not p else {}
+        for score, mine, others in ((a, x, y), (b, y, x)):
+            found |= {score.bars[k].number for key, covered in mine.items() if key not in others for k in covered}
+    return found
 
 
 def _part_contents(p: Part, bars: set[int], bar, starts) -> dict[int, list]:
@@ -2945,7 +2983,8 @@ def _touched_all(a: Score, b: Score) -> list[int]:
     lengths_a = {x.number: x.length for x in a.bars}
     lengths_b = {x.number: x.length for x in b.bars}
     sa, sb = _settings(a), _settings(b)
-    return sorted(n for n in set(ca) | set(cb) if ca.get(n) != cb.get(n) or lengths_a.get(n) != lengths_b.get(n) or sa.get(n) != sb.get(n))
+    return sorted({n for n in set(ca) | set(cb) if ca.get(n) != cb.get(n) or lengths_a.get(n) != lengths_b.get(n) or sa.get(n) != sb.get(n)}
+                  | _covered(a, b))
 
 
 __all__ = ["apply_batch", "apply_command", "EditError", "BatchResult", "fill_rests", "extend_bars", "INSTRUMENTS"]

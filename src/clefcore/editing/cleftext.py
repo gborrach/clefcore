@@ -14,7 +14,7 @@ from fractions import Fraction
 from ..score.drums import drum_name
 from ..score.look import ORNAMENT_ACCIDENTALS, chosen, is_side
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, WORD_LINES, WRITTEN_ON, Event, Score, sound_dict
+from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, NOTE_SPANS, WORD_LINES, WRITTEN_ON, Event, Score, sound_dict
 from ..score.notation import nesting
 from ..score.pitch import PITCH_PATTERN, Key, MusicError, Pitch, parse_pitch
 from ..score.text import (COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat, fraction,
@@ -490,7 +490,7 @@ def show_marks(score: Score, part: str | None = None, first: int | None = None, 
             for h in e.heads:
                 if h.tie_stop:
                     lines.append(f"tie {address_text(score, p.id, e.staff, e.onset, e.voice, h.pitch.name)} from-before")
-        for s in sorted((s for s in p.spans if s.start < high and s.end >= low), key=lambda x: (x.start, x.staff, x.kind, x.end)):
+        for s in sorted((s for s in p.spans if s.start < high and (s.end > low or s.end == low and (s.kind in NOTE_SPANS or s.start == low))), key=lambda x: (x.start, x.staff, x.kind, x.end)):
             voice = s.voice if s.kind in ("slur", "gliss", "slide", "trill", "tremolo", "beam") else None
             end = address_text(score, p.id, s.end_lane[0], s.end, s.end_lane[1]) if s.end_staff or s.end_voice \
                 else _bare(address_text(score, p.id, s.staff, s.end, voice))
