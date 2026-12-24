@@ -159,7 +159,7 @@ data.
 | Editing | Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
 | Views | What is written, seen and heard, as JSON with shared note ids that edit commands accept |
 | Playback | Repeats, dynamics, tempo lines, grace notes, trills, mordents, turns, tremolos and arpeggios in MIDI |
-| History | Diff, blame, tags, restore, undo, redo and merge |
+| History | Diff, blame, tags, restore, undo, redo, revert and merge |
 | Combining | Join scores end to end or overlay them as separate parts |
 | Verification | Validate edits and compare notes and durations against a reference, bar by bar |
 | Percussion | Drum sets and single instruments, written by the name of each sound |
@@ -182,15 +182,15 @@ Pure Python, standard library only, no compiled extension.
 
 | Operation | Time | Peak Python memory |
 |:---|---:|---:|
-| Open a project | 54 ms | 19 MB |
-| Open, edit and save a new version | 134 ms | 22 MB |
-| Write 800 bars to an empty project | 441 ms | 26 MB |
-| Validate the score | 17 ms | 5 MB |
-| Transpose the whole score | 144 ms | 22 MB |
-| Merge two edited versions | 27 ms | 10 MB |
-| Read a MusicXML file | 259 ms | 15 MB |
-| Generate MusicXML | 45 ms | 9 MB |
-| Generate MIDI | 23 ms | 11 MB |
+| Open a project | 55 ms | 19 MB |
+| Open, edit and save a new version | 137 ms | 22 MB |
+| Write 800 bars to an empty project | 455 ms | 26 MB |
+| Validate the score | 18 ms | 5 MB |
+| Transpose the whole score | 146 ms | 22 MB |
+| Merge two edited versions | 29 ms | 10 MB |
+| Read a MusicXML file | 291 ms | 15 MB |
+| Generate MusicXML | 51 ms | 9 MB |
+| Generate MIDI | 25 ms | 11 MB |
 
 </div>
 
@@ -198,7 +198,7 @@ A piano score of 800 bars and 14,400 events. Times are medians of 7 runs. The me
 Python allocates during the operation, measured in a separate run with `tracemalloc`.
 <!-- clefcore:performance:end -->
 
-Measured on an Apple M5 with 16 GB of RAM, macOS 27.3 and Python 3.15.3. Reproduce with
+Measured on an Apple M5 with 16 GB of RAM, macOS 27.3.1 and Python 3.15.3. Reproduce with
 [`python benchmarks/readme_table.py`](https://github.com/gborrach/clefcore/blob/main/benchmarks/readme_table.py).
 
 ## Use cases

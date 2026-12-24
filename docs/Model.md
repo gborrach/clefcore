@@ -53,7 +53,7 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
   concert keys, shown transposed for those parts. `written_keys` of a part says which of two keys that sound alike it is written in
   (`written-key clarinet Db`, not C#). A part may have keys of its own from a bar on;
   its accidentals, ornaments, chords and written key signature then use them. These are concert
-  keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The text
+  keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The notation
   view has notes and keys as they sound, and the graphics view as each player reads them.
 - **Ids** are integers from a counter kept in the score, so replaying the same edits gives the
   same ids. Files, `show --ids`, SVG and messages write them as a letter and at least six digits

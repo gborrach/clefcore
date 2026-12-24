@@ -4,7 +4,7 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · **CLI** · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-Install the package with `python -m pip install .` from the repository root. The
+[Getting started](Getting-started.md) says how to install Clefcore. The
 `clefcore` command and `python -m clefcore` share the same interface.
 
 ## Quick start

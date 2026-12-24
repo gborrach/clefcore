@@ -187,7 +187,7 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
 
 ## Writing faster
 
-- `clefcore write` takes many lines at once (from arguments or standard input:
+- `clefcore write` takes many lines at once (from arguments or standard input):
 
       clefcore write song.clef - <<'EOF'
       R1 b1: G4/4 B4 D5 | C5/2.
