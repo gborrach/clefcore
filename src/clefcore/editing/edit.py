@@ -17,7 +17,7 @@ from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_t
                             set_events as _set_events, splice_lane)
 from ..score.harmony import parse_figures, parse_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
+from ..score.model import TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
@@ -638,6 +638,12 @@ def _span(kind: str):
         _need(args, 2, f"{kind} START END, e.g. {kind} b1.1 b2.3" + (
             " (or R1/b1.1 b2.3; add from-grace or to-grace for a slur that starts or ends on the grace "
             "notes before that note)" if kind == "slur" else ""))
+        words = ""
+        if kind in WORD_LINES:
+            words, args = " ".join(args[2:]).strip(), args[:2]
+            if kind == "dashes" and not words:
+                raise MusicError('dashes START END "WORDS", e.g. dashes b1.1 b2.4 "poco a poco"')
+            words = "" if words == TEMPO_LINES.get(kind) else words
         flags = set(args[2:])
         if flags - {"from-grace", "to-grace"} or (flags and kind != "slur") or len(flags) != len(args) - 2:
             raise MusicError(f"{kind} START END" + (" [from-grace] [to-grace]" if kind == "slur" else ""))
@@ -670,7 +676,7 @@ def _span(kind: str):
         score, (sid,) = score.new_ids("s")
         part = score.part(part.id)
         spans = sorted(part.spans + (Span(sid, kind, staff, voice if kind in NOTE_SPANS else 0, start, end, *end_lane,
-                                          from_grace, to_grace),),
+                                          from_grace, to_grace, words),),
                        key=span_order)
         return score.with_part(replace(part, spans=tuple(spans)))
     return handler
@@ -721,8 +727,10 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
     (part, e), = _events_at(score, a, need_notes=False)
     if e.is_rest and any(m not in REST_MARKS for m in marks):
         raise MusicError("a rest takes only a fermata, a breath mark or a caesura")
-    if not remove and len(e.heads) < 2 and any(m.startswith("arpeggio") for m in marks):
-        raise MusicError("an arpeggio needs a chord")
+    if not remove and any(m.startswith("arpeggio") for m in marks):
+        across = any(m.endswith("across") or "across-" in m for m in marks)
+        if len(e.heads) < 2 and not (across and any(x.heads and not x.grace and x.onset == e.onset and x.id != e.id for x in part.events)):
+            raise MusicError("an arpeggio needs a chord")
     if remove:
         shapes = [m for m in marks if m in ("fermata", "breath", "caesura")]          # the plain name takes any shape
         new = tuple(m for m in e.marks if m not in marks and m.split("-")[0] not in shapes)
@@ -736,7 +744,7 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
 
 
 LOOK_KINDS = {"dyn": ("dynamic", "other-dynamics"), "text": ("text",), "chord": ("chord",), "figured-bass": ("figured-bass",),
-              "glissando": ("gliss",), **{k: (k,) for k in ("slur", "cresc", "dim", "pedal", "gliss", "rit", "accel", "rall")}}
+              "glissando": ("gliss",), **{k: (k,) for k in ("slur", "cresc", "dim", "pedal", "gliss", "rit", "accel", "rall", "dashes")}}
 
 
 def _look_target(score: Score, args: list[str]):
@@ -841,7 +849,7 @@ def cmd_line(score: Score, args: list[str]) -> Score:
         raise MusicError(usage)
     kind = target[2].kind
     value = _choice(args[0], PEDALS if kind == "pedal" else LINES, usage)
-    if kind not in LINED_SPANS:
+    if kind not in LINED_SPANS or kind in WORD_LINES and target[2].text:
         raise MusicError(f"{named} ({kind}) has one kind of line only; these can change: {', '.join(LINED_SPANS)}")
     return _with_look(score, target, "line", "" if value == LINED_SPANS[kind] else value)
 
@@ -875,7 +883,7 @@ def cmd_words(score: Score, args: list[str], name: str) -> Score:
     target, args = _look_target(score, args)
     if not target or len(args) != 1:
         raise MusicError(usage)
-    if target[2].kind not in WORDED:
+    if target[2].kind not in WORDED or target[2].kind in ("cresc", "dim") and not target[2].text:
         raise MusicError(f"{named} ({target[2].kind}) has no words; these have: {', '.join(WORDED)}")
     return _with_look(score, target, name, _choice(args[0], values, usage))
 
@@ -975,6 +983,37 @@ def _mark_alias(mark: str, choices: dict | None = None, usage: str = ""):
             raise MusicError(usage)
         return cmd_mark(score, [args[0], choices[key]])
     return run
+
+
+def cmd_arpeggio(score: Score, args: list[str]) -> Score:
+    """arpeggio ADDRESS [up|down|bracket] [across]: across writes one sign over every note of the part at that place."""
+    usage = "arpeggio ADDRESS [up|down|bracket] [across], e.g. arpeggio b3.1, or arpeggio piano/b3.1 across for one sign over both staves"
+    _need(args, 1, usage)
+    rest = list(args[1:])
+    across = "across" in rest
+    if across:
+        rest.remove("across")
+    if len(rest) > 1 or rest and rest[0] not in ("up", "down", "bracket"):
+        raise MusicError(usage)
+    shape = rest[0] if rest else ""
+    mark = "arpeggio-bracket" + ("-across" if across else "") if shape == "bracket" else \
+        "arpeggio" + ("-across" if across else "") + (f"-{shape}" if shape else "")
+    if not across:
+        return cmd_mark(score, [args[0], mark])
+    a = parse_address(args[0])
+    at = position(score, a)
+    pid = a.part or (a.lane.part if a.lane else None)
+    parts = [score.part(pid)] if pid or len(score.parts) == 1 else \
+        [p for p in score.parts if any(e.heads and e.onset == at for e in p.events)]
+    if len(parts) != 1:
+        raise MusicError(f"name the part, e.g. arpeggio {score.parts[0].id}/{args[0]} across")
+    notes = [e for e in parts[0].events if e.heads and not e.grace and e.onset == at and "cue" not in e.marks]
+    if len(notes) < 2:
+        raise MusicError("only one voice has notes there; leave out `across`")
+    for e in notes:
+        score = _replace_event(score, score.part(parts[0].id), e, replace(e, marks=ordered_marks(
+            tuple(m for m in e.marks if not m.startswith("arpeggio")) + (mark,))))
+    return score
 
 
 def cmd_tremolo(score: Score, args: list[str]) -> Score:
@@ -2050,7 +2089,7 @@ COMMANDS = {
     "dyn": cmd_dyn, "text": cmd_text, "chord": cmd_chord, "figured-bass": cmd_figured_bass,
     "slur": _span("slur"), "cresc": _span("cresc"), "dim": _span("dim"), "pedal": _span("pedal"),
     "ottava": cmd_ottava, "glissando": _span("gliss"), "gliss": _span("gliss"), "trill": _span("trill"),
-    "rit": _span("rit"), "accel": _span("accel"), "rall": _span("rall"),
+    "rit": _span("rit"), "accel": _span("accel"), "rall": _span("rall"), "dashes": _span("dashes"),
     "mark": cmd_mark, "unmark": lambda s, a: cmd_mark(s, a, remove=True),
     "pitch": cmd_pitch, "delete": cmd_delete_dispatch, "tie": cmd_tie, "untie": lambda s, a: cmd_tie(s, a, on=False),
     "courtesy": cmd_courtesy,
@@ -2060,8 +2099,7 @@ COMMANDS = {
     "ornament": _mark_alias("", {"trill": "trill", "mordent": "mordent", "upper-mordent": "upper-mordent",
                                  "prall": "upper-mordent", "turn": "turn", "inverted-turn": "inverted-turn"},
                             "ornament ADDRESS trill|mordent|upper-mordent|turn|inverted-turn, e.g. ornament b3.1 trill"),
-    "arpeggio": _mark_alias("", {"": "arpeggio", "up": "arpeggio-up", "down": "arpeggio-down"},
-                            "arpeggio ADDRESS [up|down], e.g. arpeggio b3.1"),
+    "arpeggio": cmd_arpeggio,
     "tremolo": cmd_tremolo,
     "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
     **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point, "size": cmd_size,
@@ -2451,7 +2489,7 @@ def _ev_music(e: Event) -> tuple:
 
 def _part_head(p: Part) -> tuple:
     return (p.id, p.name, p.abbreviation, p.instrument, p.staves, p.clefs,
-            tuple((x.kind, x.staff, x.voice, x.start, x.end, x.look) for x in p.spans),
+            tuple((x.kind, x.staff, x.voice, x.start, x.end, x.text, x.look) for x in p.spans),
             tuple((d.kind, d.staff, d.at, d.value, d.velocity, d.look, d.kept) for d in p.directions),
             tuple((t.staff, t.voice, t.start, t.end, t.actual, t.normal) for t in p.tuplets),
             p.changes, p.repeats, p.keys, p.transpositions, p.sounds, p.kit, p.lines)
@@ -2509,7 +2547,7 @@ def bar_contents(score: Score) -> dict[int, tuple]:
             put(e.onset, (p.id, "e", e.staff, e.voice, e.duration, tuple((h.pitch, h.tie, h.tie_staff, h.tie_voice, h.courtesy, h.notehead, h.fingering, h.velocity, h.tie_stop, h.tie_open, h.look, h.kept) for h in e.heads), e.marks,
                           e.grace, e.display, e.whole_bar, e.hidden, e.lyrics, e.look, e.kept))
         for x in p.spans:
-            put(x.start, (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start, x.look))
+            put(x.start, (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start, x.text, x.look))
         for d in p.directions:
             put(home(d), (p.id, "d", d.kind, d.staff, d.value, d.velocity, d.look, d.kept))
         for t in p.tuplets:
@@ -2602,7 +2640,7 @@ def _part_contents(p: Part, bars: set[int], bar, starts) -> dict[int, list]:
     for x in p.spans:
         k = bar(x.start)
         if k in bars:
-            out.setdefault(k, []).append((x.start - starts[k], (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start, x.look)))
+            out.setdefault(k, []).append((x.start - starts[k], (p.id, "s", x.kind, x.staff, x.voice, x.end - x.start, x.text, x.look)))
     for d in p.directions:
         k = bar(home(d))
         if k in bars:

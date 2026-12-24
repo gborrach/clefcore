@@ -44,7 +44,8 @@ Hairpins also work between two dynamics: MIDI export spreads the change of loudn
 evenly over the notes, by their position, from the dynamic where the hairpin starts to the first
 dynamic at or after the hairpin's end, which the note there reaches. The hairpin may end wherever
 the score shows it (`dyn b1.1 p`, `cresc b1.1 b1.3`, `dyn b2.1 f`). A dynamic inside the hairpin
-takes over from where it stands. A hairpin with no dynamic after it changes nothing.
+takes over from where it stands. A hairpin with no dynamic after it changes nothing. A crescendo in words
+(`cresc b1.1 b1.3 "cresc."`) is played as a hairpin; `dashes` changes nothing.
 
 ## Dynamics by staff
 
@@ -100,7 +101,7 @@ signs as plain notes.
 | `tremolo` | the note repeated, or two notes in turn, as fast as its strokes and flags say |
 | harmonic on a string instrument | a note with the sign `harmonic`: as written. A diamond over a normal note: that note as it sounds when touched there, two octaves up for a fourth. A diamond alone: as written |
 | harmonic on a harp | an octave above the written note |
-| `arpeggio` | the notes of the chord one after the other, 60 ms apart at most |
+| `arpeggio` | the notes of the chord one after the other, 60 ms apart at most. With `across`, the notes of all the voices it joins, as one chord. With `bracket`, together |
 
 </div>
 

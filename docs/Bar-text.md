@@ -82,6 +82,7 @@ duration   = fraction { "." } | "0" ;              (* whole notes: 1/4 is a quar
 mark       = "stacc" | "staccatiss" | "ten" | "acc" | "marc" | "ferm" | "ferm-short" | "ferm-long" | "cue" | "tr" | "mord" | "prall"
            | "turn" | "invturn" | "breath" | "breath-tick" | "breath-upbow" | "breath-salzedo"
            | "caes" | "caes-thick" | "caes-short" | "caes-curved" | "caes-single" | "arp" | "arp-up" | "arp-down"
+           | "arp-bracket" | "arp-across" | "arp-across-up" | "arp-across-down" | "arp-bracket-across"
            | "trem1" | "trem2" | "trem3" | "trem4" | "lv" ;
 ```
 

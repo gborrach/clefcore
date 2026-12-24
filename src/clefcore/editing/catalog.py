@@ -36,7 +36,8 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('ornament', ('ornament',),
          '`ornament b3.1 trill` (also mordent, upper-mordent, turn, inverted-turn); in a bar: `tr`, `mord`, `prall`, '
          '`turn`, `invturn`'),
-        ('arpeggio', ('arpeggio',), '`arpeggio b3.1` on a chord, `arpeggio b3.1 up` or `down`; in a bar: `arp`, `arp-up`, `arp-down`'),
+        ('words with a dashed line', ('dashes',), '`dashes b1.1 b2.4 "espress."`; `cresc b1.1 b2.3 "cresc."` and `rit b3.1 b4.1 "poco rit."` write words and a line for a crescendo or a tempo line, and play it'),
+        ('arpeggio', ('arpeggio',), '`arpeggio b3.1` on a chord, `arpeggio b3.1 up` or `down`, `arpeggio b3.1 across` (one sign over both staves, rolled as one chord), `arpeggio b3.1 bracket` (a bracket: do not roll); in a bar: `arp`, `arp-up`, `arp-down`, `arp-bracket`, `arp-across`'),
         ('tremolo', ('tremolo',), '`tremolo b3.1 3` on one note (1 to 4 strokes); `tremolo b3.1 b4.1 3` a two-note '
          'tremolo joining two notes of one voice (strokes default to 3); in a bar: `trem1` to `trem4`'),
         ('beam', ('beam',), '`beam b3.1 b3.4` (beam those notes together, overriding the meter\'s grouping; it stays '

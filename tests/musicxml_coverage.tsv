@@ -473,9 +473,11 @@ notations	fermata		double-angled|double-square|double-dot|half-curve|curlew	kept
 *	fermata	type	inverted	graphics
 notations	arpeggiate			text+graphics
 *	arpeggiate	direction		text+graphics
-*	arpeggiate	number		gap	one arpeggio across the staves of a part
-*	arpeggiate	unbroken		gap	one sign across the staves, or one for each
-notations	non-arpeggiate			kept
+*	arpeggiate	number		usual	the same number at one place is one sign
+*	arpeggiate	unbroken		usual	a hint: the number says it
+notations	non-arpeggiate			text+graphics
+*	non-arpeggiate	type		usual
+*	non-arpeggiate	number		usual	the same number at one place is one sign
 notations	accidental-mark			kept
 notations	other-notation			kept
 lyric	syllabic			text+graphics
@@ -513,7 +515,7 @@ direction-type	dynamics			text+graphics+audio
 *	dynamics	color		graphics
 *	dynamics	placement	above	graphics
 *	dynamics	placement	below	usual
-direction-type	dashes			reported
+direction-type	dashes			text+graphics
 direction-type	bracket			kept
 direction-type	pedal			text+graphics+audio
 *	pedal	abbreviated	yes	reported

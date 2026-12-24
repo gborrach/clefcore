@@ -49,6 +49,8 @@ ORNAMENTS = {"trill-mark": "trill", "mordent": "mordent", "inverted-mordent": "u
 TEMPO_WORDS = {"rit.": "rit", "rit": "rit", "ritard.": "rit", "ritardando": "rit", "ritenuto": "rit", "riten.": "rit",
                "accel.": "accel", "accel": "accel", "accelerando": "accel", "rall.": "rall", "rall": "rall",
                "rallentando": "rall"}
+_WORD_LINES = ((re.compile(r"\bcresc"), "cresc"), (re.compile(r"\bdim(\.|in|$)|\bdecresc"), "dim"), (re.compile(r"\brall(\.|ent|$)"), "rall"),
+               (re.compile(r"\brit(\.|ard|en|$)"), "rit"), (re.compile(r"\baccel"), "accel"))
 CREATORS = ("composer", "arranger", "lyricist", "poet", "translator")
 NOTEHEAD_NAMES = {"diamond", "cross", "x", "slash", "triangle", "circle-x", "none"}
 MAX_BYTES = 32 * 1024 * 1024
@@ -387,6 +389,7 @@ class _Note:
     beam: str = ""                                   # begin | continue | end of the note's <beam>
     stem: str = ""
     small: bool = False                              # drawn small, and played
+    arpeggio: str = ""                               # the number of its arpeggio, or of the bracket against one
     sides: tuple[tuple[str, str], ...] = ()          # (mark, above | below) as the file places it
     tuplet: Look = ()                                # choices about the tuplet that starts here (TUPLET_LOOKS)
     look: Look = ()                                  # of the note head: its colour, the side of its tie; of a rest: its height
@@ -569,6 +572,39 @@ def _length(e, divisions: int) -> int | tuple[int, Q]:
     if spelled is not None and spelled != length and abs(spelled - length) < max(Q(1, divisions), spelled / 64):
         return raw, spelled
     return raw
+
+
+def _word_line(words: str) -> str:
+    """The kind of line that these words before dashes are: a crescendo, a slower tempo, or only words."""
+    return TEMPO_WORDS.get(words.lower()) or next((kind for pattern, kind in _WORD_LINES if pattern.search(words.lower())), "dashes")
+
+
+def _joined_arpeggios(score: Score, numbers: dict[int, str]) -> Score:
+    """Chords of one part that start together and have an arpeggio, or its bracket, with one number share the sign.
+    `numbers` has them by event id."""
+    if not numbers:
+        return score
+    parts = []
+    for part in score.parts:
+        places = defaultdict(list)
+        for e in part.events:
+            if e.id in numbers and not e.grace:
+                mark = next((m for m in e.marks if m.startswith("arpeggio")), "")
+                if mark:
+                    places[e.onset, numbers[e.id], mark == "arpeggio-bracket"].append((e, mark))
+        changed = {}
+        for (_, _, bracket), rows in places.items():
+            if len(rows) > 1:
+                way = next((m.removeprefix("arpeggio") for _, m in rows if m != "arpeggio"), "")
+                new = "arpeggio-bracket-across" if bracket else "arpeggio-across" + way
+                changed |= {e.id: replace(e, marks=ordered_marks(new if m == old else m for m in e.marks)) for e, old in rows}
+                if bracket:                # only its highest and lowest notes are named: a voice between them is inside it too
+                    pitches = [h.pitch.midi for e, _ in rows for h in e.heads]
+                    changed |= {e.id: replace(e, marks=ordered_marks((*e.marks, new))) for e in part.events
+                                if e.onset == rows[0][0].onset and e.heads and not e.grace and e.id not in numbers
+                                and "cue" not in e.marks and all(min(pitches) < h.pitch.midi < max(pitches) for h in e.heads)}
+        parts.append(replace(part, events=tuple(changed.get(e.id, e) for e in part.events)) if changed else part)
+    return replace(score, parts=tuple(parts))
 
 
 def _owned_looks(score: Score) -> Score:
@@ -996,6 +1032,7 @@ class _Reader:
         self.playback = 0                    # invisible notes without a written value, left out
         self.unusual = False                 # the part needs the check for lengths that cannot be written
         self.sources = defaultdict(Counter)  # a kept text -> how many each bar of the file has, by bar index
+        self.arpeggios: dict[int, str] = {}  # event id -> the number of its arpeggio, or of the bracket against one
         self.keeping = False                 # the file holds elements that the score cannot represent
         self.lost: Counter[tuple[str, int]] = Counter()      # how many the report names, by (element, bar index)
         self._lengths = iter(())             # _length of the notes of the part being read, from the first pass
@@ -1125,7 +1162,7 @@ class _Reader:
         score = from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
                                tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid))
-        score = _plain_accidentals(_owned_looks(score))
+        score = _plain_accidentals(_owned_looks(_joined_arpeggios(score, self.arpeggios)))
         if self.keeping:
             self._name_kept(score)
         return score
@@ -1517,6 +1554,8 @@ class _Reader:
                 open_wedges[key] = ("cresc" if typ == "crescendo" else "dim", staff, at, "")
         for _ in open_pedal:
             report.alter("a pedal without an end is dropped")
+        for key in [k for k in open_wedges if k[0] == "dashes"]:
+            self._line_without_end(open_wedges.pop(key), directions)
         for wedge_kind, *_ in open_wedges.values():
             report.alter(f"a {wedge_kind} without an end is dropped")
         # instrument
@@ -1726,6 +1765,8 @@ class _Reader:
         arp = (e.find("notations/arpeggiate") if has_notations else None)
         if arp is not None:
             marks.append({"up": "arpeggio-up", "down": "arpeggio-down"}.get(arp.get("direction", ""), "arpeggio"))
+        elif has_notations and (arp := e.find("notations/non-arpeggiate")) is not None:
+            marks.append("arpeggio-bracket")
         if any(x.get("type") == "let-ring" for x in tied):
             marks.append("lv")
         notehead = ""
@@ -1814,7 +1855,7 @@ class _Reader:
                      tie_stop=any(x.get("type") in ("stop", "continue")
                                   for x in ties + tied),
                      beam=beam, stem=stem if stem in STEMS else "",
-                     small=grace is None and e.find("cue") is None and (typ := e.find("type")) is not None and typ.get("size") == "cue", sides=tuple(sides), tuplet=tuplet,
+                     arpeggio=arp.get("number", "1") if arp is not None else "", small=grace is None and e.find("cue") is None and (typ := e.find("type")) is not None and typ.get("size") == "cue", sides=tuple(sides), tuplet=tuplet,
                      look=self._head_look(e, tint, pitch, tied, bool(fingering)) if rest is None else _rest_height(rest),
                      kept=kept)
 
@@ -1861,7 +1902,7 @@ class _Reader:
         line = x.get("line-type") if kind in LINED_SPANS else None
         if line in LINES and line != LINED_SPANS[kind]:
             look = choose(look, "line", line)
-        if kind in WORDED:
+        if kind in WORDED and x.tag != "wedge":
             for name, value in self.words_look.items():
                 look = choose(look, name, value)
         if x.get("color") and kind not in ("chord", "figured-bass"):
@@ -1972,6 +2013,14 @@ class _Reader:
         elif (kind, index) not in self.signs:
             self.report.missing(f"{kind} of a later part", self.view.bars[index].number)
 
+    def _line_without_end(self, line, directions) -> None:
+        """The words of a dashed line that never ends, or ends where it starts, stay as words."""
+        kind, staff, at, text = line
+        text = text or TEMPO_LINES.get(kind, "")
+        self.report.alter("a dashed line without an end is dropped" + (", and its words stay" if text else ""))
+        if text:
+            directions.append(("text", staff, at, text))
+
     def _direction(self, e, at, staff, index, first, directions, hairpins, open_wedges, spans, open_pedal, tempos, rehearsal,
                    jumps) -> None:
         fragments = [w.text or "" for w in e.findall("direction-type/words")]
@@ -2012,16 +2061,23 @@ class _Reader:
                         spans.append((kind, st, 0, start, at))
                 elif x.tag == "dashes":
                     key = ("dashes", staff, x.get("number", "1"))
-                    line = TEMPO_WORDS.get(words.lower())
-                    if x.get("type") == "start" and line:
-                        open_wedges[key] = (line, staff, at, label if label != TEMPO_LINES[line] else "")
-                        self._keep_look((line, staff, at), e.find("direction-type/words"), side)
+                    if x.get("type") == "start":
+                        if key in open_wedges:
+                            self._line_without_end(open_wedges.pop(key), directions)
+                        text = label
+                        if not words and directions and directions[-1][:3] == ("text", staff, at):      # the words stand just before
+                            text = directions.pop()[3]
+                        line = _word_line(text.strip())
+                        open_wedges[key] = (line, staff, at, "" if text == TEMPO_LINES.get(line) else text)
+                        self._keep_look((line, staff, at), e.find("direction-type/words") if words else x, side)
                         used_words = True
-                    elif x.get("type") == "stop" and key in open_wedges:
-                        kind, st, start, text = open_wedges.pop(key)
-                        spans.append((kind, st, 0, start, at, 0, 0, False, False, text))
-                    elif x.get("type") == "start":
-                        self.report.missing("dashes", self.view.bars[index].number)
+                    elif x.get("type") == "stop":
+                        key = key if key in open_wedges else next((k for k in open_wedges if k[0] == "dashes" and k[2] == key[2]), None)
+                        if key and at > open_wedges[key][2]:
+                            kind, st, start, text = open_wedges.pop(key)
+                            spans.append((kind, st, 0, start, at, 0, 0, False, False, text))
+                        elif key:
+                            self._line_without_end(open_wedges.pop(key), directions)
                 elif x.tag == "pedal":
                     kind = x.get("type")
                     if kind in ("stop", "discontinue") and x.get("sign") == "no" and staff in open_pedal:      # Ped. without a star
@@ -2228,6 +2284,8 @@ class _Reader:
             if absorbed and n.slurs:                              # a slur on any note of a chord belongs to it
                 slur_marks += [(current.onset, typ, number, current.staff, current.voice, bool(current.grace))
                                for typ, number in sorted(n.slurs, key=lambda x: x[0] != "stop")]
+            if absorbed and n.arpeggio:
+                self.arpeggios.setdefault(current.id, n.arpeggio)
             if absorbed and n.lines:
                 line_marks += [(current.onset, kind, typ, number, current.staff, current.voice)
                                for kind, typ, number in n.lines]
@@ -2267,6 +2325,8 @@ class _Reader:
             ev = Event(_id(next_id, prefix), staff, voice, n.onset, n.duration, heads,
                        n.marks if heads else tuple(m for m in n.marks if m in REST_MARKS), n.grace, n.display,
                        False, n.hidden and not heads, n.lyrics if heads else (), look=() if heads else n.look)
+            if n.arpeggio and heads:
+                self.arpeggios[ev.id] = n.arpeggio
             if n.small and "cue" not in ev.marks:
                 ev = replace(ev, look=choose(ev.look, "size", "small"))
             if not heads and n.kept:

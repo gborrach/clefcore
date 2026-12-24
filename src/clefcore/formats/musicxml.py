@@ -14,7 +14,7 @@ from pathlib import Path
 from .. import __version__
 from ..score.harmony import figured_bass_xml, harmony_xml
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
-from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
+from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_LINES, WORD_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
@@ -34,8 +34,34 @@ ORNAMENT = {"trill": "<trill-mark/>", "mordent": "<mordent/>", "upper-mordent": 
             "tremolo4": '<tremolo type="single">4</tremolo>'}
 FERMATA = {"fermata": '<fermata type="upright"/>', "fermata-short": '<fermata type="upright">angled</fermata>',
            "fermata-long": '<fermata type="upright">square</fermata>'}
-ARPEGGIO = {"arpeggio": "<arpeggiate/>", "arpeggio-up": '<arpeggiate direction="up"/>',
-            "arpeggio-down": '<arpeggiate direction="down"/>'}
+
+
+def _arpeggios(part: Part) -> dict[int, tuple[str, ...]]:
+    """Event id -> what each of its heads says about an arpeggio or its bracket. Notes that sound together with the same
+    number, or without one, share a sign: signs of their own at one place have different numbers."""
+    places = defaultdict(list)
+    for e in part.events:
+        if e.heads and (mark := next((m for m in e.marks if m.startswith("arpeggio")), "")):
+            places[e.onset, e.id if e.grace else 0].append((e, mark))
+    out = {}
+    for rows in places.values():
+        groups = defaultdict(list)
+        for e, mark in rows:
+            bracket = mark.startswith("arpeggio-bracket")
+            groups[bracket, 0 if "across" in mark else e.id].append((e, mark))
+        for n, ((bracket, _), members) in enumerate(groups.items(), 1):
+            number = f' number="{n}"' if len(rows) > 1 else ""
+            if bracket:
+                pitches = [h.pitch.midi for e, _ in members for h in e.heads]
+                ends = {min(pitches): f'<non-arpeggiate type="bottom"{number}/>', max(pitches): f'<non-arpeggiate type="top"{number}/>'}
+                for e, _ in members:
+                    out[e.id] = tuple(ends.get(h.pitch.midi, "") for h in e.heads)
+            else:
+                way = next((f' direction="{w}"' for w in ("up", "down") if any(m.endswith("-" + w) for _, m in members)), "")
+                for e, _ in members:
+                    out[e.id] = (f"<arpeggiate{number}{way}/>",) * len(e.heads)
+    return out
+
 MAX_DIVISIONS = 1_000_000
 BEFORE = ("acciaccatura", "appoggiatura")     # grace notes before their note
 
@@ -379,7 +405,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
     # pair the wrong start and stop when several staves or dynamics overlap.
     wedge_numbers = {}
     active = {}
-    for span in sorted((s for s in part.spans if s.kind in ("cresc", "dim")), key=lambda s: s.start):
+    for span in sorted((s for s in part.spans if s.kind in ("cresc", "dim") and not s.text), key=lambda s: s.start):
         active = {n: end for n, end in active.items() if end > span.start}
         number = next((n for n in range(1, 17) if n not in active), None)
         if number is None:
@@ -398,6 +424,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
     printed_numbers = score.printed_numbers()
     instruments = dict(part.changes)
     played = _instruments(part)
+    arpeggios = _arpeggios(part)
     key_changes = {i for i, _ in score.keys_of(part)}
     meter_changes = {i for i, _ in score.meters}
     for index, bar in enumerate(score.bars):
@@ -514,10 +541,11 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     shift = "stop" if typ == "stop" else ("down" if s.kind.endswith("a") else "up")
                     body = f'<octave-shift type="{shift}" number="{n}" size="{size}"{_colour(s)}/>'
                     place = "above" if s.kind.endswith("a") else "below"
-                elif s.kind in TEMPO_LINES:
-                    body = (f"<words{_font(s)}{_colour(s)}>{escape(s.text or TEMPO_LINES[s.kind])}</words></direction-type><direction-type>"
+                elif s.kind in WORD_LINES and (s.text or s.kind not in ("cresc", "dim")):
+                    words = s.text or TEMPO_LINES.get(s.kind, "")
+                    body = ((f"<words{_font(s)}{_colour(s)}>{escape(words)}</words></direction-type><direction-type>" if words else "") +
                             f'<dashes type="start" number="{n}"/>') if typ == "start" else f'<dashes type="stop" number="{n}"/>'
-                    place = chosen(s.look, "placement") or "above"
+                    place = chosen(s.look, "placement") or usual_side(s.kind)
                 else:
                     wedge = {"cresc": "crescendo", "dim": "diminuendo"}[s.kind] if typ == "start" else "stop"
                     line = chosen(s.look, "line") if typ == "start" else ""
@@ -596,7 +624,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     e = replace(e, whole_bar=False)
                 out += _note_xml(e, score.tpq, mvoice, part.staves > 1, dur, tuplet_of.get(e.id), beams.get(e.id), ids,
                                  starts.get(e.id, []), tied_into, accidentals, lines.get(e.id, []),
-                                 played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers, part)
+                                 played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers, part, arpeggios.get(e.id, ()))
                 cursor = max(cursor, e.end)
             if host:
                 cursor = flush(cursor, staff, None)
@@ -624,7 +652,8 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
 
 def _kept_numbers(part: Part, spans: list, slurs: dict) -> dict[tuple, dict[int, str]]:
     """{(holder, value): {which end: number}}: the new numbers of kept lines that would clash with another line."""
-    own = [("dashes", s.start, s.end, k % 6 + 1) for k, s in enumerate(spans) if s.kind in TEMPO_LINES]
+    own = [("dashes", s.start, s.end, k % 6 + 1) for k, s in enumerate(spans)
+           if s.kind in WORD_LINES and (s.text or s.kind not in ("cresc", "dim"))]
     own += [("wavy-line" if s.kind == "trill" else "glissando", s.start, s.end, k % 6 + 1)
             for k, s in enumerate(x for x in part.spans if x.kind in ("gliss", "trill"))]
     out: dict[tuple, dict[int, str]] = defaultdict(dict)
@@ -743,7 +772,7 @@ def _tuplet_xml(role: str, number: int, t, value, bracket: str = "", look: str =
 
 
 def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, beam, ids: bool, slurs, tied_into,
-              accidentals, lines=(), instrument: str = "", numbers=None, part: Part | None = None) -> list[str]:
+              accidentals, lines=(), instrument: str = "", numbers=None, part: Part | None = None, arpeggio: tuple[str, ...] = ()) -> list[str]:
     out = []
     kept = e.kept or any(h.kept for h in e.heads)
     if e.grace:
@@ -826,7 +855,8 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             notations.append('<tied type="let-ring"/>')
         if h is not None and h.fingering:
             notations.append(f"<technical>{_sided(f'<fingering>{h.fingering}</fingering>', chosen(h.look, 'fingering'))}</technical>")
-        notations += [ARPEGGIO[m] for m in e.marks if m in ARPEGGIO]
+        if arpeggio and h is not None and arpeggio[k]:
+            notations.append(arpeggio[k])
         if k == 0:
             ornaments = "".join(_sided(ORNAMENT[m], sides.get(m, "")) for m in e.marks if m in ORNAMENT)
             if ornaments:

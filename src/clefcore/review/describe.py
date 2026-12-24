@@ -44,6 +44,10 @@ MARKS = {"staccato": "staccato", "staccatissimo": "staccatissimo", "tenuto": "te
          "caesura-thick": "then a thick caesura", "caesura-short": "then a short caesura", "caesura-curved": "then a curved caesura",
          "caesura-single": "then a caesura with one stroke", "arpeggio": "arpeggiated",
          "arpeggio-up": "arpeggiated upwards", "arpeggio-down": "arpeggiated downwards",
+         "arpeggio-bracket": "not arpeggiated", "arpeggio-across": "arpeggiated with the notes of the other staff or voice",
+         "arpeggio-across-up": "arpeggiated upwards with the notes of the other staff or voice",
+         "arpeggio-across-down": "arpeggiated downwards with the notes of the other staff or voice",
+         "arpeggio-bracket-across": "not arpeggiated, with the notes of the other staff or voice",
          "tremolo1": "tremolo, one stroke", "tremolo2": "tremolo, two strokes", "tremolo3": "tremolo, three strokes",
          "tremolo4": "tremolo, four strokes",
          "lv": "let ring", "harmonic": "harmonic"}
@@ -292,10 +296,10 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                     # hairpins and pedal belong to the staff (voice 0): said with its first voice
                     mine = (x.staff, x.voice) == (staff, voice) or (x.voice == 0 and x.staff == staff and first_lane)
                     if mine and bar.start <= x.start < bar.end:
-                        moments[x.start].append(SPANS.get(x.kind, (x.kind + " begins",))[0])
+                        moments[x.start].append(f'"{x.text}" with a line begins' if x.kind == "dashes" else SPANS.get(x.kind, (x.kind + " begins",))[0])
                     end_lane = x.end_lane if x.voice else (x.staff, voice if first_lane else -1)
                     if end_lane == (staff, voice) and bar.start <= x.end < bar.end and x.end != x.start:
-                        moments[x.end].append(SPANS.get(x.kind, ("", x.kind + " ends"))[1])
+                        moments[x.end].append(f'"{x.text}" ends' if x.kind == "dashes" else SPANS.get(x.kind, ("", x.kind + " ends"))[1])
                 onsets = sorted({e.onset for e in lane if not (e.is_rest and e.hidden)})
                 for at in [t for t in moments if t not in onsets and onsets]:
                     near = min(onsets, key=lambda o: abs(o - at))

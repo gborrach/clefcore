@@ -38,7 +38,8 @@ KINDS: dict[str, str] = {
        for m in MARK_KINDS},
     "dyn": "a dynamic, as a sign or in words", "text": "words", "expression": "words of expression from a file",
     "chord": "a chord symbol", "figured-bass": "figures", KEPT: "an element kept from a file",
-    **{k: {"slur": "a slur", "cresc": "a crescendo hairpin", "dim": "a diminuendo hairpin", "pedal": "a pedal line",
+    **{k: {"slur": "a slur", "cresc": "a crescendo, as a hairpin or in words", "dim": "a diminuendo, as a hairpin or in words",
+           "dashes": "words that a dashed line follows", "pedal": "a pedal line",
            "gliss": "a glissando", "beam": "a beam chosen by hand", "trill": "a trill sign or line",
            "tremolo": "a tremolo of one or two notes"}.get(k, f"an {k} line" if k in OCTAVE_LINES else f"a {k}. line")
        for k in SPAN_KINDS},

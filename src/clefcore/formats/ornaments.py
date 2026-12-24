@@ -23,7 +23,8 @@ from ..score.pitch import STEPS, Pitch, written_key
 
 # the notes before the written one: steps above it (1), below it (-1) or itself (0)
 TURNS = {"mordent": (0, -1), "upper-mordent": (0, 1), "turn": (1, 0, -1), "inverted-turn": (-1, 0, 1)}
-SIGNS = {"trill", *TURNS, "tremolo1", "tremolo2", "tremolo3", "tremolo4", "arpeggio", "arpeggio-up", "arpeggio-down"}
+SIGNS = {"trill", *TURNS, "tremolo1", "tremolo2", "tremolo3", "tremolo4", "arpeggio", "arpeggio-up", "arpeggio-down",
+         "arpeggio-across", "arpeggio-across-up", "arpeggio-across-down"}
 LINES = ("trill", "tremolo")
 FLAGS = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4, "128th": 5, "256th": 6}
 MODERATO, PRESTISSIMO = 108, 200               # quarters a minute where ornaments change speed
@@ -48,6 +49,11 @@ class Ornaments:
                 mains[key] = e
             elif e.heads and "cue" not in e.marks:
                 (after if e.grace == "after" else before)[key].append(e)
+        self.rolled: dict[int, tuple[set[int], bool]] = {}     # onset -> the pitches rolled as one chord, and whether downwards
+        for e in mains.values():
+            if roll := next((m for m in e.marks if m.startswith("arpeggio-across")), ""):
+                pitches, down = self.rolled.get(e.onset, (set(), False))
+                self.rolled[e.onset] = pitches | {h.pitch.midi for h in e.heads}, down or roll.endswith("down")
         self.graces: list[tuple[Event, Head, Q, Q]] = []       # played on their own: (event, head, start, end)
         self.delay: dict[int, Q] = {}                          # event id -> how much later it starts
         self.cut: dict[int, Q] = {}                            # event id -> how much earlier it ends
@@ -111,8 +117,10 @@ class Ornaments:
         signs = [m for m in first.marks if m in SIGNS]
         name = ""
         roll = next((m for m in signs if m.startswith("arpeggio")), "")
-        if roll and len(first.heads) > 1:
-            name, order = "arpeggio", sorted({h.pitch.midi for h in first.heads}, reverse=roll == "arpeggio-down")
+        pitches, down = self.rolled[first.onset] if roll.startswith("arpeggio-across") else (
+            {h.pitch.midi for h in first.heads}, roll == "arpeggio-down")
+        if roll and len(pitches) > 1:
+            name, order = "arpeggio", sorted(pitches, reverse=down)
             step = min(ROLL * self._tempo(first.onset) / 60 * self.tpq, Q(end - start) / len(order))
             start += order.index(head.pitch.midi) * step
         if first.id in self.pairs:

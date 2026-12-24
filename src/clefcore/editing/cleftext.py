@@ -14,7 +14,7 @@ from fractions import Fraction
 from ..score.drums import drum_name
 from ..score.look import is_side
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, Event, Score, sound_dict
+from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, WORD_LINES, Event, Score, sound_dict
 from ..score.notation import nesting
 from ..score.pitch import PITCH_PATTERN, MusicError, Pitch, parse_pitch
 from ..score.text import (COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
@@ -436,6 +436,8 @@ def show_marks(score: Score, part: str | None = None) -> str:
             verb, tail = ("ottava", f" {s.kind}") if s.kind in ("8va", "8vb", "15ma", "15mb") else (s.kind, "")
             if s.kind == "tremolo":
                 tail = f" {s.text or '3'}"        # a two-note tremolo keeps its stroke count
+            if s.kind in WORD_LINES and s.text:
+                tail = " " + _quote(s.text)
             if verb == "ottava":                  # named by its last note: the line ends where that note ends
                 last = max((e.onset for e in p.events if e.staff == s.staff and s.start <= e.onset < s.end
                             and e.heads and not e.grace), default=s.start)

@@ -28,9 +28,9 @@ FRAMES = ("rectangle", "square", "circle", "oval", "bracket", "inverted-bracket"
 _OVER = ("trill", "mordent", "upper-mordent", "turn", "inverted-turn", "fermata", "fermata-short", "fermata-long", "harmonic")
 _AT_HEAD = ("staccato", "staccatissimo", "tenuto", "accent", "marcato")
 SIDED_MARKS = (*_AT_HEAD, *_OVER)                      # marks that can be told which side to take
-SIDED_SPANS = ("slur", "cresc", "dim", "pedal", "rit", "accel", "rall")
+SIDED_SPANS = ("slur", "cresc", "dim", "pedal", "rit", "accel", "rall", "dashes")
 LINED_SPANS = {"slur": "solid", "cresc": "solid", "dim": "solid", "gliss": "wavy", "pedal": "line"}      # and the usual line
-WORDED = ("text", "rit", "accel", "rall")              # kinds with words, which have a font
+WORDED = ("text", "rit", "accel", "rall", "dashes", "cresc", "dim")      # kinds with words, which have a font (a hairpin has none)
 HEAD_SIDES = ("tie", "fingering")
 TUPLET_LOOKS = ("bracket", "tuplet", "tuplet-number", "tuplet-note")
 

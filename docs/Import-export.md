@@ -57,6 +57,10 @@ dashed and dotted lines, tuplet brackets, and the colour of notes, words and lin
 every stem. Import keeps it only where it differs from what the pitches and the voices give, so that the other
 stems follow their notes when you edit.
 
+A dashed line after words comes in with its words: *cresc.*, *poco dim.* and the like as `cresc` and `dim`, *rit.*, *accel.*
+and *rall.* as tempo lines, any others as `dashes`. Arpeggios at one place with the same number, or without one, are one sign across the
+voices and staves of a part, as notation programs draw them.
+
 MusicXML import keeps textual dynamic indications such as *sempre* and *sotto voce*
 as separate `other-dynamics` directions on their original staff. MusicXML export
 retains their text, including spaces, but may split a combined marking into
