@@ -363,6 +363,12 @@ _ALL = (
             ("key b1 D", "key b3 Bbm", "key b1 -3", "key violin/b2 F", "key violin/b3 off", "key b3 C --force"),
             options=(("--force", "printed also where it is in force already; such a sign is left out otherwise"),),
             values=(BAR, ("KEY", "a major key (D), a minor key (Bbm) or a number of sharps, negative for flats"))),
+    Command("written-key", "choose between two keys that sound alike", (
+        ("written-key PART KEY", "this key wherever the part would have the other one: Db, not C#; the notes stay as they are"),
+        ("written-key PART flats", "Db and Gb, not C# and F#"), ("written-key PART sharps", "B and F#, not Cb and Gb"),
+        ("written-key PART auto", "the usual ones again")),
+            ("written-key violin Db", "written-key violin flats", "written-key violin auto"),
+            values=(PART, ("KEY", "a key with 5 to 7 sharps or flats, as the player reads it: Db or C#, Gb or F#, B or Cb"))),
     Command("clef", "change the clef of a staff", (("clef ADDRESS CLEF", "from that bar or beat on"),),
             ("clef L/b3 treble", "clef R/b3.3 bass"),
             values=(("ADDRESS", "a bar or beat, with a staff if the part has two, e.g. L/b5 or b3.3"),

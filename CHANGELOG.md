@@ -25,6 +25,8 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- `written-key clarinet Db` writes a part in D flat where it would have C sharp, and `written-key clarinet flats` does so for F# too.
+  MusicXML import keeps the key of the file; it used to change it without a word. An earlier version ignores the choice.
 - A slur, hairpin or other line written again on the same notes takes the place of the first one: `slide b1.1 b1.2 "gliss."` adds the
   words to the slide that is there. It used to add a second line on top of it. A `gliss` and a `slide` replace each other.
 - The key signature of a transposing part no longer stays at concert pitch when the transposed key would have more than seven

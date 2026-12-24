@@ -14,7 +14,7 @@ from ..score.drums import drum_name
 from ..score.kept import KEPT, facts, items_of, without
 from ..score.look import ORNAMENT_ACCIDENTALS, head_look, is_side
 from ..score.model import (AUTOMATIC, MARKS, META_FIELDS, OCTAVE_LINES, SPAN_KINDS, Score, event_id, id_text)
-from ..score.pitch import MusicError
+from ..score.pitch import Key, MusicError
 from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, kept_address, parse_address, parse_range
 
 FAMILIES = ("fermata", "breath", "caesura", "arpeggio", "tremolo")    # marks with several shapes under one name
@@ -56,6 +56,7 @@ KINDS: dict[str, str] = {
     "instrument": "a part, or a change of its instrument", "transposition": "a transposition set by hand",
     "sound": "a program, volume or pan set by hand", "group": "a bracket or brace over parts",
     "kit": "where a percussion sound of a part is written, and its note head", "staff-lines": "staves with another number of lines",
+    "written-key": "the keys a part is written in where two sound alike",
     "position": "a place on the staff chosen for one percussion note, or for a rest",
     **dict.fromkeys(META_FIELDS, "a text of the title page or about the work"),
 }
@@ -150,6 +151,8 @@ def _of_part(score: Score, p) -> Iterator[Element]:
     yield from (Element("kit", f"{p.id} {drum_name(key)}", f"{place} {head}".rstrip(), part=p.id, at=0) for key, place, head in p.kit)
     if p.lines:
         yield Element("staff-lines", p.id, str(p.lines), part=p.id, at=0)
+    if p.written_keys:
+        yield Element("written-key", p.id, ", ".join(Key(x).name for x in p.written_keys), part=p.id, at=0)
     yield from (Element("measure-repeat", f"{p.id}/b{bars[i].number}", f"{n} bar{'s' if n > 1 else ''}", part=p.id, at=bars[i].start)
                 for i, n in p.repeats)
     voices = set()
@@ -216,7 +219,7 @@ _WORDS = {"tie": ("untie", ""), "fingering": ("fingering", "off"), "notehead": (
           "courtesy": ("courtesy", "off"), "color": ("color", "auto"), "stem": ("stem", "auto"), "line": ("line", "auto"),
           **{k: (k, "auto") for k in ("bracket", "font", "frame", "point", "size", "tuplet-number", "tuplet-note", "spelling")}, "barline": ("barline", "regular"), "bar": ("delete bars", ""),
           "system-break": ("bar", "system-break off"), "page-break": ("bar", "page-break off"), "uncounted": ("bar", "count on"),
-          "kit": ("kit", "auto"), "staff-lines": ("staff-lines", "auto"), "position": ("position", "auto")}
+          "kit": ("kit", "auto"), "staff-lines": ("staff-lines", "auto"), "written-key": ("written-key", "auto"), "position": ("position", "auto")}
 
 
 def remove(score: Score, args: list[str]) -> Score:

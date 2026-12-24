@@ -105,6 +105,12 @@ def _one_kit(first: Part, second: Part) -> Part:
     return replace(first, kit=tuple(sorted((*first.kit, *rows)))) if rows else first
 
 
+def _one_way(first: Part, second: Part) -> Part:
+    """The first part, which also writes keys as the second does where it makes no choice of its own."""
+    more = [x for x in second.written_keys if all((x - y) % 12 for y in first.written_keys)]
+    return replace(first, written_keys=tuple(sorted((*first.written_keys, *more)))) if more else first
+
+
 def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: int,
                  mapping: dict[str, str | None]) -> tuple[Part, ...]:
     parts = []
@@ -129,7 +135,7 @@ def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: in
             keys += moved.keys
             transpositions += [(offset, second.transposition_at(0)), *moved.transpositions]
             sounds += [(offset, second.sound_at(0)), *moved.sounds]
-            first = _one_kit(first, second)
+            first = _one_way(_one_kit(first, second), second)
         parts.append(tidy_part(replace(first, transpositions=tuple(transpositions), sounds=tuple(sounds), events=sorted_events(events), spans=tuple(sorted(spans, key=span_order)),
                               directions=tuple(sorted(directions, key=lambda d: (d.at, d.staff, d.id))),
                               tuplets=tuple(sorted(tuplets, key=lambda t: (t.start, t.staff, t.voice))),

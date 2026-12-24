@@ -283,12 +283,12 @@ def parse_clef(text: str) -> str:
     return text
 
 
-def written_key(key: Key, transposition: tuple[int, int]) -> Key:
+def written_key(key: Key, transposition: tuple[int, int], chosen: tuple[int, ...] = ()) -> Key:
     """The key written for an instrument that sounds `transposition` (steps, semitones) from its
     written notes; the concert key with the opposite transposition. A key of more than seven sharps or
-    flats is written as the one that sounds alike: F# on a clarinet in B flat in A flat, not in G sharp."""
+    flats is written as the one that sounds alike: F# on a clarinet in B flat in A flat, not in G sharp.
+    `chosen` are the keys, in fifths, that a part has instead of those that sound alike."""
     steps, semis = transposition
-    if (steps, semis) == (0, 0):
-        return key
     fifths = key.fifths - 7 * semis + 12 * steps
-    return Key((fifths + 7) % 12 - 7 if abs(fifths) > 7 else fifths, key.mode)
+    fifths = next((x for x in chosen if (x - fifths) % 12 == 0), (fifths + 7) % 12 - 7 if abs(fifths) > 7 else fifths)
+    return key if fifths == key.fifths else Key(fifths, key.mode)

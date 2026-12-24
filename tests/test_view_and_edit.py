@@ -210,7 +210,7 @@ OTHER = {
     model.Part: dict(id=None, name="Other", abbreviation="Oth.", instrument="organ", staves=None, clefs=((0, 1, "alto"), (0, 2, "bass")),
                      events=None, spans=None, directions=None, tuplets=None, changes=((0, "violin"),), repeats=((1, 1),), keys=((0, Key(3)),),
                      transpositions=((0, (2, 3)),),
-                     sounds=((0, model.Sound(49)),), kit=None, lines=1, _lanes=None),
+                     sounds=((0, model.Sound(49)),), kit=None, lines=1, written_keys=None, _lanes=None),
     model.Score: dict(meta=(("title", "Other"),), parts=None, bars=None, meters=((0, parse_meter("2/2")),),
                       keys=((0, Key(3)),), tempos=None, rehearsal=((0, "Z"),), next_id=None, groups=None, voltas=None,
                       jumps=None, tpq=None, movements=None),

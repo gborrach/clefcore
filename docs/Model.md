@@ -50,7 +50,8 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
   written unless its instrument transposes, or the part has a transposition of its own
   (`transposition trumpet Eb`): (steps, semitones) from written to sounding pitch, from a position on.
   Such parts hold written pitch; keys are
-  concert keys, shown transposed for those parts. A part may have keys of its own from a bar on;
+  concert keys, shown transposed for those parts. `written_keys` of a part says which of two keys that sound alike it is written in
+  (`written-key clarinet Db`, not C#). A part may have keys of its own from a bar on;
   its accidentals, ornaments, chords and written key signature then use them. These are concert
   keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The text
   view has notes and keys as they sound, and the graphics view as each player reads them.

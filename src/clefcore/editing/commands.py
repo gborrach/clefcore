@@ -15,7 +15,7 @@ from ..score.text import format_beat
 from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import main_at, tie_target, AUTOMATIC, NOTEHEADS, ordered_marks, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
-from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, clef_place, parse_interval, parse_pitch, whole
+from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, clef_place, parse_interval, parse_key, parse_pitch, whole
 from ..score.look import choose, height
 from ..score.sound import own_sound
 from ..score.harmony import transpose_symbol
@@ -753,6 +753,22 @@ def cmd_staff_lines(score: Score, args: list[str]) -> Score:
     return score.with_part(replace(part, lines=0 if lines == replace(part, lines=0).staff_lines else lines))
 
 
+def cmd_written_key(score: Score, args: list[str]) -> Score:
+    """written-key PART KEY|flats|sharps|auto: which of two keys that sound alike a part is written in."""
+    usage = "written-key PART KEY|flats|sharps|auto, e.g. written-key clarinet Db (D flat where it would have C sharp)"
+    if len(args) != 2:
+        raise MusicError(usage)
+    part = score.part(args[0])
+    groups = {"auto": (), "flats": (-6, -5), "sharps": (5, 6)}
+    if args[1] in groups:
+        return score.with_part(replace(part, written_keys=groups[args[1]]))
+    key = parse_key(args[1])
+    if abs(key.fifths) < 5:
+        raise MusicError(f"{key.name} is written in one way only; choose between Db and C#, Gb and F#, B and Cb")
+    others = [x for x in part.written_keys if (x - key.fifths) % 12]
+    return score.with_part(replace(part, written_keys=tuple(sorted((*others, key.fifths)))))
+
+
 def keep_sound(old: Part, new: Part) -> Part:
     """The part `new` with the notes and chord symbols of `old` written so that they sound as before."""
     def interval(at: int) -> tuple[int, int]:
@@ -1211,7 +1227,7 @@ COMMANDS = {
     "add": cmd_add, "set": cmd_set, "split": cmd_split, "swap": _tie_safe(cmd_swap), "join": cmd_join,
     "enharmonic": _tie_safe(cmd_enharmonic), "octave": lambda s, a: _ottava(s, a[1:]) if a[:1] == ["line"] else _tie_safe(cmd_octave)(s, a), "replace": _tie_safe(cmd_replace),
     "transpose": _tie_safe(cmd_transpose), "part": cmd_part_safe,
-    "transposition": cmd_transposition, "sound": cmd_sound, "kit": cmd_kit, "harmonic": cmd_harmonic, "staff-lines": cmd_staff_lines, "position": cmd_position, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
+    "transposition": cmd_transposition, "sound": cmd_sound, "kit": cmd_kit, "harmonic": cmd_harmonic, "staff-lines": cmd_staff_lines, "written-key": cmd_written_key, "position": cmd_position, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
     "rename": cmd_instrument("rename"),
     "augment": _tie_safe(cmd_augment), "diminish": _tie_safe(cmd_diminish), "invert": _tie_safe(cmd_invert),
     "retrograde": cmd_retrograde,

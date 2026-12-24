@@ -219,7 +219,8 @@ dynamics; `clefcore undo FILE` steps back (again to go further) and `clefcore re
 `clefcore instruments` lists instrument names. Transposing instruments (clarinet-bb, horn, alto-sax,
 trumpet-bb, ...) are written at written pitch; the export adds the transposition. To switch instrument
 within a part, `change instrument violin/b3 clarinet-bb`: the written notes stay and the instrument in
-effect (its transposition, sounding pitch and MIDI sound) changes from that bar.
+effect (its transposition, sounding pitch and MIDI sound) changes from that bar. In B major a clarinet in
+B flat reads C sharp major; `written-key clarinet Db` gives it D flat.
 
 A part sounds as it is written, unless its instrument transposes. `transposition trumpet Eb` says so for one
 the table does not have: a written C then sounds E♭. `clefcore info FILE` tells how each part sounds.

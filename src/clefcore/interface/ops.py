@@ -16,7 +16,7 @@ from ..editing.edit import EditError, apply_batch, apply_command
 from ..adapters.extras import MissingComponent
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
-from ..score.pitch import MusicError, parse_key, parse_meter
+from ..score.pitch import Key, MusicError, parse_key, parse_meter
 from ..history.project import Project, ProjectError, is_project
 from ..editing.cleftext import _bare, address_text, format_whole, parse_range, parse_whole, show, show_marks, show_settings
 from ..score.validate import errors, validate
@@ -273,6 +273,7 @@ def info(path: str) -> dict:
                parts=[{"id": p.id, "name": p.name, "instrument": p.instrument, "staves": p.staves,
                        "clefs": [f"staff {st} {c}" for _, st, c in p.clefs],
                        **({"keys": [f"b{s.bars[i].number} {k.name if k else 'off'}" for i, k in p.keys]} if p.keys else {}),
+                       **({"written_keys": [Key(x).name for x in p.written_keys]} if p.written_keys else {}),
                        **({"transposition": [f"b{s.bars[s.bar_of(at)].number} C4 sounds {sound}" for at, sound in rows]}
                           if (rows := transposition_rows(p)) else {}),
                        **({"sound": [{"bar": s.bars[s.bar_of(at)].number, **sound_dict(x)} for at, x in p.sounds]} if p.sounds else {})}
@@ -442,8 +443,8 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
                  for b, r in zip(score.bars, ref.bars))
     meta = dict(ref.meta)
     meta.update(dict(score.meta))
-    own_keys = {p.id: p.keys for p in ref.parts}
-    parts = tuple(_replace(p, keys=own_keys.get(p.id, p.keys)) for p in score.parts)
+    of_ref = {p.id: p for p in ref.parts}
+    parts = tuple(_replace(p, keys=q.keys, written_keys=q.written_keys) if (q := of_ref.get(p.id)) else p for p in score.parts)
     new = _replace(score, parts=parts, keys=ref.keys, meters=ref.meters, tempos=ref.tempos, rehearsal=ref.rehearsal, bars=bars,
                    voltas=ref.voltas, jumps=ref.jumps, groups=groups, meta=tuple(sorted(meta.items())))
     issues = validate(new)

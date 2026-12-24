@@ -291,6 +291,27 @@ def _own_keys(sounding, concert, keys) -> tuple:
     return tidy_keys(own)
 
 
+def _written_keys(score: Score, file_keys: dict[str, list], report) -> Score:
+    """The score whose parts have the keys of the file where two sound alike: D flat, not C sharp."""
+    for p in score.parts:
+        alike: dict[int, list] = defaultdict(list)            # the keys that sound alike -> (in the file, usual) of each
+        for i, key in dict(reversed(file_keys[p.id])).items():
+            usual = score.written_key(p, i).fifths
+            if abs(key.fifths) >= 5 and (key.fifths - usual) % 12 == 0:
+                alike[key.fifths % 12].append((key.fifths, usual))
+        chosen, two_ways = [], False
+        for rows in alike.values():
+            wrong = {None: sum(a != b for a, b in rows), **{x: sum(a != x for a, _ in rows) for x, _ in rows}}
+            best = min(wrong, key=wrong.get)                    # no choice when it is as good
+            chosen += [best] if best is not None else []
+            two_ways |= wrong[best] > 0
+        if two_ways:
+            report.alter(f"part {p.name}: a key written in two ways that sound alike is written in one")
+        if chosen:
+            score = score.with_part(replace(p, written_keys=tuple(sorted(chosen))))
+    return score
+
+
 def _percussion(name: str, lines: int, declared: str) -> str:
     """The instrument of a part whose notes have no pitch."""
     if declared in INSTRUMENTS and INSTRUMENTS[declared].percussion:
@@ -757,7 +778,7 @@ def _plain_accidentals(score: Score) -> Score:
                 index = score.bar_of(e.onset)
                 if lane != (e.staff, e.voice, index):
                     lane = e.staff, e.voice, index
-                    state = AccidentalState(written_key(score.key_of(part, index), part.transposition_at(score.bars[index].start)))
+                    state = AccidentalState(score.written_key(part, index))
                 needed = [not h.pitch.drum and state.show(h.pitch) is not None for h in e.heads]
                 if any(there and h.courtesy == "plain" for there, h in zip(needed, e.heads)):
                     changed[e.id] = replace(e, heads=tuple(replace(h, courtesy="") if there and h.courtesy == "plain" else h
@@ -1138,6 +1159,7 @@ class _Reader:
         next_id = [1]
         ids_by_xml: dict[str, str] = {}
         concert_keys = None
+        file_keys: dict[str, list] = {}               # for each part: its keys as written
         part_keys: list[tuple[list, list]] = []       # for each part: its keys as they sound, and at concert pitch
         for k, (pid_xml, measures) in enumerate(zip(scan.ids, self.source.parts())):
             sp = score_parts.get(pid_xml)
@@ -1153,6 +1175,7 @@ class _Reader:
                 part = replace(part, abbreviation=_text(sp, "part-abbreviation"))
             ids_by_xml[pid_xml] = part.id
             parts.append(part)
+            file_keys[part.id] = extra["written-keys"]
             part_keys.append((extra["sounding-keys"], extra["keys"]))
             if k == 0:
                 tempos, rehearsal, jumps, voltas, barflags = (extra["tempos"], extra["rehearsal"], extra["jumps"],
@@ -1208,6 +1231,7 @@ class _Reader:
         score = from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
                                tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid))
+        score = _written_keys(score, file_keys, report)
         score, slides = _slides(score) if self.keeping else (score, [])
         for index, count in slides:
             self.lost["slide", index] -= count                  # the first pass knows only the element
@@ -1700,7 +1724,7 @@ class _Reader:
         if self.keeping:
             part = one_piece(part, self.first_piece)
         part = _lines_on_notes(part, bars, self.report, self.moved_graces)
-        sounding_keys = [(index, key.fifths % 12) for index, key in keys]
+        file_keys, sounding_keys = keys, [(index, key.fifths % 12) for index, key in keys]
         if base_transposition != (0, 0) or changes_read:
             # Convert written keys with the transposition active at each change.
             concert, sounding_keys = [], []
@@ -1716,7 +1740,7 @@ class _Reader:
             keys = concert
         extra = {"breaks": breaks, "tempos": tempos, "rehearsal": rehearsal, "jumps": jumps, "voltas": sorted(voltas, key=lambda v: v.first),
                  "barflags": barflags, "keys": keys or [(0, Key(0))],
-                 "sounding-keys": sounding_keys, "transposition": transposition}
+                 "written-keys": file_keys, "sounding-keys": sounding_keys, "transposition": transposition}
         return part, extra
 
     def _note(self, e, divisions, bar: Bar, t: int, last_onset: int) -> _Note | None:

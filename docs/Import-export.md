@@ -57,6 +57,9 @@ dashed and dotted lines, tuplet brackets, and the colour of notes, words and lin
 every stem. Import keeps it only where it differs from what the pitches and the voices give, so that the other
 stems follow their notes when you edit.
 
+A part keeps the key it is written in when another one sounds alike: D flat for a clarinet in B flat in B major, where Clefcore
+would write C sharp. When every part transposes, the file does not say whether the music is in F# or in Gb; `key b1 F#` corrects it.
+
 A chord symbol keeps its spelling: *Cmi7*, *C-7* and *Cm7* are the same chord, printed as in the file. The number of an
 inversion is written when the bass is a note of the chord; another number of a file is kept as it is.
 
