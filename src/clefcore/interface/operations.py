@@ -19,7 +19,7 @@ from ..score.model import PRINTED_META
 class Param:
     """One argument of an operation. `arg` is its name everywhere: in Python, over MCP, on the command line and in ops.py."""
     arg: str
-    kind: str = "str"                 # str | int | bool | text (CLI: words or standard input) | commands | ranges (CLI: words)
+    kind: str = "str"                 # str | int | bool | text (CLI: words or standard input) | commands | ranges (CLI: words) | paths
     help: str = ""
     default: Any = None
     required: bool = False
@@ -275,13 +275,14 @@ OPERATIONS: tuple[Operation, ...] = (
         DRY_RUN, MESSAGE,
     ), author=True, tool_summary="Undo a batch from the scores alone: apply the inverse of the changes since "
                                  "a version, as a new version or to a fresh project."),
-    Operation("join", "join two independent scores end to end, the second following the first", ops.join, (
+    Operation("join", "join independent scores end to end, each following the one before", ops.join, (
         Param("a", help="the first score (.clef)", required=True, positional=True),
         Param("b", help="the second score (.clef), following the first", required=True, positional=True),
+        Param("more", "paths", "more scores (.clef), in their order", positional=True, optional_positional=True),
         Param("output", help="write the joined score to a new project (.clef)", default=""),
         DRY_RUN, KEEP_SIGNS, MESSAGE,
     ), project=False, author=True,
-        tool_summary="Join two scores end to end, as one piece. Reports how the parts were matched and where key, meter and tempo "
+        tool_summary="Join two scores or more end to end, as one piece, in one call. Reports how the parts were matched and where key, meter and tempo "
                      "change, and writes only when the join is valid."),
     Operation("overlay", "overlay two independent scores as separate parts on one shared timeline", ops.overlay, (
         Param("a", help="the first score (.clef)", required=True, positional=True),
@@ -364,7 +365,8 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "redo": ('clefcore redo song.clef',),
     "merge": ('clefcore merge base.clef mine.clef yours.clef --output merged.clef',),
     "revert": ('clefcore revert song.clef 3 --dry-run',),
-    "join": ('clefcore join first.clef second.clef --output both.clef',),
+    "join": ('clefcore join first.clef second.clef --output both.clef',
+             'clefcore join page-1.clef page-2.clef page-3.clef --output piece.clef'),
     "overlay": ('clefcore overlay violin.clef piano.clef --output duo.clef --align bar',),
     "find": ('clefcore find song.clef "C5 1/4; D5 1/4" --in b1-b8', 'clefcore find song.clef --mark stacc',
              'clefcore find song.clef --kind dyn --value p',),

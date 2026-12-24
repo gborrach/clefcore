@@ -248,7 +248,7 @@ def test_operation_examples_run(tmp_path, monkeypatch, capsys, name, example):
         ops.undo("song.clef")
     for other in ("original.musicxml", "score.musicxml", "take.mid"):
         ops.export("song.clef", other)
-    for other in ("base", "mine", "yours", "first", "second", "violin", "piano"):
+    for other in ("base", "mine", "yours", "first", "second", "page-1", "page-2", "page-3", "violin", "piano"):
         ops.new(f"{other}.clef", parts="piano" if other != "violin" else "violin", bars=2)
     Path("commands.txt").write_text("dyn b1.1 mf\n", encoding="utf-8")
     if name in ("new", "import"):

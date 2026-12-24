@@ -50,9 +50,9 @@ class Project:
                          message=message, author=author)
 
     @staticmethod
-    def join(a, b, *, output: str = "", dry_run: bool = False, keep_signs: bool = False, message: str = "",
+    def join(a, b, more=None, *, output: str = "", dry_run: bool = False, keep_signs: bool = False, message: str = "",
              author: str = "user") -> dict:
-        return ops.join(_path(a), _path(b), output=output, dry_run=dry_run, keep_signs=keep_signs, message=message, author=author)
+        return ops.join(_path(a), _path(b), None if more is None else [_path(x) for x in more], output=output, dry_run=dry_run, keep_signs=keep_signs, message=message, author=author)
 
     @staticmethod
     def overlay(a, b, *, output: str = "", align: str = "downbeat", dry_run: bool = False, message: str = "",

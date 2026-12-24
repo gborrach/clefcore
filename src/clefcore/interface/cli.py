@@ -80,7 +80,7 @@ def _add_param(p: argparse.ArgumentParser, param) -> None:
     help_text = param.description.replace("%", "%%")
     if param.positional:
         name = param.cli or param.arg
-        if param.kind in ("text", "commands", "ranges"):
+        if param.kind in ("text", "commands", "ranges", "paths"):
             p.variadic = True
             p.add_argument(param.arg, nargs="*", help=help_text, metavar=name)
         else:
@@ -107,6 +107,8 @@ def run(args) -> dict:
             value = _read_commands(args, value)
         elif param.kind == "ranges":
             value = ",".join(value)
+        elif param.kind == "paths":
+            value = value or None
         values[param.arg] = value
     return call(op, getattr(args, "file", None), values, _author(args) if op.author else "")
 
@@ -288,8 +290,9 @@ def _combined(command: str, r: dict) -> str:
     lines += [f"conflict at bar {c['bar']}, left as it was: {c['detail']}" if "bar" in c else f"conflict: {c['detail']}"
               for c in r.get("conflicts", ())]
     if "join_bar" in r:
-        lines.append(f"the second score starts at b{r['join_bar']}")
-        lines += [f"part {x['part']}: " + (f"continues {x['joins']}" if x["joins"] else "new") for x in r["mapping"]]
+        for name, x in (("the second score", r), *((x["file"], x) for x in r.get("more", ()))):
+            lines.append(f"{name} starts at b{x['join_bar']}")
+            lines += [f"part {m['part']}: " + (f"continues {m['joins']}" if m["joins"] else "new") for m in x["mapping"]]
     lines += [f"part {x['part']}: {x['instrument']}, from the {x['source']} score" for x in r.get("instrumentation", ())]
     lines += [f"left out {x}: already in force" for x in r.get("left_out", ())]
     lines += [f"dropped {x}" for x in r.get("dropped", ())] + [str(x) for x in r.get("notes", ())]

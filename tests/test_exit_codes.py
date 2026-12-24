@@ -282,7 +282,7 @@ def prepare(what, monkeypatch):
     elif what == "history damaged":
         monkeypatch.setattr("clefcore.history.project.Project.state", fail(ops.ProjectError("a patch is damaged")))
     elif what == "cannot join":
-        monkeypatch.setattr(join, "join", fail(join.JoinError("cannot be joined")))
+        monkeypatch.setattr(join, "join_all", fail(join.JoinError("cannot be joined")))
     elif what == "internal defect":
         monkeypatch.setattr(cli, "run", lambda args: 1 / 0)
     else:

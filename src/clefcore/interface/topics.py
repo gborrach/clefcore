@@ -29,7 +29,7 @@ SYNONYMS = {**dict.fromkeys(("system-break", "page-break", "line-break", "break"
             **dict.fromkeys(("draw", "image", "engraving", "musescore", "verovio"), "proof"), "picture": "render",
             **dict.fromkeys(("cadenza", "unmetered", "senza-misura", "hidden-meter", "no-meter"), "free-meter"),
             **dict.fromkeys(("percussion", "drum", "drums", "unpitched", "sounds"), "kit")}
-KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings", "version": "integer or string"}
+KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings", "paths": "list of strings", "version": "integer or string"}
 
 
 def _chapter(name: str) -> dict:
@@ -74,7 +74,7 @@ def _usage(op: Operation) -> str:
     words = ["clefcore", op.name] + (["FILE"] if op.project else [])
     for p in op.params:
         if p.positional:
-            name = (p.cli or p.arg).upper() + ("..." if p.kind in ("text", "commands") else "")
+            name = (p.cli or p.arg).upper() + ("..." if p.kind in ("text", "commands", "paths") else "")
             words.append(f"[{name}]" if p.optional_positional else name)
     return " ".join(words + ["[OPTIONS]"])
 

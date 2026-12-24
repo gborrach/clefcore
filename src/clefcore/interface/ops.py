@@ -132,10 +132,10 @@ def _checked(name: str, kind: str, value):
         raise wrong("a version number or a tag")
     elif kind == "bool" and not isinstance(value, int):
         raise wrong("True or False")
-    elif kind == "list[str]":
+    elif kind in ("list[str]", "list[str] | None"):
         items = list(value) if isinstance(value, Iterable) and not isinstance(value, str) else [None]
         if not all(isinstance(x, str) for x in items):
-            raise wrong("a list of strings, one command each")
+            raise wrong("a list of strings, one command each" if name == "commands" else "a list of strings")
         value = items
     return value
 
@@ -923,35 +923,35 @@ def revert(path: str, version: int, output: str = "", dry_run: bool = False, aut
 
 
 @_operation
-def join(a: str, b: str, output: str = "", dry_run: bool = False, author: str = "user", message: str = "",
-         keep_signs: bool = False) -> dict:
-    """Join two independent scores end to end: the second follows the first as one continuous piece.
+def join(a: str, b: str, more: list[str] | None = None, output: str = "", dry_run: bool = False, author: str = "user",
+         message: str = "", keep_signs: bool = False) -> dict:
+    """Join two independent scores, or more, end to end: each follows the one before as one continuous piece.
     Reports the proposed part mapping, the join location and any key, meter or tempo change at the
-    boundary, and writes a new project only when the join is valid. Both inputs are left unchanged."""
-    from ..score.join import JoinError, join as do_join
-    a_score = _open(a).score
-    b_score = _open(b).score
+    boundaries, and writes a new project only when the join is valid. No input is changed."""
+    from ..score.join import JoinError, join_all
+    paths = [a, b, *(more or ())]
     try:
-        result = do_join(a_score, b_score, keep_signs)
+        results = join_all([_open(path).score for path in paths], keep_signs)
     except JoinError as exc:
         raise ClefcoreError(2, str(exc)) from None
-    conflicts = [{"kind": c.kind, "parts": list(c.parts), "detail": c.detail} for c in result.conflicts]
-    mapping = [{"part": pid, "joins": first} for pid, first in result.mapping]
+    last, place = results[-1], paths[len(results)]                    # a conflict stops the join at this score
+    conflicts = [{"kind": c.kind, "parts": list(c.parts), "detail": c.detail} for c in last.conflicts]
+    rows = [{"join_bar": r.join_bar, "mapping": [{"part": pid, "joins": first} for pid, first in r.mapping]} for r in results]
+    said = {**rows[0], **({"more": [{"file": path, **row} for path, row in zip(more, rows[1:])]} if more else {}),
+            "changes": [x for r in results for x in r.changes], "left_out": [x for r in results for x in r.left_out]}
     if dry_run:
-        preview = show_compact(result.score, result.join_bar, result.score.bars[-1].number) if result.score else ""
-        return _ok(valid=result.valid, join_bar=result.join_bar, mapping=mapping,
-                   changes=list(result.changes), left_out=list(result.left_out), conflicts=conflicts, preview=preview)
-    if not result.valid:
-        raise ClefcoreError(5, f"the join is not valid ({len(result.conflicts)} conflict(s)); resolve them "
+        preview = show_compact(last.score, results[0].join_bar, last.score.bars[-1].number) if last.score else ""
+        return _ok(valid=last.valid, **said, conflicts=conflicts, preview=preview)
+    if not last.valid:
+        raise ClefcoreError(5, f"the join is not valid{f' at {place}' if more else ''} ({len(conflicts)} conflict(s)); resolve them "
                                "and join again", conflicts=conflicts)
     if not output:
         raise ClefcoreError(2, "give an output project to write the joined score to, e.g. --output piece.clef")
     try:
-        project = Project.create(output, result.score, author, message or f"join {Path(b).name}")
+        project = Project.create(output, last.score, author, message or "join " + ", ".join(Path(x).name for x in paths[1:]))
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
-    return _ok(file=output, version=project.version, valid=True, join_bar=result.join_bar, mapping=mapping,
-               changes=list(result.changes), left_out=list(result.left_out), bar_count=len(result.score.bars))
+    return _ok(file=output, version=project.version, valid=True, **said, bar_count=len(last.score.bars))
 
 
 @_operation

@@ -60,6 +60,7 @@ from clefcore import Project
 verse = Project.new("verse.clef", bars=2, parts="violin")
 chorus = Project.new("chorus.clef", bars=2, parts="violin")
 Project.join(verse, chorus, output="both.clef")
+Project.join(verse, chorus, [verse, chorus], output="piece.clef")   # more scores, in their order
 
 both = Project.open("both.clef")
 both.edit(["dyn b1.1 p"])
@@ -90,7 +91,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `open(path, *, author='user')` | open an existing project |
 | `import_file(source, path, *, strict=False, quantize='auto', author='user')` | create a project by importing a score |
 | `merge(base, a, b, *, output='', dry_run=False, strict=False, keep_signs=False, message='', author='user')` | merge two descendants of one score bar by bar, reporting conflicts |
-| `join(a, b, *, output='', dry_run=False, keep_signs=False, message='', author='user')` | join two independent scores end to end, the second following the first |
+| `join(a, b, more=None, *, output='', dry_run=False, keep_signs=False, message='', author='user')` | join independent scores end to end, each following the one before |
 | `overlay(a, b, *, output='', align='downbeat', dry_run=False, message='', author='user')` | overlay two independent scores as separate parts on one shared timeline |
 | `guide(topic='', *, list=False)` | workflow and syntax for agents, or one command or topic |
 | `instruments()` | list instrument names for --parts and `add instrument` |
