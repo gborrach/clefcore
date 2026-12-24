@@ -13,7 +13,7 @@ from clefcore.editing.cleftext import show, show_marks
 from clefcore.editing.edit import apply_batch
 from clefcore.formats.midi import read_midi, to_midi, _track
 from clefcore.score.model import new_score
-from clefcore.score.pitch import MusicError, parse_key, parse_meter
+from clefcore.score.pitch import Meter, MusicError, parse_key, parse_meter
 from clefcore.formats.quantize import looks_performed, quantise
 from clefcore.score.validate import errors, validate
 
@@ -217,3 +217,9 @@ def test_ticks_are_rounded_like_exact_fractions(tpq, score_tpq):
         for d in (1, 2, 3, 4):
             exact = round(Fraction(t, d) * Fraction(tpq, score_tpq))
             assert tick(t, d) == tick(Fraction(t, d)) == exact
+
+
+@pytest.mark.parametrize("beats, written", [(255, 255), (256, 128), (257, 1), (1003, 59)])
+def test_a_bar_longer_than_midi_can_count_is_written_as_equal_bars(beats, written):
+    data = to_midi(new_score(Meter(beats, 4), parse_key("C"), 1, ("flute",)))
+    assert data[data.index(b"\xff\x58\x04") + 3] == written and beats % written == 0

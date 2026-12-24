@@ -333,7 +333,9 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
         conductor.append((0, 0, _meta(0x02, rights.encode("utf-8"))))
     for i, m in score.meters:
         den = m.denominator.bit_length() - 1
-        conductor.append((tick(score.bars[i].start), 1, _meta(0x58, bytes([m.numerator, den, 24, 8]))))
+        # MIDI counts at most 255 beats in a bar: a longer one is written as shorter equal bars
+        beats = next(n for n in range(min(m.numerator, 255), 0, -1) if m.numerator % n == 0)
+        conductor.append((tick(score.bars[i].start), 1, _meta(0x58, bytes([beats, den, 24, 8]))))
     for i, k in score.keys:
         conductor.append((tick(score.bars[i].start), 2, _meta(0x59, struct.pack(">bB", k.fifths, k.mode == "minor"))))
     tempo = tempo_points(score, fermatas)
