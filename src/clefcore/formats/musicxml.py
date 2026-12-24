@@ -292,6 +292,19 @@ def _instruments(part: Part) -> dict[tuple[str, tuple[int, int]], tuple[str, str
     return out
 
 
+def _quoted(text: str) -> str:
+    """A text for an attribute."""
+    return escape(text).replace(chr(34), "&quot;")
+
+
+NO_TRANSPOSITION = "<transpose><chromatic>0</chromatic></transpose>"
+
+
+def _instrument_change(name: str, xml_id: str) -> str:
+    return (f'<sound><instrument-change id="{xml_id}"><virtual-instrument><virtual-library>clefcore</virtual-library>'
+            f'<virtual-name>{name}</virtual-name></virtual-instrument></instrument-change></sound>')
+
+
 def _drums(part: Part) -> list[int]:
     """The keys of the percussion sounds of a part."""
     return sorted({h.pitch.midi for e in part.events for h in e.heads if h.pitch.drum})
@@ -462,7 +475,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         else:
             attrs += [_clef(s, c) for at, s, c in part.clefs if at == bar.start and at > 0]
             if moved:
-                attrs.append(_transpose_element(transposition) or "<transpose><chromatic>0</chromatic></transpose>")
+                attrs.append(_transpose_element(transposition) or NO_TRANSPOSITION)
         for a, n in part.repeats:       # a measure-repeat sign: visual only, the music stays written out
             if index == a:
                 attrs.append(f'<measure-style><measure-repeat type="start">{n}</measure-repeat></measure-style>')
@@ -480,9 +493,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             out.append("<attributes>" + "".join(attrs) + "</attributes>")
         if moved:
             now = part.instrument_at(bar.start)
-            out.append(f'<sound><instrument-change id="{played[now, transposition][0]}"><virtual-instrument>'
-                       f'<virtual-library>clefcore</virtual-library><virtual-name>{now}</virtual-name>'
-                       '</virtual-instrument></instrument-change></sound>')
+            out.append(_instrument_change(now, played[now, transposition][0]))
         volta_start = next((v for v in score.voltas if v.first == index), None)
         volta_end = next((v for v in score.voltas if v.last == index), None)
         bar_lines: dict[str, list[str]] = {"left": [], "right": []}
@@ -576,10 +587,10 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     continue
                 if j.kind in ("segno", "coda"):
                     timed.append((bar.start, 1, f'<direction placement="above"><direction-type><{j.kind}/>'
-                                  f'</direction-type><staff>1</staff><sound {j.kind}="{escape(j.name or j.kind)}"/></direction>'))
+                                  f'</direction-type><staff>1</staff><sound {j.kind}="{_quoted(j.name or j.kind)}"/></direction>'))
                     continue
-                sound = {"fine": 'fine="yes"', "tocoda": f'tocoda="{escape(j.name or "coda")}"'}.get(
-                    j.kind, 'dacapo="yes"' if j.kind.startswith("dc") else f'dalsegno="{escape(j.name or "segno")}"')
+                sound = {"fine": 'fine="yes"', "tocoda": f'tocoda="{_quoted(j.name or "coda")}"'}.get(
+                    j.kind, 'dacapo="yes"' if j.kind.startswith("dc") else f'dalsegno="{_quoted(j.name or "segno")}"')
                 timed.append((bar.end, 1, f'<direction placement="above"><direction-type><words>'
                               f"{JUMP_TEXT[j.kind]}</words></direction-type><staff>1</staff><sound {sound}/>"
                               "</direction>"))
@@ -590,6 +601,10 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         for at, s, c in part.clefs:
             if bar.start < at < bar.end:
                 timed.append((at, s, f"<attributes>{_clef(s, c)}</attributes>"))
+        for at in sorted({at for at, _ in (*part.changes, *part.transpositions) if bar.start < at < bar.end}):
+            now, transposition = part.instrument_at(at), part.transposition_at(at)
+            timed.append((at, 1, "<attributes>" + (_transpose_element(transposition) or NO_TRANSPOSITION) + "</attributes>"
+                          + _instrument_change(now, played[now, transposition][0])))
         # notes, lane by lane; the directions of a staff go in line with its first lane, each just
         # before the note at its position (readers that attach a direction to the next note in the
         # document then place it right)

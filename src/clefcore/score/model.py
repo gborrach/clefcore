@@ -1360,7 +1360,9 @@ def _excerpt_part(part: Part, start: int, end: int, first: int, last: int, ties:
         changes.insert(0, (0, part.instrument_at(start)))          # the instrument in effect where it opens
     from .kept import home
     spans = []
-    for x in part.spans:                           # a span across the boundary is clipped to it
+    for x in part.spans:                           # a span across the boundary is clipped to it; one from note to note is left out
+        if x.kind in NOTE_SPANS and not (start <= x.start and x.end < end):
+            continue
         a, b = max(x.start, start), min(x.end, end)
         if a < b:
             spans.append(replace(x, start=a - start, end=b - start))
@@ -1385,7 +1387,8 @@ def excerpt(score: Score, first: int, last: int, ties: bool = False) -> Score:
     tick 0 and keeping the bars' numbers, so an excerpt still says which bars of the score it is.
     With `ties`, ties across the boundary stay open: a note the excerpt opens on, tied from an
     earlier bar, is marked as receiving a tie, and a tie that runs past the last bar keeps its
-    start. Without `ties`, ties are cut at the boundary. Repeats, voltas, jumps and movements
+    start. Without `ties`, ties are cut at the boundary. A slur or another line between two notes stays only
+    with both of them. Repeats, voltas, jumps and movements
     inside the range are kept; those outside are left out."""
     i, j = score.bar_index(first), score.bar_index(last)
     if j < i:
