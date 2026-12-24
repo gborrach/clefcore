@@ -18,6 +18,7 @@ from .cleftext import Item, Lane, _BEAT, _PITCHES, event_text, lane_events, lane
 
 BARS = 8                                         # in one line, so that the voices of a passage stay near each other
 _LINE = re.compile(r"^((?:[a-z][a-z0-9-]*\.)?(?:R|L|[1-9])[1-4])\s+b(\d+)\s*:(.*)$")
+TRIPLET = "; a triplet eighth is `/12`, a triplet quarter `/6`"
 _ITEM = re.compile(r"^([^()\[\]]*?)(/\d+\.*|\*[^()\[\]]+)?(?:\(([^()]*)\))?$")
 _PREFIX = re.compile(r"^((?:[a-z][a-z0-9-]*(?:\.(?:R|L|[1-9])[1-4]?)?)|(?:R|L|[1-9])[1-4]?):\s+(.*)$")
 _WORD = re.compile(r'"(?:\\.|[^"\\])*"|[^\s"]+')
@@ -86,14 +87,14 @@ def _items(text: str) -> list[tuple[str, Item | None]]:
     """The items of compact text; a beat in brackets comes as (beat, None)."""
     out, length = [], ""
     if word := next((w for w in text.split() if w[0].isdigit()), ""):
-        raise MusicError(f"{word!r} stands alone: a length follows its note without a space, as in `C5/4`, and a beat is in brackets, as in `[3] C5/4`")
+        raise MusicError(f"{word!r} stands alone: a length follows its note without a space, as in `C5/4`, and a beat is in brackets, as in `[3] C5/4`{TRIPLET}")
     for word in text.split():
         if word[0] == "[" and word[-1] == "]":
             out.append((word[1:-1], None))
             continue
         m = _ITEM.match(word)
         if not m or not m[1]:
-            raise MusicError(f"bad item {word!r}: use notes, a length and marks without spaces, e.g. `C5/4`, `D4+F4/8.` or `C5/4(stacc,acc)`")
+            raise MusicError(f"bad item {word!r}: use notes, a length and marks without spaces, e.g. `C5/4`, `D4+F4/8.` or `C5/4(stacc,acc)`{TRIPLET}")
         content, given, marks = m[1], m[2] or "", (m[3] or "").replace(",", " ")
         value = "" if not given else given[1:] if given[0] == "*" else "1" + (given[2:] if given.rstrip(".") == "/1" else given)
         if content == "R":
@@ -102,6 +103,8 @@ def _items(text: str) -> list[tuple[str, Item | None]]:
             value = value or "0"
         else:
             value = length = value or length
+            if not value and not _PITCHES.match(content) and re.match(r"[A-Ga-g][#bn]*\d", content):
+                raise MusicError(f"bad item {word!r}: a pitch and a length with a slash between them, e.g. `C5/4`")
             if not value:
                 raise MusicError(f"{word!r} needs a length, e.g. `{content}/4`; the first note of a bar always has one")
         out.append(("", parse_item(f"{content} {value} {marks}", False)[1]))

@@ -28,9 +28,10 @@ PATH. The default author is `agent:mcp`.
 The answer to `initialize` has `instructions`: the workflow, the bar text and the addresses in short, for the agent to read as it
 connects. Whether an agent sees them depends on its client.
 
-Initialize the connection, list tools, then call `guide` for syntax. With `list` set to true it
-names every tool, edit command and chapter in one line each. With `topic`, such as `slur` or
-`export`, it returns the syntax, options, accepted values, defaults and examples of one of them.
+The tool list is short, and an agent asks for the rest when it needs it. `guide` with `topic` takes the name of a tool,
+an edit command or a chapter, such as `export`, `slur` or `bar-text`, and returns its syntax, options, accepted values, defaults
+and examples. It also takes a word for what is wanted, such as `staccato` or `first ending`: it returns the entry for that word, or
+the few that speak of it. With `list` set to true it names every tool, edit command and chapter in one line each.
 Without arguments it returns the whole guide. The guide and the errors name tools and
 arguments, not command-line options.
 `new`, `open` or `import` selects the project for the session. Paths refer

@@ -226,7 +226,7 @@ Measured on an Apple M5 with 16 GB of RAM, macOS 27.3.1 and Python 3.15.3. Repro
 }
 ```
 
-Start with `guide`: `list` names every tool and edit command, and `topic` explains one. Then use
+`guide` with `topic` explains a command or a tool, by its name or by a word such as `staccato`, and `list` names them all. Use
 `new`, `open` or `import` to select a project. Tools return JSON using the `clefcore-answer/1` schema.
 
 ## Scope

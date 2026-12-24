@@ -159,7 +159,8 @@ def guide(topic: str = "", list: bool = False) -> dict:
     if list:
         text = _listing()
     elif topic:
-        text = "\n\n".join(map(_entry, _topics.explain(topic)["entries"]))
+        found = _topics.explain(topic)
+        text = "\n\n".join(map(_entry, found["entries"])) or for_mcp(found["text"])
     else:
         head, _, rest = ops.guide()["text"].partition("\n\n")
         text = f"{head}\n\n{NOTE}\n\n{rest}"
@@ -193,9 +194,10 @@ def _entry(e: dict) -> str:
     fields = schema["inputSchema"]
     if fields["properties"]:
         lines.append("arguments:")
-    for name, spec in fields["properties"].items():
-        kind = " or ".join(spec["type"]) if isinstance(spec["type"], list) else spec["type"]
-        lines.append(f"  {name} ({kind}{', required' if name in fields['required'] else ''}): {spec['description']}")
+    for p in op.params:                                      # in full: the tool list has only the start of each help
+        kind = fields["properties"][p.arg]["type"]
+        kind = " or ".join(kind) if isinstance(kind, list) else kind
+        lines.append(f"  {p.arg} ({kind}{', required' if p.required else ''}): {for_mcp(p.describe(p.mcp_help or p.help), op)}")
     calls = [x for x in (_as_call(op, line) for line in op.examples) if x is not None]
     if calls:
         lines += ["examples:"] + [f"  {op.tool_name} {json.dumps(x, ensure_ascii=False)}" for x in calls]

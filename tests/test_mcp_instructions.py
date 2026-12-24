@@ -10,6 +10,20 @@ def test_the_instructions_come_with_the_connection():
     assert answer["result"]["instructions"] == INSTRUCTIONS and len(INSTRUCTIONS) < 2000
 
 
+def test_what_they_say_to_look_up_is_found():
+    look_up = INSTRUCTIONS.partition("Look up")[2].partition("Workflow")[0]
+    words = re.search(r"such as (.+?)\. It answers", look_up)[1]
+    for word in re.findall(r'"([^"]+)"|(\w+)', words.replace(" or ", " ")):
+        assert Server().call("guide", {"topic": word[0] or word[1]})["text"], word
+
+
+def test_the_tool_list_is_short_and_the_guide_has_the_rest():
+    assert len(json.dumps(TOOLS, ensure_ascii=False)) < 26_000
+    engine = next(t for t in TOOLS if t["name"] == "render")["inputSchema"]["properties"]["engine"]
+    assert "[render] extra" not in engine["description"] and engine["enum"] == ["verovio", "musescore"]
+    assert "[render] extra" in Server().call("guide", {"topic": "render"})["text"]
+
+
 def test_the_tools_they_name_exist():
     steps = INSTRUCTIONS.partition("Workflow")[2].partition("Bar text")[0]
     named = set(re.findall(r"`([a-z]+)`", steps))

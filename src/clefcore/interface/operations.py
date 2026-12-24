@@ -71,7 +71,7 @@ KEEP_SIGNS = Param("keep_signs", "bool", "keep a meter, key, tempo or clef that 
 DRY_RUN = Param("dry_run", "bool", "report what would change and change nothing", False)
 AT = Param("version", "int", "an earlier version (default: the current one)", cli="--at")
 PARTS = Param("parts", help="part ids separated by commas (default all)", default="")
-ENGINE = Param("engine", help="verovio needs the [render] extra; musescore needs an installed MuseScore 4, runs it without "
+ENGINE = Param("engine", help="the program that draws; verovio needs the [render] extra; musescore needs an installed MuseScore 4, runs it without "
                "a window and draws the system and page breaks", default="verovio", values=("verovio", "musescore"))
 PART = Param("part", help="one part id, as listed by info (default all)", default="")
 FILE_HELP = "the project (.clef)"
@@ -81,13 +81,14 @@ JSON_HELP = "print the result as JSON (schema clefcore-answer/1)"
 
 OPERATIONS: tuple[Operation, ...] = (
     Operation("guide", "workflow and syntax for agents, or one command or topic", ops.guide, (
-        Param("topic", help="a command, an edit command or a topic, e.g. export, slur or bar-text (default: the whole "
-                            "guide)", default="", positional=True, optional_positional=True),
+        Param("topic", help="a command, an edit command, a topic or a word for what you want, e.g. export, slur, bar-text or "
+                            "staccato (default: the whole guide)", default="", positional=True, optional_positional=True),
         Param("list", "bool", "list every topic and command, one line each", False),
     ), project=False, examples=("clefcore guide --list", "clefcore guide slur", "clefcore guide export --json"),
-        tool_summary="Workflow and syntax. With list, every tool, edit command and topic in one line each; with "
-                     "topic, the arguments, options, accepted values and examples of one of them; with neither, the "
-                     "whole guide."),
+        tool_summary="Look up a command, an option or a value. topic takes a name (slur, export, bar-text) or any English "
+                     "word for what you want (staccato, hairpin, first ending) and answers with the syntax, options, "
+                     "accepted values and examples, or with the few entries that speak of it. list names every entry in "
+                     "one line each; with neither, the whole guide, which is long."),
     Operation("new", "create a project file (.clef) with empty bars", ops.new, (
         Param("path", help="the project to create (.clef)", required=True, positional=True, cli="file"),
         Param("meter", help="e.g. 3/4, 6/8, C or 3+2/8; free for music without a meter", default="4/4"),
@@ -108,12 +109,10 @@ OPERATIONS: tuple[Operation, ...] = (
                              "PDF or an image with Audiveris", required=True, positional=True),
         Param("path", help="the project to create (.clef)", required=True, positional=True, cli="file"),
         Param("strict", "bool", "refuse files with elements the score cannot hold", False),
-        Param("quantize", help="MIDI only: auto (quantise a performance, read notated MIDI as it is), off, "
-                               "or the grid of a performance as a note value: 1/8, 1/16, 1/32", default="auto"),
+        Param("quantize", help="for MIDI: auto, off, or the grid of a performance as a note value, 1/8, 1/16 or 1/32 (auto "
+                               "quantises a performance and reads notated MIDI as it is)", default="auto"),
     ), project=False, author=True, opens="path",
-        tool_summary="Create a project from a MusicXML, MXL or MIDI file (notated, or a performance, which is "
-                     "quantised) and make it the session's project; the report lists what this version does not "
-                     "represent."),
+        tool_summary="Create a project from a MusicXML, MXL or MIDI file and make it the project of the session. The report lists what the score cannot hold."),
     Operation("info", "parts, bars, meters, keys and tempos", ops.info),
     Operation("show", "print bars as text, a line for each voice (the format `write` reads)", ops.show_text, (
         Param("bars", "ranges", "e.g. b5, b5-b8 or b4,b6,b9-b10", default="", positional=True, optional_positional=True),
@@ -128,8 +127,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
         PART, AT,
         Param("concert", "bool", "sounding pitch instead of written pitch", False),
-    ), tool_summary="The score in full sentences (notes, values, beats, dynamics, slurs, lyrics, repeats), for "
-                    "screen readers and spoken review."),
+    ), tool_summary="The score in full sentences, for screen readers."),
     Operation("view", "the score's information by kind, as JSON: notation (what is written), graphics (what is seen), playback (what is heard)", ops.view, (
         Param("kind", help="notation, graphics or playback, or several joined by commas; note ids are the same in each",
               required=True, positional=True),
@@ -139,16 +137,13 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("without_ornaments", "bool", "playback: leave out grace notes and play ornament signs as plain notes", False),
         Param("without_fermatas", "bool", "playback: do not slow the tempo down under fermatas", False),
         Param("written_pitch", "bool", "notation: the pitches, keys and chord symbols each player reads, not those heard", False),
-    ), tool_summary="The score's information of one kind or several. notation: what is written, hidden rests included, at "
-                    "sounding pitch like playback; edit commands take written pitch, as graphics shows it. "
-                    "graphics: what is seen: note values, places on the staff, accidentals, beams, signs, words, breaks, and the choices made for stems, sides, lines and colours. "
-                    "playback: what is heard: pitches, times in seconds, velocities, the notes of grace notes and "
-                    "ornaments, tempo, pedal. Note ids are the same in each. Name bars to keep it short."),
+    ), tool_summary="The score as data, one kind or several: notation (what is written), graphics (what is seen), playback (what is heard, with times in seconds). Note ids are the same in each. Name bars to keep it short."),
     Operation("write", "replace voices in bars, with a line for each voice or for each bar", ops.write, (
         Param("text", "text", "lines of bar text, or - (or nothing) to read standard input", required=True, positional=True,
               mcp_help="a line for each voice, e.g. R1 b1: C5/2 D5 | E5/1; or for each bar, e.g. b1 | R1: 1 C5 1/2; 3 D5 1/2"),
         Param("fill", "bool", "fill gaps with rests", False), DRY_RUN, MESSAGE,
-    ), author=True, tool_summary="Replace voices in bars, with the text that `show` prints (all or nothing)."),
+    ), author=True, tool_summary="Replace voices in bars, with the text that `show` prints (all or nothing). Lengths, chords, rests and "
+                                              "triplets: guide with topic bar-text."),
     Operation("append", "continue a voice; notes are split and tied across bar lines, bars are added", ops.append, (
         Param("lane", help="e.g. R1, L1, 11, violin.11", required=True, positional=True),
         Param("text", "text", "notes one after the other, e.g. 'C4/4 D4/8 E4'", required=True, positional=True),
@@ -162,7 +157,8 @@ OPERATIONS: tuple[Operation, ...] = (
               required=True, positional=True, mcp_help="edit commands, one per item, e.g. slur R1/b1.1 b2.1"),
         DRY_RUN, MESSAGE,
     ), author=True, extra={"command_file": True},
-        tool_summary="Apply edit commands as one batch, all or nothing (syntax in guide)."),
+        tool_summary="Apply edit commands as one batch, all or nothing. To find a command, call guide with a word for what you "
+                     "want as topic, e.g. staccato."),
     Operation("unfold", "write the repeats, voltas and jumps out in the order they are played", ops.unfold, (
         DRY_RUN, MESSAGE,
     ), author=True,
@@ -182,8 +178,7 @@ OPERATIONS: tuple[Operation, ...] = (
                   PARTS, AT,
                   Param("match", help="also write the alignment as a match file (the [match] extra)", default=""),
                   Param("unfold", "bool", "play the repeats, voltas and jumps out first (bars numbered as played)", False),
-              ), tool_summary="Align a played performance (MIDI, or the stored one) with the score: missing and "
-                              "extra notes and tempo, bar by bar."),
+              ), tool_summary="Compare a played performance with the score: missing notes, extra notes and tempo, bar by bar."),
     Operation("fit", "how well each bar's written rhythm explains the performance (default: the stored one); "
               "1.0 is exact at a steady tempo (the [align] extra)", ops.fit, (
                   Param("performance", help="a MIDI file; leave out to use the stored performance", default="",
@@ -201,13 +196,13 @@ OPERATIONS: tuple[Operation, ...] = (
                               "(no file) or remove it (clear)."),
     Operation("compare", "differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; "
               "default: the stored reference)", ops.compare, (
-        Param("reference", help="a file; leave out to use the reference stored in the project", default="",
+        Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
               positional=True, optional_positional=True), AT,
     ), tool_summary="Differences from a reference file (MusicXML, MXL, notated MIDI or .clef), or from the stored "
                     "reference, bar by bar."),
     Operation("apply-structure", "copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part "
               "groups from a reference with the same bars (default: the stored reference)", ops.apply_structure, (
-                  Param("reference", help="a file; leave out to use the reference stored in the project", default="",
+                  Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
                         positional=True, optional_positional=True), DRY_RUN,
               ), author=True),
     Operation("check", "validate the score", ops.check),
@@ -218,25 +213,21 @@ OPERATIONS: tuple[Operation, ...] = (
               optional_positional=True),
         DRY_RUN, MESSAGE,
     ), author=True,
-        tool_summary="Preview or apply targeted repairs for score diagnostics (empty voices, open ties, "
-                     "overlapping events or hairpins, repeats with no start sign, marks without their notes, "
-                     "a pitch twice in a chord, and on request signs that say what is in force already): each repair names the problem and the proposed change, and only the "
-                     "selected ones are made."),
+        tool_summary="Repair what `check` reports: all that can be repaired, or the kinds in codes. Each repair names the problem and "
+                     "the change; with dry_run nothing is changed."),
     Operation("render", "draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore",
               ops.render, (
         Param("output", help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
               required=True, positional=True),
         Param("bars", help="a range, e.g. b1-b8 (at most 64 bars; default all)", default=""),
         PARTS, AT, ENGINE,
-    ), tool_summary="Draw bars as SVG or PNG to look at what was written; in Verovio's SVG note heads keep their ids, "
-                    "engine musescore draws the system and page breaks."),
+    ), tool_summary="Draw bars as SVG or PNG, to look at what was written."),
     Operation("proof", "the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore", ops.proof, (
         Param("output", help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
               required=True, positional=True),
         PARTS, AT,
         ENGINE,
-    ), tool_summary="The whole score as A4 pages (PDF, or PNG or SVG pages), to read what was written; "
-                    "engine musescore uses an installed MuseScore and draws the system and page breaks."),
+    ), tool_summary="Draw the whole score as A4 pages: PDF, PNG or SVG."),
     Operation("export", "export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei "
               "(by extension or --format)", ops.export, (
         Param("output", help="output path, e.g. score.musicxml", required=True, positional=True),
@@ -249,7 +240,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("as_written", "bool", "MIDI: the music once, as written, without playing the repeats", False),
         Param("without_ornaments", "bool", "MIDI: leave out grace notes and play ornament signs as plain notes", False),
         Param("without_fermatas", "bool", "MIDI: do not slow the tempo down under fermatas", False),
-        Param("bars", help="a bar range like 5-8: export only those bars as an excerpt (default the whole score)",
+        Param("bars", help="a bar range like 5-8: export only those bars, which keep their numbers (default the whole score)",
               default=""),
         Param("ties", "bool", "with --bars: keep ties across the excerpt's edges open instead of cutting them",
               False),
@@ -275,8 +266,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("strict", "bool", "refuse to write when any bar conflicts", False),
         KEEP_SIGNS, MESSAGE,
     ), project=False, author=True,
-        tool_summary="Merge two descendants of one score bar by bar: a bar one side changed "
-                     "takes that side, a bar both changed differently is a conflict left at the base."),
+        tool_summary="Merge two descendants of one score bar by bar. A bar that both changed differently is a conflict and stays as in the base."),
     Operation("revert", "undo every change made after a version, here or in another project",
               ops.revert, (
         Param("version", "int", help="the version to go back to; the changes after it are undone", required=True, positional=True),
@@ -291,9 +281,8 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("output", help="write the joined score to a new project (.clef)", default=""),
         DRY_RUN, KEEP_SIGNS, MESSAGE,
     ), project=False, author=True,
-        tool_summary="Join two independent scores end to end: the second follows the first as one piece. "
-                     "Reports the part mapping, join location and key/meter/tempo changes, and writes only "
-                     "when the join is valid."),
+        tool_summary="Join two scores end to end, as one piece. Reports how the parts were matched and where key, meter and tempo "
+                     "change, and writes only when the join is valid."),
     Operation("overlay", "overlay two independent scores as separate parts on one shared timeline", ops.overlay, (
         Param("a", help="the first score (.clef)", required=True, positional=True),
         Param("b", help="the second score (.clef), played together with the first", required=True,
@@ -303,9 +292,8 @@ OPERATIONS: tuple[Operation, ...] = (
               values=("downbeat", "bar")),
         DRY_RUN, MESSAGE,
     ), project=False, author=True,
-        tool_summary="Overlay two independent scores as separate parts on one shared timeline: an ensemble. "
-                     "Keeps each instrument distinct, lines the first downbeats up, flags conflicting tempo, "
-                     "meter or repeat instructions, and writes only when the overlay is valid."),
+        tool_summary="Put two scores together to be played at the same time, each with its own parts. Reports tempos, meters and "
+                     "repeats that disagree, and writes only when the overlay is valid."),
     Operation("find", 'find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as '
               '"C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, '
               "text, BPM or tempo labels", ops.find, (
