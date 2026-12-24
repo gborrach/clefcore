@@ -144,8 +144,8 @@ def test_it_decides_accidentals_and_ornaments():
 
 
 def test_views_tell_the_sounding_key_from_the_written_one():
-    s = views(duo("key clarinet/b1 F"), ("text", "graphics"))
-    assert s["text"]["parts"][1]["keys"] == [{"bar": 1, "key": "F"}]          # at concert pitch
+    s = views(duo("key clarinet/b1 F"), ("notation", "graphics"))
+    assert s["notation"]["parts"][1]["keys"] == [{"bar": 1, "key": "F"}]          # at concert pitch
     assert s["graphics"]["parts"][1]["keys"] == [{"bar": 1, "sharps": 1}]        # as printed: G major
 
 

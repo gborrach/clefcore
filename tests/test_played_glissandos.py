@@ -17,7 +17,7 @@ def new(tmp_path, *commands, parts="violin"):
 
 
 def heard(p):
-    return [(Q(n["start"]), Q(n["length"]), n["pitch"], n.get("ornament", "")) for n in p.view("audio")["audio"]["parts"][0]["notes"]]
+    return [(Q(n["start"]), Q(n["length"]), n["pitch"], n.get("ornament", "")) for n in p.view("playback")["playback"]["parts"][0]["notes"]]
 
 
 @pytest.mark.parametrize("line", ["glissando", "slide"])

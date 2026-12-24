@@ -52,9 +52,9 @@ def test_tempo_marks_and_lines_go_on_under_a_fermata(tmp_path):
 
 def test_the_audio_view_lasts_longer(tmp_path):
     s = song(tmp_path, "1 G4 1/2 ferm; 3 E5 1/2")
-    notes = s.view("audio")["audio"]["parts"][0]["notes"]
+    notes = s.view("playback")["playback"]["parts"][0]["notes"]
     assert [(n["start"], n["length"], n["seconds"], n["duration"]) for n in notes] == [("0", "2", 0, 4), ("2", "2", 4, 2)]
-    plain = s.view("audio", without_fermatas=True)["audio"]["parts"][0]["notes"]
+    plain = s.view("playback", without_fermatas=True)["playback"]["parts"][0]["notes"]
     assert [n["duration"] for n in plain] == [2, 2]
     s.export(tmp_path / "a.mid")
     s.export(tmp_path / "b.mid", without_fermatas=True)
@@ -64,7 +64,7 @@ def test_the_audio_view_lasts_longer(tmp_path):
 
 def test_a_trill_follows_the_slower_tempo(tmp_path):
     s = song(tmp_path, "1 G4 1/2 tr ferm; 3 E5 1/2 tr", tempo="120")
-    notes = s.view("audio")["audio"]["parts"][0]["notes"]
+    notes = s.view("playback")["playback"]["parts"][0]["notes"]
     assert len([n for n in notes if F(n["start"]) < 2]) == 40 and len([n for n in notes if F(n["start"]) >= 2]) == 16
 
 

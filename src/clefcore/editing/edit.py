@@ -233,7 +233,7 @@ def _events_at(score: Score, a: Address, need_notes: bool = True) -> list[tuple[
         if a.pitch and any(e.grace and e.onset == pos and a.pitch in [h.pitch for h in e.heads]
                            for p in parts for e in p.events):
             raise MusicError(f"{a.pitch.name} at that position is a grace note; name it by its id, which "
-                             "`clefcore view FILE text` lists")
+                             "`clefcore view FILE notation` lists")
         raise MusicError(f"no {'note' if need_notes else 'event'}{what} at that position; `clefcore show` lists bar {a.bar}")
     if len(found) > 1:
         lanes = ", ".join(f"{p.id} staff {e.staff} voice {e.voice}" for p, e in found)
@@ -558,7 +558,7 @@ def _by_id(score: Score, text: str) -> tuple[Part, Event, Head | None]:
                     return part, e, head
             elif e.id == number and e.is_rest == (text[0] == "r"):
                 return part, e, None
-    raise MusicError(f"no {'rest' if text[0] == 'r' else 'note'} {text}; `clefcore view FILE text` and "
+    raise MusicError(f"no {'rest' if text[0] == 'r' else 'note'} {text}; `clefcore view FILE notation` and "
                      "`clefcore show --ids` list the ids")
 
 
@@ -776,7 +776,7 @@ def _look_target(score: Score, args: list[str]):
         found = [(p, field, x) for p in score.parts for field in (("directions",) if args[0][0] == "d" else ("spans",))
                  for x in getattr(p, field) if x.id == number]
         if not found:
-            raise MusicError(f"no mark {args[0]}; `clefcore view FILE text,graphics` lists the ids")
+            raise MusicError(f"no mark {args[0]}; `clefcore view FILE notation,graphics` lists the ids")
         return found[0], args[1:]
     if args[0] not in LOOK_KINDS or len(args) < 2:
         return None, args
@@ -791,7 +791,7 @@ def _look_target(score: Score, args: list[str]):
     if not found:
         raise MusicError(f"no {args[0]} starts at {args[1]}")
     if len(found) > 1:
-        raise MusicError(f"{len(found)} of them start at {args[1]}; name one by its id, which `clefcore view FILE text,graphics` lists")
+        raise MusicError(f"{len(found)} of them start at {args[1]}; name one by its id, which `clefcore view FILE notation,graphics` lists")
     return found[0], args[2:]
 
 
@@ -2168,7 +2168,7 @@ def _remove_by_id(score: Score, text: str) -> Score:
         keep = tuple(x for x in getattr(part, field) if x.id != int(text[1:]))
         if len(keep) != len(getattr(part, field)):
             return score.with_part(replace(part, **{field: keep}))
-    raise MusicError(f"no mark {text}; `clefcore view FILE text,graphics` lists the ids")
+    raise MusicError(f"no mark {text}; `clefcore view FILE notation,graphics` lists the ids")
 
 
 def _remove_kept(score: Score, a, text: str) -> Score:
@@ -2180,7 +2180,7 @@ def _remove_kept(score: Score, a, text: str) -> Score:
             and (not a.lane or not a.lane.voice or not x.lane or a.lane.voice == x.lane[1])
             and (not a.pitch or x.head is not None and x.head.pitch == a.pitch)}
     if not keys:
-        raise MusicError(f"nothing is kept from a file at {text}; `clefcore view FILE text` lists it")
+        raise MusicError(f"nothing is kept from a file at {text}; `clefcore view FILE notation` lists it")
     return without(score, keys)
 
 

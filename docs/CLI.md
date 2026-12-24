@@ -79,7 +79,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `info` | `file` | parts, bars, meters, keys and tempos |
 | `show` | `file` `[bars]` `--part` `--ids` `--marks` `--at` `--concert` `--long` | print bars as text, a line for each voice (the format `write` reads) |
 | `describe` | `file` `[bars]` `--part` `--at` `--concert` | the score in full sentences, one paragraph a bar, for screen readers |
-| `view` | `file` `kind` `[bars]` `--part` `--at` `--as-written` `--without-ornaments` `--without-fermatas` `--written-pitch` | the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound) |
+| `view` | `file` `kind` `[bars]` `--part` `--at` `--as-written` `--without-ornaments` `--without-fermatas` `--written-pitch` | the score's information by kind, as JSON: notation (what is written), graphics (what is seen), playback (what is heard) |
 | `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--author` | replace voices in bars, with a line for each voice or for each bar |
 | `append` | `file` `lane` `text...` `--from` `--in` `--dry-run` `--message` `-m` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--file` `--author` | apply edit commands as one atomic batch |

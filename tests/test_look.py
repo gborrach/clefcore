@@ -97,13 +97,12 @@ def test_the_bracket_belongs_to_the_whole_tuplet(tmp_path):
     assert _looks(_score(path)) == [("event", "8", "bracket", "yes")]
 
 
-def test_the_graphics_view_shows_choices_and_answers_to_its_old_name(tmp_path):
+def test_the_graphics_view_shows_choices(tmp_path):
     path = _project(tmp_path, *ALL)
     part = ops.view(path, "graphics")["graphics"]["parts"][0]
     first = part["notes"][0]
     assert (first["stem"], first["color"], first["sides"]) == ("up", "#C00000", {"staccato": "above"})
     assert part["words_and_signs"][0]["placement"] == "above"
-    assert ops.view(path, "image")["image"]["parts"][0] == part
 
 
 # ---- what a file says -------------------------------------------------------------------------------

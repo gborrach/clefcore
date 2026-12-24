@@ -52,7 +52,7 @@ def test_words_and_their_line_come_back_from_musicxml(path, tmp_path, command, k
 
 def test_a_crescendo_in_words_is_played_as_a_hairpin(path):
     def heard():
-        return [n["velocity"] for n in ops.view(path, "audio", "b1")["audio"]["parts"][0]["notes"]]
+        return [n["velocity"] for n in ops.view(path, "playback", "b1")["playback"]["parts"][0]["notes"]]
     plain = heard()
     ops.edit(path, ['dashes b1.1 b2.1 "espress."'])
     assert heard() == plain
@@ -115,7 +115,7 @@ def test_one_sign_or_one_for_each_staff(path, tmp_path, commands, there):
 def test_an_arpeggio_across_rolls_both_hands_as_one_chord(path):
     def starts():
         return sorted((n["seconds"], n["midi"] if "midi" in n else n["pitch"]) for n in
-                      ops.view(path, "audio", "b2")["audio"]["parts"][0]["notes"])
+                      ops.view(path, "playback", "b2")["playback"]["parts"][0]["notes"])
     ops.edit(path, ["arpeggio b2.1 across"])
     up = [p for _, p in starts()]
     assert len({t for t, _ in starts()}) == 5

@@ -126,11 +126,11 @@ def test_replacing_a_sound():
 
 def test_views_words_and_counts():
     score = drums()
-    shown = views(score, ("graphics", "audio"))
+    shown = views(score, ("graphics", "playback"))
     first = shown["graphics"]["parts"][0]["notes"]
     assert {n["staff_position"] for n in first[:2]} == {1, 9}
     assert "chord of snare and hihat" in describe(score)
-    assert {n["sound"] for n in shown["audio"]["parts"][0]["notes"]} == {"kick", "snare", "hihat"}
+    assert {n["sound"] for n in shown["playback"]["parts"][0]["notes"]} == {"kick", "snare", "hihat"}
     row, = summary(score)
     assert row["sounds"] == {"hihat": 2, "kick": 2, "snare": 3} and row["lowest"] is None and row["out_of_range"] == 0
 
@@ -153,5 +153,5 @@ def test_humdrum_refuses_percussion():
 
 def test_grace_notes_ties_and_rolls():
     score = drums("write b2 | drums.11: 1 gsnare 1/16; 1 snare~ 1/4; 2 snare 1/4; 3 low-tom 1/2 trill")
-    keys = [n["pitch"] for n in views(score, ("audio",))["audio"]["parts"][0]["notes"] if n.get("ornament") == "trill"]
+    keys = [n["pitch"] for n in views(score, ("playback",))["playback"]["parts"][0]["notes"] if n.get("ornament") == "trill"]
     assert len(keys) > 4 and set(keys) == {parse_pitch("low-tom").midi}

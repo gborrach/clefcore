@@ -39,8 +39,8 @@ def test_one_field_alone_survives(field, tmp_path):
 
 
 def test_text_has_every_field_and_graphics_what_is_printed():
-    shown = views(piece(), ("text", "graphics"))
-    assert shown["text"]["meta"] == ALL and set(shown["graphics"]["heading"]) == set(PRINTED_META)
+    shown = views(piece(), ("notation", "graphics"))
+    assert shown["notation"]["meta"] == ALL and set(shown["graphics"]["heading"]) == set(PRINTED_META)
 
 
 def test_printed_texts_have_places_that_do_not_overlap():

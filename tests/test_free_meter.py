@@ -121,9 +121,9 @@ def test_musicxml_and_the_project_keep_it(path, tmp_path, sign, xml):
 
 def test_small_notes_are_drawn_small_and_played(path, tmp_path):
     ops.edit(path, ["meter b2 free", CADENZA])
-    heard = ops.view(path, "audio")["audio"]["parts"][0]["notes"]
+    heard = ops.view(path, "playback")["playback"]["parts"][0]["notes"]
     ops.edit(path, ["size violin/b2 small"])
-    assert ops.view(path, "audio")["audio"]["parts"][0]["notes"] == heard
+    assert ops.view(path, "playback")["playback"]["parts"][0]["notes"] == heard
     drawn = ops.view(path, "graphics", "b2")["graphics"]["parts"][0]["notes"]
     assert drawn and all(n["small"] for n in drawn)
     _, again, _ = through_musicxml(score_of(path), tmp_path)

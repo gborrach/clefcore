@@ -88,12 +88,12 @@ a bar on:
 
 MusicXML and MIDI import keep these values where they differ from what Clefcore plays anyway; MIDI import
 reads those before the first note. A change of instrument inside a part starts with the usual sound of the new
-one. `change instrument` for the whole part drops the program and keeps volume and pan. `view FILE audio`
+one. `change instrument` for the whole part drops the program and keeps volume and pan. `view FILE playback`
 and `clefcore info FILE` show the sound of each part.
 
 ## Grace notes and ornaments
 
-A score holds the sign, never the notes it stands for. MIDI export and `view FILE audio` compute those
+A score holds the sign, never the notes it stands for. MIDI export and `view FILE playback` compute those
 notes. `--without-ornaments` leaves grace notes out and plays the
 signs as plain notes.
 
@@ -134,7 +134,7 @@ A fermata slows the tempo of every part, from its note or rest to the next note 
 The length becomes 2 times for `fermata`, 1.5 for `fermata-short` (the angled sign) and 3 for
 `fermata-long` (the square one). Where several meet, the longest counts. The
 positions of the notes in quarters do not change. `--without-fermatas` keeps the written tempo, in
-`export` to MIDI and in the audio of `view`. Breath marks and caesuras add no pause.
+`export` to MIDI and in the `playback` view. Breath marks and caesuras add no pause.
 
 A MIDI file holds the slower tempo as tempo changes, and importing it reads them as tempo marks.
 Export with `--without-fermatas` a MIDI file to read back as notation.

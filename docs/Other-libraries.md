@@ -91,7 +91,7 @@ toolkit.renderToMIDI()                                  # Verovio computes the t
 sounding = toolkit.getElementsAtTime(1200)["notes"][0]
 tune.edit([f"color {sounding} #C00000"])
 
-found = tune.view("text")["text"]["parts"][0]["notes"]
+found = tune.view("notation")["notation"]["parts"][0]["notes"]
 print([note["pitch"] for note in found if note["id"] == sounding])
 ```
 

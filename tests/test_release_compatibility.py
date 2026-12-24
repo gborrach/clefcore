@@ -123,8 +123,8 @@ def test_notation_since_0_2():
 
 def test_notation_since_0_3():
     path = str(FIXTURES / "0.3.0a1-kept.clef")
-    shown = str(ops.show_text(path, marks=True, long=True)["marks"]) + str(ops.view(path, "graphics,audio"))
+    shown = str(ops.show_text(path, marks=True, long=True)["marks"]) + str(ops.view(path, "graphics,playback"))
     for part in ("dyn b1.1 p=40", "caesura", "dashed", "#C00000", "up-bow"):
         assert part in shown, part
-    sound = ops.view(path, "audio")["audio"]["parts"][0]
+    sound = ops.view(path, "playback")["playback"]["parts"][0]
     assert (sound["program"], sound["volume"], sound["pan"]) == (49, 80, -30)

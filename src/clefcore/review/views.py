@@ -1,10 +1,10 @@
 """The information of a score by kind, computed from the one score a project keeps:
 
-- text: what is written, also when it is not printed, at sounding pitch as in audio, or at the pitch
+- notation: what is written, also when it is not printed, at sounding pitch as in playback, or at the pitch
   each player reads when asked;
 - graphics: what is seen, as a notation program draws it, at the pitch each player reads: places on the staff, signs and words (positions
   on the page need a drawing engine, see render.py);
-- audio: what is heard, with the notes of grace notes and ornaments (the calculations of MIDI export).
+- playback: what is heard, with the notes of grace notes and ornaments (the calculations of MIDI export).
 
 A note head has the same id in every view and in the MusicXML and SVG files clefcore writes. Times
 are in quarters from the start of the music, as exact text ("4", "1/3"); `value` is a written length
@@ -28,8 +28,8 @@ from ..score.sound import sounds_of
 from ..score.text import format_beat, format_whole
 from ..score.unfold import unfold
 
-KINDS = ("text", "graphics", "audio")
-OLD_NAMES = {"image": "graphics"}                  # accepted until 1.0; the answer keeps the name asked for
+KINDS = ("notation", "graphics", "playback")
+OLD_NAMES = {"text": "notation", "image": "graphics", "audio": "playback"}      # refused with the name of today
 
 
 def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: int | None = None,
@@ -37,13 +37,15 @@ def views(score: Score, kinds: tuple[str, ...], first: int | None = None, last: 
           written_pitch: bool = False) -> dict:
     """{kind: its view} for bars first..last (numbers; default all) and one part or all of them."""
     for kind in kinds:
-        if kind not in KINDS and kind not in OLD_NAMES:
+        if kind in OLD_NAMES:
+            raise MusicError(f"the view {kind!r} is now called {OLD_NAMES[kind]!r}")
+        if kind not in KINDS:
             raise MusicError(f"no kind of information {kind!r}; use {', '.join(KINDS)}, or several joined by commas")
     lo = 0 if first is None else score.bar_index(first)
     hi = len(score.bars) - 1 if last is None else score.bar_index(last)
     parts = [score.part(part)] if part else list(score.parts)
-    make = {"text": lambda *a: _text(*a, written_pitch), "graphics": _graphics, "audio": lambda *a: _audio(*a, as_written, ornaments, fermatas)}
-    return {kind: make[OLD_NAMES.get(kind, kind)](score, parts, lo, hi) for kind in dict.fromkeys(kinds)}
+    make = {"notation": lambda *a: _notation(*a, written_pitch), "graphics": _graphics, "playback": lambda *a: _playback(*a, as_written, ornaments, fermatas)}
+    return {kind: make[kind](score, parts, lo, hi) for kind in dict.fromkeys(kinds)}
 
 
 def _quarters(score: Score, ticks) -> str:
@@ -74,7 +76,7 @@ def _overlaps(score: Score, lo: int, hi: int):
     return lambda a, b: a < end and (b > start or a == b == start)
 
 
-# ---- text --------------------------------------------------------------------------------------
+# ---- notation ----------------------------------------------------------------------------------
 
 def transposition_rows(p: Part) -> list[tuple[int, str]]:
     """(position, what a written C4 sounds) of a part at its start and where it changes; empty when
@@ -105,7 +107,7 @@ def kept_at(score: Score, x) -> int:
     return min(home(x.direction) if x.direction else x.at, score.end - 1)
 
 
-def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> dict:
+def _notation(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> dict:
     bars, inside = score.bars, _overlaps(score, lo, hi)
     number = lambda i: bars[i].number  # noqa: E731
     out = {
@@ -300,9 +302,9 @@ def _shape(score: Score, e, tuplet) -> dict:
     return {"type": value.type, **_given(dots=value.dots, tuplet=f"{value.actual}:{value.normal}" if value.tuplet else "")}
 
 
-# ---- audio -------------------------------------------------------------------------------------
+# ---- playback ----------------------------------------------------------------------------------
 
-def _audio(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool, ornaments: bool,
+def _playback(score: Score, parts: list[Part], lo: int, hi: int, as_written: bool, ornaments: bool,
            fermatas: bool) -> dict:
     """As played, with repeats, voltas and jumps, unless as_written. `bar` is always the written bar;
     a note played twice appears twice, with the same id."""

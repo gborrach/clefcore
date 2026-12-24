@@ -105,7 +105,7 @@ def test_two_voices_tied_into_one_note_both_sound(tmp_path):
     from clefcore.history.project import Project as Stored
     song = Project.new(tmp_path / "a.clef", bars=2, parts="piano")
     song.write("b1 | R1: 1 r 1/2; 3 C5~ 1/2 | R2: 1 r 1/2.; 4 C5~R1 1/4\nb2 | R1: 1 C5 1", fill=True)
-    c5 = [(n["start"], n["length"], [n["id"], *n["tied"]]) for n in song.view("audio")["audio"]["parts"][0]["notes"]]
+    c5 = [(n["start"], n["length"], [n["id"], *n["tied"]]) for n in song.view("playback")["playback"]["parts"][0]["notes"]]
     assert [(a, b) for a, b, _ in c5] == [("2", "6"), ("3", "5")]
     assert len({i for *_, ids in c5 for i in ids}) == 3                     # the last note belongs to both
     s = Stored.open(song.path).score

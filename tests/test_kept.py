@@ -245,7 +245,7 @@ def test_a_merge_takes_what_each_side_kept_and_names_half_a_line(tmp_path):
 def test_views_name_it_and_other_formats_leave_it_out(tmp_path):
     score = read(tmp_path, *WHOLE)
     plain = without(score, {x.key for x in items(score)})
-    part = views(score, ('text',))['text']['parts'][0]
+    part = views(score, ('notation',))['notation']['parts'][0]
     assert {x['element'] for x in part['kept']} == {'bracket', 'fermata on a bar line', 'frame', 'string', 'triple-tongue'}
     assert all(d['kind'] == 'chord' for d in part['directions'])
     assert 'G 4, quarter note; also here, not understood: triple-tongue, string' in describe(score)
