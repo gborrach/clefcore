@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from ..score.drums import drum_name
-from ..score.look import is_side
+from ..score.look import ORNAMENT_ACCIDENTALS, chosen, is_side
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, WORD_LINES, Event, Score, sound_dict
 from ..score.notation import nesting
@@ -344,7 +344,15 @@ def show_settings(score: Score) -> str:
         lines += [f"kit {p.id} {drum_name(key)} {place} {head or 'normal'}" for key, place, head in p.kit]
         lines += [f"staff-lines {p.id} {p.lines}"] if p.lines else []
         for e in p.events:
+            for mark in e.marks:              # the accidentals of an ornament: above, below, or one of them with its side
+                given = [(side, value) for side, names in ORNAMENT_ACCIDENTALS.items() if (value := chosen(e.look, side))
+                         and mark == next((m for m in e.marks if m in names), "")] if e.look else []
+                if given:
+                    tail = " ".join(v for _, v in given) + (f" {given[0][0][11:]}" if len(given) == 1 and "turn" in mark else "")
+                    lines.append(f"ornament {address_text(score, p.id, e.staff, e.onset, e.voice)} {mark} {tail}")
             for name, value in e.look:
+                if name in ORNAMENT_ACCIDENTALS:
+                    continue
                 at = address_text(score, p.id, e.staff, e.onset, e.voice)
                 lines.append(f"place {at} {name} {value}" if is_side(name) else f"{name} {at} {value}")
             for h in e.heads:

@@ -20,8 +20,8 @@ from ..formats.midi import sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.look import chosen, head_look, is_side
-from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Score, event_id, id_text, lane_rank, sound_dict
+from ..score.look import ORNAMENT_ACCIDENTALS, chosen, head_look, is_side
+from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Event, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import STEPS, MusicError, Pitch, clef_place, written_key
 from ..score.sound import sounds_of
@@ -96,6 +96,12 @@ def transposition_rows(p: Part) -> list[tuple[int, str]]:
     return [(pos, Pitch("C", 0, 4).transpose(*t).name) for pos, t in rows] if any(t != (0, 0) for _, t in rows) else []
 
 
+def _ornament_accidentals(e: Event) -> dict:
+    """The accidentals of the ornament of a note, as {"ornament_accidentals": {"above": "flat"}}."""
+    found = {name[11:]: value for name, value in e.look if name in ORNAMENT_ACCIDENTALS}
+    return {"ornament_accidentals": found} if found else {}
+
+
 def _printed_keys(score: Score, p: Part) -> list:
     """The (bar index, key) changes of a part as it is printed, for the instrument in effect."""
     at = {i for i, _ in score.keys_of(p)} | {score.bar_of(pos) for pos, _ in (*p.changes, *p.transpositions)}
@@ -138,7 +144,7 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
             for k, h in enumerate(e.heads):
                 notes.append({"id": id_text("n", h.id), "event": event_id(e), **place,
                               "pitch": h.pitch.name if written else _sounding_name(score, p, e, h.pitch),
-                              **_given(tie=h.tie, tie_to=tie_text(e, h, p.keyboard)[1:], tie_from_before=h.tie_stop,
+                              **_given(**_ornament_accidentals(e), tie=h.tie, tie_to=tie_text(e, h, p.keyboard)[1:], tie_from_before=h.tie_stop,
                                        tie_past_end=h.tie_open, grace=e.grace, marks=list(e.marks), lyrics=lyrics if not k else [])})
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         out["parts"].append({
@@ -240,7 +246,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                                  **_given(line=x.extend)} for x in e.lyrics] if not k else [],
                         accidental=ACCIDENTAL_NAMES[h.pitch.alter] if h.courtesy else needed, courtesy=h.courtesy,
                         notehead=p.shape(h), fingering=h.fingering, stem=chosen(e.look, "stem"), color=chosen(h.look, "color"),
-                        **{name.replace("-", "_"): chosen(e.look, name) for name in ("bracket", "tuplet-number", "tuplet-note", "point") if e.look and not k},
+                        **{name.replace("-", "_"): chosen(e.look, name) for name in ("bracket", "tuplet-number", "tuplet-note", "point") if e.look and not k}, **(_ornament_accidentals(e) if not k else {}),
                         sides={m: side for m, side in ((*e.look, *head_look(h)) if not k else head_look(h)) if is_side(m)})})
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         start = bars[lo].start

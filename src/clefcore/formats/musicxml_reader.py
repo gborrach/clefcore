@@ -23,7 +23,7 @@ from pathlib import Path, PurePosixPath
 
 from .coverage import SIMPLIFIED, element_class, represented
 from .musicxml import AccidentalState
-from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note
+from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornament_accidentals
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
@@ -1199,7 +1199,8 @@ class _Reader:
             bars = self.report.not_represented.get(name, [])
             if count <= have[name, index] and number in bars:
                 bars.remove(number)
-                self.report.keep(name, number)
+                if have[name, index]:                        # none: all of them were read
+                    self.report.keep(name, number)
                 if not bars:
                     del self.report.not_represented[name]
 
@@ -1760,6 +1761,10 @@ class _Reader:
         if e.find("cue") is not None and rest is None:
             marks.append("cue")
         tremolo_lines: list[tuple[str, str]] = []
+        for held in e.findall("notations/ornaments") if has_notations else ():
+            for _, name, value in ornament_accidentals(held):
+                sides.append((name, value))
+                self.lost["accidental-mark", _bar_of(self.view.bars, bar.start)] -= 1        # the first pass knows only the element
         for orn in (e.findall("notations/ornaments/*") if has_notations else []):
             if orn.tag in ORNAMENTS:
                 marks.append(ORNAMENTS[orn.tag])

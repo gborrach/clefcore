@@ -25,6 +25,8 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- Accidentals on ornaments: `ornament b3.1 trill flat`, or `ornament b3.1 turn flat sharp` for the notes above and below. They are
+  played, printed and described, and MusicXML import, which only kept them, reads them.
 - Marks for strings and others: `upbow`, `downbow`, `open`, `stopped`, `snap`, `softacc`, `spicc`, `stress` and `unstress`, in bar text
   and with `mark`, and the dynamics `n`, `pf` and `sfzp`. `place` chooses their side, and spiccato, soft accents, stress and the
   dynamics are heard. MusicXML import only kept these signs as they were. An earlier version reports a project with them as

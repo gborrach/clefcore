@@ -21,7 +21,7 @@ from ..score.model import BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, C
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
-from ..score.look import (BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINED_SPANS, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, SIZES, STEMS, TUPLET_NOTES,
+from ..score.look import (ACCIDENTALS, ORNAMENT_ACCIDENTALS, BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINED_SPANS, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, SIZES, STEMS, TUPLET_NOTES,
                           TUPLET_NUMBERS, WORDED, choose, chosen, colour, usual_side)
 from ..score.sound import usual_velocity
 from ..score.signs import KEY, METER, Sign, Tidy, leave_out
@@ -740,7 +740,8 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
         kept = tuple(m for m in e.marks if (m.rstrip("1234").split("-")[0] not in families
                                             and not (m in BOWINGS and any(x in BOWINGS for x in marks))) or m in marks)
         new = ordered_marks(kept + tuple(m for m in marks if m not in kept))
-    look = tuple(row for row in e.look if (row[0] not in SIDED_MARKS or row[0] in new) and (row[0] != "point" or "marcato" in new))
+    look = tuple(row for row in e.look if (row[0] not in SIDED_MARKS or row[0] in new) and (row[0] != "point" or "marcato" in new)
+                 and (row[0] not in ORNAMENT_ACCIDENTALS or any(m in new for m in ORNAMENT_ACCIDENTALS[row[0]])))
     return _replace_event(score, part, e, replace(e, marks=new, look=look))
 
 
@@ -984,6 +985,33 @@ def _mark_alias(mark: str, choices: dict | None = None, usage: str = ""):
             raise MusicError(usage)
         return cmd_mark(score, [args[0], choices[key]])
     return run
+
+
+_ACCIDENTAL_NAMES = {**{x: x for x in ACCIDENTALS}, "bb": "double-flat", "b": "flat", "n": "natural", "#": "sharp", "##": "double-sharp", "x": "double-sharp"}
+
+
+def cmd_ornament(score: Score, args: list[str]) -> Score:
+    """ornament ADDRESS NAME [ACCIDENTAL [ACCIDENTAL|above|below]]: a sign, with the accidentals of the notes it adds."""
+    usage = ("ornament ADDRESS trill|mordent|upper-mordent|turn|inverted-turn [ACCIDENTAL], e.g. ornament b3.1 trill, ornament b3.1 trill flat, "
+             "or ornament b3.1 turn flat sharp (above and below)")
+    _need(args, 2, usage)
+    name, rest = {"prall": "upper-mordent"}.get(args[1], args[1]), args[2:]
+    sides = [side for side, names in ORNAMENT_ACCIDENTALS.items() if name in names]
+    if not sides or len(rest) > 2:
+        raise MusicError(usage)
+    if len(rest) == 2 and rest[1] in ("above", "below"):
+        if f"accidental-{rest[1]}" not in sides:
+            raise MusicError(f"the {name} plays no note {rest[1]} its own")
+        sides, rest = [f"accidental-{rest[1]}"], rest[:1]
+    if len(rest) > len(sides) or any(x not in _ACCIDENTAL_NAMES for x in rest):
+        raise MusicError(f"{usage}; accidentals: {', '.join(ACCIDENTALS)}")
+    score = cmd_mark(score, [args[0], name])
+    (part, e), = _events_at(score, parse_address(args[0]))
+    look = e.look
+    for side, names in ORNAMENT_ACCIDENTALS.items():
+        if name in names:
+            look = choose(look, side, _ACCIDENTAL_NAMES[rest[sides.index(side)]] if side in sides[:len(rest)] else "")
+    return _replace_event(score, part, e, replace(e, look=look))
 
 
 def cmd_arpeggio(score: Score, args: list[str]) -> Score:
@@ -2116,9 +2144,7 @@ COMMANDS = {
     "fingering": lambda s, a: cmd_head_detail(s, a, "fingering"),
     "velocity": cmd_velocity,
     "notehead": lambda s, a: cmd_head_detail(s, a, "notehead"),
-    "ornament": _mark_alias("", {"trill": "trill", "mordent": "mordent", "upper-mordent": "upper-mordent",
-                                 "prall": "upper-mordent", "turn": "turn", "inverted-turn": "inverted-turn"},
-                            "ornament ADDRESS trill|mordent|upper-mordent|turn|inverted-turn, e.g. ornament b3.1 trill"),
+    "ornament": cmd_ornament,
     "arpeggio": cmd_arpeggio,
     "tremolo": cmd_tremolo,
     "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},

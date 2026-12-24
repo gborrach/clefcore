@@ -20,7 +20,7 @@ from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
 from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, clef_place, written_key
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
-from ..score.look import SIDED_MARKS, chosen, usual_side
+from ..score.look import ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
 from ..score.sound import USUAL_VOLUME, sounds_of
 
@@ -773,6 +773,13 @@ def _tuplet_xml(role: str, number: int, t, value, bracket: str = "", look: str =
             f"<tuplet-normal><tuplet-number>{t.normal}</tuplet-number>{shown}</tuplet-normal></tuplet>")
 
 
+def _ornament_accidentals(e: Event, mark: str) -> str:
+    """The accidentals of an ornament, after its sign: of several ornaments, the first that plays the note has them."""
+    return "".join(f'<accidental-mark placement="{side[11:]}">{ {"double-flat": "flat-flat"}.get(value, value)}</accidental-mark>'
+                   for side, names in ORNAMENT_ACCIDENTALS.items() if e.look and (value := chosen(e.look, side))
+                   and mark == next((m for m in e.marks if m in names), ""))
+
+
 def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, beam, ids: bool, slurs, tied_into,
               accidentals, lines=(), instrument: str = "", numbers=None, part: Part | None = None, arpeggio: tuple[str, ...] = ()) -> list[str]:
     out = []
@@ -860,7 +867,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         if arpeggio and h is not None and arpeggio[k]:
             notations.append(arpeggio[k])
         if k == 0:
-            ornaments = "".join(_sided(ORNAMENT[m], sides.get(m, "")) for m in e.marks if m in ORNAMENT)
+            ornaments = "".join(_sided(ORNAMENT[m], sides.get(m, "")) + _ornament_accidentals(e, m) for m in e.marks if m in ORNAMENT)
             if ornaments:
                 notations.append(f"<ornaments>{ornaments}</ornaments>")
             technical = "".join(_sided(TECHNICAL[m], sides.get(m, "")) for m in e.marks if m in TECHNICAL)

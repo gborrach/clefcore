@@ -43,6 +43,28 @@ def _text(e: ET.Element) -> str:
     return _xml(copied(e))
 
 
+_MARK_SIDES = {"trill-mark": ("above",), "inverted-mordent": ("above",), "mordent": ("below",), "turn": ("above", "below"), "inverted-turn": ("above", "below")}
+_MARK_VALUES = {"flat-flat": "double-flat", "double-flat": "double-flat", "flat": "flat", "natural": "natural", "sharp": "sharp",
+                "double-sharp": "double-sharp", "sharp-sharp": "double-sharp"}
+
+
+def ornament_accidentals(ornaments: ET.Element) -> list[tuple[ET.Element, str, str]]:
+    """(element, accidental-above | accidental-below, accidental) of the accidental marks that Clefcore holds. A sign with one
+    note takes one; those in parentheses are only kept. Of a turn, the first is for the note above unless its placement says below."""
+    out, sides = [], ()
+    for x in ornaments:
+        if x.tag != "accidental-mark":
+            if x.tag not in ("wavy-line", "tremolo"):
+                sides = _MARK_SIDES.get(x.tag, ())
+            continue
+        value = _MARK_VALUES.get((x.text or "").strip())
+        side = x.get("placement") if x.get("placement") in sides and len(sides) > 1 else sides[0] if sides else ""
+        if value and side and "yes" not in (x.get("parentheses"), x.get("bracket")) and not any(name == f"accidental-{side}" for _, name, _ in out):
+            out.append((x, f"accidental-{side}", value))
+            sides = tuple(s for s in sides if s != side)
+    return out
+
+
 def of_note(note: ET.Element, midi=None) -> tuple[str, ...]:
     """The kept elements of a note or a rest; `midi` is the pitch, for those that depend on it."""
     out, sign = [], ""                               # the last ornament that an accidental mark can go after
@@ -61,9 +83,10 @@ def of_note(note: ET.Element, midi=None) -> tuple[str, ...]:
             elif g.tag == "fermata" and SIMPLIFIED["fermata"](g):
                 keep("=notations", g)
             elif g.tag in _HOLDERS:
+                read = [x for x, _, _ in ornament_accidentals(g)] if g.tag == "ornaments" else []
                 for x in g:
                     if x.tag == "accidental-mark":
-                        if sign:
+                        if sign and not any(x is y for y in read):
                             keep(f"notations/{g.tag}:{sign}", x)
                         continue
                     if g.tag == "ornaments" and x.tag not in ("wavy-line", "tremolo"):

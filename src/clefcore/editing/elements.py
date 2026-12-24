@@ -12,7 +12,7 @@ from typing import Iterator
 
 from ..score.drums import drum_name
 from ..score.kept import KEPT, facts, items_of, without
-from ..score.look import head_look, is_side
+from ..score.look import ORNAMENT_ACCIDENTALS, head_look, is_side
 from ..score.model import (AUTOMATIC, MARKS, META_FIELDS, OCTAVE_LINES, SPAN_KINDS, Score, event_id, id_text)
 from ..score.pitch import MusicError
 from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, kept_address, parse_address, parse_range
@@ -26,7 +26,7 @@ def _family(mark: str) -> str:
 
 
 MARK_KINDS = tuple(dict.fromkeys(_family(m) for m in MARKS))
-LOOKS = ("color", "stem", "place", "line", "bracket", "font", "frame", "point", "position", "size", "tuplet-number", "tuplet-note")
+LOOKS = ("color", "stem", "place", "line", "bracket", "font", "frame", "point", "position", "size", "tuplet-number", "tuplet-note", "ornament-accidental")
 
 # kind: what it is
 KINDS: dict[str, str] = {
@@ -47,7 +47,7 @@ KINDS: dict[str, str] = {
     "color": "a colour", "stem": "a stem direction", "place": "a side chosen for a sign", "line": "a dashed, dotted or other line",
     "bracket": "a tuplet bracket shown or hidden", "tuplet-number": "a tuplet number hidden, or shown as a ratio",
     "tuplet-note": "a note value shown with a tuplet number", "font": "words in bold or italic", "frame": "a frame around words",
-    "point": "a marcato that points down", "size": "a small note that is played",
+    "ornament-accidental": "the accidental of the note that an ornament adds", "point": "a marcato that points down", "size": "a small note that is played",
     "bar": "a bar", "meter": "a meter", "key": "a key, of the score or of one part", "clef": "a clef", "tempo": "a tempo mark",
     "barline": "a bar line other than the regular one", "repeat": "repeat signs", "volta": "an ending",
     "jump": "a segno, a coda, Fine, D.C. and the others", "rehearsal": "a rehearsal mark", "movement": "a movement heading",
@@ -176,7 +176,11 @@ def _of_part(score: Score, p) -> Iterator[Element]:
             yield Element(_family(mark), at_note(e), mark, eid, **where)
         for x in e.lyrics:
             yield Element("lyric", at_note(e), x.text + ("-" if x.syllabic in ("begin", "middle") else ""), eid, verse=x.verse, **where)
+        if given := [f"{value} {name[11:]}" for name, value in e.look if name in ORNAMENT_ACCIDENTALS]:
+            yield Element("ornament-accidental", at_note(e), ", ".join(given), eid, **where)
         for name, value in e.look:
+            if name in ORNAMENT_ACCIDENTALS:
+                continue
             yield Element("place" if is_side(name) else name, at_note(e), f"{name} {value}" if is_side(name) else value, eid, **where)
     for d in p.directions:
         if d.kind != KEPT:
@@ -249,6 +253,8 @@ def remove(score: Score, args: list[str]) -> Score:
         return _remove_voice(score, rest)
     elif kind == "place":
         new = _remove_place(score, rest)
+    elif kind == "ornament-accidental":
+        new = _remove_accidental(score, rest)
     elif kind in ("transposition", "sound", "measure-repeat"):
         new = _remove_row(score, kind, rest)
     elif kind in MARK_KINDS and not _line_there(score, kind, rest[0]):
@@ -296,6 +302,14 @@ def _remove_mark(score: Score, kind: str, exact: str, rest: list[str]) -> Score:
     (_, e), = _events_at(score, parse_address(rest[0]), need_notes=False)
     marks = [m for m in e.marks if (m == exact if exact else _family(m) == kind)]
     return cmd_mark(score, [rest[0], *marks], remove=True) if marks else score
+
+
+def _remove_accidental(score: Score, rest: list[str]) -> Score:
+    from .edit import _events_at, _replace_event
+    if len(rest) != 1:
+        raise MusicError("usage: remove ornament-accidental ADDRESS")
+    (part, e), = _events_at(score, parse_address(rest[0]), need_notes=False)
+    return _replace_event(score, part, e, replace(e, look=tuple(row for row in e.look if row[0] not in ORNAMENT_ACCIDENTALS)))
 
 
 def _remove_place(score: Score, rest: list[str]) -> Score:

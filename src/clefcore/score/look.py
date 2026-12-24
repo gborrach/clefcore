@@ -33,6 +33,9 @@ SIDED_SPANS = ("slur", "cresc", "dim", "pedal", "rit", "accel", "rall", "dashes"
 LINED_SPANS = {"slur": "solid", "cresc": "solid", "dim": "solid", "gliss": "wavy", "pedal": "line"}      # and the usual line
 WORDED = ("text", "rit", "accel", "rall", "dashes", "cresc", "dim")      # kinds with words, which have a font (a hairpin has none)
 HEAD_SIDES = ("tie", "fingering")
+ACCIDENTALS = {"double-flat": -2, "flat": -1, "natural": 0, "sharp": 1, "double-sharp": 2}
+# the accidental of an ornament, for the note it plays above or below its own: the ornaments that play one
+ORNAMENT_ACCIDENTALS = {"accidental-above": ("trill", "upper-mordent", "turn", "inverted-turn"), "accidental-below": ("mordent", "turn", "inverted-turn")}
 TUPLET_LOOKS = ("bracket", "tuplet", "tuplet-number", "tuplet-note")
 
 Look = tuple[tuple[str, str], ...]
@@ -50,7 +53,7 @@ def choose(look: Look, name: str, value: str) -> Look:
 
 # "tuplet" is the side of its number; "point" is where a marcato points; "position" of a rest is in steps from the middle line
 EVENT_LOOK = {"stem": STEMS, "bracket": BRACKETS, "tuplet": SIDES, "tuplet-number": TUPLET_NUMBERS, "tuplet-note": TUPLET_NOTES,
-              "point": ("down",), "size": SIZES, "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
+              "point": ("down",), **dict.fromkeys(ORNAMENT_ACCIDENTALS, tuple(ACCIDENTALS)), "size": SIZES, "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
 HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "position": (), **dict.fromkeys(HEAD_SIDES, SIDES)}      # position: of one percussion note
 MARK_LOOK = {"color": (), "placement": SIDES, "line": LINES, "font": FONTS, "frame": FRAMES}
 PEDAL_LOOK = {**MARK_LOOK, "line": PEDALS}
@@ -209,7 +212,7 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
             tied[e.id] = _ties(e, ("above" if normal == "up" else "below") if by_voice else
                                {"up": "below", "down": "above"}.get(shown, ""), by_voice)
         for mark, side in own:
-            if mark == "point" and "marcato" in e.marks:
+            if mark == "point" and "marcato" in e.marks or any(m in e.marks for m in ORNAMENT_ACCIDENTALS.get(mark, ())):
                 look = choose(look, mark, side)
             if mark not in e.marks:
                 continue

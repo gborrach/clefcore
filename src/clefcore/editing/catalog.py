@@ -35,7 +35,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          '(`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`); without a tempo mark after it, nothing changes'),
         ('ornament', ('ornament',),
          '`ornament b3.1 trill` (also mordent, upper-mordent, turn, inverted-turn); in a bar: `tr`, `mord`, `prall`, '
-         '`turn`, `invturn`'),
+         '`turn`, `invturn`. `ornament b3.1 trill flat` gives the accidental of the note that the ornament adds, `ornament b3.1 turn flat sharp` those of the notes above and below, and it is played so'),
         ('words with a dashed line', ('dashes',), '`dashes b1.1 b2.4 "espress."`; `cresc b1.1 b2.3 "cresc."` and `rit b3.1 b4.1 "poco rit."` write words and a line for a crescendo or a tempo line, and play it'),
         ('arpeggio', ('arpeggio',), '`arpeggio b3.1` on a chord, `arpeggio b3.1 up` or `down`, `arpeggio b3.1 across` (one sign over both staves, rolled as one chord), `arpeggio b3.1 bracket` (a bracket: do not roll); in a bar: `arp`, `arp-up`, `arp-down`, `arp-bracket`, `arp-across`'),
         ('tremolo', ('tremolo',), '`tremolo b3.1 3` on one note (1 to 4 strokes); `tremolo b3.1 b4.1 3` a two-note '

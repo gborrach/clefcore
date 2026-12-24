@@ -101,7 +101,7 @@ def voices(tag='principal-voice'):
 
 # ---- ornaments ----
 
-MARK = '<accidental-mark>sharp</accidental-mark>'
+MARK = '<accidental-mark>quarter-sharp</accidental-mark>'          # those with a name of Clefcore's are read
 
 
 def ornaments(content):
