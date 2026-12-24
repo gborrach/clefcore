@@ -100,7 +100,10 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | side of a sign, words or a line | graphics | `place n000012 stacc below`, `place d000024 above`, `place s000025 auto` |
 | kind of line, colour | graphics | `line s000025 dashed`, `color n000012 #C00000` |
 | start of a line of music, or of a page | graphics | `bar b3 system-break on`, `bar b4 page-break on` |
-| bracket of a tuplet | graphics | `bracket n000012 no` |
+| bracket and number of a tuplet | graphics | `bracket n000012 no`, `tuplet-number n000012 none`, `place n000012 tuplet above` |
+| font and frame of words | graphics | `font text ADDRESS italic`, `frame text ADDRESS rectangle` |
+| height of a rest | graphics | `position piano.R1/b2.3 +4`, in steps from the middle line |
+| texts of the first page | graphics | `meta title "Waltz"`, `meta copyright "© 2026 A. Nonymous"` |
 | velocity of one note | audio | `velocity n000012 90`, `velocity n000012 off` |
 | velocity of a passage | text, audio | `dyn ADDRESS mf`, or `dyn ADDRESS mf=70`, with the address the view gives |
 | program, volume and pan of a part | audio | `sound flute program 74 volume 80 pan -30`, `sound flute auto` |

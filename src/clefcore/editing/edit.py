@@ -11,6 +11,7 @@ from bisect import bisect_right
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from functools import partial
 
 from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_tuplets, rest_pieces,
                             set_events as _set_events, splice_lane)
@@ -20,7 +21,8 @@ from ..score.model import BARLINES, BREATHS, CAESURAS, Resolution, rescale, same
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
-from ..score.look import BRACKETS, LINED_SPANS, LINES, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS, choose, colour, usual_side
+from ..score.look import (BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINED_SPANS, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS, TUPLET_NOTES,
+                          TUPLET_NUMBERS, WORDED, choose, chosen, colour, usual_side)
 from ..score.sound import usual_velocity
 from ..score.signs import KEY, METER, Sign, Tidy, leave_out
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_item, parse_lane,
@@ -648,7 +650,7 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
         families = {m.rstrip("1234").split("-")[0] for m in marks if m.startswith(("tremolo", "arpeggio", "fermata", "breath", "caesura"))}
         kept = tuple(m for m in e.marks if m.rstrip("1234").split("-")[0] not in families or m in marks)
         new = ordered_marks(kept + tuple(m for m in marks if m not in kept))
-    look = tuple(row for row in e.look if row[0] not in SIDED_MARKS or row[0] in new)
+    look = tuple(row for row in e.look if (row[0] not in SIDED_MARKS or row[0] in new) and (row[0] != "point" or "marcato" in new))
     return _replace_event(score, part, e, replace(e, marks=new, look=look))
 
 
@@ -723,24 +725,41 @@ def cmd_place(score: Score, args: list[str]) -> Score:
         return _with_look(score, target, "placement", "" if value == usual_side(x.kind) else value)
     if len(args) != 3:
         raise MusicError(usage)
+    if args[1] in HEAD_SIDES:
+        return _place_on_heads(score, args[0], args[1], _choice(args[2], SIDES, usage))
+    if args[1] == "tuplet":
+        return _tuplet_look(score, args[0], "tuplet", _choice(args[2], SIDES, usage))
     mark, value = MARK_ALIASES.get(args[1]), _choice(args[2], SIDES, usage)
     if mark not in SIDED_MARKS:
-        raise MusicError(f"{args[1]!r} has no side to choose; these have: {', '.join(SIDED_MARKS)}")
+        raise MusicError(f"{args[1]!r} has no side to choose; these have: {', '.join((*SIDED_MARKS, *HEAD_SIDES, 'tuplet'))}")
     (part, e), = _events_at(score, parse_address(args[0]), need_notes=False)
     if mark not in e.marks:
         raise MusicError(f"no {mark} there; `mark {args[0]} {args[1]}` adds it")
     return _replace_event(score, part, e, replace(e, look=choose(e.look, mark, value)))
 
 
+def _place_on_heads(score: Score, address: str, name: str, value: str) -> Score:
+    """The side of the ties or finger numbers of a note: of the one whose pitch is given, or of all."""
+    a = parse_address(address)
+    (part, e), = _events_at(score, a)
+    have = [h for h in e.heads if (h.tie or h.tie_open if name == "tie" else h.fingering) and a.pitch in (None, h.pitch)]
+    if not have:
+        raise MusicError(f"no {name} at {address}")
+    return _replace_event(score, part, e, replace(e, heads=tuple(replace(h, look=choose(h.look, name, value)) if h in have else h
+                                                                 for h in e.heads)))
+
+
 def cmd_line(score: Score, args: list[str]) -> Score:
-    """line slur ADDRESS|s000025 solid|dashed|dotted|wavy|auto."""
-    usage = f"line KIND ADDRESS {'|'.join(LINES)}|auto, e.g. line slur b1.1 dashed (a slur, a hairpin or a glissando)"
+    """line slur ADDRESS|s000025 solid|dashed|dotted|wavy|auto; line pedal ADDRESS line|signs|sign|sign-line|auto."""
+    usage = (f"line KIND ADDRESS {'|'.join(LINES)}|auto, e.g. line slur b1.1 dashed (a slur, a hairpin or a glissando), or "
+             f"line pedal ADDRESS {'|'.join(PEDALS)}|auto")
     _need(args, 2, usage)
     named = args[0]
     target, args = _look_target(score, args)
     if not target or len(args) != 1:
         raise MusicError(usage)
-    kind, value = target[2].kind, _choice(args[0], LINES, usage)
+    kind = target[2].kind
+    value = _choice(args[0], PEDALS if kind == "pedal" else LINES, usage)
     if kind not in LINED_SPANS:
         raise MusicError(f"{named} ({kind}) has one kind of line only; these can change: {', '.join(LINED_SPANS)}")
     return _with_look(score, target, "line", "" if value == LINED_SPANS[kind] else value)
@@ -766,12 +785,43 @@ def cmd_color(score: Score, args: list[str]) -> Score:
     return _replace_event(score, part, e, replace(e, heads=heads))
 
 
-def cmd_bracket(score: Score, args: list[str]) -> Score:
-    """bracket ADDRESS yes|no|auto: of the tuplet that the note there belongs to."""
-    usage = "bracket ADDRESS yes|no|auto, e.g. bracket b3.1 no (the tuplet of the note there)"
+def cmd_words(score: Score, args: list[str], name: str) -> Score:
+    """font KIND ADDRESS|ID bold|italic|bold-italic|auto; frame KIND ADDRESS|ID rectangle|circle|...|auto."""
+    values = FONTS if name == "font" else FRAMES
+    usage = f"{name} text ADDRESS {'|'.join(values)}|auto, e.g. {name} text b1.1 {values[0]} (words, or rit, accel, rall)"
     _need(args, 2, usage)
-    value = _choice(args[1], BRACKETS, usage) if len(args) == 2 else _choice("", (), usage)
-    (part, e), = _events_at(score, parse_address(args[0]), need_notes=False)
+    named = args[0]
+    target, args = _look_target(score, args)
+    if not target or len(args) != 1:
+        raise MusicError(usage)
+    if target[2].kind not in WORDED:
+        raise MusicError(f"{named} ({target[2].kind}) has no words; these have: {', '.join(WORDED)}")
+    return _with_look(score, target, name, _choice(args[0], values, usage))
+
+
+def cmd_point(score: Score, args: list[str]) -> Score:
+    """point ADDRESS down|auto: where the marcato of a note points."""
+    usage = "point ADDRESS down|auto, e.g. point b3.1 down (the marcato on the note there)"
+    _need(args, 2, usage)
+    value = "" if args[1:] == ["up"] else _choice(args[1], ("down",), usage) if len(args) == 2 else _choice("", (), usage)
+    (part, e), = _events_at(score, parse_address(args[0]))
+    if "marcato" not in e.marks:
+        raise MusicError(f"no marcato there; `mark {args[0]} marc` adds it")
+    return _replace_event(score, part, e, replace(e, look=choose(e.look, "point", value)))
+
+
+def cmd_tuplet_look(score: Score, args: list[str], name: str) -> Score:
+    """bracket ADDRESS yes|no|auto, tuplet-number ADDRESS none|actual|both|auto, tuplet-note ADDRESS actual|both|auto."""
+    values = {"bracket": BRACKETS, "tuplet-number": TUPLET_NUMBERS, "tuplet-note": TUPLET_NOTES}[name]
+    usage = f"{name} ADDRESS {'|'.join(values)}|auto, e.g. {name} b3.1 {values[-1]} (the tuplet of the note there)"
+    _need(args, 2, usage)
+    value = _choice(args[1], values, usage) if len(args) == 2 else _choice("", (), usage)
+    return _tuplet_look(score, args[0], name, "" if (name, value) == ("tuplet-number", "actual") else value)
+
+
+def _tuplet_look(score: Score, address: str, name: str, value: str) -> Score:
+    """A choice about the tuplet that the note there belongs to, kept with its first note."""
+    (part, e), = _events_at(score, parse_address(address), need_notes=False)
     index = score.bar_of(e.onset)
     bar = score.bars[index]
     lane = [x for x in part.lane(e.staff, e.voice) if bar.start <= x.onset < bar.end]
@@ -780,7 +830,7 @@ def cmd_bracket(score: Score, args: list[str]) -> Score:
     if e.id not in tuplets:
         raise MusicError("no tuplet at that position")
     first = next(x for x in reversed(lane) if x.onset <= e.onset and any(row[0] == "start" for row in tuplets.get(x.id, ((), (), ()))[2]))
-    return _replace_event(score, part, first, replace(first, look=choose(first.look, "bracket", value)))
+    return _replace_event(score, part, first, replace(first, look=choose(first.look, name, value)))
 
 
 def cmd_head_detail(score: Score, args: list[str], field: str) -> Score:
@@ -794,7 +844,8 @@ def cmd_head_detail(score: Score, args: list[str], field: str) -> Score:
         raise MusicError(usage)
     a = parse_address(args[0])
     (part, e), = _events_at(score, a)
-    heads = tuple(replace(h, **{field: value}) if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
+    heads = tuple(replace(h, **{field: value}, look=h.look if value else choose(h.look, field, "")) if not a.pitch or h.pitch == a.pitch else h
+                  for h in e.heads)
     return _replace_event(score, part, e, replace(e, heads=heads))
 
 
@@ -1881,7 +1932,8 @@ COMMANDS = {
     "arpeggio": _mark_alias("", {"": "arpeggio", "up": "arpeggio-up", "down": "arpeggio-down"},
                             "arpeggio ADDRESS [up|down], e.g. arpeggio b3.1"),
     "tremolo": cmd_tremolo,
-    "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, "bracket": cmd_bracket,
+    "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
+    **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point,
     "beam": cmd_beam,
     "breath": _mark_alias("", {"": "breath", "comma": "breath", **{m.split("-")[1]: m for m in BREATHS[1:]}},
                           "breath ADDRESS [comma|tick|upbow|salzedo], e.g. breath b4.4 (after that note or rest)"),
@@ -2054,8 +2106,14 @@ def remove_rehearsal(score: Score, args: list[str]) -> Score:
 
 
 def cmd_group(score: Score, args: list[str]) -> Score:
-    _need(args, 2, 'group FIRST LAST [bracket|brace|line|square] ["NAME"] [--no-barline]')
-    barline = "--no-barline" not in args
+    _need(args, 2, 'group FIRST LAST [bracket|brace|line|square] ["NAME"] [--short "NAME"] [--no-barline]')
+    barline, short = "--no-barline" not in args, ""
+    if "--short" in args:
+        at = args.index("--short")
+        if len(args) == at + 1 or args[at + 1].startswith("--"):
+            raise MusicError('--short needs the short name, e.g. --short "Str."')
+        short = args[at + 1]
+        args = args[:at] + args[at + 2:]
     args = [x for x in args if x != "--no-barline"]
     ids = [p.id for p in score.parts]
     first, last = score.part(args[0]).id, score.part(args[1]).id
@@ -2065,7 +2123,7 @@ def cmd_group(score: Score, args: list[str]) -> Score:
     if symbol not in GROUP_SYMBOLS:
         raise MusicError(f"group symbols: {', '.join(GROUP_SYMBOLS)}")
     name = " ".join(args[3:])
-    groups = tuple(g for g in score.groups if g.first != first) + (Group(first, last, symbol, name, barline),)
+    groups = tuple(g for g in score.groups if g.first != first) + (Group(first, last, symbol, name, barline, short),)
     return replace(score, groups=tuple(sorted(groups, key=lambda g: (ids.index(g.first), -ids.index(g.last)))))
 
 

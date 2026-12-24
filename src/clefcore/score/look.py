@@ -1,5 +1,5 @@
 """Choices about how a score looks, where a file or the user makes them: the direction of a stem, the
-side of a sign, the kind of a line, a tuplet's bracket, a colour.
+side of a sign, the kind of a line, a tuplet's bracket and number, the font of words, the height of a rest, a colour.
 
 An object keeps its choices in `look`, pairs of a name and a value sorted by name. A choice that is
 not there is automatic: the program that draws the score decides, as for most notes. The names and
@@ -17,12 +17,21 @@ from .pitch import STEPS, clef_place
 STEMS = ("up", "down", "none", "double")
 SIDES = ("above", "below")
 LINES = ("solid", "dashed", "dotted", "wavy")
+PEDALS = ("line", "signs", "sign", "sign-line")        # a line, Ped. and a star, Ped. alone, Ped. and a line
 BRACKETS = ("yes", "no")
+TUPLET_NUMBERS = ("none", "actual", "both")            # nothing, 3, 3:2
+TUPLET_NOTES = ("actual", "both")                      # the note value beside the number, or on both sides of the ratio
+FONTS = ("bold", "italic", "bold-italic")
+FRAMES = ("rectangle", "square", "circle", "oval", "bracket", "inverted-bracket", "triangle", "diamond", "pentagon", "hexagon",
+          "heptagon", "octagon", "nonagon", "decagon")
 _OVER = ("trill", "mordent", "upper-mordent", "turn", "inverted-turn", "fermata", "fermata-short", "fermata-long")
 _AT_HEAD = ("staccato", "staccatissimo", "tenuto", "accent", "marcato")
 SIDED_MARKS = (*_AT_HEAD, *_OVER)                      # marks that can be told which side to take
 SIDED_SPANS = ("slur", "cresc", "dim", "pedal", "rit", "accel", "rall")
-LINED_SPANS = {"slur": "solid", "cresc": "solid", "dim": "solid", "gliss": "wavy"}      # and the usual line
+LINED_SPANS = {"slur": "solid", "cresc": "solid", "dim": "solid", "gliss": "wavy", "pedal": "line"}      # and the usual line
+WORDED = ("text", "rit", "accel", "rall")              # kinds with words, which have a font
+HEAD_SIDES = ("tie", "fingering")
+TUPLET_LOOKS = ("bracket", "tuplet", "tuplet-number", "tuplet-note")
 
 Look = tuple[tuple[str, str], ...]
 
@@ -37,15 +46,33 @@ def choose(look: Look, name: str, value: str) -> Look:
     return tuple(sorted([row for row in look if row[0] != name] + ([(name, value)] if value else [])))
 
 
-EVENT_LOOK = {"stem": STEMS, "bracket": BRACKETS, **dict.fromkeys(SIDED_MARKS, SIDES)}
-HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "position": ()}      # position: of one percussion note
-MARK_LOOK = {"color": (), "placement": SIDES, "line": LINES}
+# "tuplet" is the side of its number; "point" is where a marcato points; "position" of a rest is in steps from the middle line
+EVENT_LOOK = {"stem": STEMS, "bracket": BRACKETS, "tuplet": SIDES, "tuplet-number": TUPLET_NUMBERS, "tuplet-note": TUPLET_NOTES,
+              "point": ("down",), "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
+HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "position": (), **dict.fromkeys(HEAD_SIDES, SIDES)}      # position: of one percussion note
+MARK_LOOK = {"color": (), "placement": SIDES, "line": LINES, "font": FONTS, "frame": FRAMES}
+PEDAL_LOOK = {**MARK_LOOK, "line": PEDALS}
+
+
+def is_side(name: str) -> bool:
+    """Whether a choice about a note is a side, which `place` sets; the others have a command of their name."""
+    return name in SIDED_MARKS or name in HEAD_SIDES or name == "tuplet"
+
+
+def head_look(h) -> Look:
+    """The choices about a note head that show: the side of a tie waits, unseen, while an edit has taken the tie away."""
+    return h.look if h.tie or not h.look else tuple(row for row in h.look if row[0] != "tie")
+
+
+def height(steps: int) -> str:
+    """The position of a rest as it is stored: +4 is two lines above the middle one."""
+    return f"{steps:+d}" if steps else "0"
 
 
 def look_problem(look: Look, known: dict[str, tuple[str, ...]]) -> str | None:
     """What is wrong with the choices of an object: every name and value must be known."""
     for name, value in look:
-        if name == "position" and name in known and _PLACE.fullmatch(value):
+        if name == "position" and name in known and (_PLACE if known is HEAD_LOOK else _HEIGHT).fullmatch(value):
             continue
         if name not in known or (value not in known[name] if known[name] else colour(value) != value or not value):
             return f"unknown look {name} {value!r}"
@@ -71,6 +98,7 @@ def colour(text: str | None) -> str:
 
 
 _PLACE = re.compile(r"[A-G]-?\d")
+_HEIGHT = re.compile(r"[+-][1-9]\d?|0")
 _SHIFT = {"8va": -7, "8vb": 7, "15ma": -14, "15mb": 14}
 _STEP = {step: i for i, step in enumerate(STEPS)}
 
@@ -92,13 +120,23 @@ def _middle_lines(part: Part):
     return middle
 
 
+def _ties(e, usual: str, by_voice: bool) -> tuple:
+    """The heads of a note without the sides of ties that are the usual ones: away from the stem, by the voice where a staff
+    has two, and in a chord up in its upper half and down in its lower one."""
+    count, out = len(e.heads), []
+    for k, h in enumerate(e.heads):
+        expected = usual if by_voice or count == 1 else "above" if 2 * k + 1 > count else "below" if 2 * k + 1 < count else ""
+        out.append(replace(h, look=choose(h.look, "tie", "")) if h.look and chosen(h.look, "tie") == expected != "" else h)
+    return tuple(out)
+
+
 def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int, Look],
-           brackets: dict[int, tuple[str, int]], beams) -> Part:
+           brackets: dict[int, tuple[Look, int]], beams, details: bool = True) -> Part:
     """The part with the choices of a file, given by event id, that differ from the usual look: files say the
     direction of every stem, and a stem that is only the usual one must follow its note when the note changes.
-    `brackets` also have the position of the last note of their tuplet. `starts` are the bar lines and `beams` the (position, begin|continue|end, staff, voice) of the beams."""
+    `brackets` have the choices about a tuplet and the position of its last note. `details`: there are sides of ties or heights of rests. `starts` are the bar lines and `beams` the (position, begin|continue|end, staff, voice) of the beams."""
     slurs = any(s.kind == "slur" and chosen(s.look, "placement") for s in part.spans)
-    if not (stems or sides or brackets or slurs):
+    if not (stems or sides or brackets or slurs or details):
         return part
     middle = _middle_lines(part)
     voices: dict[tuple[int, int], set[int]] = defaultdict(set)
@@ -150,11 +188,13 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
             balance = sum(ends[key])
         return ("down" if balance > 0 else "up" if balance < 0 else ""), False
     changed: dict[int, Look] = {}
+    tied: dict[int, tuple] = {}
     drawn: dict[tuple[int, int, int], tuple[str, bool]] = {}
     for e, bar in zip(noted, bars):
         stem = stems.get(e.id, "")
         own = sides.get(e.id, ())
-        if not (stem or own or slurs):
+        ties = details and any(h.look and chosen(h.look, "tie") for h in e.heads)
+        if not (stem or own or slurs or ties or brackets):
             continue
         normal, by_voice = usual(e, bar)
         look: Look = ()
@@ -163,7 +203,12 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
         shown = stem if stem in ("up", "down") else normal
         if not e.grace:
             drawn[e.staff, e.voice, e.onset] = shown, by_voice
+        if ties:
+            tied[e.id] = _ties(e, ("above" if normal == "up" else "below") if by_voice else
+                               {"up": "below", "down": "above"}.get(shown, ""), by_voice)
         for mark, side in own:
+            if mark == "point" and "marcato" in e.marks:
+                look = choose(look, mark, side)
             if mark not in e.marks:
                 continue
             if by_voice:
@@ -178,11 +223,27 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
             changed[e.id] = look
     for e in part.events if brackets else ():
         if e.id in brackets:                         # one beam over the whole tuplet needs no bracket
-            value, last = brackets[e.id]
+            given, last = brackets[e.id]
+            stems_of = {direction for (staff, voice, at), (direction, _) in drawn.items()
+                        if (staff, voice) == (e.staff, e.voice) and e.onset <= at <= last} if chosen(given, "tuplet") else ()
+            for name, value in given:
+                usual_one = {"tuplet-number": "actual", "tuplet": {"up": "above", "down": "below"}.get(*stems_of, "") if len(stems_of) == 1 else ""}
+                if name != "bracket" and value != usual_one.get(name):
+                    changed[e.id] = choose(changed.get(e.id, ()), name, value)
+            value = chosen(given, "bracket")
+            if not value:
+                continue
             beam = beam_of.get((e.staff, e.voice, e.onset))
             whole = beam is not None and beam == beam_of.get((e.staff, e.voice, last))
             if value != ("no" if whole else "yes"):
                 changed[e.id] = choose(changed.get(e.id, ()), "bracket", value)
+    for e in part.events if details else ():
+        if not e.heads and (place := chosen(e.look, "position")):
+            steps = _STEP[place[0]] + 7 * int(place[1:]) - clef_place(part.clef_at(e.staff, e.onset)) - 4
+            alone = not voices.get((bisect_right(starts, e.onset) - 1, e.staff), set()) - {e.voice}
+            changed[e.id] = choose(changed.get(e.id, ()), "position", "" if alone and not steps or abs(steps) > 99 else height(steps))
+    if tied:
+        part = replace(part, events=tuple(replace(e, heads=tied[e.id]) if e.id in tied else e for e in part.events))
     if changed:
         part = replace(part, events=tuple(replace(e, look=changed[e.id]) if e.id in changed else e for e in part.events))
     if slurs:

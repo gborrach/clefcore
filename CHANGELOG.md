@@ -11,6 +11,9 @@
 - New fields of a score, beside title, subtitle, composer, arranger and lyricist: `poet`, `translator`, `copyright`,
   `work-number`, `movement-number`, `movement-title` and `source`, as in `meta copyright "© 2026 A. Nonymous"`. MusicXML has
   them all, Humdrum all but the source, and MIDI export the title and the copyright. A movement title is no longer read as the subtitle.
+- More choices about the look, kept from MusicXML and set by commands: `font` and `frame` for words, `place` for ties, finger
+  numbers and tuplets, `tuplet-number` and `tuplet-note`, `position` for rests, `line pedal` (a line, Ped. and a star, or
+  both), `point` for a marcato that points down, `notehead none`, and `group ... --short "Str."` for the short name of a group.
 - MusicXML export gives the title and the authors a place on the page. MuseScore drew them over one another below the music.
 - Humdrum export writes the arranger as `!!!LAR`, not `!!!ARR`, and the subtitle as `!!!OTA`.
 - MusicXML import loses fewer slurs. Those that start or end on a rest are kept beside the notes and written back, those of

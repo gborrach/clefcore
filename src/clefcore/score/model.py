@@ -95,7 +95,7 @@ def lane_rank(e: "Event") -> int:
     return 1 if not e.grace else 2 if e.grace == "after" else 0
 
 
-NOTEHEADS = ("diamond", "cross", "x", "slash", "triangle", "circle-x", "paren", "normal")   # paren: a normal head in parentheses; normal: for a percussion sound that has another
+NOTEHEADS = ("diamond", "cross", "x", "slash", "triangle", "circle-x", "paren", "none", "normal")   # none: no head; paren: a normal head in parentheses; normal: for a percussion sound that has another
 DYNAMICS = ("pppppp", "ppppp", "pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "fffff", "ffffff",
             "sf", "sfz", "sffz", "fp", "sfp", "sfpp", "rf", "rfz", "fz")
 SPAN_KINDS = ("slur", "cresc", "dim", "pedal",
@@ -385,6 +385,7 @@ class Group:
     symbol: str = "bracket"          # bracket | brace | line | square
     name: str = ""
     barline: bool = True             # bar lines drawn through the group
+    short: str = ""                  # the name on the systems after the first
 
 
 @dataclass(frozen=True, slots=True)
@@ -1039,7 +1040,7 @@ def _score_dict(score: Score, part) -> dict:
                   **({"counted": False} if not b.counted else {}),
                   **({"system_break": True} if b.system_break else {}),
                   **({"page_break": True} if b.page_break else {})} for b in score.bars],
-        "groups": [{"first": g.first, "last": g.last, "symbol": g.symbol, "name": g.name, "barline": g.barline}
+        "groups": [{"first": g.first, "last": g.last, "symbol": g.symbol, "name": g.name, "barline": g.barline, **({"short": g.short} if g.short else {})}
                    for g in score.groups],
         "voltas": [{"first": v.first, "last": v.last, "numbers": list(v.numbers),
                     **({"open_end": True} if v.open_end else {})} for v in score.voltas],
@@ -1132,7 +1133,7 @@ def from_dict(d: dict) -> Score:
                     t.get("playback_only", False)) for t in d["tempos"]),
         tuple((r["bar"], r["text"]) for r in d["rehearsal"]),
         d["next_id"],
-        tuple(Group(g["first"], g["last"], g["symbol"], g.get("name", ""), g.get("barline", True))
+        tuple(Group(g["first"], g["last"], g["symbol"], g.get("name", ""), g.get("barline", True), g.get("short", ""))
               for g in d.get("groups", [])),
         tuple(Volta(v["first"], v["last"], tuple(v["numbers"]), v.get("open_end", False)) for v in d.get("voltas", [])),
         tuple(Jump(j["bar"], j["kind"]) for j in d.get("jumps", [])), tpq,

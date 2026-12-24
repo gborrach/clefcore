@@ -38,6 +38,9 @@ SETUP = {
     "jump b8 ds-al-coda": ["jump b1 segno"],
     "place b1.1 stacc below": ["mark b1.1 stacc"], "place dyn b1.1 above": ["dyn b1.1 p"], "color dyn b1.1 #0000C0": ["dyn b1.1 p"],
     **dict.fromkeys(("place slur b1.1 below", "line slur b1.1 dashed", "line slur b1.1 auto"), ["slur b1.1 b1.3"]),
+    **dict.fromkeys(("font text b1.1 italic", "font text b1.1 auto", "frame text b1.1 rectangle", "frame text b1.1 auto"), ['text b1.1 "dolce"']),
+    "line pedal b1.1 signs": ["pedal b1.1 b1.3"], "point b1.1 down": ["mark b1.1 marc"],
+    "position b1.2 +4": ["write b1 | 11: 1 C5 1/4; 2 r 1/4; 3 D5 1/2"],
 }
 EXAMPLES = [(name, example) for name, entry in ENTRIES.items() for example in entry.examples]
 

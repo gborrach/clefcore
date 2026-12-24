@@ -20,7 +20,7 @@ from ..formats.midi import sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.look import chosen
+from ..score.look import chosen, head_look, is_side
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import STEPS, MusicError, Pitch, clef_place, written_key
@@ -201,7 +201,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
         + [{"bar": number(m.first), "movement": m.title} for m in score.movements if lo <= m.first <= hi and m.title],
         "voltas": [{"first": number(v.first), "last": number(v.last), "text": ", ".join(f"{n}." for n in v.numbers),
                     **_given(open=v.open_end)} for v in score.voltas if v.first <= hi and v.last >= lo],
-        "groups": [{"first": g.first, "last": g.last, "symbol": g.symbol, "barline": g.barline, **_given(name=g.name)}
+        "groups": [{"first": g.first, "last": g.last, "symbol": g.symbol, "barline": g.barline, **_given(name=g.name, short=g.short)}
                    for g in score.groups],
         "parts": [],
     }
@@ -226,7 +226,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                 place = {**_place(score, index, e), **shape}
                 if not e.heads:
                     if not e.hidden:
-                        rests.append({"id": event_id(e), **place, **_given(signs=list(e.marks))})
+                        rests.append({"id": event_id(e), **place, **_given(signs=list(e.marks), position=chosen(e.look, "position"))})
                     continue
                 staff_place, part_place = _staff_place(p, e.staff, e.onset), p.place
                 for k, h in enumerate(e.heads):
@@ -240,8 +240,8 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                                  **_given(line=x.extend)} for x in e.lyrics] if not k else [],
                         accidental=ACCIDENTAL_NAMES[h.pitch.alter] if h.courtesy else needed, courtesy=h.courtesy,
                         notehead=p.shape(h), fingering=h.fingering, stem=chosen(e.look, "stem"), color=chosen(h.look, "color"),
-                        bracket=chosen(e.look, "bracket") if not k else "",
-                        sides={m: side for m, side in e.look if m in e.marks} if not k else {})})
+                        **{name.replace("-", "_"): chosen(e.look, name) for name in ("bracket", "tuplet-number", "tuplet-note", "point") if e.look and not k},
+                        sides={m: side for m, side in ((*e.look, *head_look(h)) if not k else head_look(h)) if is_side(m)})})
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         start = bars[lo].start
         out["parts"].append({

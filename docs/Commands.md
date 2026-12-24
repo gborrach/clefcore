@@ -93,13 +93,16 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | breath mark, caesura | `breath b4.4`, `caesura b8.4` (after that note or rest); other shapes: `breath b4.4 tick` (tick, upbow, salzedo), `caesura b8.4 thick` (thick, short, curved, single); in a bar: `breath`, `breath-tick`, `caes`, `caes-thick` |
 | let ring | `lv b2.1` (a tie into nothing; also `let-ring b2.1`); in a bar: `lv` |
 | stem | `stem b3.1 up` (up, down, none, double); it stays when the pitch changes; `stem b3.1 auto`: as the drawing program decides |
-| side of a sign or line | `place b3.1 stacc below`, `place dyn b1.1 above`, `place slur b1.1 below`, `place d000024 above`; `auto`: the usual side |
-| kind of line | `line slur b1.1 dashed` (solid, dashed, dotted, wavy; slurs, hairpins, glissandos), `line slur b1.1 auto` |
+| side of a sign or line | `place b3.1 stacc below`, `place dyn b1.1 above`, `place slur b1.1 below`, `place d000024 above`, `place b3.1:E5 tie above`, `place b3.1 fingering below`, `place b4.1 tuplet above`; `auto`: the usual side |
+| kind of line | `line slur b1.1 dashed` (solid, dashed, dotted, wavy; slurs, hairpins, glissandos), `line slur b1.1 auto`; `line pedal b1.1 signs` (line, signs: Ped. and a star, sign: Ped. alone, sign-line) |
 | colour | `color b3.1 #C00000`, `color b3.1:E5 #C00000`, `color dyn b1.1 #0000C0`, `color b3.1 auto` |
 | tuplet bracket | `bracket b4.1 no` (the tuplet of the note there; yes, no, auto) |
+| tuplet number | `tuplet-number b4.1 none` (none, actual: 3, both: 3:2), `tuplet-note b4.1 actual` (a note value beside it), `auto` |
+| font and frame of words | `font text b1.1 italic` (bold, italic, bold-italic), `frame text b1.1 rectangle` (or circle and others), `auto` |
+| direction of a marcato | `point b3.1 down`, `point b3.1 auto` |
 | fingering | `fingering b3.1:C5 2`, `fingering b3.1 off`; in a bar: `C5^2` |
 | velocity of a note | `velocity b3.1:E5 100` (1 to 127, as in MIDI; it overrides the dynamics), `velocity b3.1 off` (every note there); in a bar: `E5=100`, `C4+E4=90+G4` |
-| notehead | `notehead b3.1 diamond` (diamond, cross, x, slash, triangle, circle-x, paren), `notehead b3.1 off`; in a bar: `C5/diamond` |
+| notehead | `notehead b3.1 diamond` (diamond, cross, x, slash, triangle, circle-x, paren, none), `notehead b3.1 off`; in a bar: `C5/diamond` |
 | regroup rhythms to the meter | `regroup b5-b8` (ties cut along the beats, held notes joined; what sounds stays the same) |
 | courtesy accidental | `courtesy b5.1:F#5` (in parentheses), `courtesy b5.1:F#5 editorial` (in brackets), `courtesy b5.1 off`; in a bar: `F#5?` and `F#5??` |
 | grace notes | `grace b1.2 A5` (an eighth-note acciaccatura), `grace b1.2 G5 1/16 appoggiatura`, `grace b1.2 E5 after`; `remove grace b1.2` (all before), `remove grace b1.2:A5` (only A5), `remove grace b1.2 after` (all after) |
@@ -184,10 +187,10 @@ stops before the added rest. Later bars and tempo changes move with the music.
 |:---|:---|
 | transposition | `transposition trumpet Eb` (a written C sounds E♭, in the octave nearest to the usual sound of the instrument), `transposition horn down M9` (with the octave), `transposition horn sounding` (written as it sounds), `transposition horn off` (as the instrument again): what sounds stays, and the written notes and chord symbols follow; `transposition clarinet/b9 A` from a bar on: the written notes stay |
 | sound | `sound violin program 49 volume 80 pan -30` (the General MIDI program from 1 to 128, the volume from 0 to 100, the pan from -90 left to 90 right), `sound violin volume auto` or `sound violin auto` (as Clefcore plays the instrument), `sound violin/b9 program 46` from a bar on |
-| percussion | `kit drums hihat G5 x` (where a sound is written in the part, and its note head), `kit drums hihat auto`, `staff-lines drums 1`, `position drums/b1.1:snare E5` (one note only); sounds have names in place of pitches in every command, e.g. `write b1 | drums.11: 1 kick+hihat 1/4; 2 snare+hihat 1/4; 3 r 1/2` |
+| percussion | `kit drums hihat G5 x` (where a sound is written in the part, and its note head), `kit drums hihat auto`, `staff-lines drums 1`, `position drums/b1.1:snare E5` (one note only), `position b1.2 +4` (a rest, in steps from the middle line); sounds have names in place of pitches in every command, e.g. `write b1 | drums.11: 1 kick+hihat 1/4; 2 snare+hihat 1/4; 3 r 1/2` |
 | instruments | `add instrument clarinet-bb --name "Clarinet"`, `remove instrument clarinet`, `rename instrument violin "Violin I"`, `change instrument violin viola` (keeps the sound), `change instrument violin/b3 clarinet-bb` (an instrument change within the part: the written notes stay, the instrument in effect changes from that bar), `change instrument clarinet concert` (write sounding pitches and chord symbols, keep the instrument and playback), `move instrument flute before violin` (part groups keep their members), `duplicate instrument violin --name "Violin II"` |
 | parts (older names) | `part add violin`, `part add clarinet-bb --id cl`, `part remove cl`, `part rename violin "Violin I"` |
-| part group | `group violin cello bracket "Strings"` (bracket, brace, line, square; `--no-barline`) |
+| part group | `group violin cello bracket "Strings" --short "Str."` (bracket, brace, line, square; `--no-barline`) |
 
 </div>
 

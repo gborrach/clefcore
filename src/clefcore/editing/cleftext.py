@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from ..score.drums import drum_name
+from ..score.look import is_side
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.model import id_text, ordered_marks, MARKS, Event, Score, sound_dict
+from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, Event, Score, sound_dict
 from ..score.notation import nesting
 from ..score.pitch import PITCH_PATTERN, MusicError, Pitch, parse_pitch
 from ..score.text import (GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat,
@@ -23,7 +24,7 @@ Q = Fraction
 _LANE = re.compile(r"^(?:([a-z][a-z0-9-]*)\.)?(R|L|[1-9])([1-4])$")
 _TIE = r"(~(?:[RL1-9][1-4])?)?"
 # after the pitch: ? a cautionary accidental (?? editorial), /HEAD a notehead, ^N a finger, =N a velocity
-_COURTESY = r"(?:\?\??)?(?:/(?:diamond|cross|x|slash|triangle|circle-x|paren|normal))?(?:\^[0-5])?(?:=\d{1,3})?"
+_COURTESY = rf"(?:\?\??)?(?:/(?:{'|'.join(NOTEHEADS)}))?(?:\^[0-5])?(?:=\d{{1,3}})?"
 _PITCHES = re.compile(rf"^{PITCH_PATTERN}" + _COURTESY + _TIE + rf"(?:\+{PITCH_PATTERN}"
                       + _COURTESY + _TIE + r")*$")
 _DECOR = re.compile(r"^([^?/^=~]+)(\?\??)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1,3}))?(.*)$")
@@ -345,9 +346,10 @@ def show_settings(score: Score) -> str:
         for e in p.events:
             for name, value in e.look:
                 at = address_text(score, p.id, e.staff, e.onset, e.voice)
-                lines.append(f"{name} {at} {value}" if name in ("stem", "bracket") else f"place {at} {name} {value}")
+                lines.append(f"place {at} {name} {value}" if is_side(name) else f"{name} {at} {value}")
             for h in e.heads:
-                lines += [f"{name} {address_text(score, p.id, e.staff, e.onset, e.voice, h.pitch.name)} {value}" for name, value in h.look]
+                at = address_text(score, p.id, e.staff, e.onset, e.voice, h.pitch.name) if h.look else ""
+                lines += [f"place {at} {name} {value}" if is_side(name) else f"{name} {at} {value}" for name, value in h.look]
         for x, at, kind in [*((d, d.at, d.kind) for d in p.directions), *((s, s.start, s.kind) for s in p.spans)]:
             lines += [f"{'place' if name == 'placement' else name} {kind} {address_text(score, p.id, x.staff, at)} {value}" for name, value in x.look]
     return "\n".join(lines)
@@ -390,7 +392,7 @@ def show_marks(score: Score, part: str | None = None) -> str:
     lines = []
     if not part:
         for g in score.groups:
-            lines.append(f"group {g.first} {g.last} {g.symbol}" + (f" {_quote(g.name)}" if g.name else "")
+            lines.append(f"group {g.first} {g.last} {g.symbol}" + (f" {_quote(g.name)}" if g.name else "") + (f" --short {_quote(g.short)}" if g.short else "")
                          + ("" if g.barline else " --no-barline"))
         starts = [i for i, b in enumerate(score.bars) if b.repeat_start]
         for i, b in enumerate(score.bars):

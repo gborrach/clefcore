@@ -153,16 +153,16 @@ def test_every_command_of_the_guide_table_works(song):
     commands = [c for c in re.findall(r"`([^`]+)`", table)]
     assert len(commands) >= 16
     part, image = song.view("text")["text"]["parts"][0], song.view("graphics")["graphics"]["parts"][0]
-    song.edit(["write b4 | piano.R1: 1 C5 1/2; 3 C5 1/2"])
-    ids = {"d000024": part["directions"][0]["id"], "s000025": part["spans"][0]["id"], "t000026": part["tuplets"][0]["id"],
-           "ADDRESS": part["directions"][0]["address"]}
+    song.edit(["write b4 | piano.R1: 1 C5 1/2; 3 C5 1/2", 'text piano.R/b4.1 "dolce"'])
+    ids = {"d000024": part["directions"][0]["id"], "s000025": part["spans"][0]["id"], "t000026": part["tuplets"][0]["id"]}
     assert image["set_beams"]
     for command in commands:
         beam = command.startswith("beam")
         ids["n000012"] = note(song, *(("A5", 2) if beam else ("C5", 4)))["id"]
-        if command.startswith("bracket"):
+        if command.startswith(("bracket", "tuplet-number")) or " tuplet " in command:
             ids["n000012"] = part["tuplets"][0]["from"]
         ids["n000016"] = note(song, "B5", 2)["id"]
+        ids["ADDRESS"] = "piano.R/b4.1" if " text " in command else part["directions"][0]["address"]
         song.edit([re.sub("|".join(ids), lambda m: ids[m[0]], command)], dry_run=not command.startswith(("tie", "mark")))
 
 
@@ -202,7 +202,7 @@ OTHER = {
     model.Tuplet: dict(id=None, staff=None, voice=None, start=None, end=None, actual=5, normal=4),      # a lane with notes
     model.Bar: dict(number=None, start=None, length=None, barline="double", repeat_start=True, repeat_end=3,
                     counted=False, system_break=True, page_break=True, end=None),
-    model.Group: dict(first="flute", last="piano", symbol="brace", name="Duo", barline=False),
+    model.Group: dict(first="flute", last="piano", symbol="brace", name="Duo", barline=False, short="D."),
     model.Volta: dict(first=0, last=2, numbers=(3,), open_end=True),
     model.Jump: dict(bar=1, kind="dc"),
     model.Movement: dict(title="Aria", first=1),

@@ -21,7 +21,7 @@ _put("read", """accent accidental actual-notes alter arpeggiate backup bar-style
  ffff fffff ffffff fifths figure figure-number figured-bass fingering forward fp fz glissando grace group-name group-symbol
  harmony instrument-name inverted-mordent inverted-turn key kind line lyric measure measure-repeat metronome mf mode mordent
  movement-title mp normal-notes normal-type note notehead octave octave-change octave-shift offset other-dynamics p part
- part-abbreviation part-group part-list part-name pedal per-minute pitch pp ppp pppp ppppp pppppp prefix rehearsal
+ group-abbreviation part-abbreviation part-group part-list part-name pedal per-minute pitch pp ppp pppp ppppp pppppp prefix rehearsal
  repeat rest rf rfz rights source movement-number work-number root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
  midi-unpitched sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
  step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
@@ -41,7 +41,7 @@ _put("layout", """appearance bottom-margin cancel credit credit-type credit-word
  part-abbreviation-display part-name-display print right-margin scaling staff-distance staff-layout staff-size
  system-distance system-layout system-margins tenths top-margin top-system-distance tuplet-actual
  tuplet-dot tuplet-normal tuplet-number tuplet-type word-font""")
-_put("meta", """encoder encoding encoding-date encoding-description ensemble identification instrument-abbreviation group-abbreviation
+_put("meta", """encoder encoding encoding-date encoding-description ensemble identification instrument-abbreviation
  instrument-sound instruments midi-bank midi-channel midi-device midi-instrument midi-program
  miscellaneous miscellaneous-field pan software solo straight first second swing-type swing-style supports swing
  virtual-instrument virtual-library virtual-name volume""")
@@ -180,7 +180,7 @@ SIMPLIFIED = {
     "notehead": lambda e: (f"notehead {_text(e)} in parentheses",)        # a normal one is kept
     if e.get("parentheses") == "yes" and _text(e) not in ("", "normal") else (),
     "other-dynamics": lambda e: () if _text(e) else ("other-dynamics",),        # a sign that has no name
-    "pedal": lambda e: () if e.get("type") in ("start", "stop", "continue") else (f"pedal {e.get('type')}",),
+    "pedal": lambda e: ("pedal abbreviated",) if e.get("abbreviated") == "yes" else () if e.get("type") in ("start", "stop", "continue") or e.get("line") == "no" and e.get("type") in ("resume", "discontinue") else (f"pedal {e.get('type')}",),
     "repeat": lambda e: ("repeat after-jump",) if e.get("after-jump") == "yes" else (),
     "sound": _played,
     "staff-details": _hidden("staff"),
