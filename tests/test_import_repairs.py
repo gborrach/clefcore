@@ -335,7 +335,7 @@ def test_alternating_staves_keep_triplet_offsets(tmp_path):
     assert times(read_musicxml(path)[0]) == times(s)
 
 
-def test_cross_staff_padding_is_hidden_only_for_the_same_xml_voice(tmp_path):
+def test_only_the_rests_of_the_file_are_shown(tmp_path):
     a = attrs(1).replace('<clef>', '<staves>2</staves><clef>')
     def low(voice):
         return note('D', 2, voice=voice).replace('</note>', '<staff>2</staff></note>')
@@ -343,7 +343,7 @@ def test_cross_staff_padding_is_hidden_only_for_the_same_xml_voice(tmp_path):
                 rest(2) + low(1) + '<backup><duration>2</duration></backup>' + rest(2))
     p = s.parts[0]
     upper = [e for e in p.lane(1, 1) if e.is_rest]
-    assert [e.hidden for e in upper] == [True, False, False, False]
+    assert [e.hidden for e in upper] == [True, True, False, False]
     assert [s.quarters(e.duration) for e in upper] == [2, 2, 2, 2]
 
 

@@ -124,6 +124,10 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 </div>
 
 Grace notes that the file gives another voice than their note go to the voice of the note.
+
+Where a file leaves a gap in a voice it prints nothing there, so the rest that fills it is hidden. An `<offset>` moves a tempo mark
+and not the tempo, as MusicXML says; in files of MuseScore it is the place of the tempo, since MuseScore writes a tempo that
+changes inside a long note this way.
 A note with a triple sharp or flat keeps its sound and takes a simpler spelling. Bookmarks and the page positions of elements
 are not kept. Fonts, positions and page layout are left out without naming them.
 
