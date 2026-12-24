@@ -65,7 +65,7 @@ on a score you did not write.
 
 To combine projects, always into a new file: `clefcore merge base.clef mine.clef yours.clef --output
 merged.clef` takes the bars each copy changed since `base.clef` and lists as conflicts those both changed;
-`clefcore join first.clef second.clef --output both.clef` puts one score after the other;
+`clefcore join first.clef second.clef --output both.clef` puts one score after the other, and takes as many as you name, in their order;
 `clefcore overlay violin.clef piano.clef --output duo.clef` puts them together as separate parts. Each
 previews with `--dry-run`. `merge` and `join` leave out a meter, key, tempo or clef that they made repeat the one in
 force, and say so; `--keep-signs` keeps it. `edit` leaves them out too, at the end of the batch; `meter b10 4/4 --force` and `key b10 D --force` print and keep them. `clefcore revert song.clef N` takes back the changes made since version N as a

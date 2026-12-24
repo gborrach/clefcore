@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 
+from clefcore import Project as Project_
 from clefcore.interface import ops
 from clefcore.editing.edit import apply_command
 from clefcore.score.join import JoinError, join
@@ -206,3 +207,54 @@ def test_join_covers_absent_staves_and_restores_instrument():
 
 def test_partial_voice_cannot_be_joined():
     assert not join(_score(), apply_command(_score(), "write b1 | 11: 1 D5 1/2")).valid
+
+
+# ---- more than two scores ----------------------------------------------------------------------
+
+def _written(tmp_path, name, *commands, bars=2, parts=("violin",), meter="3/4"):
+    score = _score(meter, bars=bars, parts=parts)
+    for c in commands:
+        score = apply_command(score, c)
+    return _project(tmp_path, name, score)
+
+
+def test_many_scores_in_one_call_are_the_joins_one_by_one(tmp_path):
+    a = _written(tmp_path, "a", "write 11 b1: C5/4 D5 E5", "clef violin/b2 alto")
+    b = _written(tmp_path, "b", "write 11 b1: F5/4 G5 A5", "slur b1.1 b1.3", "key b2 G")
+    c = _written(tmp_path, "c", "write violin.11 b2: B5/2.", "write cello.11 b1: C3/2.", parts=("violin", "cello"))
+    out = [str(tmp_path / f"{x}.clef") for x in ("ab", "abc", "all")]
+    ops.join(a, b, output=out[0])
+    ops.join(out[0], c, output=out[1])
+    said = ops.join(a, b, [c], output=out[2])
+    assert ops.show_text(out[2], long=True)["text"] == ops.show_text(out[1], long=True)["text"]
+    assert ops.view(out[2], "graphics")["graphics"] == ops.view(out[1], "graphics")["graphics"]
+    assert (said["join_bar"], said["bar_count"]) == (3, 6)
+    assert said["more"] == [{"file": c, "join_bar": 5, "mapping": [{"part": "violin", "joins": "violin"}, {"part": "cello", "joins": None}]}]
+    assert [x["bar"] for x in said["changes"]] == [5]                       # back from G to C
+
+
+def test_the_score_that_cannot_follow_is_named(tmp_path):
+    a, b = _written(tmp_path, "a"), _written(tmp_path, "b")
+    bad = _project(tmp_path, "bad", replace(s := _score("3/4", bars=2), bars=(replace(s.bars[0], repeat_end=2), *s.bars[1:])))
+    out = str(tmp_path / "all.clef")
+    with pytest.raises(ops.ClefcoreError, match="at .*bad.clef") as said:
+        ops.join(a, b, [bad, a], output=out)
+    assert said.value.code == 5 and not (tmp_path / "all.clef").exists()
+    dry = ops.join(a, b, [bad, a], dry_run=True)
+    assert not dry["valid"] and [x["file"] for x in dry["more"]] == [bad]
+
+
+def test_one_more_score_may_be_given_as_a_project(tmp_path):
+    a = Project_(_written(tmp_path, "a"))
+    said = Project_.join(a, a, [a, a], output=str(tmp_path / "all.clef"))
+    assert said["bar_count"] == 8 and [x["join_bar"] for x in said["more"]] == [5, 7]
+    with pytest.raises(ops.ClefcoreError, match="more must be a list of strings"):
+        ops.join(a.path, a.path, a.path, output=str(tmp_path / "x.clef"))
+
+
+def test_the_command_line_takes_the_scores_before_and_after_the_options(tmp_path, capsys):
+    from clefcore.interface import cli
+    a, b, c = (_written(tmp_path, x) for x in "abc")
+    assert cli.main(["join", a, b, "--output", str(tmp_path / "all.clef"), c]) == 0
+    said = capsys.readouterr().out
+    assert "the second score starts at b3" in said and f"{c} starts at b5" in said and "6 bars" in said

@@ -1,4 +1,4 @@
-"""Join two independent scores end to end: the second follows the first as one continuous piece.
+"""Join two independent scores or more end to end: each follows the one before as one continuous piece.
 
 The join appends the second score's bars after the first, shifting its times and continuing its bar
 numbers, and matches the parts so a part present in both becomes one continuous part. It reports the
@@ -200,6 +200,28 @@ def join(a: Score, b: Score, keep_signs: bool = False) -> JoinResult:
     """Join two scores end to end: the second follows the first. The result carries the joined score
     when the join is valid, or None with the conflicts that block it. A meter, key, tempo or clef that opens
     the second score and is in force already is left out, unless `keep_signs`."""
+    return join_all((a, b), keep_signs)[-1]
+
+
+def join_all(scores, keep_signs: bool = False) -> list[JoinResult]:
+    """Join two scores or more, each following the one before it. One result for each score after the first: its
+    own mapping, join bar, changes and signs left out. Only the last carries the joined score. A conflict ends the
+    list, because what comes after it has nowhere to go. The score is completed and checked once, at the end."""
+    first, *others = scores
+    results, whole = [], first
+    for b in others:
+        result = _append(whole, b, keep_signs)
+        results.append(result)
+        if result.conflicts:
+            return results
+        whole, result.score = result.score, None
+    if results:
+        results[-1].score, results[-1].conflicts = complete(whole)
+    return results
+
+
+def _append(a: Score, b: Score, keep_signs: bool) -> JoinResult:
+    """The second score after the first, not yet completed nor checked."""
     if not a.bars or not b.bars:
         raise JoinError("both scores need at least one bar")
     a, b = same_grid(a, b)
@@ -229,8 +251,7 @@ def join(a: Score, b: Score, keep_signs: bool = False) -> JoinResult:
     left_out = () if keep_signs else tuple(s for s in repeated(score) if s.at == (
         index_shift if s.kind in (METER, KEY) else offset) and s.kind != INSTRUMENT)
     said = tuple(describe(score, s) for s in left_out)
-    score, problems = complete(leave_out(score, left_out))
-    return JoinResult(score, tuple(mapping.items()), join_bar, _boundary_changes(a, b, join_bar, left_out), problems, said)
+    return JoinResult(leave_out(score, left_out), tuple(mapping.items()), join_bar, _boundary_changes(a, b, join_bar, left_out), (), said)
 
 
 def complete(score: Score) -> tuple[Score | None, tuple[Conflict, ...]]:
@@ -252,4 +273,4 @@ def complete(score: Score) -> tuple[Score | None, tuple[Conflict, ...]]:
     return (None if problems else result), problems
 
 
-__all__ = ["JoinError", "Conflict", "JoinResult", "join"]
+__all__ = ["JoinError", "Conflict", "JoinResult", "join", "join_all"]

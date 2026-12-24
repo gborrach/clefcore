@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `join` takes more than two scores in one call: `clefcore join a.clef b.clef c.clef --output all.clef`, `more` in Python and over MCP. The answer has `more`,
+  with the file, the first bar and the parts of each further score, and the score that cannot follow is named.
 - `join` and `merge` leave out a meter or a key that is not printed when it is in force already, as they do with printed ones. A scan or a file without a
   printed meter left it in the middle of the joined score. `repair repeated-sign` takes out those of older projects.
 - **`guide` finds a command by what it does**: `clefcore guide staccato` explains `mark`, `clefcore guide "first ending"` explains `volta`, and a word that

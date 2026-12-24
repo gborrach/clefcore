@@ -335,6 +335,11 @@
      "by": "position",
      "type": "Project or path"
     },
+    "more": {
+     "by": "position",
+     "default": null,
+     "type": "Project or path"
+    },
     "output": {
      "by": "name",
      "default": "",
@@ -1059,6 +1064,9 @@
    "--json": {},
    "a": {},
    "b": {},
+   "more": {
+    "many": true
+   },
    "--output": {},
    "--dry-run": {},
    "--keep-signs": {},
@@ -1686,6 +1694,12 @@
     },
     "b": {
      "type": "string"
+    },
+    "more": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     },
     "output": {
      "type": "string"
@@ -2653,8 +2667,10 @@
    "changes[]": "object",
    "changes[].bar": "number",
    "changes[].bpm": "number",
+   "changes[].from": "str",
    "changes[].kind": "str",
    "changes[].text": "str",
+   "changes[].to": "str",
    "conflicts": "list",
    "dry_run": "bool",
    "file": "str",
@@ -2665,6 +2681,14 @@
    "mapping[]": "object",
    "mapping[].joins": "str",
    "mapping[].part": "str",
+   "more": "list",
+   "more[]": "object",
+   "more[].file": "str",
+   "more[].join_bar": "number",
+   "more[].mapping": "list",
+   "more[].mapping[]": "object",
+   "more[].mapping[].joins": "str",
+   "more[].mapping[].part": "str",
    "ok": "bool",
    "preview": "str",
    "schema": "str",

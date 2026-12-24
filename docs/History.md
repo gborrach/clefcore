@@ -130,6 +130,10 @@ clefcore join song.clef merged.clef --output long.clef
 clefcore overlay song.clef merged.clef --output together.clef
 ```
 
+`join` takes as many scores as you name, in their order, such as the pages of a scan: `clefcore join page-1.clef page-2.clef
+page-3.clef --output piece.clef`. The answer says where each one starts. A score that cannot follow the one before stops the join, the
+message names it, and nothing is written.
+
 When the second score opens with the meter, key, tempo or clef that is in force already, `join` leaves the sign out and
 says so. A meter or a key that is not printed, as after an import, is left out too. `merge` does the same when the changes of the two sides repeat each other. `--keep-signs` keeps them. Signs
 that were repeated inside a score before stay, because an edition may print them on purpose.

@@ -59,6 +59,7 @@ CALLS = [
     ("merge", {"base": "base.clef", "a": "mine.clef", "b": "yours.clef", "output": "merged.clef", "strict": True, "keep_signs": True, "message": "both"}),
     ("revert", {"version": 0}, "mine.clef"),
     ("join", {"a": "base.clef", "b": "yours.clef", "dry_run": True}), ("join", {"a": "base.clef", "b": "yours.clef", "output": "long.clef", "keep_signs": True, "message": "one piece"}),
+    ("join", {"a": "base.clef", "b": "yours.clef", "more": ["mine.clef", "base.clef"], "output": "longer.clef"}), ("join", {"a": "base.clef", "b": "yours.clef", "more": ["none.clef"], "output": "no.clef"}),
     ("overlay", {"a": "base.clef", "b": "yours.clef", "align": "bar", "dry_run": True, "message": "together"}), ("overlay", {"a": "base.clef", "b": "back.clef", "output": "duo.clef"}),
     ("compact", {"keep_last": 2}), ("upgrade", {}), ("open", {"path": "a.clef"}), ("guide", {}), ("guide", {"list": True}), ("guide", {"topic": "slur"}), ("guide", {"topic": "slurr"}), ("guide", {"topic": "hairpin"}),
 ]

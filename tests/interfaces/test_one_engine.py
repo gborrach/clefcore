@@ -27,7 +27,7 @@ def _value(p):
     """A value that is not the default."""
     if p.kind == "bool":
         return True
-    if p.kind == "commands":
+    if p.kind in ("commands", "paths"):
         return ["dyn b1.1 p", "key b1 D"]
     return 7 if p.kind == "int" else CHOICES.get(p.arg, "3")
 
