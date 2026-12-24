@@ -139,7 +139,7 @@ A second staff in tablature is left out when it has the notes of the first, whic
 names neither a title nor an author, the largest text in the middle of the first page is taken as the title and the one at the right
 as the composer. The report names both choices.
 
-Where a file leaves a gap in a voice it prints nothing there, so the rest that fills it is hidden. An `<offset>` moves a tempo mark
+Where a file leaves a gap in a voice it prints nothing there, so the rest that fills it is hidden (`s` in bar text). An `<offset>` moves a tempo mark
 and not the tempo, as MusicXML says; in files of MuseScore it is the place of the tempo, since MuseScore writes a tempo that
 changes inside a long note this way.
 A note with a triple sharp or flat keeps its sound and takes a simpler spelling. Bookmarks and the page positions of elements

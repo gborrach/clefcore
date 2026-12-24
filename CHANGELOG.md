@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Rests can be hidden and shown**: `rest R2/b3.2 hidden` for one, `rest R2/b1-b8 hidden` for those of a passage, `shown` to print them again. In bar
+  text `s` and `S` are a rest and a whole-bar rest that are not printed. `show` printed them as `r` and `R`, so a bar written back printed them.
 - `render` and `proof` take `--staff-size`, the height of a staff in millimetres, with Verovio and with MuseScore. A smaller staff puts more bars on
   a line, for example when a line that ends with a break has more music than fits.
 - An unknown edit command is answered with the example that fits it: `system-break b4` with `bar b3 system-break on`, and no longer with the length of a

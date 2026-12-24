@@ -31,7 +31,7 @@ Workflow
 
 Bar text, as `show` prints it and `write` reads it, a line for each voice: `R1 b1: C5/4 E5+G5(stacc) r/2 | D5/1`
 - A voice is staff and digit: R1 and L1 on a piano, 11 on one staff; with several parts, violin.11.
-- A length follows its note, /4 a quarter, /4. dotted, /1 whole, /12 a triplet eighth, and holds until the next one in the bar. C4 is middle C, R a whole-bar rest.
+- A length follows its note, /4 a quarter, /4. dotted, /1 whole, /12 a triplet eighth, and holds until the next one in the bar. C4 is middle C, R a whole-bar rest, s and S rests that are not printed.
 - `|` divides bars, `-` leaves one as it is. Notes must fill the bar.
 
 Commands, for `edit`: `dyn b1.1 p`, `slur R1/b1.1 b1.2`, `mark R1/b1.1 stacc`, `transpose b1-b2 up M2`

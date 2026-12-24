@@ -29,8 +29,8 @@ def _item_test(token: str, tpq: int):
     if not parts or len(parts) > 2:
         raise MusicError(f"bad pattern item {token!r}: use e.g. C5 1/4, C5, F#, r 1/8 or C4+E4")
     what, length = parts[0], parse_whole(parts[1]) if len(parts) == 2 else None
-    if what == "r":
-        pitch_ok = lambda e: e.is_rest  # noqa: E731
+    if what in ("r", "s"):                                   # any rest, or one that is not printed
+        pitch_ok = lambda e: e.is_rest and (what == "r" or e.hidden)  # noqa: E731
     else:
         tests = [_pitch_test(x) for x in what.split("+")]
         pitch_ok = lambda e: bool(e.heads) and len(tests) == len(e.heads) and all(  # noqa: E731
@@ -170,7 +170,7 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
                     why.append("out of range")
                 if why:
                     bar = score.bars[score.bar_of(e.onset)].number
-                    names = "+".join([h.pitch.name for h in e.heads]) or "r"
+                    names = "+".join([h.pitch.name for h in e.heads]) or ("s" if e.hidden else "r")
                     if (length := lengths.get(e.duration)) is None:
                         length = lengths[e.duration] = format_whole(score.quarters(e.duration))
                     hits.append({"address": address_text(score, part.id, s, e.onset, v), "bar": bar,

@@ -258,8 +258,8 @@ def remove(score: Score, args: list[str]) -> Score:
     elif kind == "note":
         return cmd_delete(score, rest)
     elif kind == "rest":
-        raise MusicError("a rest fills the time of its voice and cannot go; write notes in its place, or take the whole "
-                         "voice away, e.g. `remove voice R2/b3`")
+        raise MusicError("a rest fills the time of its voice and cannot go; write notes in its place, hide it, e.g. "
+                         "`rest R2/b3.2 hidden`, or take the whole voice away, e.g. `remove voice R2/b3`")
     elif kind == "voice":
         return _remove_voice(score, rest)
     elif kind == "place":

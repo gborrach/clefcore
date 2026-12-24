@@ -107,6 +107,7 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | bracket and number of a tuplet | graphics | `bracket n000012 no`, `tuplet-number n000012 none`, `place n000012 tuplet above` |
 | font and frame of words | graphics | `font text ADDRESS italic`, `frame text ADDRESS rectangle` |
 | small notes that are played | graphics | `size n000012 small`, `size piano/b2 small` |
+| rests that are not printed | graphics | `rest piano.R1/b2.3 hidden`, `rest piano.R1/b2-b3 shown` |
 | height of a rest | graphics | `position piano.R1/b2.3 +4`, in steps from the middle line |
 | texts of the first page | graphics | `meta title "Waltz"`, `meta copyright "© 2026 A. Nonymous"` |
 | velocity of one note | playback | `velocity n000012 90`, `velocity n000012 off` |
@@ -154,7 +155,7 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
 - An item is `NOTES[/LENGTH][(MARKS)]`, without spaces inside.
   - NOTES: a pitch `C4` (middle C), `F#5`, `Bb3`, `Cn4` (explicit natural), `E##4`;
     quarter tones `Gqs4` (sharp), `Gqf4` (flat), `Gtqs4` and `Gtqf4` (three quarters); a chord
-    `C4+E4+G4`; `r` a rest; `R` a whole-bar rest. A `~` after a pitch ties it to the same pitch
+    `C4+E4+G4`; `r` a rest; `R` a whole-bar rest; `s` and `S` the same, not printed. A `~` after a pitch ties it to the same pitch
     in the next chord of the voice: `C5~`; `C5~R2` (or `~12`) ties it into the chord that starts
     there in another voice or staff. Write a tie into the next bar with both bars in one call, or add it later with `tie`. `F#5?` shows an accidental the key or the bar already
     gives (a courtesy accidental, in parentheses); `F#5??` an editorial one (in brackets);

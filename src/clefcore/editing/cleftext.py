@@ -37,6 +37,9 @@ _PLACE = r"\.(?:\d+|end)(?:\+(?:\d+/\d+|\d+))?"
 _STRETCH = re.compile(rf"^(?P<prefix>[A-Za-z0-9.-]+/)?b(?P<a>\d+(?:{_PLACE})?)-b?(?P<b>\d+(?:{_PLACE})?)(?::(?P<pitch>{PITCH_PATTERN}))?$")
 
 
+RESTS = ("r", "R", "s", "S")         # a rest and a rest for the whole bar, printed and not printed
+
+
 @dataclass(frozen=True)
 class Lane:
     part: str | None
@@ -55,6 +58,7 @@ class Item:
     display: Q | None
     marks: tuple[str, ...]
     decor: tuple[tuple[str, str, str, int], ...] = ()   # per pitch: (courtesy, notehead, fingering, velocity)
+    hidden: bool = False             # a rest that is not printed
 
 
 @dataclass(frozen=True)
@@ -135,8 +139,8 @@ def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
     except KeyError as exc:
         raise MusicError(unknown_mark(exc.args[0])) from None
     grace = ""
-    if content in ("r", "R"):
-        rest, whole = True, content == "R"
+    if content in RESTS:
+        rest, whole = True, content in "RS"
         pitches: tuple = ()
         decor = ()
     else:
@@ -145,7 +149,7 @@ def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
             grace = GRACE_PREFIX[content[0]]
             content = content[1:]
         if not _PITCHES.match(content):
-            raise MusicError(f"bad notes {content!r}: use pitches joined by + (e.g. C4, D5+F5, Bb3~), percussion sounds such as snare+hihat (`clefcore guide kit` lists them), r or R")
+            raise MusicError(f"bad notes {content!r}: use pitches joined by + (e.g. C4, D5+F5, Bb3~), percussion sounds such as snare+hihat (`clefcore guide kit` lists them), r or R (s or S: a rest that is not printed)")
         heads = sorted((_decorated(p) for p in content.split("+")), key=lambda x: x[0][0].midi)
         pitches = tuple(h for h, _ in heads)
         decor = tuple(c for _, c in heads) if any(any(c) for _, c in heads) else ()
@@ -156,7 +160,7 @@ def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
         if length == "0":
             raise MusicError(f"only grace notes (g or G before the pitch) have length 0: {text!r}")
         display, duration = None, parse_whole(length)
-    return beat, Item(None, pitches, rest, whole, grace, duration, display, marks_t, decor)
+    return beat, Item(None, pitches, rest, whole, grace, duration, display, marks_t, decor, rest and content in "sS")
 
 
 def _decorated(text: str) -> tuple:
@@ -275,7 +279,7 @@ def tie_text(e: Event, h, keyboard: bool) -> str:
 def event_text(score: Score, e: Event, ids: bool = False, keyboard: bool = False) -> tuple[str, str, list[str]]:
     """The notes, the length and the marks of an event."""
     if e.is_rest:
-        content = "R" if e.whole_bar else "r"
+        content = RESTS[2 * e.hidden + e.whole_bar]
     else:
         heads = []
         for h in e.heads:

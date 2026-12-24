@@ -97,7 +97,7 @@ def _items(text: str) -> list[tuple[str, Item | None]]:
             raise MusicError(f"bad item {word!r}: use notes, a length and marks without spaces, e.g. `C5/4`, `D4+F4/8.` or `C5/4(stacc,acc)`{TRIPLET}")
         content, given, marks = m[1], m[2] or "", (m[3] or "").replace(",", " ")
         value = "" if not given else given[1:] if given[0] == "*" else "1" + (given[2:] if given.rstrip(".") == "/1" else given)
-        if content == "R":
+        if content in ("R", "S"):
             value = "1"                          # as long as its bar
         elif not _PITCHES.match(content) and content[0] in GRACE_PREFIX and _PITCHES.match(content[1:]):
             value = value or "0"
