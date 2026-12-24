@@ -28,6 +28,8 @@
 - `meter b10 4/4 --force` and `key b10 D --force` print a meter or a key that is in force already, and keep it whatever changes
   before it. Without `--force` the sign is left out as before, and the answer names the command. MusicXML import keeps such signs
   of a file, which it dropped.
+- `meter` over bars without notes keeps their number, also when notes follow after the next meter change. With notes it lays
+  the music out again in as few bars as hold it, as before.
 - On a score without notes `meter` changes the bars only up to the next meter change, as it does with notes. It gave the new
   length to all the bars to the end and failed, and it dropped the tempo marks, words and lines after that bar.
 - MIDI export no longer stops on a bar of more than 255 beats, which an imported score without a meter can have.

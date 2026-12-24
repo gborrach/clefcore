@@ -1235,12 +1235,11 @@ def _set_meter(score: Score, a: Address, meter, flags: list[str]) -> Score:
         if flags[0] == "--pad-bars":
             return _pad_bars(changed, max(index, int(score.has_pickup)), stop, full)
         return changed
-    start = score.bars[index].start
-    if any(not e.is_rest and e.onset >= start for p in score.parts for e in p.events):
-        return _rebar(score, index, meter)
-    # no notes from there on: the bars up to the next meter change keep their number and get the new length
     stop = next((i for i, _ in score.meters if i > index), len(score.bars))
-    end = score.bars[stop - 1].end
+    start, end = score.bars[index].start, score.bars[stop - 1].end
+    if any(not e.is_rest and start <= e.onset < end for p in score.parts for e in p.events):
+        return _rebar(score, index, meter)
+    # no notes in these bars: they keep their number and get the new length, and what follows moves
     bars, t = list(score.bars[:index]), start
     for k, b in enumerate(score.bars[index:], index):
         length = b.length if k >= stop else full if not (k == 0 and score.has_pickup) else min(b.length, full)
