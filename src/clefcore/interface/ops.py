@@ -134,9 +134,11 @@ def _ok(**data) -> dict:
 @_operation
 def new(path: str, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str = "piano", pickup: str = "",
         title: str = "", composer: str = "", subtitle: str = "", arranger: str = "", lyricist: str = "",
+        poet: str = "", translator: str = "", copyright: str = "",
         tempo: str = "", author: str = "user") -> dict:
     try:
-        meta = {"title": title, "composer": composer, "subtitle": subtitle, "arranger": arranger, "lyricist": lyricist}
+        meta = {"title": title, "composer": composer, "subtitle": subtitle, "arranger": arranger, "lyricist": lyricist, "poet": poet,
+                "translator": translator, "copyright": copyright}
         score = new_score(parse_meter(meter), parse_key(key), int(bars),
                           tuple(p.strip() for p in parts.split(",") if p.strip()),
                           parse_whole(pickup) if pickup else None, meta)

@@ -172,7 +172,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | jump or marker | `jump b1 segno`, `jump b12 coda`, `jump b8 fine`, `jump b11 tocoda`, `jump b16 ds-al-coda` (also dc, ds, dc-al-fine, dc-al-coda, ds-al-fine) |
 | movement | `movement b9 "Adagio"` (a movement begins at bar 9; each movement has its own heading and its bar numbering restarts there); `remove movement b9` |
 | unfold | `unfold` (repeats, voltas, D.C. and D.S. written out in the order they are played; new bars numbered from 1; each pass sings the verse matching it, falling back to the last verse at or before the pass) |
-| score text | `meta title "Waltz"`, `meta composer "Anon."` (title, subtitle, composer, arranger, lyricist) |
+| score text | `meta title "Waltz"`, `meta composer "Anon."` (printed on the first page: title, subtitle, composer, arranger, lyricist, poet, translator, copyright; information about the work: work-number, movement-number, movement-title, source) |
 
 </div>
 

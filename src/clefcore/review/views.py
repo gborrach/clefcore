@@ -21,7 +21,7 @@ from ..formats.musicxml import ACCIDENTAL_NAMES, _AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.look import chosen
-from ..score.model import NOTE_SPANS, OCTAVE_LINES, Part, Score, event_id, id_text, lane_rank, sound_dict
+from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import STEPS, MusicError, Pitch, clef_place, written_key
 from ..score.sound import sounds_of
@@ -188,7 +188,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
     bars, printed = score.bars, score.printed_numbers()
     number = lambda i: bars[i].number  # noqa: E731
     out = {
-        "heading": dict(score.meta) if lo == 0 else {},
+        "heading": {k: v for k, v in score.meta if k in PRINTED_META} if lo == 0 else {},
         "bars": [{"bar": b.number, "printed_number": printed[lo + k], "barline": b.barline,
                   **_given(repeat_start=b.repeat_start, repeat_end=b.repeat_end, system_break=b.system_break,
                            page_break=b.page_break)} for k, b in enumerate(bars[lo:hi + 1])],

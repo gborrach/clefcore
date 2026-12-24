@@ -22,7 +22,7 @@ _put("read", """accent accidental actual-notes alter arpeggiate backup bar-style
  harmony instrument-name inverted-mordent inverted-turn key kind line lyric measure measure-repeat metronome mf mode mordent
  movement-title mp normal-notes normal-type note notehead octave octave-change octave-shift offset other-dynamics p part
  part-abbreviation part-group part-list part-name pedal per-minute pitch pp ppp pppp ppppp pppppp prefix rehearsal
- repeat rest rf rfz root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
+ repeat rest rf rfz rights source movement-number work-number root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
  midi-unpitched sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
  step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
  turn type unpitched display-step display-octave voice wavy-line wedge words work work-title""")
@@ -43,8 +43,8 @@ _put("layout", """appearance bottom-margin cancel credit credit-type credit-word
  tuplet-dot tuplet-normal tuplet-number tuplet-type word-font""")
 _put("meta", """encoder encoding encoding-date encoding-description ensemble identification instrument-abbreviation group-abbreviation
  instrument-sound instruments midi-bank midi-channel midi-device midi-instrument midi-program
- miscellaneous miscellaneous-field movement-number pan rights software solo source straight first second swing-type swing-style supports swing
- virtual-instrument virtual-library virtual-name volume work-number""")
+ miscellaneous miscellaneous-field pan software solo straight first second swing-type swing-style supports swing
+ virtual-instrument virtual-library virtual-name volume""")
 _put("container", """(chord) articulations attributes direction direction-type dynamics measure-style notations ornaments sound
  staff-details technical""")
 

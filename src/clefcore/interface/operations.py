@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from . import ops
+from ..score.model import PRINTED_META
 
 
 @dataclass(frozen=True)
@@ -96,7 +97,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("pickup", help="length of a pickup bar in whole notes, e.g. 1/4", default=""),
         Param("tempo", help='e.g. "96" or "96 1/4. Andante"', default=""),
         *(Param(f, help=f"the {f} printed on the score", default="")
-          for f in ("title", "subtitle", "composer", "arranger", "lyricist")),
+          for f in PRINTED_META),
     ), project=False, author=True, opens="path",
         tool_summary="Create a project file (.clef) with empty bars and make it the session's project."),
     Operation("open", "make an existing project the session's project", ops.info, (

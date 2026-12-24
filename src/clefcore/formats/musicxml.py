@@ -159,14 +159,34 @@ def _beam_groups(score: Score, index: int, events: list[Event], meter, beam_span
     return out
 
 
+CREATORS = ("composer", "arranger", "lyricist", "poet", "translator")
+# where the texts of the first page go: (fields, x, y, side, vertical side, size), in tenths of an A4 page. The authors
+# of one corner are one text, because readers give each kind of text its own place and two of them would overlap.
+_CREDITS = ((("title",), 600, 1611, "center", "top", 22), (("subtitle",), 600, 1545, "center", "top", 14),
+            (("composer", "arranger"), 1114, 1480, "right", "bottom", 10),
+            (("lyricist", "poet", "translator"), 86, 1480, "left", "bottom", 10), (("copyright",), 600, 86, "center", "bottom", 8))
+
+
+def _credits(meta: dict[str, str]) -> list[str]:
+    """The printed texts with their places: without a place, readers draw them over one another."""
+    out = []
+    for fields, x, y, side, valign, size in _CREDITS:
+        given = [f for f in fields if meta.get(f)]
+        if given:
+            kind = "rights" if fields[0] == "copyright" else fields[0]    # of the corner: MuseScore puts a translator on the right
+            words = escape("\n".join(meta[f] for f in given))
+            out.append(f'<credit page="1"><credit-type>{kind}</credit-type><credit-words default-x="{x}" default-y="{y}" font-size="{size}" justify="{side}" '
+                       f'valign="{valign}">{words}</credit-words></credit>')
+    return out
+
+
 def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = None,
                 movement_title: str | None = None) -> str:
     """MusicXML 4.0 partwise. With ids, every measure and note carries a unique `id` attribute
     taken from the score (`PART-bN` for bar N of a part, the head id for a note, the event id
     for a rest), so a program that renders the file can map what is clicked back to the score.
     Ids stay the same across edits that keep the events. `movement_number` and `movement_title`
-    name one movement of an opus: the number goes in the header and the title replaces the
-    score's subtitle as the movement title."""
+    name one movement of an opus, in place of the movement number and title of the score."""
     div = _divisions(score)
     tpq = score.tpq
     dur = lambda t: t * div // tpq  # noqa: E731   (exact: div holds every denominator of t / tpq)
@@ -175,22 +195,27 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
            '"http://www.musicxml.org/dtds/partwise.dtd">',
            '<score-partwise version="4.0">']
     meta = dict(score.meta)
-    if meta.get("title"):
-        out.append(f"<work><work-title>{escape(meta['title'])}</work-title></work>")
-    if movement_number is not None:
-        out.append(f"<movement-number>{movement_number}</movement-number>")
-    title = movement_title if movement_title is not None else meta.get("subtitle")
+    work = [f"<{tag}>{escape(meta[field])}</{tag}>" for tag, field in (("work-number", "work-number"), ("work-title", "title"))
+            if meta.get(field)]
+    if work:
+        out.append(f"<work>{''.join(work)}</work>")
+    number = movement_number if movement_number is not None else meta.get("movement-number")
+    if number:
+        out.append(f"<movement-number>{escape(str(number))}</movement-number>")
+    title = movement_title if movement_title is not None else meta.get("movement-title")
     if title:
         out.append(f"<movement-title>{escape(title)}</movement-title>")
     out.append("<identification>")
-    for role in ("composer", "arranger", "lyricist"):
+    for role in CREATORS:
         if meta.get(role):
             out.append(f'<creator type="{role}">{escape(meta[role])}</creator>')
-    out.append(f"<encoding><software>clefcore {__version__}</software></encoding></identification>")
-    for field in META_FIELDS:
-        if meta.get(field):
-            out.append(f'<credit page="1"><credit-type>{field}</credit-type>'
-                       f"<credit-words>{escape(meta[field])}</credit-words></credit>")
+    if meta.get("copyright"):
+        out.append(f"<rights>{escape(meta['copyright'])}</rights>")
+    out.append(f"<encoding><software>clefcore {__version__}</software></encoding>"
+               + (f"<source>{escape(meta['source'])}</source>" if meta.get("source") else "")
+               + ('<miscellaneous><miscellaneous-field name="subtitle">' + escape(meta["subtitle"]) + "</miscellaneous-field></miscellaneous>"
+                  if meta.get("subtitle") else "") + "</identification>")
+    out += _credits(meta)
     out.append("<part-list>")
     numbers = {id(g): n for n, g in enumerate(score.groups, 1)}
     for k, p in enumerate(score.parts, 1):

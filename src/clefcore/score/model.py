@@ -65,7 +65,9 @@ def needed_tpq(tpq: int, values) -> int:
     return tpq
 
 
-META_FIELDS = ("title", "subtitle", "composer", "arranger", "lyricist")
+META_FIELDS = ("title", "subtitle", "composer", "arranger", "lyricist", "poet", "translator", "copyright",
+               "work-number", "movement-number", "movement-title", "source")
+PRINTED_META = META_FIELDS[:8]                      # on the first page; the others are information about the work
 MARKS = ("staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata", "fermata-short", "fermata-long",
          "cue",                                                                          # small, not played
          # ornaments, breath and caesura (after the note), arpeggio, single-note tremolo, let ring

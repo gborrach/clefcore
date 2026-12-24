@@ -13,7 +13,7 @@
 #   gap                    lost in silence and worth keeping: the note says what
 parent	element	attribute	value	outcome	note
 score-partwise	work			usual
-score-partwise	movement-number			reported
+score-partwise	movement-number			text
 score-partwise	movement-title			text+graphics
 score-partwise	identification			metadata
 score-partwise	defaults			layout
@@ -21,14 +21,15 @@ score-partwise	credit			layout
 *	credit	page		layout
 score-partwise	part-list			text+graphics+audio
 score-partwise	part			import
-work	work-number			reported
+work	work-number			text
 work	work-title			text+graphics
 work	opus			reported
 identification	creator			text+graphics
 *	creator	type		reported
-identification	rights			reported
+identification	rights			text+graphics
+*	rights	type		metadata
 identification	encoding			metadata
-identification	source			reported
+identification	source			text
 identification	relation			reported
 identification	miscellaneous			metadata
 defaults	scaling			layout

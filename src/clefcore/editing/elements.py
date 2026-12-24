@@ -53,7 +53,7 @@ KINDS: dict[str, str] = {
     "sound": "a program, volume or pan set by hand", "group": "a bracket or brace over parts",
     "kit": "where a percussion sound of a part is written, and its note head", "staff-lines": "staves with another number of lines",
     "position": "a place on the staff chosen for one percussion note",
-    **dict.fromkeys(META_FIELDS, "a text of the title page"),
+    **dict.fromkeys(META_FIELDS, "a text of the title page or about the work"),
 }
 ALIASES = {"glissando": "gliss", "dynamic": "dyn", "dynamics": "dyn", "other-dynamics": "dyn", "colour": "color", "let-ring": "lv", "lyrics": "lyric"}
 

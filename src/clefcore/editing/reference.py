@@ -280,7 +280,7 @@ _ALL = (
         ("remove instrument ID", "a part and its music"),
         ("remove instrument ID/bN", "the change of instrument at that bar"),
         ("remove voice LANE/bA[-bB]", "a second, third or fourth voice"),
-        ("remove title", "a text of the title page: also subtitle, composer, arranger, lyricist"),
+        ("remove title", "a text of the title page, or information about the work: any field that `meta` takes"),
         ("remove ID", "the one note, mark, line or tuplet with that id in `clefcore view`, e.g. s000025")),
         ("remove dyn b1.1", "remove slur R1/b1.1", "remove rehearsal b3", "remove lyrics R1/b1.1 --verse 1",
          "remove key b3", "remove clef L/b3", "remove stacc b1.1", "remove barline b8"),

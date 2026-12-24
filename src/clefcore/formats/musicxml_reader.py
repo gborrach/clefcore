@@ -26,7 +26,7 @@ from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, figures_text, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
@@ -47,6 +47,7 @@ ORNAMENTS = {"trill-mark": "trill", "mordent": "mordent", "inverted-mordent": "u
 TEMPO_WORDS = {"rit.": "rit", "rit": "rit", "ritard.": "rit", "ritardando": "rit", "ritenuto": "rit", "riten.": "rit",
                "accel.": "accel", "accel": "accel", "accelerando": "accel", "rall.": "rall", "rall": "rall",
                "rallentando": "rall"}
+CREATORS = ("composer", "arranger", "lyricist", "poet", "translator")
 NOTEHEAD_NAMES = {"diamond", "cross", "x", "slash", "triangle", "circle-x"}
 MAX_BYTES = 32 * 1024 * 1024
 
@@ -684,7 +685,8 @@ def _read_opus(path, root):
     if _text(root, "title"):
         meta["title"] = _text(root, "title")
     if result.movements and result.movements[0].first == 0:
-        meta.pop("subtitle", None)
+        for field in ("movement-title", "movement-number"):
+            meta.pop(field, None)
         if not _text(root, "title") and meta.get("title") == result.movements[0].title:
             meta.pop("title")
     return result.derive(meta=tuple(sorted(meta.items()))), report
@@ -1090,22 +1092,34 @@ class _Reader:
 
     def _meta(self) -> dict[str, str]:
         root = self.root
-        work, movement = _line(root.findtext("work/work-title")), _line(root.findtext("movement-title"))
-        meta = {"title": work or movement, "subtitle": movement if work else ""}
+        def text(path: str) -> str:
+            return _line(root.findtext(path))
+        work, movement = text("work/work-title"), text("movement-title")
+        meta = {"title": work or movement, "movement-title": movement if work else "", "work-number": text("work/work-number"),
+                "movement-number": text("movement-number"), "source": text("identification/source"),
+                "copyright": "; ".join(dict.fromkeys(filter(None, (_line(x.text) for x in root.findall("identification/rights")))))}
         left = []                                    # what the score has no field for
         for c in root.findall("identification/creator"):
-            if c.get("type") in ("composer", "arranger", "lyricist") and c.text:
-                meta[c.get("type")] = _line(c.text)
-            elif (c.text or "").strip():
-                left.append(f"creator {c.get('type') or 'without a type'}")
-        left += [tag for tag in ("rights", "source") if _text(root, f"identification/{tag}")]
-        left += [tag for tag in ("work/work-number", "movement-number") if _text(root, tag)]
+            name, role = _line(c.text), c.get("type")
+            if role in CREATORS and name:
+                meta[role] = ", ".join(dict.fromkeys(filter(None, (meta.get(role), name))))
+            elif name:
+                left.append(f"creator {role or 'without a type'}")
         if left:
-            self.report.notes.append("not kept: " + ", ".join(dict.fromkeys(x.rpartition("/")[2] for x in left)))
+            self.report.notes.append("not kept: " + ", ".join(dict.fromkeys(left)))
         for credit in root.findall("credit"):
-            kind = _text(credit, "credit-type")
-            if kind in ("title", "subtitle", "composer", "arranger", "lyricist") and not meta.get(kind):
-                meta[kind] = " ".join(_line(w.text) for w in credit.findall("credit-words")).strip()
+            kinds = [_line(x.text) for x in credit.findall("credit-type")]
+            kind = {"rights": "copyright"}.get(kinds[0], kinds[0]) if len(kinds) == 1 else ""
+            if kind in PRINTED_META and not meta.get(kind):
+                words = [_line(w.text) for w in credit.findall("credit-words")]
+                lines = {_line(x) for w in credit.findall("credit-words") for x in (w.text or "").splitlines()} - {""}
+                if kind not in CREATORS or not lines <= set(meta.values()):     # not what the file says already of another author
+                    meta[kind] = " ".join(words).strip()
+        if not meta.get("subtitle"):
+            meta["subtitle"] = next((_line(x.text) for x in root.iterfind("identification/miscellaneous/miscellaneous-field")
+                                     if x.get("name") == "subtitle"), "")
+        if meta["subtitle"] == meta["movement-title"]:       # as versions of Clefcore before 0.4 wrote a subtitle
+            meta["movement-title"] = ""
         return meta
 
     # ---- bars: lengths, numbers, meters and keys from the first part ----

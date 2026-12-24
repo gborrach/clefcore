@@ -8,6 +8,11 @@
   `position` moves one note, `staff-lines` sets the number of lines of a part. MusicXML import and export keep unpitched
   notes, which were left out before, and MIDI reads and writes channel 10. An earlier version reports a project with
   percussion as damaged; the file is intact.
+- New fields of a score, beside title, subtitle, composer, arranger and lyricist: `poet`, `translator`, `copyright`,
+  `work-number`, `movement-number`, `movement-title` and `source`, as in `meta copyright "© 2026 A. Nonymous"`. MusicXML has
+  them all, Humdrum all but the source, and MIDI export the title and the copyright. A movement title is no longer read as the subtitle.
+- MusicXML export gives the title and the authors a place on the page. MuseScore drew them over one another below the music.
+- Humdrum export writes the arranger as `!!!LAR`, not `!!!ARR`, and the subtitle as `!!!OTA`.
 - MusicXML import loses fewer slurs. Those that start or end on a rest are kept beside the notes and written back, those of
   notes that are rounded follow them, and grace notes written in another voice than their note are no longer dropped.
 - Import no longer gives a score with errors when a tuplet without brackets goes on over a bar line, when a bracket holds a
