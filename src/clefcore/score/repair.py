@@ -7,9 +7,14 @@ These diagnostics are named and repairable:
 - repeat-start: an end repeat with no start sign after an earlier repeat; the repair adds the sign
   where the repeat goes back to, so that every program plays the same bars.
 - overlap: an event that runs past the next one; the repair trims it to end where the next begins.
-
+- loose-mark: a line without a note at one of its ends, or a sign or a line outside the score or its staves; the
+  repair removes it.
+- double-note: a chord that holds one pitch twice; the repair keeps one, with the ties and signs of both.
 - repeated-sign: a meter, key, tempo, clef or instrument change equal to the one in force; the repair
   takes the sign out. An edition may print one on purpose, so it is made only when it is asked for.
+
+What else `check` reports has no repair, because more than one correction is possible: a length that cannot be
+written, an incomplete tuplet, endings that overlap, a note out of the range of its instrument.
 
 Repairs are optional and previewable: `find` lists each with the affected note and the proposed
 change, and `apply` makes the selected ones and nothing else.
@@ -20,7 +25,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 
 from .change import broken_ties, change_events, fill_rests, untie
-from .model import Score, event_id, span_order
+from .model import NOTE_SPAN_NAMES, Head, Score, event_id, id_text, span_order
 from .notation import notate
 from . import signs
 from .pitch import MusicError
@@ -33,8 +38,10 @@ EMPTY_VOICE = "empty-voice"
 OVERLAP = "overlap"
 MARK = "overlapping-mark"
 REPEAT = "repeat-start"
+LOOSE = "loose-mark"
+DOUBLE = "double-note"
 SIGN = "repeated-sign"
-CODES = (OPEN_TIE, EMPTY_VOICE, OVERLAP, MARK, REPEAT, SIGN)
+CODES = (OPEN_TIE, EMPTY_VOICE, OVERLAP, MARK, REPEAT, LOOSE, DOUBLE, SIGN)
 ON_REQUEST = (SIGN,)                 # not a mistake: found and repaired only when named
 
 
@@ -100,6 +107,13 @@ def apply(score: Score, codes: tuple[str, ...] | None = None) -> Score:
         spans = tuple(replace(span, end=changes[i]) if i in changes else span
                       for i, span in enumerate(part.spans))
         score = score.with_part(replace(part, spans=tuple(sorted(spans, key=span_order))))
+    for pid in dict.fromkeys(p.pid for p in plans if p.repair.code == DOUBLE):
+        score = change_events(score, pid, {e.id: replace(e, heads=_single(e.heads)) for e in score.part(pid).events
+                                           if len(_single(e.heads)) != len(e.heads)})
+    for pid in dict.fromkeys(p.pid for p in plans if p.repair.code == LOOSE):
+        part, gone = score.part(pid), {p.eid for p in plans if p.repair.code == LOOSE and p.pid == pid}
+        score = score.with_part(replace(part, spans=tuple(s for s in part.spans if s.id not in gone),
+                                        directions=tuple(d for d in part.directions if d.id not in gone)))
     if any(p.repair.code == SIGN for p in plans):
         score = signs.leave_out(score, signs.repeated(score))
     starts = {p.first for p in plans if p.repair.code == REPEAT}
@@ -116,7 +130,55 @@ def _plans(score: Score) -> list[_Plan]:
     out.extend(_overlap_plans(score))
     out.extend(_mark_plans(score))
     out.extend(_repeat_plans(score))
+    out.extend(_loose_plans(score))
+    out.extend(_double_plans(score))
     out.extend(_sign_plans(score))
+    return out
+
+
+def _single(heads: tuple) -> tuple:
+    """The heads of a chord with each sounding pitch once. The one that stays takes what only the others say, such as a
+    tie or a fingering."""
+    one: dict[int, Head] = {}
+    for h in heads:
+        a = one.setdefault(h.pitch.midi, h)
+        if a is not h:
+            said = {n: getattr(h, n) for n in ("courtesy", "notehead", "fingering", "velocity", "look", "kept")
+                    if getattr(h, n) and not getattr(a, n)}
+            if h.tie and not a.tie:
+                said |= {"tie": True, "tie_staff": h.tie_staff, "tie_voice": h.tie_voice, "tie_open": h.tie_open}
+            one[h.pitch.midi] = replace(a, tie_stop=a.tie_stop or h.tie_stop, **said)
+    return tuple(one.values())
+
+
+def _double_plans(score: Score) -> list[_Plan]:
+    return [_Plan(Repair(DOUBLE, f"{lane_name(score, p.id, e.staff, e.voice)} b{score.bars[score.bar_of(e.onset)].number}",
+                         "a chord holds the same pitch twice", "keep one, with the ties and signs of both"), pid=p.id, eid=e.id)
+            for p in score.parts for e in p.events if len(e.heads) > 1 and len(_single(e.heads)) != len(e.heads)]
+
+
+def _loose_plans(score: Score) -> list[_Plan]:
+    out = []
+    for p in score.parts:
+        if not p.spans and not p.directions:
+            continue
+        notes = {(e.staff, e.voice, e.onset) for e in p.events if e.heads and not e.grace}
+        graces = {(e.staff, e.voice, e.onset) for e in p.events if e.grace and e.grace != "after"}
+        for s in p.spans:
+            name = NOTE_SPAN_NAMES.get(s.kind, s.kind)
+            inside = 1 <= s.staff <= p.staves and 0 <= s.start <= s.end <= score.end and (s.start < s.end or s.from_grace)
+            if not inside:
+                problem = f"the {name} has no length, or lies outside the score or its staves"
+            elif s.kind in ("slur", "gliss", "trill", "tremolo") and not ((s.staff, s.voice, s.start) in (graces if s.from_grace else notes)
+                                               and (*s.end_lane, s.end) in (graces if s.to_grace else notes)):
+                problem = f"the {name} has no note at one of its ends"
+            else:
+                continue
+            out.append(_Plan(Repair(LOOSE, f"{p.id} {id_text('s', s.id)}", problem, f"remove the {name}"), pid=p.id, eid=s.id))
+        for d in p.directions:
+            if not 1 <= d.staff <= p.staves or not 0 <= d.at <= score.end:
+                out.append(_Plan(Repair(LOOSE, f"{p.id} {id_text('d', d.id)}", f"the {d.kind} lies outside the score or its staves",
+                                        "remove it"), pid=p.id, eid=d.id))
     return out
 
 
@@ -126,7 +188,7 @@ def _sign_plans(score: Score) -> list[_Plan]:
         kind = "instrument change" if sign.kind == signs.INSTRUMENT else sign.kind
         bar = score.bars[sign.at if sign.kind in (signs.METER, signs.KEY) else score.bar_of(sign.at)]
         out.append(_Plan(Repair(SIGN, f"{sign.part + ' ' if sign.part else ''}b{bar.number}",
-                                f"the {kind} says what is in force already", f"remove `{signs.describe(score, sign)}`")))
+                                f"the {kind} says what is in force already", f"take out {signs.describe(score, sign)}")))
     return out
 
 

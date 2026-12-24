@@ -1030,10 +1030,10 @@ def _lyrics_to_chain_starts(events: list[Event]) -> list[Event]:
 
 
 def cmd_remove(score: Score, args: list[str]) -> Score:
-    from .edit import cmd_remove as remove_mark
+    from .elements import remove
     if args and args[0] == "instrument":
         return remove_instrument(score, args[1:])
-    return remove_mark(score, args)
+    return remove(score, args)
 
 
 def remove_instrument(score: Score, args: list[str]) -> Score:

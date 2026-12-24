@@ -13,6 +13,7 @@ from ..score.model import (BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MAR
 from ..score.look import BRACKETS, LINES, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS
 from ..score.pitch import CLEFS
 from .cleftext import MARK_ALIASES
+from .elements import KINDS
 
 Pairs = tuple[tuple[str, str], ...]
 
@@ -258,9 +259,10 @@ _ALL = (
         ('lyrics R1/b1.1 "Sun- light on"', 'lyrics R1/b1.1 "la la" --verse 2'), options=(VERSE,),
         values=(ADDRESS, ("TEXT", "words separated by spaces; `-` joins a syllable to the next, `_` extends the "
                                   "previous one, `*` skips a note, `‿` joins two syllables"))),
-    Command("remove", "remove a mark or a structure", (
+    Command("remove", "remove any element: a mark, a line, a sign that holds, a structure", (
         ("remove dyn ADDRESS [--text]", "a dynamic"),
-        ("remove KIND ADDRESS", "a mark that starts there"),
+        ("remove KIND ADDRESS", "any element: a sign on a note, a line that starts there, a colour, a bar line and the others"),
+        ("remove KIND ID", "the same, by the id in `clefcore view`"),
         ("remove chord symbol ADDRESS", "a chord symbol"),
         ("remove kept ADDRESS", "what an import kept there without understanding it"),
         ("remove grace ADDRESS[:PITCH] [after]", "grace notes before the note, or after it"),
@@ -276,14 +278,15 @@ _ALL = (
         ("remove tempo ADDRESS", "a tempo mark"),
         ("remove instrument ID", "a part and its music"),
         ("remove instrument ID/bN", "the change of instrument at that bar"),
-        ("remove MARK_ID", "the one mark, line or tuplet with that id in `clefcore view`, e.g. s000025")),
+        ("remove voice LANE/bA[-bB]", "a second, third or fourth voice"),
+        ("remove title", "a text of the title page: also subtitle, composer, arranger, lyricist"),
+        ("remove ID", "the one note, mark, line or tuplet with that id in `clefcore view`, e.g. s000025")),
         ("remove dyn b1.1", "remove slur R1/b1.1", "remove rehearsal b3", "remove lyrics R1/b1.1 --verse 1",
-         "remove key b3", "remove clef L/b3"),
+         "remove key b3", "remove clef L/b3", "remove stacc b1.1", "remove barline b8"),
         options=(("--text", "with dyn: only a dynamic in words"), VERSE,
                  ("--keep-bars", "with meter: keep the length of every bar"), ("--pad-bars", "with meter: fill short bars with rests")),
-        values=(ADDRESS, BAR, PART, ("KIND", "text, figured-bass, slur, cresc, dim, pedal, beam, gliss, trill, tremolo, "
-                                             "rit, accel, rall, " + _one_of(OCTAVE_LINES)
-                                     + "; for a jump: " + _one_of(MARKERS + JUMPS)))),
+        values=(ADDRESS, BAR, PART, ("KIND", _one_of(KINDS) + "; also the short names of marks, such as stacc; for a jump: "
+                                     + _one_of(MARKERS + JUMPS)))),
     # ---- bars and structure ----
     Command("insert", "insert empty bars", (
         ("insert bars COUNT after bN", ""), ("insert bars COUNT before bN", ""), ("insert bars COUNT at end", "")),

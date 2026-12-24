@@ -207,12 +207,14 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("check", "validate the score", ops.check),
     Operation("repair", "preview or apply targeted repairs for score diagnostics", ops.repair, (
         Param("codes", help="repairs to make, separated by commas: open-tie, empty-voice, overlap, overlapping-mark, "
-                            "repeat-start, repeated-sign (default: all but repeated-sign, which an edition may print on purpose)", default="", positional=True,
+                            "repeat-start, loose-mark, double-note, repeated-sign (default: all but repeated-sign, which an "
+                            "edition may print on purpose)", default="", positional=True,
               optional_positional=True),
         DRY_RUN, MESSAGE,
     ), author=True,
         tool_summary="Preview or apply targeted repairs for score diagnostics (empty voices, open ties, "
-                     "overlapping events or hairpins, repeats with no start sign, and on request signs that say what is in force already): each repair names the problem and the proposed change, and only the "
+                     "overlapping events or hairpins, repeats with no start sign, marks without their notes, "
+                     "a pitch twice in a chord, and on request signs that say what is in force already): each repair names the problem and the proposed change, and only the "
                      "selected ones are made."),
     Operation("render", "draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids",
               ops.render, (
