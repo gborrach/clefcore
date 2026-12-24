@@ -137,7 +137,10 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('short bar', ('bar',),
          '`bar b8 length 3/4` (a short bar: a split bar, or before a repeat), `bar b8 length full`; '
          '`bar b8 count off` leaves the bar out of the printed bar numbers (addresses still count it), '
-         '`bar b8 count on`; `bar b8 system-break on`, `bar b8 page-break on` (off removes each break)'),
+         '`bar b8 count on`'),
+        ('new line or page', (),
+         '`bar b5 system-break on` (bar 5 starts a new line of music, a system), `bar b9 page-break on` (a new page); '
+         '`off` in place of `on` takes the break away. `render` and `proof` draw breaks with `--engine musescore`'),
         ('repeat', ('repeat',),
          '`repeat b1-b8` (start and end repeat; `repeat b1-b8 3` is played three times)'),
         ('volta (ending)', ('volta',),

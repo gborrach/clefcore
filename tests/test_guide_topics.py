@@ -54,6 +54,15 @@ def _project(tmp_path, example: str) -> str:
     return path
 
 
+def test_a_topic_answers_to_other_words():
+    from clefcore.interface.topics import SYNONYMS, names
+    assert set(SYNONYMS.values()) <= set(names()) and not set(SYNONYMS) & set(names())
+    for asked in ("system-break", "Line break", "page break", "breaks", "layout"):
+        assert "system-break SWITCH" in ops.guide(topic=asked)["text"], asked
+    assert "proof (operation)" in ops.guide(topic="musescore")["text"]
+    assert ops.guide(topic="line")["text"].startswith("line (edit command)")
+
+
 def test_every_edit_command_has_an_entry():
     assert set(ENTRIES) == set(COMMANDS) | {"write", "append"}
     for entry in ENTRIES.values():

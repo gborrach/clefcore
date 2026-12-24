@@ -218,7 +218,7 @@ OPERATIONS: tuple[Operation, ...] = (
                      "overlapping events or hairpins, repeats with no start sign, marks without their notes, "
                      "a pitch twice in a chord, and on request signs that say what is in force already): each repair names the problem and the proposed change, and only the "
                      "selected ones are made."),
-    Operation("render", "draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids",
+    Operation("render", "draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore",
               ops.render, (
         Param("out", help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
               required=True, positional=True, mcp="output"),
@@ -226,7 +226,7 @@ OPERATIONS: tuple[Operation, ...] = (
         PARTS, AT, ENGINE,
     ), tool_summary="Draw bars as SVG or PNG to look at what was written; in Verovio's SVG note heads keep their ids, "
                     "engine musescore draws the system and page breaks."),
-    Operation("proof", "the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra)", ops.proof, (
+    Operation("proof", "the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore", ops.proof, (
         Param("out", help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
               required=True, positional=True, mcp="output"),
         PARTS, AT,

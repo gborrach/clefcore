@@ -165,7 +165,8 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | tempo | `tempo b1 96`, `tempo b1 60 1/4. "Andante"` |
 | rehearsal mark | `rehearsal b9 A` |
 | bar line | `barline b8 double`, `barline b16 final`, `barline b4 dashed` (also dotted, heavy, heavy-heavy, heavy-light, short, tick, none; `regular` for the plain line) |
-| short bar | `bar b8 length 3/4` (a short bar: a split bar, or before a repeat), `bar b8 length full`; `bar b8 count off` leaves the bar out of the printed bar numbers (addresses still count it), `bar b8 count on`; `bar b8 system-break on`, `bar b8 page-break on` (off removes each break) |
+| short bar | `bar b8 length 3/4` (a short bar: a split bar, or before a repeat), `bar b8 length full`; `bar b8 count off` leaves the bar out of the printed bar numbers (addresses still count it), `bar b8 count on` |
+| new line or page | `bar b5 system-break on` (bar 5 starts a new line of music, a system), `bar b9 page-break on` (a new page); `off` in place of `on` takes the break away. `render` and `proof` draw breaks with `--engine musescore` |
 | repeat | `repeat b1-b8` (start and end repeat; `repeat b1-b8 3` is played three times) |
 | volta (ending) | `volta b7-b8 1`, `volta b9 2 --open` (`1,2` for several passes) |
 | jump or marker | `jump b1 segno`, `jump b12 coda`, `jump b8 fine`, `jump b11 tocoda`, `jump b16 ds-al-coda` (also dc, ds, dc-al-fine, dc-al-coda, ds-al-fine) |
