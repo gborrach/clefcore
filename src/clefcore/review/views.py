@@ -20,7 +20,7 @@ from ..formats.midi import sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, AccidentalState, _beam_groups
 from ..score.harmony import transpose_symbol, inversion
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.look import ORNAMENT_ACCIDENTALS, chosen, head_look, is_side
+from ..score.look import drawn_staff, ORNAMENT_ACCIDENTALS, chosen, head_look, is_side
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Event, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import STEPS, MusicError, Pitch, clef_place
@@ -227,15 +227,17 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                                  [s for s in beam_spans if (s.staff, s.voice) == (staff, voice)
                                   and s.start < bar.end and s.end >= bar.start])
             transposition = p.transposition_at(bar.start)
-            accidentals = AccidentalState(score.written_key(p, index))
+            shown = {s: AccidentalState(score.written_key(p, index)) for s in range(1, p.staves + 1)}
             for e in events:
                 shape = _shape(score, e, tuplets.get(e.id))
-                place = {**_place(score, index, e), **shape}
+                on = drawn_staff(p, e)
+                accidentals = shown[on]
+                place = {**_place(score, index, e), **_given(drawn_on_staff=on if on != e.staff else 0), **shape}
                 if not e.heads:
                     if not e.hidden:
                         rests.append({"id": event_id(e), **place, **_given(signs=list(e.marks), position=chosen(e.look, "position"), small=bool(chosen(e.look, "size")))})
                     continue
-                staff_place, part_place = _staff_place(p, e.staff, e.onset), p.place
+                staff_place, part_place = _staff_place(p, on, e.onset), p.place
                 for k, h in enumerate(e.heads):
                     needed = "" if h.pitch.drum else accidentals.show(h.pitch)
                     notes.append({"id": id_text("n", h.id), **place, "pitch": h.pitch.name,

@@ -18,6 +18,7 @@ STEMS = ("up", "down", "none", "double")
 SIDES = ("above", "below")
 LINES = ("solid", "dashed", "dotted", "wavy")
 PEDALS = ("line", "signs", "sign", "sign-line")        # a line, Ped. and a star, Ped. alone, Ped. and a line
+CROSS = ("yes",)                                        # drawn on the other staff of its part, and still of its voice
 SIZES = ("small",)                                      # smaller than usual, and played: a cadenza
 BRACKETS = ("yes", "no")
 TUPLET_NUMBERS = ("none", "actual", "both")            # nothing, 3, 3:2
@@ -53,7 +54,7 @@ def choose(look: Look, name: str, value: str) -> Look:
 
 # "tuplet" is the side of its number; "point" is where a marcato points; "position" of a rest is in steps from the middle line
 EVENT_LOOK = {"stem": STEMS, "bracket": BRACKETS, "tuplet": SIDES, "tuplet-number": TUPLET_NUMBERS, "tuplet-note": TUPLET_NOTES,
-              "point": ("down",), **dict.fromkeys(ORNAMENT_ACCIDENTALS, tuple(ACCIDENTALS)), "size": SIZES, "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
+              "point": ("down",), **dict.fromkeys(ORNAMENT_ACCIDENTALS, tuple(ACCIDENTALS)), "size": SIZES, "cross-staff": CROSS, "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
 HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "position": (), **dict.fromkeys(HEAD_SIDES, SIDES)}      # position: of one percussion note
 MARK_LOOK = {"color": (), "spelling": (), "placement": SIDES, "line": LINES, "font": FONTS, "frame": FRAMES}
 PEDAL_LOOK = {**MARK_LOOK, "line": PEDALS}
@@ -62,6 +63,11 @@ PEDAL_LOOK = {**MARK_LOOK, "line": PEDALS}
 def is_side(name: str) -> bool:
     """Whether a choice about a note is a side, which `place` sets; the others have a command of their name."""
     return name in SIDED_MARKS or name in HEAD_SIDES or name == "tuplet"
+
+
+def drawn_staff(part: Part, e) -> int:
+    """The staff a note, chord or rest is drawn on: its own, or the other one of a part with two."""
+    return 3 - e.staff if e.look and part.staves == 2 and chosen(e.look, "cross-staff") else e.staff
 
 
 def head_look(h) -> Look:
@@ -146,7 +152,7 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
     if not (stems or sides or brackets or slurs or details):
         return part
     middle = _middle_lines(part)
-    voices: dict[tuple[int, int], set[int]] = defaultdict(set)
+    voices: dict[tuple[int, int], set[tuple[int, int]]] = defaultdict(set)      # (bar, staff) -> the lanes drawn there
     reach: dict[tuple[int, int, int], int] = {}      # how far a chord goes above the middle line, less how far below
     ends: dict[tuple[int, int, int], tuple[int, int]] = {}
     bar, count = 0, len(starts)
@@ -158,9 +164,10 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
         while bar + 1 < count and starts[bar + 1] <= e.onset:
             bar += 1
         bars.append(bar)
-        voices[bar, e.staff].add(e.voice)
+        shown_on = drawn_staff(part, e)
+        voices[bar, shown_on].add((e.staff, e.voice))
         if not e.grace:
-            line = middle(e.staff, e.onset)
+            line = middle(shown_on, e.onset)
             low, high = part.place(e.heads[0]), part.place(e.heads[-1])
             ends[e.staff, e.voice, e.onset] = (_STEP[high.step] + 7 * high.octave - line, _STEP[low.step] + 7 * low.octave - line)
     groups: dict[tuple[int, int], list] = {}
@@ -183,9 +190,11 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
 
     def usual(e, bar: int) -> tuple[str, bool]:
         """(the usual direction of a stem, "" when both are; whether the voice decides it)."""
+        if e.look and chosen(e.look, "cross-staff"):
+            return "", False                         # programs differ, so the direction of the file is kept
         there = voices[bar, e.staff]
         if len(there) > 1:
-            order = sorted(there).index(e.voice)
+            order = sorted(there).index((e.staff, e.voice))
             return ("up" if order == 0 else "down" if order == 1 else "up" if e.voice % 2 else "down"), True
         if e.grace:
             return "up", False
@@ -205,7 +214,7 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
             continue
         normal, by_voice = usual(e, bar)
         look: Look = ()
-        if stem and stem != normal and (normal or stem in ("none", "double")):
+        if stem and stem != normal and (normal or stem in ("none", "double") or e.look and chosen(e.look, "cross-staff")):
             look = (("stem", stem),)
         shown = stem if stem in ("up", "down") else normal
         if not e.grace:
@@ -246,12 +255,14 @@ def settle(part: Part, starts: list[int], stems: dict[int, str], sides: dict[int
                 changed[e.id] = choose(changed.get(e.id, ()), "bracket", value)
     for e in part.events if details else ():
         if not e.heads and (place := chosen(e.look, "position")):
-            steps = _STEP[place[0]] + 7 * int(place[1:]) - clef_place(part.clef_at(e.staff, e.onset)) - 4
-            alone = not voices.get((bisect_right(starts, e.onset) - 1, e.staff), set()) - {e.voice}
+            steps = _STEP[place[0]] + 7 * int(place[1:]) - clef_place(part.clef_at(drawn_staff(part, e), e.onset)) - 4
+            alone = not voices.get((bisect_right(starts, e.onset) - 1, drawn_staff(part, e)), set()) - {(e.staff, e.voice)}
             changed[e.id] = choose(changed.get(e.id, ()), "position", "" if alone and not steps or abs(steps) > 99 else height(steps))
     for e in part.events if changed else ():
-        if e.id in changed and e.look and (size := chosen(e.look, "size")):
-            changed[e.id] = choose(changed[e.id], "size", size)
+        if e.id in changed and e.look:
+            for name in ("size", "cross-staff"):
+                if value := chosen(e.look, name):
+                    changed[e.id] = choose(changed[e.id], name, value)
     if tied:
         part = replace(part, events=tuple(replace(e, heads=tied[e.id]) if e.id in tied else e for e in part.events))
     if changed:

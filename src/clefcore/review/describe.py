@@ -178,6 +178,8 @@ def _event_words(e: Event, tpq: int) -> str:
     given = [f"a {value.replace('-', ' ')} {name[11:]}" for name, value in e.look if name in ORNAMENT_ACCIDENTALS]
     words += "".join(f", {MARKS.get(m, m)}" + (" with " + " and ".join(given) if given and m in ORNAMENTS else "")
                      for m in e.marks if m not in after)
+    if e.look and chosen(e.look, "cross-staff"):
+        words += ", drawn on the other staff"
     if len(e.heads) == 1 and e.heads[0].tie:
         words += ", tied to the next"
     elif len(e.heads) > 1 and all(h.tie for h in e.heads):

@@ -102,6 +102,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | tuplet bracket | `bracket b4.1 no` (the tuplet of the note there; yes, no, auto) |
 | tuplet number | `tuplet-number b4.1 none` (none, actual: 3, both: 3:2), `tuplet-note b4.1 actual` (a note value beside it), `auto` |
 | font and frame of words | `font text b1.1 italic` (bold, italic, bold-italic), `frame text b1.1 rectangle` (or circle and others), `auto` |
+| notes on the other staff | `cross-staff L/b3.2 yes` (in a part with two staves the note stays in its voice, with its beam and tuplet, and is drawn on the other staff; an address, or a range such as `L/b3-b4`), `cross-staff L/b3.2 auto` |
 | small notes | `size b5 small` (notes that are drawn small and played, as in a cadenza; an address, or a range), `size b5 auto` |
 | direction of a marcato | `point b3.1 down`, `point b3.1 auto` |
 | fingering | `fingering b3.1:C5 2`, `fingering b3.1 off`; in a bar: `C5^2` |

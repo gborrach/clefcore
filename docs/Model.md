@@ -104,6 +104,7 @@ choice that is not there is automatic: the program that draws the score decides.
 | `Event` | `tuplet-number` | `none`, `actual` (3), `both` (3:2) |
 | `Event` | `tuplet-note`, a note value beside the number | `actual`, `both` |
 | `Event` | `point`, of a marcato | `down` |
+| `Event` | `cross-staff`, of a note drawn on the other staff of its part; it keeps its staff and voice | `yes` |
 | `Event` | `position`, of a rest | steps from the middle line, such as `+4`, `0` |
 | `Head` | `tie`, `fingering` | `above`, `below` |
 | `Event` | `accidental-above`, `accidental-below`, of the note that an ornament plays above or below | `double-flat`, `flat`, `natural`, `sharp`, `double-sharp` |

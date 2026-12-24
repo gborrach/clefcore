@@ -20,7 +20,7 @@ from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
 from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, clef_place
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
-from ..score.look import LINED_SPANS, ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, usual_side
+from ..score.look import drawn_staff, LINED_SPANS, ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
 from ..score.sound import USUAL_VOLUME, sounds_of
 
@@ -615,7 +615,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             tuplet_of, _ = lane_groups(evs, [t for t in part.tuplets if (t.staff, t.voice) == (staff, voice)
                                              and bar.start <= t.start < bar.end], score.tpq)
             beams = _beam_groups(score, index, evs, m, explicit_beams.get((index, staff, voice)))
-            accidentals = AccidentalState(wk)
+            shown = {s: AccidentalState(wk) for s in range(1, part.staves + 1)}      # by the staff a note is drawn on
             mvoice = (staff - 1) * 4 + voice
             for e in evs:
                 if host and e.grace != "after":
@@ -626,7 +626,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     # readers draw a whole-bar rest as a full bar: in a short bar write its value
                     e = replace(e, whole_bar=False)
                 out += _note_xml(e, score.tpq, mvoice, part.staves > 1, dur, tuplet_of.get(e.id), beams.get(e.id), ids,
-                                 starts.get(e.id, []), tied_into, accidentals, lines.get(e.id, []),
+                                 starts.get(e.id, []), tied_into, shown[drawn_staff(part, e)], lines.get(e.id, []),
                                  played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers, part, arpeggios.get(e.id, ()))
                 cursor = max(cursor, e.end)
             if host:
@@ -695,7 +695,7 @@ def _rest_xml(e: Event, part: Part | None) -> str:
     where, position = ' measure="yes"' if e.whole_bar else "", chosen(e.look, "position") if e.look else ""
     if not position or part is None:
         return f"<rest{where}/>"
-    octave, step = divmod(clef_place(part.clef_at(e.staff, e.onset)) + 4 + int(position), 7)
+    octave, step = divmod(clef_place(part.clef_at(drawn_staff(part, e), e.onset)) + 4 + int(position), 7)
     return f"<rest{where}><display-step>{STEPS[step]}</display-step><display-octave>{octave}</display-octave></rest>" if 0 <= octave <= 9 \
         else f"<rest{where}/>"
 
@@ -852,7 +852,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         if shape:
             x.append('<notehead parentheses="yes">normal</notehead>' if shape == "paren" else f"<notehead>{shape}</notehead>")
         if multi_staff:
-            x.append(f"<staff>{e.staff}</staff>")
+            x.append(f"<staff>{drawn_staff(part, e)}</staff>")
         if beam and k == 0:
             x.append(f'<beam number="1">{beam}</beam>')
         notations = []

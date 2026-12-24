@@ -21,7 +21,7 @@ from ..score.model import WRITTEN_ON, BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
-from ..score.look import (ACCIDENTALS, ORNAMENT_ACCIDENTALS, BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINED_SPANS, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, SIZES, STEMS, TUPLET_NOTES,
+from ..score.look import (ACCIDENTALS, ORNAMENT_ACCIDENTALS, BRACKETS, FONTS, FRAMES, HEAD_SIDES, LINED_SPANS, LINES, PEDALS, SIDED_MARKS, SIDED_SPANS, SIDES, CROSS, SIZES, STEMS, TUPLET_NOTES,
                           TUPLET_NUMBERS, WORDED, choose, chosen, colour, usual_side)
 from ..score.sound import usual_velocity
 from ..score.signs import KEY, METER, Sign, Tidy, leave_out
@@ -923,7 +923,7 @@ def cmd_size(score: Score, args: list[str]) -> Score:
     usage = "size ADDRESS|RANGE small|auto, e.g. size violin/b5-b6 small (notes and rests drawn small, and played)"
     _need(args, 2, usage)
     value = _choice(args[1], SIZES, usage) if len(args) == 2 else _choice("", (), usage)
-    if "." in args[0].rpartition("/")[2]:
+    if re.search(r"(^|/)b\d+\.", args[0]):             # an address; its offset may have a / too
         (part, e), = _events_at(score, parse_address(args[0]), need_notes=False)
         return _replace_event(score, part, e, replace(e, look=choose(e.look, "size", value)))
     pid, staff, voice, a, b = parse_range(args[0])
@@ -931,6 +931,30 @@ def cmd_size(score: Score, args: list[str]) -> Score:
     parts = tuple(p if pid not in (None, p.id) else replace(p, events=tuple(
         replace(e, look=choose(e.look, "size", value)) if start <= e.onset < end and staff in (None, e.staff) and voice in (None, e.voice)
         and not e.grace and not e.whole_bar else e for e in p.events)) for p in score.parts)
+    return replace(score, parts=parts)
+
+
+def cmd_cross_staff(score: Score, args: list[str]) -> Score:
+    """cross-staff ADDRESS|RANGE yes|auto: notes that stay in their voice and are drawn on the other staff."""
+    usage = "cross-staff ADDRESS|RANGE yes|auto, e.g. cross-staff L/b3.2 yes (the note stays in its voice and is drawn on the other staff)"
+    _need(args, 2, usage)
+    value = _choice(args[1], CROSS, usage) if len(args) == 2 else _choice("", (), usage)
+    if re.search(r"(^|/)b\d+\.", args[0]):             # an address; its offset may have a / too
+        (part, e), = _events_at(score, parse_address(args[0]), need_notes=False)
+        if part.staves != 2:
+            raise MusicError(f"{part.id} has one staff; cross-staff is for a part with two, such as a piano")
+        if e.whole_bar and value:
+            raise MusicError("a rest for the whole bar stays on its staff")
+        return _replace_event(score, part, e, replace(e, look=choose(e.look, "cross-staff", value)))
+    pid, staff, voice, a, b = parse_range(args[0])
+    start, end = score.bars[score.bar_index(a)].start, score.bars[score.bar_index(b)].end
+    if not any(p.staves == 2 and pid in (None, p.id) for p in score.parts):
+        raise MusicError("cross-staff is for a part with two staves, such as a piano")
+    if staff is None:
+        raise MusicError("name the staff whose notes are drawn on the other one, e.g. cross-staff L/b3 yes")
+    parts = tuple(p if p.staves != 2 or pid not in (None, p.id) else replace(p, events=tuple(
+        replace(e, look=choose(e.look, "cross-staff", value)) if start <= e.onset < end and e.staff == staff and voice in (None, e.voice)
+        and e.heads else e for e in p.events)) for p in score.parts)
     return replace(score, parts=parts)
 
 
@@ -2177,7 +2201,7 @@ COMMANDS = {
     "arpeggio": cmd_arpeggio,
     "tremolo": cmd_tremolo,
     "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
-    **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point, "spelling": cmd_spelling, "size": cmd_size,
+    **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point, "spelling": cmd_spelling, "size": cmd_size, "cross-staff": cmd_cross_staff,
     "beam": cmd_beam,
     "breath": _mark_alias("", {"": "breath", "comma": "breath", **{m.split("-")[1]: m for m in BREATHS[1:]}},
                           "breath ADDRESS [comma|tick|upbow|salzedo], e.g. breath b4.4 (after that note or rest)"),

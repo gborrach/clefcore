@@ -13,6 +13,7 @@ from clefcore.editing.cleftext import show, show_marks
 from clefcore.editing.edit import apply_batch, same_music
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
+from clefcore.score.look import drawn_staff
 from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
@@ -326,9 +327,10 @@ def test_alternating_staves_keep_triplet_offsets(tmp_path):
     assert not report.altered
 
     def times(score):
-        return sorted((score.quarters(e.onset), score.quarters(e.duration), e.staff)
+        return sorted((score.quarters(e.onset), score.quarters(e.duration), drawn_staff(score.parts[0], e))
                       for e in score.parts[0].events if e.heads)
 
+    assert len({(e.staff, e.voice) for e in s.parts[0].events if e.heads}) == 1
     assert times(s) == [(Q(i, 3), Q(1, 3), 2 - i % 2) for i in range(12)]
     path = tmp_path / "roundtrip.musicxml"
     path.write_text(to_musicxml(s), encoding="utf-8")
@@ -357,7 +359,7 @@ def test_empty_primary_voice_does_not_print_over_other_voices(tmp_path):
                 note('C', 4))
     rests = [e for e in s.parts[0].lane(2, 1) if e.is_rest]
     assert all(e.whole_bar for e in rests)
-    assert [e.hidden for e in rests] == [True, True, False]
+    assert [(s.bar_of(e.onset), e.hidden) for e in rests] == [(2, True), (3, False)]       # in bar 2 its voice is drawn above
 
 
 def test_playback_tempo_does_not_create_printed_marks(tmp_path):
@@ -443,14 +445,13 @@ def test_generated_hidden_gap_is_one_value_but_explicit_rests_keep_their_boundar
     assert to_midi(again) == to_midi(score)
 
 
-def test_cross_staff_hidden_gap_preserves_the_return_attack(tmp_path):
+def test_a_voice_that_goes_to_the_other_staff_and_returns(tmp_path):
     a = attrs(1).replace('<clef>', '<staves>2</staves><clef>')
     low = note("D", 2).replace("</note>", "<staff>2</staff></note>")
     score, _ = read(tmp_path, a + note("C", 1) + low + note("E", 1))
     upper = score.parts[0].lane(1, 1)
-    assert [(score.quarters(e.onset), score.quarters(e.duration), e.hidden) for e in upper] == [
-        (0, 1, False), (1, 2, True), (3, 1, False)]
-    assert all(not e.hidden for e in score.parts[0].lane(2, 1) if e.heads)
+    assert [(score.quarters(e.onset), score.quarters(e.duration), drawn_staff(score.parts[0], e)) for e in upper] == [
+        (0, 1, 1), (1, 2, 2), (3, 1, 1)]
 
 
 def test_generated_binary_hidden_gap_uses_few_notated_rests(tmp_path):
