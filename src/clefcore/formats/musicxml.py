@@ -517,7 +517,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 timed.append((d.at, d.staff, in_harmony(xml, d.kept) if d.kept else xml))
                 continue
             if d.kind == "figured-bass":
-                timed.append((d.at, d.staff, _placed(figured_bass_xml(d.value, d.staff), d)))
+                timed.append((d.at, d.staff, _placed(figured_bass_xml(d.value), d)))
                 continue
             if d.kind == "dynamic":
                 body = f"<dynamics{_colour(d)}><{d.value}/></dynamics>"

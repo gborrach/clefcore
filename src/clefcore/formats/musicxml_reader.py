@@ -360,6 +360,19 @@ def _one_sign_each(jumps: tuple[Jump, ...]) -> tuple[Jump, ...]:
                  else replace(j, name="") for j in one.values())
 
 
+def _staff_of_figures(measure: ET.Element, figures: ET.Element) -> int:
+    """The staff of a <figured-bass>: that of the note that follows, or of the one before when the file goes back first. Earlier
+    versions of Clefcore wrote the staff."""
+    if (said := _text(figures, "staff")):
+        return int(said)
+    row = list(measure)
+    k = row.index(figures)
+    rest = next((x for x in row[k + 1:] if x.tag == "backup" or x.tag == "note" and x.find("grace") is None and x.find("chord") is None), None)
+    if rest is None or rest.tag == "backup":
+        rest = next((x for x in reversed(row[:k]) if x.tag == "note"), rest)
+    return int(_text(rest, "staff", "1") or 1)
+
+
 def _whole(e, path: str, default: str) -> int:
     """A count of divisions. The format allows decimals: 8.0 is 8."""
     text = _text(e, path, default)
@@ -1739,7 +1752,7 @@ class _Reader:
                     figured[1] += _whole(e, "duration", "0") * (grid // divisions)
                     figures = self._figured_bass(e, bar.number)
                     if figures:
-                        directions.append(("figured-bass", int(_text(e, "staff", "1") or 1), at, figures))
+                        directions.append(("figured-bass", _staff_of_figures(measure, e), at, figures))
                         self._keep_look(directions[-1], e, e.get("placement"))
                 elif tag == "direction":
                     here = last_onset if id(e) in inside_chord else bar.start + t

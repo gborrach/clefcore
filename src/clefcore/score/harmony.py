@@ -232,9 +232,10 @@ def figures_text(figures: tuple) -> str:
     return " ".join((acc or "") + (str(num) if num or not acc else "") for acc, num in figures)
 
 
-def figured_bass_xml(text: str, staff: int) -> str:
+def figured_bass_xml(text: str) -> str:
+    """The <figured-bass> of some figures. It names no staff: it belongs to the note that follows it."""
     out = ""
     for acc, num in parse_figures(text):
         prefix = _PREFIX[acc]
         out += "<figure>" + (f"<prefix>{prefix}</prefix>" if prefix else "") + (f"<figure-number>{num}</figure-number>" if num or not acc else "") + "</figure>"
-    return f'<figured-bass placement="below">{out}<staff>{staff}</staff></figured-bass>'
+    return f'<figured-bass placement="below">{out}</figured-bass>'
