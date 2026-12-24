@@ -7,13 +7,15 @@ agent can map what it sees back to the notes of the score.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from ..collector import resume
 from ..adapters.extras import MissingComponent
 from ..score.model import Score, excerpt, only_parts
 from ..formats.musicxml import to_musicxml
-from ..score.pitch import MusicError
+from ..score.pitch import Key, MusicError
+from .views import _printed_keys
 
 MAX_BARS = 64                       # bars in one render: images are for checking passages
 PAGE_WIDTH, PAGE_HEIGHT = 2100, 2970   # A4 in Verovio units (tenths of a millimetre at scale 100)
@@ -42,10 +44,74 @@ def verovio_version() -> str:
 
 
 def _load(score: Score, parts: list[str] | None, pages: bool = False):
+    score = _to_draw(only_parts(score, parts))
     tk = _toolkit(pages)
-    if not tk.loadData(to_musicxml(only_parts(score, parts), ids=True)):
+    if not tk.loadData(to_musicxml(score, ids=True, headings=True)):
         raise MusicError("Verovio could not read the score: " + tk.getLog().strip()[:300])
+    if keys := _keys_by_staff(score):
+        mei = _with_keys(tk.getMEI(), keys)
+        tk = _toolkit(pages)
+        if not tk.loadData(mei):
+            raise MusicError("Verovio could not read the keys of the score: " + tk.getLog().strip()[:300])
     return tk
+
+
+def _to_draw(score: Score) -> Score:
+    """The score without what a page does not show: the keys of percussion that stands alone."""
+    if not score.parts or not all(p.unpitched for p in score.parts):
+        return score
+    return score.derive(keys=((0, Key(0)),), parts=tuple(replace(p, keys=()) for p in score.parts))
+
+
+def _keys_by_staff(score: Score) -> dict[int, dict[int, Key]]:
+    """{bar index: {staff number: key}} of the key changes after the first bar, where the staves have different ones.
+    Verovio reads one key for all staves from a change in MusicXML."""
+    at: dict[int, dict[int, Key]] = {}
+    staff, differ = 0, False
+    for p in score.parts:
+        numbers = range(staff + 1, staff + p.staves + 1)
+        staff += p.staves
+        for i, key in _printed_keys(score, p):
+            if i:
+                at.setdefault(i, {}).update(dict.fromkeys(numbers, key))
+    for i, keys in at.items():
+        differ |= len(keys) < staff or len({(k.fifths, k.hidden) for k in keys.values()}) > 1
+    return at if differ else {}
+
+
+MEI = "{http://www.music-encoding.org/ns/mei}"
+
+
+def _with_keys(text: str, keys: dict[int, dict[int, Key]]) -> str:
+    """The MEI of Verovio with the key changes of each staff in place of those of the whole system."""
+    import xml.etree.ElementTree as ET
+    ET.register_namespace("", MEI[1:-1])
+    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    root = ET.fromstring(text)
+    above = {child: parent for parent in root.iter() for child in parent}
+    lines = {x.get("n"): x.get("lines", "5") for x in root.iter(MEI + "staffDef")}
+    index, waiting = -1, []                         # the definitions since the last bar
+    for x in [x for x in root.iter() if x.tag in (MEI + "measure", MEI + "scoreDef")]:
+        if x.tag == MEI + "scoreDef":
+            waiting.append(x)
+            continue
+        index += 1
+        if index:
+            for old in waiting:
+                for sign in old.findall(MEI + "keySig"):
+                    old.remove(sign)
+            if index in keys:
+                holder = waiting[-1] if waiting else ET.Element(MEI + "scoreDef")
+                group = ET.SubElement(holder, MEI + "staffGrp")
+                for n, key in sorted(keys[index].items()):
+                    staff = ET.SubElement(group, MEI + "staffDef", {"n": str(n), "lines": lines.get(str(n), "5")})
+                    ET.SubElement(staff, MEI + "keySig", {"sig": f"{abs(key.fifths)}{'s' if key.fifths > 0 else 'f'}" if key.fifths else "0",
+                                                          "mode": key.mode, **({"visible": "false"} if key.hidden else {})})
+                if not waiting:
+                    parent = above[x]
+                    parent.insert(list(parent).index(x), holder)
+        waiting = []
+    return ET.tostring(root, encoding="unicode", xml_declaration=True)
 
 
 def _range(score: Score, first: int | None, last: int | None, limit: int = 0) -> tuple[int, int]:
@@ -73,11 +139,18 @@ def render_svg(score: Score, first: int | None = None, last: int | None = None,
 
 
 def bars_of(score: Score, first: int | None = None, last: int | None = None, limit: int = 0) -> Score:
-    """Bars first..last (bar numbers; default all) as a score of their own, to draw them alone."""
+    """Bars first..last (bar numbers; default all) as a score of their own, to draw them alone: without the texts of the first
+    page and the tempo in force, when they start later."""
     if not score.bars:
         raise MusicError("the score has no bars")
     i, j = _range(score, first, last, limit)
-    return score if j - i + 1 == len(score.bars) else excerpt(score, score.bars[i].number, score.bars[j].number, ties=True)
+    if j - i + 1 == len(score.bars):
+        return score
+    part = excerpt(score, score.bars[i].number, score.bars[j].number, ties=True)
+    if i:
+        printed = any(t.at == score.bars[i].start for t in score.tempos)
+        part = part.derive(meta=(), tempos=part.tempos if printed else tuple(t for t in part.tempos if t.at))
+    return part
 
 
 def breaks_in(score: Score, first: int | None = None, last: int | None = None) -> int:
@@ -160,42 +233,41 @@ def find_musescore() -> str:
 
 
 def musescore_drawing(score: Score, out: str, parts: list[str] | None = None, trim: bool = False,
-                      timeout: int = 300) -> list[str]:
+                      timeout: int = 300, protect=lambda *files: None) -> list[str]:
     """The score engraved by MuseScore without a window, from clefcore's MusicXML, with its system and page
     breaks: a PDF, or one PNG or SVG a page (MuseScore names them OUT-1.png, OUT-2.png ...). `trim` cuts the
-    empty paper around the music. Returns the files written."""
+    empty paper around the music. `protect` is asked about the names before they are written. Returns the files written."""
     import os
+    import shutil
     import subprocess
     import sys
     import tempfile
     if not score.bars:
         raise MusicError("the score has no bars")
     program = find_musescore()
-    import time
     target = Path(out)
-    started = time.time() - 1                      # pages left from an earlier proof are not reported
     with tempfile.TemporaryDirectory(prefix="clefcore-") as tmp:
         source = Path(tmp) / "score.musicxml"
-        source.write_text(to_musicxml(only_parts(score, parts), ids=False), encoding="utf-8")
+        source.write_text(to_musicxml(_to_draw(only_parts(score, parts)), ids=False, headings=True), encoding="utf-8")
         env = dict(os.environ)
         if sys.platform.startswith("linux") and not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
             env.setdefault("QT_QPA_PLATFORM", "offscreen")  # a server without a display
+        drawn = Path(tmp) / ("page" + target.suffix)        # a plain name, whatever the file is called
         try:
             options = ["-r", "254"] if target.suffix == ".png" else []   # A4 about 2,100 pixels across
             options += ["-T", "40"] if trim else []
-            done = subprocess.run([program, *options, "-o", str(target), str(source)], capture_output=True, text=True,
+            done = subprocess.run([program, *options, "-o", str(drawn), str(source)], capture_output=True, text=True,
                                   timeout=timeout, env=env, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
         except subprocess.TimeoutExpired:
             raise MusicError(f"MuseScore did not finish in {timeout} s") from None
-    if target.suffix == ".pdf":
-        files = [str(target)] if target.is_file() and target.stat().st_mtime >= started else []
-    else:
-        files = sorted((str(p) for p in target.parent.glob(f"{target.stem}-*{target.suffix}")
-                        if p.stem[len(target.stem) + 1:].isdigit() and p.stat().st_mtime >= started),
-                       key=lambda p: int(Path(p).stem.rsplit("-", 1)[1]))
-        if not files and target.is_file():
-            files = [str(target)]
-    if done.returncode != 0 or not files:
-        tail = (done.stderr or done.stdout or "").strip().splitlines()[-3:]
-        raise MusicError("MuseScore could not engrave the score" + (": " + " / ".join(tail) if tail else ""))
+        pages = sorted((p for p in Path(tmp).glob(f"page-*{target.suffix}") if p.stem[5:].isdigit()), key=lambda p: int(p.stem[5:]))
+        if not pages and drawn.is_file():
+            pages = [drawn]
+        if done.returncode != 0 or not pages:
+            tail = (done.stderr or done.stdout or "").strip().splitlines()[-3:]
+            raise MusicError("MuseScore could not engrave the score" + (": " + " / ".join(tail) if tail else ""))
+        files = [str(target.with_name(target.stem + p.stem[4:] + target.suffix)) for p in pages]
+        protect(*files)
+        for page, name in zip(pages, files):
+            shutil.copyfile(page, name)
     return files

@@ -739,12 +739,12 @@ def _by_musescore(path: str, out: str, version: int | None, parts: str, kinds: t
     if not out.endswith(kinds):
         raise ClefcoreError(2, "give a file name ending in " + ", ".join(kinds[:-1]) + f" or {kinds[-1]}")
     project = _open(path)
-    _protect(out, *map(str, Path(out).parent.glob(f"{Path(out).stem}-*{Path(out).suffix}")))
+    _protect(out)
     try:
         score = project.state(version) if version is not None else project.score
         if bars is not None:
             score = bars_of(score, *bars, limit=MAX_BARS)
-        files = musescore_drawing(score, out, [p for p in parts.split(",") if p] or None, trim=bars is not None)
+        files = musescore_drawing(score, out, [p for p in parts.split(",") if p] or None, trim=bars is not None, protect=_protect)
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except (ProjectError, MusicError) as exc:

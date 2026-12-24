@@ -1340,7 +1340,6 @@ class _Reader:
         barflags: dict[int, dict] = defaultdict(dict)
         next_id = [1]
         ids_by_xml: dict[str, str] = {}
-        concert_keys = None
         file_keys: dict[str, list] = {}               # for each part: its keys as written
         part_keys: list[tuple[list, list]] = []       # for each part: its keys as they sound, and at concert pitch
         for k, (pid_xml, measures) in enumerate(zip(scan.ids, self.source.parts())):
@@ -1363,7 +1362,6 @@ class _Reader:
             if k == 0:
                 tempos, rehearsal, jumps, voltas, barflags = (extra["tempos"], extra["rehearsal"], extra["jumps"],
                                                               extra["voltas"], extra["barflags"])
-                first_keys = extra["keys"]
                 late = [t for t in tempos if t.at >= bars[-1].end]
                 if late:
                     report.notes.append("a tempo at the very end of the score is dropped")
@@ -1372,8 +1370,11 @@ class _Reader:
                     report.notes.append("a D.S. has no segno to go back to: playback and unfold need one, e.g. `jump b1 segno`")
             for i, flags in extra["breaks"].items():
                 barflags[i].update(flags)
-            if concert_keys is None and part.transposition_at(0) == (0, 0):
-                concert_keys = extra["keys"]
+        first_keys = part_keys[0][1]
+        if not all(p.unpitched for p in parts):       # the key that a program gives a percussion staff says nothing
+            part_keys = [([], []) if p.unpitched else keys for p, keys in zip(parts, part_keys)]
+            first_keys = next(keys for p, (_, keys) in zip(parts, part_keys) if not p.unpitched)
+        concert_keys = next((keys for p, (_, keys) in zip(parts, part_keys) if keys and p.transposition_at(0) == (0, 0)), None)
         if concert_keys is None:                # every part transposes: the first part's keys, at concert pitch
             concert_keys = first_keys
             report.notes.append("every part transposes; keys are read from the first part")
