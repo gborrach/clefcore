@@ -59,6 +59,11 @@ jobs:
           python-version: "3.13"
       - name: Install xmllint
         run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - name: Keep the schema between runs
+        uses: actions/cache@v6
+        with:
+          path: tests/schema
+          key: musicxml-schema-${{ hashFiles('tools/fetch_musicxml_xsd.sh') }}
       - name: Fetch and verify the schema
         run: sh tools/fetch_musicxml_xsd.sh
       - name: Install pytest
