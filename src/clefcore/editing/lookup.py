@@ -23,6 +23,14 @@ WORDS = {
     "meta": "title subtitle composer lyricist copyright author", "lyrics": "words syllable verse", "text": "words expression",
     "chord": "symbol harmony", "color": "colour red blue green", "courtesy": "accidental natural parentheses", "enharmonic": "respell",
     "paste": "copy move another part", "cut": "move another part", "insert": "bars", "size": "small cue", "swap": "exchange voices",
+    # operations
+    "proof": "pdf page images print", "render": "picture image drawing", "log": "history versions", "diff": "difference between two versions changed",
+    "compare": "difference reference file", "restore": "earlier version go back", "revert": "go back version", "compact": "delete old versions history",
+    "blame": "who changed", "tag": "name version", "merge": "combine two scores changes", "join": "combine two scores concatenate", "overlay":
+    "combine two scores ensemble together", "align": "performance midi played", "fit": "performance midi wrong rhythm", "performance": "midi played",
+    "describe": "read aloud screen reader sentences", "view": "json data", "summary": "statistics count range", "instruments": "instrument names list",
+    "export": "save excerpt extract part midi musicxml", "repair": "fix problems errors", "check": "validate errors problems",
+    "unfold": "repeats played out", "import": "load open musicxml midi",
 }
 SMALL = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "with", "how", "do", "i", "my", "command", "syntax", "add", "write", "make",
          "set", "change", "note", "notes", "bar", "bars", "mark", "sign"}

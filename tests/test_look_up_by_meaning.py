@@ -6,6 +6,7 @@ from clefcore.editing.lookup import WORDS
 from clefcore.editing.reference import ENTRIES
 from clefcore.interface import ops
 from clefcore.interface.mcp import Server
+from clefcore.interface.operations import BY_NAME
 from clefcore.interface.topics import CHAPTERS
 
 
@@ -33,6 +34,14 @@ def test_a_word_of_several_entries_lists_them_with_the_line_that_has_it():
     assert "clefcore guide" not in Server().call("guide", {"topic": "concert pitch"})["text"]
 
 
+@pytest.mark.parametrize("words, names", [
+    ("pdf", {"proof"}), ("page images", {"proof"}), ("combine two scores", {"merge", "join", "overlay"}), ("who changed", {"blame"}),
+    ("midi performance", {"align", "fit", "performance"}), ("instrument names", {"instruments"}), ("excerpt", {"export"}),
+    ("fix problems", {"repair"}), ("statistics", {"summary"}), ("history", {"log", "compact"}), ("read aloud", {"describe"})])
+def test_a_task_gives_the_tools(words, names):
+    assert set(found(words)) == names
+
+
 def test_names_and_misspelled_names_are_as_before():
     assert found("slur") == ["slur"] and found("move") == ["move"]
     for word, close in (("slurr", "did you mean slur"), ("qqqq", "clefcore guide --list")):
@@ -41,7 +50,7 @@ def test_names_and_misspelled_names_are_as_before():
 
 
 def test_the_words_belong_to_entries():
-    assert set(WORDS) <= {*ENTRIES, *CHAPTERS}
+    assert set(WORDS) <= {*ENTRIES, *CHAPTERS, *BY_NAME}
 
 
 @pytest.fixture
@@ -56,7 +65,7 @@ def project(tmp_path):
     ("staccato violin/b1.1", "did you mean mark"), ("stacc violin/b1.1", "did you mean mark"), ("title Waltz", 'as in `meta title "Waltz"`'),
     ("hairpin b1.1 b1.4", "did you mean cresc or dim"), ("zzz b1", "clefcore guide WORD"),
     ("repeat b1 b4", "usage: repeat RANGE"), ("dyn p violin/b1.1", "usage: dyn ADDRESS VALUE"),
-    ("remove slur violin/b1-b4", "a command for each place"), ("copy violin/b1 to viola/b2", "copy violin/b1, then paste viola/b2")])
+    ("transpose violin/b1.1 down P8", "one note is changed with `pitch"), ("remove slur violin/b1-b4", "a command for each place"), ("copy violin/b1 to viola/b2", "copy violin/b1, then paste viola/b2")])
 def test_a_wrong_command_is_answered_with_the_right_one(project, command, says):
     before = project.show()
     with pytest.raises(ClefcoreError) as error:
@@ -72,7 +81,7 @@ def test_copy_takes_a_target_in_the_same_part(project, source, target):
 
 
 @pytest.mark.parametrize("text, says", [
-    ("G4q A4q", "with a slash"), ("(3C5/8 D5 E5) r/2", "/12"), ("3:2(C5/8 D5 E5) r/2", "/12"), ("G4/4 A4/8 B4 A4 B4/4 C5", "/12")])
+    ("G4q A4q", "with a slash"), ("C5/1 | violin.11 b2: D5/1", "starts a new line"), ("C5/1 | 11 b2: D5/1", "starts a new line"), ("(3C5/8 D5 E5) r/2", "/12"), ("3:2(C5/8 D5 E5) r/2", "/12"), ("G4/4 A4/8 B4 A4 B4/4 C5", "/12")])
 def test_wrong_bar_text_says_how_it_is_written(project, text, says):
     with pytest.raises(ClefcoreError, match=says):
         project.write(f"violin.11 b1: {text}")

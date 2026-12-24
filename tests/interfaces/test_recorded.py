@@ -17,7 +17,7 @@ from clefcore.editing.catalog import verbs  # noqa: E402
 from clefcore.editing.elements import KINDS  # noqa: E402
 from clefcore.editing.reference import ENTRIES  # noqa: E402
 from clefcore.interface.cli import build_parser  # noqa: E402
-from clefcore.interface.mcp import TOOLS  # noqa: E402
+from clefcore.interface.mcp import SHOWN, TOOLS  # noqa: E402
 from clefcore.review.views import KINDS as VIEWS  # noqa: E402
 
 PATH = Path(__file__).with_name("interfaces.json")
@@ -47,7 +47,7 @@ def _tools() -> dict:
 
 
 def current() -> dict:
-    return {"python": {"names": ["ClefcoreError", "Project", "__version__"], "methods": _python()}, "command line": _command_line(), "tools": _tools(),
+    return {"python": {"names": ["ClefcoreError", "Project", "__version__"], "methods": _python()}, "command line": _command_line(), "tools": _tools(), "listed tools": [t["name"] for t in SHOWN],
             "edit commands": {name: [form for form, _ in entry.forms] for name, entry in sorted(ENTRIES.items())},
             "elements": sorted(KINDS), "views": list(VIEWS)}
 

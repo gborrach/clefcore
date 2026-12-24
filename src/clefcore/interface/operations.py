@@ -384,6 +384,8 @@ REPLACES = {"performance", "reference", "align", "render", "proof", "export", "t
 OPERATIONS = tuple(replace(op, examples=op.examples or EXAMPLES.get(op.name, ()),
                            effect="reads" if op.name in READS else "replaces" if op.name in REPLACES else "adds")
                    for op in OPERATIONS)
+# the tools that an agent reads at once; `guide` finds the others and the tool `run` calls them
+LISTED = ("guide", "new", "open", "import", "info", "show", "find", "write", "append", "edit", "check", "render", "export", "undo")
 BY_NAME = {op.name: op for op in OPERATIONS}
 BY_TOOL = {op.tool_name: op for op in OPERATIONS if op.tool_name}
 

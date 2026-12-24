@@ -7,8 +7,10 @@
 - An unknown edit command is answered with the command for that word and an example. An argument that cannot be read is answered with the forms of the
   command, bar text with a wrong length says how a triplet is written, and over MCP an unknown argument is answered with the accepted ones.
 - `copy violin/b1 to viola/b2` is refused, and the message says to use `paste`. It ignored the other part and wrote over bar 2 of the violin.
-- The MCP instructions say first how to look up a command or an option. The tool list is shorter: it says in short what each argument
-  is, and `guide` with the name of the tool gives the rest.
+- **The MCP tool list is less than half as long**: it has the 14 common tools, and `run`, which calls any other. `guide` finds those by a name or a word,
+  such as `pdf`, and shows the call. They can still be called by name, and `clefcore mcp --all-tools` lists them all from
+  the start. The list says in short what each argument is, and `guide` with the
+  name of the tool gives the rest. The instructions say first how to look up a command or an option.
 - **The views have new names**: `view` takes `notation` in place of `text`, and `playback` in place of `audio`, and the answer uses the same
   names. `graphics` stays, and its older name `image` is gone. The old names are refused with a message that gives the new one.
 - A project from a later version of clefcore is refused when it holds something that this version does not know, and the message says which

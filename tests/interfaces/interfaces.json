@@ -1137,7 +1137,9 @@
     "left out": true
    }
   },
-  "mcp": {}
+  "mcp": {
+   "--all-tools": {}
+  }
  },
  "tools": {
   "guide": {
@@ -1809,6 +1811,23 @@
    "arguments": {}
   }
  },
+ "listed tools": [
+  "guide",
+  "new",
+  "open",
+  "import",
+  "info",
+  "show",
+  "write",
+  "append",
+  "edit",
+  "check",
+  "render",
+  "export",
+  "undo",
+  "find",
+  "run"
+ ],
  "edit commands": {
   "accel": [
    "accel START END",

@@ -12,8 +12,8 @@ from typing import Any
 
 from .. import __version__
 from . import ops
-from .mcp_text import dump, for_mcp, for_mcp_error, guide, lean, shorten
-from .operations import BY_TOOL, OPERATIONS, Operation, call
+from .mcp_text import THROUGH, dump, for_mcp, for_mcp_error, guide, lean, shorten
+from .operations import BY_TOOL, LISTED, OPERATIONS, Operation, call
 
 # What an agent gets as it connects. Some clients cut it at 2,000 characters, so it stays below; the rest is in `guide`.
 INSTRUCTIONS = """\
@@ -21,7 +21,7 @@ clefcore writes, edits and checks music scores kept in project files (.clef) wit
 
 Look up what is not below, do not guess: `guide` with `topic` takes any English word for what you want, such as staccato, hairpin, triplet, \
 "first ending" or "copy to another part". It answers with the command or the tool, its options, accepted values and examples, or with the few that \
-speak of that word. Names work too: slur, bar-text, or a tool, whose options are only named in the tool list: export. Nothing found: try another word. `list` names everything and is long, so ask for it last.
+speak of that word. Names work too: slur, bar-text, export. Only the common tools are listed: `guide` finds the others, such as merge or "page images", and `run` calls them. Nothing found: try another word. `list` names everything and is long, so ask for it last.
 
 Workflow
 1. First `open` a project, or make one with `new` or `import` (MusicXML, MIDI): the other tools work on it. Then `info` gives the parts, whose ids go in addresses.
@@ -39,6 +39,7 @@ Commands, for `edit`: `dyn b1.1 p`, `slur R1/b1.1 b1.2`, `mark R1/b1.1 stacc`, `
 a chord, b1.1:E5. An id such as n000012 names one note exactly.
 - Pitches are those the player reads."""
 
+FINDS_TOOLS = ' Only the common tools are listed: `guide` finds the others, such as merge or "page images", and `run` calls them.'
 PROTOCOL_VERSION = "2025-06-18"
 S = {"type": "string"}
 I = {"type": "integer"}  # noqa: E741
@@ -74,8 +75,16 @@ def _tool(op: Operation) -> dict:
                             "additionalProperties": False}}
 
 
-TOOLS = [_tool(op) for op in OPERATIONS if op.tool_name]
-_TYPES = {"string": str, "integer": int, "boolean": bool}
+TOOLS = [_tool(op) for op in OPERATIONS if op.tool_name]           # every tool that can be called
+RUN = {"name": "run",
+       "description": "Call another tool of clefcore that is not in this list, and no other program. There are more, to draw pages, compare, merge, join, view versions, align a performance "
+                      "and so on: call guide with a word for what you want as topic, and it gives the tool and its arguments.",
+       "annotations": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False},
+       "inputSchema": {"type": "object", "properties": {
+           "tool": {"type": "string", "description": "the name of the tool, e.g. diff"},
+           "arguments": {"type": "object", "description": 'its arguments, e.g. {"a": 1}'}}, "required": ["tool"], "additionalProperties": False}}
+SHOWN = [*(t for t in TOOLS if t["name"] in LISTED), RUN]         # the answer to tools/list
+_TYPES = {"string": str, "integer": int, "boolean": bool, "object": dict}
 
 
 def _type_errors(schema: dict, arguments: dict) -> list[str]:
@@ -96,7 +105,7 @@ def _type_errors(schema: dict, arguments: dict) -> list[str]:
             if not isinstance(value, int) or isinstance(value, bool):
                 errors.append(f"{key} must be an integer")
         elif not isinstance(value, _TYPES[spec["type"]]):
-            errors.append(f"{key} must be a {spec['type']}")
+            errors.append(f"{key} must be {'an' if spec['type'] == 'object' else 'a'} {spec['type']}")
     for key in schema["required"]:
         if key not in arguments:
             errors.append(f"{key} is required")
@@ -108,7 +117,8 @@ def _error(mid: Any, code: int, message: str) -> dict:
 
 
 class Server:
-    def __init__(self, author: str = "") -> None:
+    def __init__(self, author: str = "", all_tools: bool = False) -> None:
+        self.all_tools = all_tools                               # list them all; otherwise `run` calls those that are not listed
         self.project: str | None = None
         self.session = ops.Session()
         self.author = author or os.environ.get("CLEFCORE_AUTHOR", "agent:mcp")
@@ -124,7 +134,7 @@ class Server:
             raise ops.ClefcoreError(2, f"unknown tool {name}")
         values = {p.arg: a[p.arg] for p in op.params if p.arg in a}
         if op.name == "guide":
-            return guide(**values)
+            return guide(**values, all_tools=self.all_tools)
         path = self._need() if op.project else None
         # reading never changes a project, not even when it fails; `export` and the images write other files
         reads = op.effect == "reads" or op.name in ("export", "render", "proof")
@@ -143,11 +153,11 @@ class Server:
         if method == "initialize":
             result: Any = {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
                            "serverInfo": {"name": "clefcore", "version": __version__},
-                           "instructions": INSTRUCTIONS}
+                           "instructions": INSTRUCTIONS.replace(FINDS_TOOLS, "") if self.all_tools else INSTRUCTIONS}
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": TOOLS}
+            result = {"tools": TOOLS if self.all_tools else SHOWN}
         elif method == "tools/call":
             params = msg.get("params")
             if not isinstance(params, dict):
@@ -156,10 +166,17 @@ class Server:
             args = {} if args is None else args
             if not isinstance(args, dict):
                 return _error(mid, -32602, "arguments must be an object")
-            tool = next((t for t in TOOLS if t["name"] == name), None)
-            if tool is None:
+            problems = []
+            if name == "run":
+                problems = _type_errors(RUN["inputSchema"], args)
+                if not problems:
+                    name, args = args["tool"], args.get("arguments", {})
+                    if name not in BY_TOOL:
+                        problems = [f"no tool is called {name}; call `guide` with a word for what you want as `topic`"]
+            elif not isinstance(name, str) or name not in BY_TOOL:
                 return _error(mid, -32602, f"unknown tool {name}")
-            problems = _type_errors(tool["inputSchema"], args)
+            tool = next((t for t in TOOLS if t["name"] == name), None)
+            problems = problems or _type_errors(tool["inputSchema"], args)
             if problems:
                 data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": "; ".join(problems), "exit_code": 2}, True
             else:
@@ -170,7 +187,8 @@ class Server:
                 except Exception as exc:  # a server must survive a failing call
                     data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": f"internal error: {type(exc).__name__}: {exc}",
                                       "exit_code": 3}, True
-            result = {"content": [{"type": "text", "text": dump(data)}], "isError": is_error}
+            text = dump(data).replace(THROUGH, "") if self.all_tools else dump(data)
+            result = {"content": [{"type": "text", "text": text}], "isError": is_error}
         else:
             return _error(mid, -32601, f"unknown method {method}")
         return {"jsonrpc": "2.0", "id": mid, "result": result}
@@ -191,8 +209,8 @@ def _answer(server: Server, line: str | bytes) -> dict | None:
         return _error(msg.get("id"), -32603, f"internal error: {exc}")
 
 
-def _run(lines, send) -> None:
-    server = Server()
+def _run(lines, send, all_tools: bool = False) -> None:
+    server = Server(all_tools=all_tools)
     for line in lines:
         line = line.strip()
         reply = _answer(server, line) if line else None
@@ -200,7 +218,7 @@ def _run(lines, send) -> None:
             send(json.dumps(reply, ensure_ascii=False) + "\n")
 
 
-def serve(stdin=None, stdout=None) -> int:
+def serve(stdin=None, stdout=None, all_tools: bool = False) -> int:
     """Answer the messages of standard input until it ends. The protocol uses the streams' bytes, in
     UTF-8 whatever the locale, and keeps standard output for itself: anything a library prints
     goes to standard error."""
@@ -210,7 +228,7 @@ def serve(stdin=None, stdout=None) -> int:
         def send_text(text: str) -> None:
             target.write(text)
             target.flush()
-        _run(stdin or sys.stdin, send_text)
+        _run(stdin or sys.stdin, send_text, all_tools)
         return 0
     sys.stdout.flush()
     protocol = os.dup(1)
@@ -221,7 +239,7 @@ def serve(stdin=None, stdout=None) -> int:
         while data:
             data = data[os.write(protocol, data):]
     try:
-        _run(sys.stdin.buffer, send)
+        _run(sys.stdin.buffer, send, all_tools)
     except (BrokenPipeError, KeyboardInterrupt):
         pass                                                     # the client has gone
     finally:

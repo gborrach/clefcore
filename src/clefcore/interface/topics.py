@@ -163,7 +163,7 @@ def _raise(error: ClefcoreError):
 
 def _search(words: str) -> list[lookup.Match]:
     """The entries that speak of these words: the one that they name, or the best few."""
-    close = [n for n in get_close_matches("-".join(words.lower().split()), names(), 1, 0.8)]
+    close = get_close_matches(words.strip().lower(), names(), 1, 0.8)
     chapters = [lookup.Entry("chapter", n, s, tuple((lookup.NOTE, line) for line in _chapter(n)["text"].splitlines())) for n, (_, s) in CHAPTERS.items()]
     operations = [lookup.Entry("operation", op.name, op.summary, tuple((lookup.MEANING, f"{p.arg}: {p.description}") for p in op.params)) for op in OPERATIONS]
     found = lookup.search(words, [*chapters, *lookup.commands(), *operations])
