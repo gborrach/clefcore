@@ -27,6 +27,7 @@
   editors put at the start of a file no longer breaks the first command.
 - In Python and over MCP, a string with several lines gives `edit` a command on each line, as on the command line. Only the first was applied.
 - The printed bar numbers start again at each movement, also in the graphics view and in a MusicXML file. `blame` says when a bar is not there.
+- MusicXML export is faster: it no longer works out the accidentals of the bars where every note is as the key says.
 - `align --match` writes the notes of every part. A score with several parts gave an internal error, and so did a performance without notes.
 - **`show` prints a shorter bar text**, a line for each voice: `R1 b1: C5/4(stacc) D5/8 E5 | F5/1`. A length follows its note and holds until the
   next one in the bar, and beats are written only after a gap. `write`, `append` and `insert notes` read it, and go on reading the long form,
