@@ -21,7 +21,7 @@ def _pitch_test(text: str):
         probe = parse_pitch(text + "4")
         return lambda p: (p.step, p.alter) == (probe.step, probe.alter)
     probe = parse_pitch(text)
-    return lambda p: p == probe
+    return lambda p: p.midi == probe.midi and p == probe
 
 
 def _item_test(token: str, tpq: int):
@@ -144,6 +144,7 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
         hits += _of_kind(score, kind, value, pid, staff, voice, start, end, not where)
     if not notes:
         return hits
+    lengths: dict[int, str] = {}                     # the text of each length in ticks
     for part in score.parts:
         if pid and part.id != pid:
             continue
@@ -169,9 +170,11 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
                     why.append("out of range")
                 if why:
                     bar = score.bars[score.bar_of(e.onset)].number
-                    names = "+".join(h.pitch.name for h in e.heads) or "r"
+                    names = "+".join([h.pitch.name for h in e.heads]) or "r"
+                    if (length := lengths.get(e.duration)) is None:
+                        length = lengths[e.duration] = format_whole(score.quarters(e.duration))
                     hits.append({"address": address_text(score, part.id, s, e.onset, v), "bar": bar,
-                                 "part": part.id, "event": f"{names} {format_whole(score.quarters(e.duration))}",
+                                 "part": part.id, "event": f"{names} {length}",
                                  "kind": "note" if e.heads else "rest", "matched_by": why, "id": event_id(e),
                                  **({"notes": [id_text("n", h.id) for h in e.heads]} if e.heads else {})})
     return hits

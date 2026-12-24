@@ -158,6 +158,9 @@ class _Tree:
             yield iter(p.findall("measure"))
 
 
+BLOCK = 16 * 1024
+
+
 class _File:
     """A score-partwise read twice from its file, one measure at a time: the lengths of the bars
     depend on every part, so the first pass measures them and the second reads the notes. Only the
@@ -166,37 +169,58 @@ class _File:
     def __init__(self, stream):
         self.stream = stream
 
-    def _ends(self):
+    def _pieces(self):
+        """Each measure as soon as it is complete, and each part after its measures; an element is complete when another follows
+        it. The tree is looked at after each block of the file, which is faster than an event for every element."""
         self.stream.seek(0)
-        return ET.iterparse(self.stream, ("end",))
+        builder = ET.TreeBuilder()
+        top = builder.start("file", {})                 # the root of the score comes inside it, and can be seen as it grows
+        parser = ET.XMLParser(target=builder)
+        k = m = 0                                       # the next child of the root, and of the part it is
+        data = b"-"
+        while data:
+            if data := self.stream.read(BLOCK):
+                parser.feed(data)
+            else:
+                parser.close()
+            self.root = top[0] if len(top) else top
+            while k < len(self.root):
+                child, growing = self.root[k], data and k == len(self.root) - 1
+                is_part = child.tag == "part"
+                while is_part and m < len(child) - bool(growing):
+                    if child[m].tag == "measure":
+                        yield child[m]
+                        child[m].clear()
+                    m += 1
+                if growing:
+                    break
+                if is_part:
+                    yield child
+                    child.clear()
+                k, m = k + 1, 0
 
     def scan(self, part, measure) -> ET.Element:
         """Call part(id) after the measures of each part and measure(element) for each measure. Returns the header."""
-        k, e = 0, None
-        for _, e in self._ends():
+        k = 0
+        for e in self._pieces():
             if e.tag == "measure":
                 measure(e)
-                e.clear()
-            elif e.tag == "part":
+            else:
                 k += 1
                 part(e.get("id", f"P{k}"))
-                e.clear()
-        header = ET.Element(e.tag, e.attrib)
-        header.extend(x for x in e if x.tag != "part")
+        header = ET.Element(self.root.tag, self.root.attrib)
+        header.extend(x for x in self.root if x.tag != "part")
         return header
 
     def parts(self):
         """The measures of each part in turn. Finish one part before the next."""
-        events = self._ends()
+        pieces = self._pieces()
 
         def measures():
-            for _, e in events:
-                if e.tag == "measure":
-                    yield e
-                    e.clear()
-                elif e.tag == "part":
-                    e.clear()
+            for e in pieces:
+                if e.tag == "part":
                     return
+                yield e
         while True:
             yield measures()
 
@@ -239,11 +263,14 @@ def _meter(time: ET.Element) -> Meter:
 
 
 def _text(e: ET.Element | None, path: str, default: str = "") -> str:
-    x = e.find(path) if e is not None else None
-    if x is None or not x.text:
+    return _said(e.find(path) if e is not None else None, default)
+
+
+def _said(x: ET.Element | None, default: str = "") -> str:
+    """The text of an element, without spaces around it."""
+    if x is None or not (text := x.text):
         return default
-    words = x.text.split()
-    return words[0] if len(words) == 1 else " ".join(words) or default
+    return text if text.isalnum() else " ".join(text.split()) or default
 
 
 def _line(text: str | None) -> str:
@@ -1069,6 +1096,7 @@ class _Scan:
         self.instruments: dict[tuple[str, int], None] = {}
         self.ours = False                             # written by clefcore
         self.kinds: dict[str, str] = {}
+        self.plain: set[str] = set()                  # the elements that lose nothing and say nothing here
         self._start()
 
     def _start(self) -> None:
@@ -1129,6 +1157,12 @@ class _Scan:
         index, kinds = self.index, self.kinds
         lead = {id(y) for a in measure.findall("attributes")[:1] for d in _lead_lines(a) for y in d.findall("staff-lines")} \
             if not index else ()
+        if new := {x.tag for x in measure.iter()} - self.plain:
+            self.plain |= {tag for tag in new if not _loss_kind(tag) and tag not in ("lyric", "virtual-library")}
+            if new <= self.plain:
+                return
+        else:
+            return
         stroke = False                              # inside a percussion note, whose <instrument> is its sound
         for x in measure.iter():
             tag = x.tag
@@ -1980,10 +2014,11 @@ class _Reader:
 
     def _note(self, e, divisions, bar: Bar, t: int, last_onset: int) -> _Note | None:
         report = self.report
-        chord = e.find("chord") is not None
-        grace = e.find("grace")
+        kid = {x.tag: x for x in e[::-1]}                # the first child of each name
+        chord = kid.get("chord") is not None
+        grace = kid.get("grace")
         duration = 0
-        playback = grace is None and e.get("print-object") == "no" and e.find("type") is None and e.find("rest") is None
+        playback = grace is None and e.get("print-object") == "no" and kid.get("type") is None and kid.get("rest") is None
         if grace is None:
             # the first pass read the lengths, but not of the other notes of a chord
             found = _length(e, divisions) if chord or playback else next(self._lengths)
@@ -2000,23 +2035,23 @@ class _Reader:
             self.playback += 1               # Finale writes the notes of a trill this way, for playback
             self.unusual = True
             return None
-        if e.find("rest") is not None and not chord and grace is None and onset + duration > bar.end:
+        if kid.get("rest") is not None and not chord and grace is None and onset + duration > bar.end:
             self.unusual = True
             if onset >= bar.end:             # padding after a full bar (some exporters write one)
                 report.alter(f"a rest after the end of bar {bar.number} is dropped")
                 return None
             duration = bar.end - onset
             report.alter(f"a rest that runs past the end of bar {bar.number} is shortened")
-        staff = int(_text(e, "staff", "1") or 1)
-        voice = _text(e, "voice", "1")
-        rest = e.find("rest")
+        staff = int(_said(kid.get("staff"), "1") or 1)
+        voice = _said(kid.get("voice"), "1")
+        rest = kid.get("rest")
         if rest is not None and grace is not None:
             report.missing("rest as a grace note", bar.number)
             return None
         pitch = None
         if rest is None:
-            p = e.find("pitch")
-            if p is None and e.find("unpitched") is None:
+            p = kid.get("pitch")
+            if p is None and kid.get("unpitched") is None:
                 report.missing("note without a pitch", bar.number)
                 return None
             if p is None:
@@ -2035,8 +2070,8 @@ class _Reader:
                 step, nearest, octave = _respell(step, nearest, octave)
             pitch = Pitch(step, whole(nearest), octave)
         # Keep paths relative to the note: MusicXML allows multiple notations blocks.
-        has_notations = e.find("notations") is not None
-        ties = e.findall("tie")
+        has_notations = kid.get("notations") is not None
+        ties = e.findall("tie") if "tie" in kid else []
         tied = e.findall("notations/tied") if has_notations else []
         tie = any(x.get("type") == "start" for x in ties) or \
             any(x.get("type") in ("start", "continue") for x in tied)
@@ -2069,7 +2104,7 @@ class _Reader:
             report.missing(f"dynamics {d.tag} inside a note", bar.number)
             self.lost[f"dynamics {d.tag} inside a note", _bar_of(self.view.bars, bar.start)] += 1
             self.keeping = True
-        if e.find("cue") is not None and rest is None:
+        if kid.get("cue") is not None and rest is None:
             marks.append("cue")
         tremolo_lines: list[tuple[str, str]] = []
         for held in e.findall("notations/ornaments") if has_notations else ():
@@ -2101,7 +2136,7 @@ class _Reader:
         if any(x.get("type") == "let-ring" for x in tied):
             marks.append("lv")
         notehead = ""
-        nh = e.find("notehead")
+        nh = kid.get("notehead")
         if nh is not None and rest is None:
             value = (nh.text or "normal").strip()
             if value in NOTEHEAD_NAMES:
@@ -2111,7 +2146,7 @@ class _Reader:
             elif value != "normal":
                 report.missing(f"notehead {value}", bar.number)
         if rest is None:
-            self._report_look(e, grace is not None, nh, bar.number)
+            self._report_look(e, kid, grace is not None, nh, bar.number)
         fingering = ""
         fingers = [(f.text or "").strip() for f in (e.findall("notations/technical/fingering") if has_notations else [])]
         if fingers and rest is None:
@@ -2119,9 +2154,9 @@ class _Reader:
                 fingering = fingers[0]
             if fingers != [fingering]:
                 report.missing("fingering other than one finger", bar.number)
-        marks = list(ordered_marks(marks))
+        marks = ordered_marks(marks) if marks else ()
         lyrics = []
-        for ly in e.findall("lyric"):
+        for ly in e.findall("lyric") if "lyric" in kid else ():
             verse = self.verses.get(_verse_name(ly), 1)
             texts = [x.text or "" for x in ly.findall("text")]
             if not any(texts):
@@ -2151,17 +2186,17 @@ class _Reader:
                         if kind == "gliss" and (s.text or "").strip():
                             self.words[kind, s.get("number", "1"), onset] = _line(s.text)
         beam = ""
-        for b in e.findall("beam"):
+        for b in e.findall("beam") if "beam" in kid else ():
             typ = (b.text or "").strip() or b.get("type", "")
             if b.get("number", "1") == "1" and typ in ("begin", "continue", "end"):
                 beam = typ
                 break
-        stem = _text(e, "stem")
+        stem = _said(kid.get("stem"))
         tint = colour(e.get("color") or nh is not None and nh.get("color")) if rest is None and (e.get("color") or nh is not None) else ""
         tuplet = next((_tuplet_look(x) for x in e.findall("notations/tuplet") if x.get("type") == "start"), ()) if has_notations else ()
         display = None
         if grace is not None:
-            display = TYPES.get(_text(e, "type", "eighth"), Q(1, 2))
+            display = TYPES.get(_said(kid.get("type"), "eighth"), Q(1, 2))
             dots = len(e.findall("dot"))
             display = display * (2 - Q(1, 2 ** dots))
             display = self.ticks(display if plain(display) else Q(1, 2))
@@ -2170,13 +2205,13 @@ class _Reader:
         kept = of_note(e, None if pitch is None else pitch.midi) if self.keeping else ()
         for value in kept:
             self.sources[value][_bar_of(self.view.bars, bar.start)] += 1
-        return _Note(staff, voice, onset, duration, pitch, tie, kind, display, tuple(marks),
+        return _Note(staff, voice, onset, duration, pitch, tie, kind, display, marks,
                      rest is not None and (rest.get("measure") == "yes"), chord, tuple(lyrics), slurs,
                      _tmod(e, Q(_whole(e, "duration", "0"), divisions) if grace is None else None)
-                     if e.find("time-modification") is not None else None,
+                     if kid.get("time-modification") is not None else None,
                      *_brackets((e.findall("notations/tuplet") if has_notations else [])),
-                     untyped=grace is None and e.find("type") is None and not (rest is not None and rest.get("measure") == "yes"),
-                     courtesy=_courtesy(e.find("accidental")), notehead=notehead, fingering=fingering,
+                     untyped=grace is None and kid.get("type") is None and not (rest is not None and rest.get("measure") == "yes"),
+                     courtesy=_courtesy(kid.get("accidental")), notehead=notehead, fingering=fingering,
                      velocity=_velocity(e.get("dynamics"), report, bar.number) if rest is None else 0,
                      hidden=rest is not None and e.get("print-object") == "no",
                      lines=tuple([("gliss", g.get("type", ""), g.get("number", "1")) for g in (e.findall("notations/glissando") if has_notations else [])]
@@ -2186,7 +2221,7 @@ class _Reader:
                      tie_stop=any(x.get("type") in ("stop", "continue")
                                   for x in ties + tied),
                      beam=beam, stem=stem if stem in STEMS else "",
-                     arpeggio=arp.get("number", "1") if arp is not None else "", small=grace is None and e.find("cue") is None and (typ := e.find("type")) is not None and typ.get("size") == "cue", sides=tuple(sides), tuplet=tuplet,
+                     arpeggio=arp.get("number", "1") if arp is not None else "", small=grace is None and kid.get("cue") is None and (typ := kid.get("type")) is not None and typ.get("size") == "cue", sides=tuple(sides), tuplet=tuplet,
                      look=self._head_look(e, tint, pitch, tied, bool(fingering)) if rest is None else _rest_height(rest),
                      kept=kept)
 
@@ -2244,23 +2279,24 @@ class _Reader:
         if look:
             self.looks[key] = look
 
-    def _report_look(self, e, grace: bool, notehead, bar: int) -> None:
+    def _report_look(self, e, kid: dict[str, ET.Element], grace: bool, notehead, bar: int) -> None:
         """Details of a note that the score cannot hold and that change how it is read or played."""
-        report, kind = self.report, e.find("type")
-        if e.get("print-object") == "no":
-            report.missing("hidden note", bar)
-        if e.get("pizzicato") == "yes":
-            report.missing("note pizzicato", bar)
-        if e.get("time-only"):
-            report.missing("note time-only", bar)
-        for name in ("attack", "release", "end-dynamics"):
-            if e.get(name):
-                report.missing(f"note {name}", bar)
-        notations = e.find("notations")
+        report, kind = self.report, kid.get("type")
+        if e.keys():
+            if e.get("print-object") == "no":
+                report.missing("hidden note", bar)
+            if e.get("pizzicato") == "yes":
+                report.missing("note pizzicato", bar)
+            if e.get("time-only"):
+                report.missing("note time-only", bar)
+            for name in ("attack", "release", "end-dynamics"):
+                if e.get(name):
+                    report.missing(f"note {name}", bar)
+        notations = kid.get("notations")
         if notations is not None and notations.get("print-object") == "no":
             report.missing("hidden notations", bar)
         size = kind.get("size", "full") if kind is not None else "full"
-        if size not in ("full", "cue") and not grace and e.find("cue") is None:       # grace notes and cues are small anyway
+        if size not in ("full", "cue") and not grace and kid.get("cue") is None:       # grace notes and cues are small anyway
             report.missing(f"note size {size}", bar)
         filled = notehead.get("filled") if notehead is not None else None
         if filled and kind is not None and (filled == "yes") == (kind.text in ("half", "whole", "breve", "long", "maxima")):
@@ -2876,9 +2912,10 @@ class _Reader:
                 self.brackets[bracketed[staff, voice]] = self.brackets[bracketed[staff, voice]][0], n.onset
                 if "stop" in n.tuplet_marks:
                     del bracketed[staff, voice]
-            slur_marks += [(n.onset, typ, number, staff, voice, bool(n.grace))
-                           for typ, number in sorted(n.slurs, key=lambda x: x[0] != "stop")]
-            if not n.grace:
+            if n.slurs:
+                slur_marks += [(n.onset, typ, number, staff, voice, bool(n.grace))
+                               for typ, number in sorted(n.slurs, key=lambda x: x[0] != "stop")]
+            if n.lines and not n.grace:
                 line_marks += [(n.onset, kind, typ, number, staff, voice) for kind, typ, number in n.lines]
         given.clear()                           # the events hold what is needed: release the notes
         del notes
@@ -3064,7 +3101,7 @@ def _writable(events, tuplets, bar: Bar, tpq: int = 1) -> bool:
     """Whether one voice's events in one bar can be written: they fill the bar without gaps or
     overlaps, each length fits one note, alone or in its tuplet, and inferred tuplets are complete
     (the checks of validate, for one voice and bar)."""
-    from ..score.notation import chain, explicit, lane_groups, nesting, notate
+    from ..score.notation import chain, explicit, lane_groups, nesting, notate_ticks
     parent, problem = nesting(tuplets) if tuplets else ({}, None)
     if problem:
         return False
@@ -3083,9 +3120,10 @@ def _writable(events, tuplets, bar: Bar, tpq: int = 1) -> bool:
             deepest = max(around, key=lambda t: parent.get(t.id) is not None)
             if explicit(Q(e.duration, tpq), *chain(deepest, parent)) is None:
                 return False
-        elif notate(Q(e.duration, tpq)) is None:
+        elif notate_ticks(e.duration, tpq) is None:
             return False
-    if not tuplets and all((d := Q(e.duration, tpq).denominator) & (d - 1) == 0 for e in events):
+    if not tuplets and all((d := tpq // gcd(e.duration, tpq) if type(e.duration) is int else Q(e.duration, tpq).denominator) & (d - 1) == 0
+                           for e in events):
         return True                    # no tuplets, explicit or inferred
     events = sorted(events, key=lambda e: (e.onset, 0 if e.grace else 1))
     return lane_groups(events, tuplets, tpq)[1] is None
@@ -3337,11 +3375,12 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
     writable = notate if tpq == 1 else lambda d: notate_ticks(d, tpq)     # tpq 1: times in quarters, not whole
     incoming_ties = incoming_ties or set()
     out: list[Event] = []
+    bar_at = _index(bars).of
     for e in events:
         if e.grace or e.whole_bar:
             out.append(e)
             continue
-        i = _bar_of(bars, e.onset)
+        i = bar_at(e.onset)
         if i is not None and e.end <= bars[i].end and writable(e.duration) is not None:
             out.append(e)                # most notes: written as they are
             continue

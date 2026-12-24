@@ -19,7 +19,7 @@ from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
-from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, clef_place
+from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, Stroke, clef_place
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
 from ..score.look import drawn_staff, LINED_SPANS, ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
@@ -845,6 +845,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
     heads = e.heads or (None,)
     sides = {name: value for name, value in e.look if name in SIDED_MARKS} if e.look else {}
     for k, h in enumerate(heads):
+        drum = h is not None and type(h.pitch) is Stroke
         hide = ' print-object="no"' if e.hidden and h is None else ""     # a hidden rest
         if h is not None and h.velocity:                                   # a percentage of forte (velocity 90)
             hide += f' dynamics="{float(round(Fraction(h.velocity * 100, 90), 2)):g}"'
@@ -861,7 +862,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             x.append("<chord/>")
         if h is None:
             x.append(_rest_xml(e, part))
-        elif h.pitch.drum:
+        elif drum:
             at = part.place(h)
             x.append(f"<unpitched><display-step>{at.step}</display-step><display-octave>{at.octave}</display-octave></unpitched>")
         else:
@@ -874,14 +875,14 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             x.append('<tie type="stop"/>')
         if h is not None and h.tie and not cue:
             x.append('<tie type="start"/>')
-        if h is not None and h.pitch.drum:
+        if drum:
             x.append(f'<instrument id="{_drum_id(part, h.pitch.midi)}"/>')
         elif instrument:
             x.append(f'<instrument id="{instrument}"/>')
         x.append(f"<voice>{voice}</voice>")
         if type_:
             x.append((f'<type size="cue">{type_}</type>' if cue or e.look and chosen(e.look, "size") else f"<type>{type_}</type>") + "<dot/>" * dots)
-        if h is not None and not h.pitch.drum:
+        if h is not None and not drum:
             acc = accidentals.get(h.id)
             if h.courtesy:                    # shown although the key or the bar already says it
                 name = ACCIDENTAL_NAMES[h.pitch.alter]
@@ -896,7 +897,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         stem = chosen(e.look, "stem") if e.look and h is not None else ""
         if stem and type_ not in ("whole", "breve"):
             x.append(f"<stem>{stem}</stem>")
-        shape = part.shape(h) if h is not None and (h.notehead or h.pitch.drum) else ""
+        shape = part.shape(h) if h is not None and (h.notehead or drum) else ""
         if shape:
             x.append('<notehead parentheses="yes">normal</notehead>' if shape == "paren" else f"<notehead>{shape}</notehead>")
         if multi_staff:
@@ -916,10 +917,11 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         if arpeggio and h is not None and arpeggio[k]:
             notations.append(arpeggio[k])
         if k == 0:
-            ornaments = "".join(_sided(ORNAMENT[m], sides.get(m, "")) + _ornament_accidentals(e, m) for m in e.marks if m in ORNAMENT)
+            ornaments = "".join(_sided(ORNAMENT[m], sides.get(m, "")) + _ornament_accidentals(e, m) for m in e.marks if m in ORNAMENT) \
+                if e.marks else ""
             if ornaments:
                 notations.append(f"<ornaments>{ornaments}</ornaments>")
-            technical = "".join(_sided(TECHNICAL[m], sides.get(m, "")) for m in e.marks if m in TECHNICAL)
+            technical = "".join(_sided(TECHNICAL[m], sides.get(m, "")) for m in e.marks if m in TECHNICAL) if e.marks else ""
             if technical:
                 notations.append(f"<technical>{technical}</technical>")
             for role, number, t, value in (tuplet[2] if tuplet else ()):
@@ -927,6 +929,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             for typ, n, look in slurs:
                 notations.append(f'<slur type="{typ}" number="{n}"{look}/>')
             notations += lines
+        if k == 0 and e.marks:
             arts = [_sided(f'<{ARTICULATION[m]}{" type=" + chr(34) + "down" + chr(34) if m == "marcato" and chosen(e.look, "point") else ""}/>', sides.get(m, "")) for m in e.marks if m in ARTICULATION]
             arts += [f"<{sign}>{shape}</{sign}>" for m in e.marks if m not in ARTICULATION and m in (*BREATHS, *CAESURAS)
                      for sign, shape in [(ARTICULATION[m.split("-")[0]], m.split("-")[1])]]
