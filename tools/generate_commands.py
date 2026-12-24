@@ -56,7 +56,7 @@ def cli() -> str:
         flags = " ".join(f"`{arg}`" for arg in args) or "—"
         lines.append(f"| `{op.name}` | {flags} | {op.summary} |")
     lines.append("| `help` | `[topic]` | Show the options of a command, or the syntax of an edit command |")
-    lines.append("| `mcp` | — | Start the [MCP server](MCP.md) over stdio |")
+    lines.append("| `mcp` | `--all-tools` | Start the [MCP server](MCP.md) over stdio; with `--all-tools` it lists every tool from the start |")
     return centred(lines)
 
 

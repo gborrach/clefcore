@@ -129,7 +129,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
     )),
     ('Bars and structure', (
         ('bars', ('insert',),
-         '`insert bars 2 after b8`, `insert bars 1 before b1`, `insert bars 4 at end`, `delete bars b5-b6`, `copy b1-b4 to b9`'),
+         '`insert bars 2 after b8`, `insert bars 1 before b1`, `insert bars 4 at end`, `delete bars b5-b6`, `copy b1-b4 to b9` (in the same parts; `copy` and `paste` for another part)'),
         ('pickup', (),
          '`add pickup 1/4` (a quarter-note upbeat before bar 1)'),
         ('meter', ('meter',),
