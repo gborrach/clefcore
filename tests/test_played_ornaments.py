@@ -16,7 +16,7 @@ def heard(tmp_path, bar, *commands, tempo="120", key="C", meter="4/4", **options
     if commands:
         song.edit(list(commands))
     return [(F(n["start"]), F(n["length"]), n["pitch"], n.get("ornament", ""))
-            for n in song.view("audio", **options)["audio"]["parts"][0]["notes"]]
+            for n in song.view("playback", **options)["playback"]["parts"][0]["notes"]]
 
 
 def times(rows):
@@ -90,7 +90,7 @@ def test_the_other_note_follows_the_key_and_the_bar(tmp_path, bar, key, pair):
 def test_a_transposing_instrument_trills_in_its_written_key(tmp_path):
     song = Project.new(tmp_path / "a.clef", bars=1, parts="clarinet-bb", key="Bb")          # written in C
     song.write("b1 | 11: 1 E4 1 tr")
-    assert {n["pitch"] for n in song.view("audio")["audio"]["parts"][0]["notes"]} == {62, 63}
+    assert {n["pitch"] for n in song.view("playback")["playback"]["parts"][0]["notes"]} == {62, 63}
 
 
 def test_a_trill_goes_on_through_ties_and_lines(tmp_path):
@@ -122,10 +122,10 @@ def test_an_arpeggio_starts_a_note_every_60_ms(tmp_path, sign, order):
 def test_every_sound_has_the_id_of_the_written_note(tmp_path):
     song = Project.new(tmp_path / "a.clef", bars=1, parts="violin")
     song.write("b1 | 11: 1 gA4 1/8; 1 G4 1 tr")
-    text, audio = (song.view(k)[k]["parts"][0]["notes"] for k in ("text", "audio"))
+    text, audio = (song.view(k)[k]["parts"][0]["notes"] for k in ("notation", "playback"))
     assert [n["id"] for n in audio] == [text[0]["id"]] + [text[1]["id"]] * (len(audio) - 1)
     song.edit([f"unmark {text[1]['id']} tr", f"mark {text[1]['id']} mord"])
-    assert [n.get("ornament") for n in song.view("audio")["audio"]["parts"][0]["notes"]] == ["acciaccatura"] + ["mordent"] * 3
+    assert [n.get("ornament") for n in song.view("playback")["playback"]["parts"][0]["notes"]] == ["acciaccatura"] + ["mordent"] * 3
 
 
 def test_ornaments_can_be_left_out_of_audio_and_midi(tmp_path):
@@ -135,7 +135,7 @@ def test_ornaments_can_be_left_out_of_audio_and_midi(tmp_path):
         out = tmp_path / "a.mid"
         song.export(str(out), without_ornaments=plain)
         tpq, tracks, _ = parse_smf(out.read_bytes())
-        rows = song.view("audio", without_ornaments=plain)["audio"]["parts"][0]["notes"]
+        rows = song.view("playback", without_ornaments=plain)["playback"]["parts"][0]["notes"]
         midi = [(a, b, p) for a, b, p, *_ in tracks[1].notes]
         assert len(midi) == len(rows) == (1 if plain else 31)
         for (a, b, p), n in zip(sorted(midi), rows):                  # MIDI rounds to its ticks

@@ -96,7 +96,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `summary(part='')` | range, note counts, empty bars and dynamics per part |
 | `find(pattern='', **options)` | find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `describe(bars='', **options)` | the score in full sentences, one paragraph a bar, for screen readers |
-| `view(kinds, bars='', **options)` | the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound) |
+| `view(kinds, bars='', **options)` | the score's information by kind, as JSON: notation (what is written), graphics (what is seen), playback (what is heard) |
 | `write(text, fill=False, dry_run=False, message='')` | replace voices in bars, with a line for each voice or for each bar |
 | `append(lane, text, start='', dry_run=False, message='', bar='')` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit(commands, dry_run=False, message='')` | apply edit commands as one atomic batch |

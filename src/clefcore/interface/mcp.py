@@ -38,7 +38,7 @@ Commands, for `edit`: `dyn b1.1 p`, `slur R1/b1.1 b1.2`, `key b2 D`, `transpose 
 after it for one note of a chord, b1.1:E5. An id such as n000012 names one note exactly.
 - Pitches are those the player reads, also for transposing instruments.
 
-`view` gives the score in three ways with the same ids: text (what is written), graphics (what is seen), audio (what is heard).
+`view` gives the score in three ways with the same ids: notation (what is written), graphics (what is seen), playback (what is heard).
 To say how something looks, use the commands for graphics; do not change the notes for it."""
 
 PROTOCOL_VERSION = "2025-06-18"

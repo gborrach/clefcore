@@ -411,7 +411,7 @@ def outcome(files: tuple[ET.Element, ET.Element], folder: Path) -> dict:
             if k:
                 raise
             return {"reported": [], "kept": [], "all": [], "views": ["import"], "exported": True}       # nothing is read without it
-        seen = views(score, ("text", "graphics", "audio"))
+        seen = views(score, ("notation", "graphics", "playback"))
         found.append((report, {kind: json.dumps(v, sort_keys=True) for kind, v in seen.items()}, to_musicxml(score, ids=False)))
     (before, old, xml), (after, new, changed) = found
     lost = [name for name, bars in after.not_represented.items() if bars != before.not_represented.get(name)]

@@ -274,7 +274,7 @@ def remove(score: Score, args: list[str]) -> Score:
         if kind == KEPT and _ID.match(rest[0]):
             keys = {x.key for p in score.parts for x in items_of(p) if id_text(*x.holder) == rest[0]}
             if not keys:
-                raise MusicError(f"nothing is kept from a file at {rest[0]}; `clefcore view FILE text` lists it")
+                raise MusicError(f"nothing is kept from a file at {rest[0]}; `clefcore view FILE notation` lists it")
             return without(score, keys)
         if len(rest) == 1 and _ID.match(rest[0]):
             _same_kind(score, kind, rest[0])
@@ -288,7 +288,7 @@ def remove(score: Score, args: list[str]) -> Score:
 def _same_kind(score: Score, kind: str, name: str) -> None:
     found = next((x for x in elements(score) if x.id == name and x.kind not in (*LOOKS, KEPT)), None)
     if found is None:
-        raise MusicError(f"no mark {name}; `clefcore view FILE text,graphics` lists the ids")
+        raise MusicError(f"no mark {name}; `clefcore view FILE notation,graphics` lists the ids")
     if found.kind != kind:
         raise MusicError(f"{name} is of the kind {found.kind}, not {kind}")
 

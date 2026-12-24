@@ -146,7 +146,7 @@ def test_a_tie_into_a_second_ending(tmp_path):
     played, _ = unfold(score)
     assert [h.tie for e in played.parts[0].events for h in e.heads] == [True, False, True, False]
     assert not any(h.tie_stop for e in played.parts[0].events for h in e.heads)
-    assert len(views(score, ("audio",))["audio"]["parts"][0]["notes"]) == 2
+    assert len(views(score, ("playback",))["playback"]["parts"][0]["notes"]) == 2
     assert "tie 11/b3.1:C5 from-before" in show_marks(score)
     plain, _ = read(tmp_path, *ending_tie(note()))
     assert [h.tie for e in unfold(plain)[0].parts[0].events for h in e.heads] == [True, False, False, False]

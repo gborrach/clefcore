@@ -17,7 +17,7 @@ from musicxml_probe import APPEARANCE, SCHEMA, contexts, items, outcome, probe
 NEEDED = os.environ.get("CLEFCORE_NEEDS_SCHEMA")         # a missing schema then fails instead of skipping
 pytestmark = pytest.mark.skipif(not NEEDED and not SCHEMA.is_file(), reason="no MusicXML schema (run tools/fetch_musicxml_xsd.sh)")
 SILENT = {"usual", "layout", "metadata", "gap"}
-VIEWS = {"text", "graphics", "audio", "import"}
+VIEWS = {"notation", "graphics", "playback", "import"}
 PARTS = 8
 
 

@@ -45,7 +45,7 @@ def test_a_spelling_is_read_kept_and_printed(song, tmp_path, typed, value, spell
     assert back == (value, spelling) and not report.kept and not report.not_represented
     if spelling:
         assert f'text="{spelling}"' in xml
-        row = song.view("text")["text"]["parts"][0]["directions"][0]
+        row = song.view("notation")["notation"]["parts"][0]["directions"][0]
         assert (row["value"], row["spelling"]) == (value, spelling)
 
 

@@ -69,7 +69,7 @@ def test_grace_notes_that_the_score_cannot_hold_do_not_stop_the_import(tmp_path)
 @pytest.mark.parametrize("chromatic, steps", [(-2, -1), (-3, -2), (-7, -4), (-9, -5), (-14, -8), (3, 2)])
 def test_a_transposition_without_its_steps(tmp_path, chromatic, steps):
     score, _ = read(tmp_path, note("C"), attributes=f"<transpose><chromatic>{chromatic}</chromatic></transpose>")
-    assert score.parts[0].transposition_at(0) == (steps, chromatic) and views(score, ("text",))
+    assert score.parts[0].transposition_at(0) == (steps, chromatic) and views(score, ("notation",))
 
 
 def test_transpositions_that_differ_between_the_staves_are_reported(tmp_path):
@@ -94,7 +94,7 @@ def test_a_tablature_of_the_same_notes_is_left_out(tmp_path):
     score, report = read(tmp_path, dynamic.format("p", 1) + staff(1) + back + dynamic.format("p", 2) + staff(2),
                          attributes=TAB + "<staff-details number='2'><staff-lines>6</staff-lines><capo>2</capo></staff-details>")
     assert score.parts[0].staves == 1 and len(score.parts[0].directions) == 1 and score.parts[0].instrument == "guitar"
-    assert len(views(score, ("audio",))["audio"]["parts"][0]["notes"]) == 1 and any("tablature" in x for x in report.notes)
+    assert len(views(score, ("playback",))["playback"]["parts"][0]["notes"]) == 1 and any("tablature" in x for x in report.notes)
     score, _ = read(tmp_path, staff(1) + back + staff(2, "G"), attributes=TAB)
     assert score.parts[0].staves == 2
 

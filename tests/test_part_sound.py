@@ -170,7 +170,7 @@ def test_musicxml_import_reports_what_it_cannot_keep(tmp_path):
 
 def test_the_audio_view_counts_programs_from_one(tmp_path):
     path = _project(tmp_path, "sound cello volume 50 pan 20", "change instrument violin/b3 clarinet-bb")
-    violin, cello = ops.view(path, "audio")["audio"]["parts"]
+    violin, cello = ops.view(path, "playback")["playback"]["parts"]
     assert violin["program"] == 41 and violin["programs"][0]["program"] == 72 and "volume" not in violin
     assert (cello["program"], cello["volume"], cello["pan"]) == (43, 50, 20)
 

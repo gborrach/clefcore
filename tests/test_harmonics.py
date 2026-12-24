@@ -24,7 +24,7 @@ def song(tmp_path, bar, *commands, parts="violin"):
 
 
 def heard(path):
-    return [n["midi"] if "midi" in n else n["pitch"] for n in ops.view(path, "audio")["audio"]["parts"][0]["notes"]]
+    return [n["midi"] if "midi" in n else n["pitch"] for n in ops.view(path, "playback")["playback"]["parts"][0]["notes"]]
 
 
 @pytest.mark.parametrize("part, bar, sound", [

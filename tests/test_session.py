@@ -51,7 +51,7 @@ CALLS = [("edit", {"commands": ["dyn b1.1 p"]}), ("edit", {"commands": ["dyn b1.
          ("edit", {"commands": ["copy b2"], "dry_run": True}), ("edit", {"commands": ["paste b3"]}), ("edit", {"commands": ["slur b9.1 b9.2"]}),
          ("write", {"text": "R1 b3: G5/1"}), ("write", {"text": "R1 b3: G5/1"}), ("append", {"lane": "L1", "text": "G3/2 A3"}),
          ("tag", {"name": "first"}), ("tag", {"name": "two words"}), ("undo", {}), ("redo", {}), ("restore", {"version": 1}), ("restore", {"version": 99}),
-         ("show", {"bars": "b40"}), ("show", {"version": 1}), ("diff", {"a": 0}), ("blame", {}), ("view", {"kind": "text,graphics,audio"}),
+         ("show", {"bars": "b40"}), ("show", {"version": 1}), ("diff", {"a": 0}), ("blame", {}), ("view", {"kind": "notation,graphics,playback"}),
          ("find", {"kind": "all"}), ("summary", {}), ("describe", {}), ("repair", {}), ("export", {"output": "out.musicxml"}), ("export", {"output": "out.mid"}),
          ("reference", {"source": "out.musicxml"}), ("compare", {}), ("apply_structure", {}), ("performance", {"source": "out.mid"}), ("performance", {}),
          ("reference", {"clear": True}), ("performance", {"clear": True}), ("unfold", {}), ("invert", {"version": 2}), ("compact", {"keep_last": 2}), ("log", {})]

@@ -114,10 +114,10 @@ def test_answers_over_mcp_leave_out_what_is_empty(tmp_path):
     call("new", path=str(tmp_path / "a.clef"), parts="violin", bars=2)
     assert call("write", text="11 b1: C5/4(stacc) D5 E5 F5") == {"ok": True, "version": 1, "changed": True, "bars": [1]}
     assert call("check") == {"ok": True, "version": 1, "valid": True}
-    rows = call("view", kind="text", bars="b1")["text"]["parts"][0]["notes"].splitlines()
+    rows = call("view", kind="notation", bars="b1")["notation"]["parts"][0]["notes"].splitlines()
     assert rows[0].startswith("id event bar beat") and len(rows) == 5 and rows[1].endswith("marks=staccato")
-    whole = ops.view(str(tmp_path / "a.clef"), "text", "b1")
-    assert whole["schema"] and isinstance(whole["text"]["parts"][0]["notes"], list)          # Python and --json keep every field
+    whole = ops.view(str(tmp_path / "a.clef"), "notation", "b1")
+    assert whole["schema"] and isinstance(whole["notation"]["parts"][0]["notes"], list)          # Python and --json keep every field
 
 
 def test_a_table_keeps_values_apart():

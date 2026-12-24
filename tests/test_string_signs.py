@@ -50,14 +50,14 @@ def test_several_signs_on_one_note(song, tmp_path):
 def test_the_dynamics_are_heard_and_read_again(song, tmp_path, dynamic, first, later):
     assert dynamic in DYNAMICS
     song.edit([f"dyn b1.1 {dynamic}"])
-    assert [n["velocity"] for n in song.view("audio")["audio"]["parts"][0]["notes"]] == [first] + [later] * 3
+    assert [n["velocity"] for n in song.view("playback")["playback"]["parts"][0]["notes"]] == [first] + [later] * 3
     xml, back, report = again(song, tmp_path)
     assert f"<dynamics><{dynamic}/></dynamics>" in xml.replace("\n", "") and [d.value for d in back.parts[0].directions] == [dynamic]
 
 
 def test_how_the_marks_are_heard(song):
     song.edit(["dyn b1.1 mf", "mark b1.1 spicc", "mark b1.2 softacc", "mark b1.3 stress", "mark b1.4 upbow"])
-    notes = song.view("audio")["audio"]["parts"][0]["notes"]
+    notes = song.view("playback")["playback"]["parts"][0]["notes"]
     assert [n["velocity"] for n in notes] == [80, 88, 88, 80]
     assert notes[0]["duration"] * 2 == notes[3]["duration"]
 

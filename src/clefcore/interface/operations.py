@@ -131,19 +131,19 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("concert", "bool", "sounding pitch instead of written pitch", False),
     ), tool_summary="The score in full sentences (notes, values, beats, dynamics, slurs, lyrics, repeats), for "
                     "screen readers and spoken review."),
-    Operation("view", "the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound)", ops.view, (
-        Param("kinds", help="text, graphics or audio, or several joined by commas; note ids are the same in each",
+    Operation("view", "the score's information by kind, as JSON: notation (what is written), graphics (what is seen), playback (what is heard)", ops.view, (
+        Param("kinds", help="notation, graphics or playback, or several joined by commas; note ids are the same in each",
               required=True, positional=True, cli="kind", mcp="kind"),
         Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
         PART, AT,
-        Param("as_written", "bool", "audio: the music once, as written, without playing the repeats", False),
-        Param("without_ornaments", "bool", "audio: leave out grace notes and play ornament signs as plain notes", False),
-        Param("without_fermatas", "bool", "audio: do not slow the tempo down under fermatas", False),
-        Param("written_pitch", "bool", "text: the pitches, keys and chord symbols each player reads, not those heard", False),
-    ), tool_summary="The score's information of one kind or several. text: what is written, hidden rests included, at "
-                    "sounding pitch like audio; edit commands take written pitch, as graphics shows it. "
+        Param("as_written", "bool", "playback: the music once, as written, without playing the repeats", False),
+        Param("without_ornaments", "bool", "playback: leave out grace notes and play ornament signs as plain notes", False),
+        Param("without_fermatas", "bool", "playback: do not slow the tempo down under fermatas", False),
+        Param("written_pitch", "bool", "notation: the pitches, keys and chord symbols each player reads, not those heard", False),
+    ), tool_summary="The score's information of one kind or several. notation: what is written, hidden rests included, at "
+                    "sounding pitch like playback; edit commands take written pitch, as graphics shows it. "
                     "graphics: what is seen: note values, places on the staff, accidentals, beams, signs, words, breaks, and the choices made for stems, sides, lines and colours. "
-                    "audio: what is heard: pitches, times in seconds, velocities, the notes of grace notes and "
+                    "playback: what is heard: pitches, times in seconds, velocities, the notes of grace notes and "
                     "ornaments, tempo, pedal. Note ids are the same in each. Name bars to keep it short."),
     Operation("write", "replace voices in bars, with a line for each voice or for each bar", ops.write, (
         Param("text", "text", "lines of bar text, or - (or nothing) to read standard input", required=True, positional=True,
@@ -357,7 +357,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "info": ('clefcore info song.clef',),
     "show": ('clefcore show song.clef b5-b8 --marks', 'clefcore show song.clef --part violin --at 3',),
     "describe": ('clefcore describe song.clef b1-b4',),
-    "view": ('clefcore view song.clef audio b1-b4', 'clefcore view song.clef text,graphics b5 --part violin',),
+    "view": ('clefcore view song.clef playback b1-b4', 'clefcore view song.clef notation,graphics b5 --part violin',),
     "write": ("clefcore write song.clef 'R1 b1: C5/4 D5/2' --fill",),
     "append": ("clefcore append song.clef R1 'E5/4 D5' --from b5.1",),
     "edit": ("clefcore edit song.clef 'dyn b1.1 p' 'key b1 D' --dry-run", 'clefcore edit song.clef --file commands.txt',),

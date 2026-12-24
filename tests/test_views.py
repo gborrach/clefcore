@@ -1,5 +1,6 @@
-"""The score's information by kind: text, graphics and audio, joined by note ids."""
+"""The score's information by kind: notation, graphics and playback, joined by note ids."""
 import json
+import re
 
 import pytest
 
@@ -25,7 +26,7 @@ def notes(view, part=0):
 
 
 def test_the_same_ids_in_every_kind(song):
-    found = song.view("text,graphics,audio")
+    found = song.view("notation,graphics,playback")
     text, graphics, audio = (found[k] for k in KINDS)
     assert set(notes(text)) == set(notes(graphics))
     heard = {i for n in audio["parts"][0]["notes"] for i in (n["id"], *n.get("tied", ()))}
@@ -33,7 +34,7 @@ def test_the_same_ids_in_every_kind(song):
 
 
 def test_text_holds_the_notation_only(song):
-    text = song.view("text", "b1")["text"]
+    text = song.view("notation", "b1")["notation"]
     first = text["parts"][0]["notes"][0]
     assert first == {"id": first["id"], "event": first["event"], "bar": 1, "beat": "1", "staff": 1, "voice": 1,
                      "start": "0", "value": "1/4", "pitch": "F#5", "marks": ["staccato"],
@@ -79,7 +80,7 @@ def test_the_place_of_a_note_on_the_staff(tmp_path, clef, pitch, place):
     assert song.view("graphics")["graphics"]["parts"][0]["notes"][0]["staff_position"] == place
 
 def test_audio_plays_repeats_ties_articulations_and_tempo(song):
-    audio = song.view("audio")["audio"]
+    audio = song.view("playback")["playback"]
     rows = audio["parts"][0]["notes"]
     first = next(n for n in rows if n["pitch"] == 78)
     assert (first["start"], first["length"], first["duration"], first["velocity"]) == ("0", "1/2", 0.5, 49)
@@ -88,7 +89,7 @@ def test_audio_plays_repeats_ties_articulations_and_tempo(song):
     assert (tied["length"], len(tied["tied"])) == ("5/2", 1)
     assert [t["seconds"] for t in audio["tempos"]][-1] == 12.0
     assert [p["duration"] for p in audio["parts"][0]["pedal"]] == [2.0, 2.0]
-    once = song.view("audio", as_written=True)["audio"]
+    once = song.view("playback", as_written=True)["playback"]
     assert len(once["parts"][0]["notes"]) * 2 == len(rows)
 
 
@@ -100,7 +101,7 @@ def test_audio_agrees_with_midi_export(song, tmp_path, as_written):
     tpq, tracks, _ = parse_smf(out.read_bytes())
     midi = sorted((a / tpq, b / tpq, pitch, velocity) for a, b, pitch, _, velocity in tracks[1].notes)
     from fractions import Fraction as F
-    rows = song.view("audio", as_written=as_written)["audio"]["parts"][0]["notes"]
+    rows = song.view("playback", as_written=as_written)["playback"]["parts"][0]["notes"]
     assert midi == sorted((float(F(n["start"])), float(F(n["start"]) + F(n["length"])), n["pitch"], n["velocity"])
                           for n in rows)
 
@@ -110,63 +111,70 @@ def test_a_range_a_part_and_an_earlier_version(tmp_path):
     duo.write("b1 | violin.11: 1 C5 1 | clarinet.11: 1 D5 1\nb3 | violin.11: 1 E5 1 | clarinet.11: 1 F5 1")
     version = duo.info()["version"]
     duo.edit(["delete violin/b3"])
-    found = duo.view("text,audio", "b3", part="clarinet")
-    assert [p["id"] for p in found["text"]["parts"]] == ["clarinet"]
-    assert [n["pitch"] for n in found["text"]["parts"][0]["notes"]] == ["Eb5"]                 # sounding, as in audio
-    assert [n["pitch"] for n in found["audio"]["parts"][0]["notes"]] == [75]                   # sounding E flat
-    assert found["text"]["tempos"][0]["bpm"] == 90 and found["audio"]["tempos"][0]["quarters_per_minute"] == 90
-    assert duo.view("text", "b3", part="violin")["text"]["parts"][0]["notes"] == []
-    assert duo.view("text", "b3", part="violin", version=version)["text"]["parts"][0]["notes"][0]["pitch"] == "E5"
+    found = duo.view("notation,playback", "b3", part="clarinet")
+    assert [p["id"] for p in found["notation"]["parts"]] == ["clarinet"]
+    assert [n["pitch"] for n in found["notation"]["parts"][0]["notes"]] == ["Eb5"]                 # sounding, as in playback
+    assert [n["pitch"] for n in found["playback"]["parts"][0]["notes"]] == [75]                   # sounding E flat
+    assert found["notation"]["tempos"][0]["bpm"] == 90 and found["playback"]["tempos"][0]["quarters_per_minute"] == 90
+    assert duo.view("notation", "b3", part="violin")["notation"]["parts"][0]["notes"] == []
+    assert duo.view("notation", "b3", part="violin", version=version)["notation"]["parts"][0]["notes"][0]["pitch"] == "E5"
 
 
 def test_text_sounds_like_audio_and_graphics_shows_what_is_read(tmp_path):
     trio = Project.new(tmp_path / "trio.clef", bars=2, parts="trumpet-d,horn,piano", key="D")
     trio.write("b1 | trumpet.11: 1 C5 1 | horn.11: 1 A4 1 | piano.R1: 1 D5 1")
     trio.edit(["chord symbol horn/b1.1 A7", "key horn/b2 F"])
-    found = trio.view("text,graphics,audio")
+    found = trio.view("notation,graphics,playback")
     first = lambda kind, view=found: [p["notes"][0]["pitch"] for p in view[kind]["parts"]]  # noqa: E731
-    assert first("text") == ["D5", "D4", "D5"] and first("audio") == [74, 62, 74] and first("graphics") == ["C5", "A4", "D5"]
-    assert found["text"]["pitch"] == "sounding" and found["text"]["keys"] == [{"bar": 1, "key": "D"}]
-    assert found["text"]["parts"][1]["keys"] == [{"bar": 1, "key": "D"}, {"bar": 2, "key": "F"}]
-    assert found["text"]["parts"][1]["directions"][0]["value"] == "D7"
+    assert first("notation") == ["D5", "D4", "D5"] and first("playback") == [74, 62, 74] and first("graphics") == ["C5", "A4", "D5"]
+    assert found["notation"]["pitch"] == "sounding" and found["notation"]["keys"] == [{"bar": 1, "key": "D"}]
+    assert found["notation"]["parts"][1]["keys"] == [{"bar": 1, "key": "D"}, {"bar": 2, "key": "F"}]
+    assert found["notation"]["parts"][1]["directions"][0]["value"] == "D7"
     assert [p["keys"][0] for p in found["graphics"]["parts"]] == [{"bar": 1, "sharps": n} for n in (0, 3, 2)]
 
-    read = trio.view("text", written_pitch=True)
-    assert read["text"]["pitch"] == "written" and "keys" not in read["text"] and first("text", read) == ["C5", "A4", "D5"]
-    assert [p["keys"][0]["key"] for p in read["text"]["parts"]] == ["C", "A", "D"]
-    assert read["text"]["parts"][1]["keys"][1] == {"bar": 2, "key": "C"}
-    assert read["text"]["parts"][1]["directions"][0]["value"] == "A7"
+    read = trio.view("notation", written_pitch=True)
+    assert read["notation"]["pitch"] == "written" and "keys" not in read["notation"] and first("notation", read) == ["C5", "A4", "D5"]
+    assert [p["keys"][0]["key"] for p in read["notation"]["parts"]] == ["C", "A", "D"]
+    assert read["notation"]["parts"][1]["keys"][1] == {"bar": 2, "key": "C"}
+    assert read["notation"]["parts"][1]["directions"][0]["value"] == "A7"
 
 
 def test_a_change_of_instrument_changes_the_pitch_and_the_key_read(tmp_path):
     solo = Project.new(tmp_path / "solo.clef", bars=2, parts="clarinet-bb", key="C")
     solo.write("b1 | 11: 1 D5 1\nb2 | 11: 1 Eb5 1")
     solo.edit(["change instrument clarinet/b2 clarinet-a"])
-    found = solo.view("text,graphics,audio")
-    part = {kind: found[kind]["parts"][0] for kind in ("text", "graphics", "audio")}
-    assert [n["pitch"] for n in part["text"]["notes"]] == ["C5", "C5"] and [n["pitch"] for n in part["audio"]["notes"]] == [72, 72]
+    found = solo.view("notation,graphics,playback")
+    part = {kind: found[kind]["parts"][0] for kind in ("notation", "graphics", "playback")}
+    assert [n["pitch"] for n in part["notation"]["notes"]] == ["C5", "C5"] and [n["pitch"] for n in part["playback"]["notes"]] == [72, 72]
     assert part["graphics"]["keys"] == [{"bar": 1, "sharps": 2}, {"bar": 2, "flats": 3}]
 
 
 def test_a_view_changes_nothing_and_is_json(song, capsys):
     before = Stored.open(song.path).version
-    assert main(["view", song.path, "text,graphics", "b1", "--json"]) == 0
-    assert set(json.loads(capsys.readouterr().out)) == {"schema", "ok", "version", "text", "graphics"}
-    assert main(["view", song.path, "audio", "b1"]) == 0
-    assert json.loads(capsys.readouterr().out)["audio"]["played"] is True
+    assert main(["view", song.path, "notation,graphics", "b1", "--json"]) == 0
+    assert set(json.loads(capsys.readouterr().out)) == {"schema", "ok", "version", "notation", "graphics"}
+    assert main(["view", song.path, "playback", "b1"]) == 0
+    assert json.loads(capsys.readouterr().out)["playback"]["played"] is True
     assert Stored.open(song.path).version == before
 
 
-@pytest.mark.parametrize("arguments, message", [(("sound",), "text, graphics, audio"), (("",), "text, graphics, audio"),
-                                                (("text", "b9"), "no bar 9"), (("text", "x"), "bad bar range")])
+@pytest.mark.parametrize("arguments, message", [(("sound",), "notation, graphics, playback"), (("",), "notation, graphics, playback"),
+                                                (("notation", "b9"), "no bar 9"), (("notation", "x"), "bad bar range")])
 def test_what_cannot_be_viewed_is_explained(song, arguments, message):
     with pytest.raises(ClefcoreError, match=message) as error:
         song.view(*arguments)
     assert error.value.code == 2
 
 
-@pytest.mark.parametrize("parts, kinds", [("piano", "text"), ("piano", "text,graphics,audio"),
-                                          (",".join(["violin"] * 12), "audio")])
+@pytest.mark.parametrize("old, new", [("text", "notation"), ("image", "graphics"), ("audio", "playback")])
+def test_an_old_name_of_a_view_is_refused_with_the_new_one(song, old, new):
+    with pytest.raises(ClefcoreError, match=f"'{old}' is now called '{new}'") as error:
+        song.view(f"graphics,{old}")
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize("parts, kinds", [("piano", "notation"), ("piano", "notation,graphics,playback"),
+                                          (",".join(["violin"] * 12), "playback")])
 def test_a_long_view_is_cut_over_mcp_and_says_how_to_ask_for_less(tmp_path, parts, kinds):
     from clefcore.interface.mcp_text import LIMIT, dump, lean, shorten
     from clefcore.interface.operations import BY_NAME
@@ -180,3 +188,13 @@ def test_a_long_view_is_cut_over_mcp_and_says_how_to_ask_for_less(tmp_path, part
     assert "`bars`" in short["truncated"]["hint"]
     assert short["truncated"]["fields"][0]["kept"] < short["truncated"]["fields"][0]["of"]
     assert set(kinds.split(",")) <= set(short)
+
+
+def test_messages_and_guide_name_views_that_exist():
+    from pathlib import Path
+
+    from clefcore.review import views
+    root = Path(views.__file__).parents[1]
+    named = [kind for f in (*root.rglob("*.py"), *root.rglob("*.md"))
+             for kinds in re.findall(r"view (?:FILE|song\.clef) ([a-z,|]+)", f.read_text(encoding="utf-8")) for kind in re.split("[,|]", kinds)]
+    assert len(named) > 8 and set(named) == set(KINDS)

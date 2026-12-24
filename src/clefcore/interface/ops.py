@@ -288,7 +288,7 @@ def describe(path: str, bars: str = "", part: str = "", version: int | None = No
 def view(path: str, kinds: str, bars: str = "", part: str = "", version: int | None = None,
          as_written: bool = False, without_ornaments: bool = False, without_fermatas: bool = False,
          written_pitch: bool = False) -> dict:
-    """The score's information of one kind or several: text, graphics, audio. Text is at sounding pitch, as audio, unless `written_pitch`."""
+    """The score's information of one kind or several: notation, graphics, playback. Notation is at sounding pitch, as playback, unless `written_pitch`."""
     from ..review.views import views
     project = _open(path)
     try:

@@ -28,7 +28,7 @@ def again(p, tmp_path, change=lambda text: text):
 
 
 def pitches(p):
-    rows = [n for n in p.view("audio")["audio"]["parts"][0]["notes"] if n["bar"] == 1 and n["pitch"] != 69 or n.get("ornament")]
+    rows = [n for n in p.view("playback")["playback"]["parts"][0]["notes"] if n["bar"] == 1 and n["pitch"] != 69 or n.get("ornament")]
     return [n["pitch"] for n in rows if n.get("ornament")]
 
 

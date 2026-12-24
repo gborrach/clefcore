@@ -78,7 +78,7 @@ def test_the_end_of_a_shorter_bar_takes_its_signs_along(tmp_path, bar):
 def test_what_stands_at_the_end_of_the_score_is_shown_and_copied(tmp_path):
     damp = '<direction><direction-type><damp-all/></direction-type></direction>'
     score = read(tmp_path, line('bracket', 'start') + WHOLE, WHOLE + line('bracket', 'stop') + damp)
-    shown = views(score, ('text',))['text']['parts'][0]['kept']
+    shown = views(score, ('notation',))['notation']['parts'][0]['kept']
     assert [x['element'] for x in shown] == ['bracket', 'bracket', 'damp-all']
     assert describe(score).count('bracket') == 2 and 'damp-all' in describe(score)
     assert names(excerpt(score, 1, 2)) == names(score) and 'damp-all' in names(excerpt(score, 2, 2))

@@ -54,7 +54,7 @@ def test_a_forced_sign_is_printed_shown_and_read_again(tmp_path):
     p.export(out)
     xml = open(out, encoding="utf-8").read()
     assert (xml.count("<time>"), xml.count("<key>")) == (2, 2)
-    assert [m["bar"] for m in p.view("text")["text"]["meters"]] == [1, 10] and [k["bar"] for k in p.view("text")["text"]["keys"]] == [1, 12]
+    assert [m["bar"] for m in p.view("notation")["notation"]["meters"]] == [1, 10] and [k["bar"] for k in p.view("notation")["notation"]["keys"]] == [1, 12]
     again = Project.import_file(out, str(tmp_path / "again.clef"))
     assert signs(again) == signs(p) and repeated(score(again)) == ()
     assert score(again).meters[1][1].forced and score(again).keys[1][1].forced

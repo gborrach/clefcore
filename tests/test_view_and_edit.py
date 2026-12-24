@@ -30,7 +30,7 @@ def song(tmp_path):
 
 
 def note(song, pitch, bar, grace=False):
-    return next(n for p in song.view("text")["text"]["parts"] for n in p["notes"]
+    return next(n for p in song.view("notation")["notation"]["parts"] for n in p["notes"]
                 if n["pitch"] == pitch and n["bar"] == bar and bool(n.get("grace")) == grace)
 
 
@@ -46,14 +46,14 @@ def rows(song):
 
 
 @pytest.mark.parametrize("command, changed, field, value", [
-    ("pitch {} A5", {"text", "graphics", "audio"}, ("text", "pitch"), "A5"),
-    ("mark {} stacc", {"text", "graphics", "audio"}, ("text", "marks"), ["staccato"]),
+    ("pitch {} A5", {"notation", "graphics", "playback"}, ("notation", "pitch"), "A5"),
+    ("mark {} stacc", {"notation", "graphics", "playback"}, ("notation", "marks"), ["staccato"]),
     ("notehead {} diamond", {"graphics"}, ("graphics", "notehead"), "diamond"),
     ("fingering {} 3", {"graphics"}, ("graphics", "fingering"), "3"),
     ("courtesy {}", {"graphics"}, ("graphics", "courtesy"), "cautionary"),
     ("stem {} up", {"graphics"}, ("graphics", "stem"), "up"),
     ("color {} #C00000", {"graphics"}, ("graphics", "color"), "#C00000"),
-    ("velocity {} 101", {"audio"}, ("audio", "velocity"), 101),
+    ("velocity {} 101", {"playback"}, ("playback", "velocity"), 101),
 ])
 def test_an_id_from_a_view_changes_that_note_only(song, command, changed, field, value):
     target = note(song, "G5", 1)["id"]
@@ -72,7 +72,7 @@ def test_a_grace_note_on_the_pitch_of_its_main_note(song, command, field, value)
     """Both are G5 at beat 3: only the id tells them apart."""
     grace, main = note(song, "G5", 1, grace=True), note(song, "G5", 1)
     song.edit([command.format(grace["id"])])
-    after = rows(song)["text"]
+    after = rows(song)["notation"]
     assert after[grace["id"]][0][field] == value
     assert after[main["id"]][0] == main
 
@@ -84,30 +84,30 @@ def test_the_written_value_of_a_grace_note_changes_how_long_it_sounds(song):
     for value, length in (("1/8", "1/2"), ("1/16", "1/4"), ("1/64", "1/16")):
         song.edit([f"set length {grace} {value}"])
         after = rows(song)
-        assert after["text"][grace][0]["value"] == value and after["audio"][grace][0]["length"] == length
-        assert note(song, "G5", 1)["value"] == "1/2" and main in after["audio"]
+        assert after["notation"][grace][0]["value"] == value and after["playback"][grace][0]["length"] == length
+        assert note(song, "G5", 1)["value"] == "1/2" and main in after["playback"]
 
 
 def test_a_grace_note_is_deleted_alone_with_its_slur(song):
     song.edit(["slur piano.R1/b1.3 piano.R1/b2.1 from-grace"])
     grace = note(song, "G5", 1, grace=True)["id"]
     song.edit([f"delete {grace}"])
-    assert grace not in rows(song)["text"] and note(song, "G5", 1)
-    assert not [s for s in song.view("text")["text"]["parts"][0]["spans"] if s.get("from_grace")]
+    assert grace not in rows(song)["notation"] and note(song, "G5", 1)
+    assert not [s for s in song.view("notation")["notation"]["parts"][0]["spans"] if s.get("from_grace")]
 
 
 def test_marks_lines_and_tuplets_are_removed_by_id(song):
-    found = song.view("text,graphics")
-    part = found["text"]["parts"][0]
+    found = song.view("notation,graphics")
+    part = found["notation"]["parts"][0]
     ids = [part["directions"][0]["id"], part["spans"][0]["id"], part["tuplets"][0]["id"],
            found["graphics"]["parts"][0]["octave_lines"][0]["id"], found["graphics"]["parts"][0]["set_beams"][0]["id"]]
     song.edit([f"remove {i}" for i in ids])
-    left = json.dumps(song.view("text,graphics"))
+    left = json.dumps(song.view("notation,graphics"))
     assert not [i for i in ids if i in left]
 
 
 def test_rests_chords_and_ranges_by_id(song):
-    rest = next(r for r in song.view("text")["text"]["parts"][0]["rests"] if r["bar"] == 2)
+    rest = next(r for r in song.view("notation")["notation"]["parts"][0]["rests"] if r["bar"] == 2)
     song.edit([f"add note {rest['id']} E5", f"slur {note(song, 'A5', 2)['id']} {note(song, 'C5', 2)['id']}"])
     assert note(song, "E5", 2)["value"] == "1/2"
     chord = note(song, "C3", 1)["event"]
@@ -116,16 +116,16 @@ def test_rests_chords_and_ranges_by_id(song):
 
 
 def test_addresses_in_a_view_are_the_ones_commands_take(song):
-    part = song.view("text")["text"]["parts"][0]
+    part = song.view("notation")["notation"]["parts"][0]
     at, slur = part["directions"][0]["address"], part["spans"][0]
     song.edit([f"dyn {at} ff", f"remove slur {slur['from']}", f"slur {slur['from']} {slur['to']}"])
-    part = song.view("text")["text"]["parts"][0]
+    part = song.view("notation")["notation"]["parts"][0]
     assert [d["value"] for d in part["directions"]] == ["ff"]
     assert (part["spans"][0]["from"], part["spans"][0]["to"]) == (slur["from"], slur["to"])
 
 
 @pytest.mark.parametrize("command, message", [
-    ("pitch n999999 C5", "no note n999999; `clefcore view FILE text`"),
+    ("pitch n999999 C5", "no note n999999; `clefcore view FILE notation`"),
     ("remove s999999", "no mark s999999"),
     ("set voice {grace} 2", "is a grace note, which `set` does not take; grace notes take pitch, mark"),
     ("set length {grace} 5/16", "a grace note cannot be written as 5/16"),
@@ -152,7 +152,7 @@ def test_every_command_of_the_guide_table_works(song):
     table = ops.guide()["text"].partition("| To change |")[2].partition("\n\n")[0]
     commands = [c for c in re.findall(r"`([^`]+)`", table)]
     assert len(commands) >= 16
-    part, image = song.view("text")["text"]["parts"][0], song.view("graphics")["graphics"]["parts"][0]
+    part, image = song.view("notation")["notation"]["parts"][0], song.view("graphics")["graphics"]["parts"][0]
     song.edit(["write b4 | piano.R1: 1 C5 1/2; 3 C5 1/4; 4 r 1/4", 'text piano.R/b4.1 "dolce"'])
     ids = {"d000024": part["directions"][0]["id"], "s000025": part["spans"][0]["id"], "t000026": part["tuplets"][0]["id"]}
     assert image["set_beams"]
@@ -168,7 +168,7 @@ def test_every_command_of_the_guide_table_works(song):
 
 def test_words_that_look_like_ids_stay_words(song):
     song.edit(['text piano.R/b2.1 "n000012"'])
-    assert "n000012" in [d["value"] for d in song.view("text")["text"]["parts"][0]["directions"]]
+    assert "n000012" in [d["value"] for d in song.view("notation")["notation"]["parts"][0]["directions"]]
 
 
 def test_an_import_is_seen_and_corrected_without_leaving_the_views(song, tmp_path):
@@ -263,11 +263,11 @@ def test_every_field_of_the_model_is_considered():
 @pytest.mark.parametrize("cls, field", [(c, f) for c, v in OTHER.items() for f, x in v.items() if x is not None],
                          ids=lambda x: x if isinstance(x, str) else x.__name__)
 def test_every_field_of_the_model_shows_in_a_view(score, cls, field):
-    seen = views(score, ("text", "graphics"))
-    changed = views(_change(score, cls, field, OTHER[cls][field]), ("text", "graphics"))
+    seen = views(score, ("notation", "graphics"))
+    changed = views(_change(score, cls, field, OTHER[cls][field]), ("notation", "graphics"))
     if field in ("velocity", "sounds"):
         value = 99 if cls is model.Head else OTHER[cls][field]
-        seen, changed = (views(s, ("audio",)) for s in (score, _change(score, cls, field, value)))
+        seen, changed = (views(s, ("playback",)) for s in (score, _change(score, cls, field, value)))
     assert changed != seen
 
 
