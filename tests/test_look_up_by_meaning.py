@@ -8,6 +8,8 @@ from clefcore.interface import ops
 from clefcore.interface.mcp import Server
 from clefcore.interface.operations import BY_NAME
 from clefcore.interface.topics import CHAPTERS
+from clefcore.score.model import MARKS
+from clefcore.score.text import MARK_ALIASES
 
 
 def found(word):
@@ -40,6 +42,12 @@ def test_a_word_of_several_entries_lists_them_with_the_line_that_has_it():
     ("fix problems", {"repair"}), ("statistics", {"summary"}), ("history", {"log", "compact"}), ("read aloud", {"describe"})])
 def test_a_task_gives_the_tools(words, names):
     assert set(found(words)) == names
+
+
+def test_every_mark_and_ornament_can_be_looked_up():
+    for word in (*MARKS, *MARK_ALIASES):
+        assert found(word), word
+    assert found("prall") == ["ornament"]
 
 
 def test_names_and_misspelled_names_are_as_before():
