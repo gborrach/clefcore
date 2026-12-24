@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from typing import Any
 
@@ -18,28 +19,25 @@ from .operations import BY_TOOL, OPERATIONS, Operation, call
 INSTRUCTIONS = """\
 clefcore writes, edits and checks music scores kept in project files (.clef) with a history.
 
-Before you use syntax that is not below, call `guide`: `list` names every tool, edit command and topic; `topic` explains one \
-(slur, bar-text, export). Do not guess a command.
+Look up what is not below, do not guess: `guide` with `topic` takes any English word for what you want, such as staccato, hairpin, triplet, \
+"first ending" or "copy to another part". It answers with the command or the tool, its options, accepted values and examples, or with the few that \
+speak of that word. Names work too: slur, bar-text, or a tool, whose options are only named in the tool list: export. Nothing found: try another word. `list` names everything and is long, so ask for it last.
 
 Workflow
-1. `new`, `open` or `import` (MusicXML, MIDI) chooses the project of the session. After `open` or `import`, call `info`.
-2. `write` replaces bars, `append` goes on after the last note (given a bar, inside it), `edit` changes the rest. A call is applied whole or not at all, and an error says what to correct.
+1. First `open` a project, or make one with `new` or `import` (MusicXML, MIDI): the other tools work on it. Then `info` gives the parts, whose ids go in addresses.
+2. `write` replaces bars, `append` goes on after the last note, `edit` changes the rest. A call is applied whole or not at all, and an error says what to correct or look up.
 3. Read back what you wrote with `show`, then call `check`. `render` draws the bars.
 4. `export` to .musicxml or .mid. `undo` takes back a step.
 
 Bar text, as `show` prints it and `write` reads it, a line for each voice: `R1 b1: C5/4 E5+G5(stacc) r/2 | D5/1`
 - A voice is staff and digit: R1 and L1 on a piano, 11 on one staff; with several parts, violin.11.
-- A length follows its note, /4 a quarter, /4. dotted, /1 whole, and holds until the next one in the bar. C4 is middle C, R a whole-bar rest.
-- Notes follow each other; a beat is written only after a gap, `[3] C5/4`. `|` divides bars, `-` leaves one as it is.
-- Notes must fill the bar; `fill` adds the rests.
+- A length follows its note, /4 a quarter, /4. dotted, /1 whole, /12 a triplet eighth, and holds until the next one in the bar. C4 is middle C, R a whole-bar rest.
+- `|` divides bars, `-` leaves one as it is. Notes must fill the bar.
 
-Commands, for `edit`: `dyn b1.1 p`, `slur R1/b1.1 b1.2`, `key b2 D`, `transpose b1-b2 up M2`
-- An address is bar and beat, b1.1, with the part and voice before it where needed, violin/b1.1 or piano.R1/b1.1, and a pitch \
-after it for one note of a chord, b1.1:E5. An id such as n000012 names one note exactly.
-- Pitches are those the player reads, also for transposing instruments.
-
-`view` gives the score in three ways with the same ids: notation (what is written), graphics (what is seen), playback (what is heard).
-To say how something looks, use the commands for graphics; do not change the notes for it."""
+Commands, for `edit`: `dyn b1.1 p`, `slur R1/b1.1 b1.2`, `mark R1/b1.1 stacc`, `transpose b1-b2 up M2`
+- An address is bar and beat, b1.1, with the part and voice before it where needed, violin/b1.1 or piano.R1/b1.1, and a pitch after it for one note of \
+a chord, b1.1:E5. An id such as n000012 names one note exactly.
+- Pitches are those the player reads."""
 
 PROTOCOL_VERSION = "2025-06-18"
 S = {"type": "string"}
@@ -51,12 +49,19 @@ A = {"type": "array", "items": {"type": "string"}}
 SCHEMA_TYPES = {"str": S, "text": S, "ranges": S, "int": I, "bool": B, "commands": A, "version": {"type": ["integer", "string"]}}
 
 
+def _brief(text: str) -> str:
+    """The help of an optional argument up to the first semicolon or bracket: an agent reads the tool list at every
+    turn, and `guide` with the name of the tool gives the help in full, with the defaults."""
+    return re.match(r'(?:"[^"]*"|(?!; | \().)+', text, re.S)[0]
+
+
 def _tool(op: Operation) -> dict:
     """An MCP tool from an operation of operations.py."""
     props, required = {}, []
     for p in op.params:
         name = p.arg
-        props[name] = {**SCHEMA_TYPES[p.kind], "description": for_mcp(p.describe(p.mcp_help or p.help), op)}
+        text = p.mcp_help or p.help
+        props[name] = {**SCHEMA_TYPES[p.kind], "description": for_mcp(text if p.required else _brief(text), op)}
         if p.values:
             props[name]["enum"] = list(p.values)
         if p.required:
@@ -78,7 +83,7 @@ def _type_errors(schema: dict, arguments: dict) -> list[str]:
     for key, value in arguments.items():
         spec = schema["properties"].get(key)
         if spec is None:
-            errors.append(f"unknown argument {key}")
+            errors.append(f"unknown argument {key}; the arguments are {', '.join(schema['properties']) or 'none'}")
         elif isinstance(spec["type"], list):
             if not isinstance(value, (int, str)) or isinstance(value, bool):
                 errors.append(f"{key} must be an integer or a string")

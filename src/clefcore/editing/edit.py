@@ -287,7 +287,7 @@ def write_bar(score: Score, number: int, lane: Lane, items: list[tuple[tuple[int
         duration = score.ticks(item.duration)
         if not item.grace and onset + duration > bar.end:
             raise MusicError(f"in bar {number} an item at beat {beat[0]} runs past the bar line; "
-                             f"use `append`, which splits and ties notes across bars")
+                             f"check the lengths (a triplet eighth is /12, a triplet quarter /6), or use `append`, which splits and ties notes across bars")
         specs.append((onset, item, duration, False))
     score, new = _make_events(score, staff, voice, specs)
     part = score.part(part.id)
@@ -449,11 +449,15 @@ def apply_command(score: Score, line: str) -> Score:
 def unknown_command(verb: str) -> str:
     """The message for a command that does not exist, with the closest names and what to ask next."""
     from difflib import get_close_matches
-    close = get_close_matches(verb.lower(), [*COMMANDS, "write", "append"], 3)
+    from .lookup import commands, meant, search
+    from .reference import ENTRIES
+    known = [*COMMANDS, "write", "append"]
+    sure = [m.entry.name for m in search(meant(verb), commands()) if m.sure] if verb[:1].isalnum() else []
+    close = [n for n in sure if n in known] or get_close_matches(verb.lower(), known, 3, 0.7)
     if close:
-        return (f"unknown command {verb!r}; did you mean {' or '.join(close)}? "
+        return (f"unknown command {verb!r}; did you mean {' or '.join(close)}, as in `{ENTRIES[close[0]].examples[0]}`? "
                 f"`clefcore guide {close[0]}` explains it")
-    return f"unknown command {verb!r}; `clefcore guide --list` lists every command"
+    return f"unknown command {verb!r}; `clefcore guide WORD` finds the command for a word, and `clefcore guide --list` lists them all"
 
 
 def _apply_command(score: Score, line: str) -> Score:
@@ -501,7 +505,25 @@ def _apply_command(score: Score, line: str) -> Score:
     if handler is None:
         raise MusicError(unknown_command(verb))
     args = _ids_to_addresses(score, verb, args)
-    return handler(score, args)
+    try:
+        return handler(score, args)
+    except Resolution:
+        raise
+    except ValueError as exc:
+        if isinstance(exc, MusicError) and not str(exc).startswith(("bad address", "bad bar range")):
+            raise
+        if str(exc).startswith("bad address") and re.search(r"b\d+(\.\S+)?-b?\d", " ".join(args)):
+            exc = MusicError(f"{exc}; a range is not accepted here, so give a command for each place")
+        raise MusicError(f"{exc}; {_usage(verb)}" if isinstance(exc, MusicError) else _usage(verb)) from None
+
+
+def _usage(verb: str) -> str:
+    """The forms of a command and an example, for an argument that cannot be read."""
+    from .reference import ENTRIES
+    entry = ENTRIES[verb]
+    if len(entry.forms) > 4:
+        return f"e.g. `{entry.examples[0]}`; `clefcore guide {verb}` has its {len(entry.forms)} forms"
+    return f"usage: {' | '.join(form for form, _ in entry.forms)}, e.g. {entry.examples[0]}"
 
 
 def _insert_notes(score: Score, rest: str) -> Score:
@@ -2094,7 +2116,10 @@ def cmd_copy(score: Score, args: list[str]) -> Score:
     if args[1] != "to":
         raise MusicError("usage: copy RANGE to bN")
     pid, staff, voice, a, b = parse_range(args[0])
-    target = parse_address(args[2]).bar
+    to = parse_address(args[2])
+    if (to.part or pid) != pid or to.lane and (to.lane.staff, to.lane.voice or voice) != (staff, voice):
+        raise MusicError(f"`copy` stays in the same part and voice; to copy into another one: copy {args[0]}, then paste {args[2]}")
+    target = to.bar
     i, j = score.bar_index(a), score.bar_index(b)
     count = j - i + 1
     last_needed = target + count - 1

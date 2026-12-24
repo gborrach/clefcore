@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from difflib import get_close_matches
 
+from ..editing import lookup
 from ..editing.reference import ENTRIES, Command, details
 from .operations import (AUTHOR_HELP, BY_NAME, BY_TOOL, COMMAND_FILE_HELP, FILE_HELP, JSON_HELP, OPERATIONS,
                          Operation)
@@ -24,7 +25,7 @@ CHAPTERS = {
 # other words for a topic, as one would ask for it
 SYNONYMS = {**dict.fromkeys(("system-break", "page-break", "line-break", "break", "breaks", "new-line", "new-system", "new-page",
                              "layout"), "bar"),
-            **dict.fromkeys(("draw", "image", "engraving", "musescore", "verovio"), "proof"),
+            **dict.fromkeys(("draw", "image", "engraving", "musescore", "verovio"), "proof"), "picture": "render",
             **dict.fromkeys(("cadenza", "unmetered", "senza-misura", "hidden-meter", "no-meter"), "free-meter"),
             **dict.fromkeys(("percussion", "drum", "drums", "unpitched", "sounds"), "kit")}
 KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings", "version": "integer or string"}
@@ -135,6 +136,12 @@ def explain(topic: str) -> dict:
     words = topic.strip().lower().split()
     name = words[0] if words else ""
     name = SYNONYMS.get("-".join(words[:2]), SYNONYMS.get(name, name))
+    if len(words) > 1:                                   # "move to another part" is not the command move
+        sure = [m for m in _search(topic) if m.sure]
+        if sure and name not in [m.entry.name for m in sure]:
+            if len(sure) > 1:
+                return _matches(topic.strip(), sure)
+            name = sure[0].entry.name
     op = BY_NAME.get(name) or BY_TOOL.get(name)
     entries = [_chapter(name)] if name in CHAPTERS else []
     if op:
@@ -142,9 +149,36 @@ def explain(topic: str) -> dict:
     if name in ENTRIES:
         entries.append(_command(ENTRIES[name]))
     if not entries:
-        raise _unknown("topic", name)
+        found = _search(topic) or _search(lookup.meant(topic))
+        if len(found) != 1:
+            return _matches(topic.strip(), found) if found else _raise(_unknown("topic", name))
+        return explain(found[0].entry.name)
     render = {"chapter": lambda e: e["text"], "operation": _operation_text, "edit command": _command_text}
     return {"topic": name, "entries": entries, "text": "\n\n".join(render[e["kind"]](e) for e in entries)}
+
+
+def _raise(error: ClefcoreError):
+    raise error
+
+
+def _search(words: str) -> list[lookup.Match]:
+    """The entries that speak of these words: the one that they name, or the best few."""
+    close = [n for n in get_close_matches("-".join(words.lower().split()), names(), 1, 0.8)]
+    chapters = [lookup.Entry("chapter", n, s, tuple((lookup.NOTE, line) for line in _chapter(n)["text"].splitlines())) for n, (_, s) in CHAPTERS.items()]
+    operations = [lookup.Entry("operation", op.name, op.summary, tuple((lookup.MEANING, f"{p.arg}: {p.description}") for p in op.params)) for op in OPERATIONS]
+    found = lookup.search(words, [*chapters, *lookup.commands(), *operations])
+    sure = [m for m in found if m.sure]
+    return sure or ([] if close else found)
+
+
+def _matches(words: str, found: list[lookup.Match]) -> dict:
+    """No entry has that name: those that speak of it, each with the line that does."""
+    rows = [{"kind": m.entry.kind, "name": m.entry.name, "summary": m.entry.summary, **({"line": m.line} if m.line else {})} for m in found]
+    lines = [f"No entry is called {words!r}. These speak of it, the closest first:", ""]
+    for r in rows:
+        lines += [f"{r['name']} ({r['kind']}): {r['summary']}"] + ([f"    {r['line']}"] if "line" in r else [])
+    lines += ["", f"`clefcore guide {rows[0]['name']}` explains the first."]
+    return {"topic": words, "entries": [], "matches": rows, "text": "\n".join(lines)}
 
 
 def listing() -> dict:
@@ -162,7 +196,7 @@ def listing() -> dict:
 
 
 def _unknown(what: str, name: str) -> ClefcoreError:
-    close = get_close_matches(name.lower(), names(), 3)
+    close = get_close_matches(name.lower(), names(), 3, 0.7)
     message = f"unknown {what} {name!r}" + (f"; did you mean {' or '.join(close)}?" if close else "")
     query = f"clefcore guide {close[0]}" if close else "clefcore guide --list"
     return ClefcoreError(2, message, suggestion=f"run `{query}`" + ("" if close else " for every name"),
