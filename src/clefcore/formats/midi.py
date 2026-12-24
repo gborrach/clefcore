@@ -23,7 +23,7 @@ from pathlib import Path
 from .ornaments import Ornaments, has_ornaments
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Bar, Direction, Event, Head, Key, Lyric, Meter, Part, Score, Span, Tempo, from_quarters, make_part, sorted_events, tidy_part
-from ..score.pitch import BASE, MusicError, Pitch, whole
+from ..score.pitch import BASE, MusicError, Pitch, Stroke, whole
 from ..score.sound import ACCENT, ATTACK, USUAL_CONTROL, VELOCITY, own_sound, pan_control, sounds_of, volume_control
 
 Q = Fraction
@@ -272,7 +272,7 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
 
     if extra is not None:
         for e, h, start, end in extra.graces:
-            pitch = h.pitch.midi + part.transposition_at(e.onset)[1]
+            pitch = h.pitch.midi + (0 if h.pitch.drum else part.transposition_at(e.onset)[1])
             if 0 <= pitch <= 127:
                 yield (_whole(start), (end.numerator, end.denominator), pitch, _velocity(loudness, level_at, e, h), (h,),
                        e.grace if e.grace != "after" else "grace-after")
@@ -280,7 +280,7 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
     for e in played:
         semis = part.transposition_at(e.onset)[1] if part.changes or part.transpositions else base
         for h in e.heads:
-            pitch = h.pitch.midi + semis
+            pitch = h.pitch.midi + (0 if h.pitch.drum else semis)
             if not 0 <= pitch <= 127:
                 continue
             chains = tied_from.pop((e.staff, e.voice, pitch), None)
@@ -294,7 +294,7 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
                 else:
                     yield from sound(first, e, pitch, heads)
     for first, last, heads in (chain for chains in tied_from.values() for chain in chains):       # a tie still open at the end sounds its last note
-        pitch = heads[0].pitch.midi + part.transposition_at(first.onset)[1]
+        pitch = heads[0].pitch.midi + (0 if heads[0].pitch.drum else part.transposition_at(first.onset)[1])
         if extra is None:
             yield first.onset, _release(last), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""
         else:
@@ -304,6 +304,13 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
 def _whole(x):
     """An int where a time falls on a tick."""
     return x if type(x) is int else x.numerator if x.denominator == 1 else x
+
+
+DRUM_CHANNEL = 9                    # channel 10 for those who count from 1
+
+
+def _percussion(part: Part) -> bool:
+    return INSTRUMENTS[part.instrument].percussion if part.instrument in INSTRUMENTS else False
 
 
 def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas: bool = True) -> bytes:
@@ -338,7 +345,7 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
     bent = {pid: spare[k % len(spare)] for k, pid in enumerate(bent_parts)}
     crowded = len(bent_parts) > len(spare)          # parts that share such a channel name their sound at each note
     for k, part in enumerate(score.parts):
-        ch = channels[k % len(channels)]
+        ch = DRUM_CHANNEL if _percussion(part) else channels[k % len(channels)]
         ev: list[tuple[int, int, bytes]] = [(0, 0, _meta(0x03, part.name.encode("utf-8")))]
         programs, given = sounds_of(part), {7: None, 10: None}
         for at, program, own in programs:          # a change of instrument or sound within the part switches it there
@@ -358,8 +365,8 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
             ev += [(at, order, bytes([x[0] & 0xF0 | up, *x[1:]])) for at, order, x in ev if x[0] in (0xC0 | ch, 0xB0 | ch)]
             ev += [(0, 2, bytes([0xB0 | up, control, value])) for control, value in BEND_RANGE]
             ev.append((0, 2, bytes([0xE0 | up, *QUARTER_UP])))
-        for start, end, pitch, velocity, _, _ in sounding(score, part, ornaments, tempo):
-            channel = ch
+        for start, end, pitch, velocity, heads, _ in sounding(score, part, ornaments, tempo):
+            channel = DRUM_CHANNEL if heads[0].pitch.drum else ch
             if type(pitch) is float:
                 pitch, channel = int(pitch), up
                 if crowded:
@@ -416,6 +423,13 @@ def _read_var(data: bytes, i: int) -> tuple[int, int]:
             return n, i
 
 
+def _strokes(notes: list, tpq: int) -> list:
+    """Percussion notes, whose length says nothing: each lasts until the next one, a quarter at most."""
+    onsets = sorted({n[0] for n in notes})
+    until = dict(zip(onsets, onsets[1:]))
+    return [(s, min(until.get(s, s + tpq), s + tpq), *rest) for s, _, *rest in notes]
+
+
 def _quarter_tone(bends: list[tuple[int, float]], start: int, end: int) -> int | float:
     """The semitones, an odd number of quarter tones, that a pitch bend adds to a note, or 0. The bend
     is within 5 cents of them for three quarters of the note: a slide or a vibrato adds nothing."""
@@ -454,7 +468,7 @@ def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tup
         size = struct.unpack(">I", data[i + 4:i + 8])[0]
         j, end = i + 8, i + 8 + size
         i = end
-        track = _Track(notes=[], lyrics=[], pedal=[])
+        track, strokes = _Track(notes=[], lyrics=[], pedal=[]), []
         tick, status = 0, 0
         # pitch bend by channel: (tick, semitones) at each move, and the semitones of a full bend
         bends: dict[int, list[tuple[int, float]]] = {}
@@ -500,8 +514,8 @@ def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tup
                 starts = on.get((ch, args[0]))
                 if starts:
                     start, velocity = starts.pop(0)
-                    if ch == 9:
-                        track.percussion += 1
+                    if ch == DRUM_CHANNEL:
+                        strokes.append((start, tick, args[0], ch, velocity))
                     elif tick > start:
                         pitch = args[0] + _quarter_tone(bends[ch], start, tick) if ch in bends else args[0]
                         track.notes.append((start, tick, pitch, ch, velocity))
@@ -521,7 +535,10 @@ def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tup
                     track.pedal.append((tick, down))
             elif kind == 0xC0 and track.program is None:
                 track.program = args[0]
-        tracks.append(track)
+        if track.notes or not strokes:
+            tracks.append(track)
+        if strokes:                                 # percussion is a part of its own
+            tracks.append(_Track(track.name, None, _strokes(strokes, division), [], len(strokes), []))
     return division, tracks, metas
 
 
@@ -731,11 +748,9 @@ def read_midi(path: str | Path, quantize: str = "auto"):
     counter = [1]
     from .musicxml_reader import _id
     for n, tr in enumerate(tracks):
-        if tr.percussion:
-            report.missing("percussion (channel 10)", 0)
         if not tr.notes:
             continue
-        inst = PROGRAM_INSTRUMENT.get(tr.program if tr.program is not None else 0, "staff")
+        inst = "drums" if tr.percussion else PROGRAM_INSTRUMENT.get(tr.program if tr.program is not None else 0, "staff")
         if tr.program is not None and tr.program not in PROGRAM_INSTRUMENT:
             report.notes.append(f"track {n + 1}: General MIDI program {tr.program + 1} has no instrument here; "
                                 "read as a staff that plays it")
@@ -745,6 +760,8 @@ def read_midi(path: str | Path, quantize: str = "auto"):
         # chords: same start and end; voices: greedy, at most four per staff
         groups: dict[tuple[int, int], list[int]] = defaultdict(list)
         for s, e, pitch, *_ in tr.notes:
+            if tr.percussion:                       # a stroke does not run into the next bar
+                e = min([e, *(int(x) for b in bars if b.start <= q(s) < b.end and (x := s + (b.end - q(s)) * tpq) == int(x))])
             groups[(s, e)].append(pitch)
         lane_end: dict[tuple[int, int], int] = {}
         lyrics = dict(tr.lyrics)
@@ -768,7 +785,7 @@ def read_midi(path: str | Path, quantize: str = "auto"):
                     key = kk
             heads = []
             for p in sorted(set(pitches)):
-                written = spell(p, key)
+                written = Stroke(p) if tr.percussion else spell(p, key)
                 if (steps, semis) != (0, 0):
                     written = written.transpose(-steps, -semis)
                 heads.append(Head(_id(counter, "n"), written))
@@ -778,7 +795,7 @@ def read_midi(path: str | Path, quantize: str = "auto"):
         events = _fill(events, view, part.staves, counter, report, part.name)
         spans = _pedal_spans(tr.pedal, q, bars, part.staves, counter)
         directions = _dynamics(tr.notes, q, bars, counter) if performed else ()
-        sound = own_sound(inst, (tr.program or 0) + 1, None if tr.volume is None else round(tr.volume * 100 / 127, 4),
+        sound = own_sound(inst, 0 if tr.percussion else (tr.program or 0) + 1, None if tr.volume is None else round(tr.volume * 100 / 127, 4),
                           None if tr.pan is None else round(tr.pan * 180 / 127 - 90, 4))
         part = tidy_part(replace(part, events=sorted_events(events), spans=spans, directions=directions, sounds=((0, sound),)))
         from .musicxml_reader import _snap, _unwritable  # last resort, as for MusicXML
@@ -787,7 +804,7 @@ def read_midi(path: str | Path, quantize: str = "auto"):
             part = _snap(part, bars, bad, counter, report, part.name)
         parts += (part,)
     if not parts:
-        raise MusicError("the MIDI file has no pitched notes")
+        raise MusicError("the MIDI file has no notes")
     tempos = tuple(Tempo(q(t), (Q(60_000_000) / us).limit_denominator(100), Q(1)) for t, us in tempos_t)
     if any(t.at % 1 for t in tempos):
         report.notes.append("tempo changes inside beats are kept at their exact positions")

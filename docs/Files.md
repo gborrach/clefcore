@@ -105,7 +105,8 @@ unpublished builds are outside this guarantee. The test suite keeps projects wri
 published version, together with the notes and ids that version read from them.
 
 **Newer files.** An earlier version may refuse a file that uses notation added later. For example,
-0.1.0a1 reports the history as damaged when a project from 0.1.0a2 holds open excerpt ties. The
+0.1.0a1 reports the history as damaged when a project from 0.1.0a2 holds open excerpt ties,
+and versions before percussion do so for a part with a drum. The
 file is intact: open it with the version that wrote it or a later one. A project whose format
 number is unknown is refused before anything is written.
 

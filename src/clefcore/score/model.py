@@ -24,7 +24,8 @@ from math import gcd, lcm
 from typing import Any
 
 from .instruments import TABLE as INSTRUMENTS
-from .pitch import Key, Meter, MusicError, Pitch
+from .drums import drum_name, usual
+from .pitch import Key, Meter, MusicError, Pitch, parse_pitch_cached
 
 Q = Fraction
 MAX_TPQ = 1 << 62            # far beyond any score; a guard against runaway rescaling
@@ -92,7 +93,7 @@ def lane_rank(e: "Event") -> int:
     return 1 if not e.grace else 2 if e.grace == "after" else 0
 
 
-NOTEHEADS = ("diamond", "cross", "x", "slash", "triangle", "circle-x", "paren")   # paren: a normal head in parentheses
+NOTEHEADS = ("diamond", "cross", "x", "slash", "triangle", "circle-x", "paren", "normal")   # paren: a normal head in parentheses; normal: for a percussion sound that has another
 DYNAMICS = ("pppppp", "ppppp", "pppp", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "ffff", "fffff", "ffffff",
             "sf", "sfz", "sffz", "fp", "sfp", "sfpp", "rf", "rfz", "fz")
 SPAN_KINDS = ("slur", "cresc", "dim", "pedal",
@@ -261,6 +262,8 @@ class Part:
     keys: tuple[tuple[int, Key | None], ...] = ()   # (bar index, concert key), sorted: a key of this part alone from that bar on; None follows the score's keys again
     transpositions: tuple[tuple[int, tuple[int, int]], ...] = ()   # (position in ticks, (steps, semitones) from written to sounding), sorted: another transposition than the instrument's, until the next one or a change of instrument
     sounds: tuple[tuple[int, Sound], ...] = ()   # (position in ticks, sound), sorted: how the part is played, until the next one or a change of instrument
+    kit: tuple[tuple[int, str, str], ...] = ()   # (MIDI key, place, note head) of percussion sounds that are not written as usual, sorted
+    lines: int = 0                   # staff lines; 0: those of the instrument
     _lanes: dict | None = field(default=None, init=False, repr=False, compare=False)   # built on first use
 
     def lane(self, staff: int, voice: int) -> tuple[Event, ...]:
@@ -292,6 +295,30 @@ class Part:
     @property
     def keyboard(self) -> bool:
         return self.staves == 2
+
+    @property
+    def staff_lines(self) -> int:
+        if self.lines:
+            return self.lines
+        instrument = INSTRUMENTS.get(self.instrument)
+        return instrument.lines if instrument else 5
+
+    def written_as(self, stroke: Pitch) -> tuple[str, str]:
+        """(place, note head) of a percussion sound in this part."""
+        return next(((place, head) for key, place, head in self.kit if key == stroke.midi), None) or usual(stroke.name, self.staff_lines)
+
+    def place(self, h: Head) -> Pitch:
+        """Where a note head stands: its pitch, or for a percussion sound the pitch of its place on the staff."""
+        if not h.pitch.drum:
+            return h.pitch
+        own = next((v for k, v in h.look if k == "position"), "") if h.look else ""
+        return parse_pitch_cached(own or self.written_as(h.pitch)[0])
+
+    def shape(self, h: Head) -> str:
+        """The note head drawn: its own, or the usual one of a percussion sound ("" for the normal one)."""
+        if h.notehead or not h.pitch.drum:
+            return "" if h.notehead == "normal" else h.notehead
+        return self.written_as(h.pitch)[1]
 
     def clef_at(self, staff: int, pos: int) -> str:
         current = None
@@ -992,6 +1019,9 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
         **({"transpositions": [{"at": _t(a, tpq), "steps": steps, "semitones": semis} for a, (steps, semis) in p.transpositions]}
            if p.transpositions else {}),
         **({"sounds": [{"at": _t(a, tpq), **sound_dict(x)} for a, x in p.sounds]} if p.sounds else {}),
+        **({"kit": [{"sound": drum_name(key), "place": place, **({"head": head} if head else {})} for key, place, head in p.kit]}
+           if p.kit else {}),
+        **({"lines": p.lines} if p.lines else {}),
     }
 
 
@@ -1085,7 +1115,9 @@ def from_dict(d: dict) -> Score:
                        tuple((k["bar"], Key(k["fifths"], k["mode"]) if "fifths" in k else None)
                              for k in p.get("keys", [])),
                        tuple((_f(t["at"]), (t["steps"], t["semitones"])) for t in p.get("transpositions", [])),
-                       tuple((_f(x["at"]), Sound(x.get("program", 0), x.get("volume"), x.get("pan"))) for x in p.get("sounds", [])))
+                       tuple((_f(x["at"]), Sound(x.get("program", 0), x.get("volume"), x.get("pan"))) for x in p.get("sounds", [])),
+                       tuple(sorted((parse_pitch(x["sound"]).midi, x["place"], x.get("head", "")) for x in p.get("kit", []))),
+                       p.get("lines", 0))
                   for p in d["parts"])
     return Score(
         tuple(sorted(d["meta"].items())), parts,

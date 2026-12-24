@@ -32,7 +32,8 @@ from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, s
 from ..score.notation import lane_groups, plain, ratio, split
 from ..score.look import BRACKETS, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, choose, chosen, colour, settle, usual_side
 from ..score.sound import own_sound, usual_velocity
-from ..score.pitch import BASE, CLEFS, STEPS, MusicError, Pitch, whole, written_key
+from ..score.drums import DRUMS, drum_name, usual
+from ..score.pitch import BASE, CLEFS, STEPS, MusicError, Pitch, Stroke, whole, written_key
 
 Q = Fraction
 TYPES = {"breve": Q(8), "whole": Q(4), "half": Q(2), "quarter": Q(1), "eighth": Q(1, 2), "16th": Q(1, 4),
@@ -245,6 +246,8 @@ def _whole(e, path: str, default: str) -> int:
 
 
 def _clef_name(sign: str, line: int, octave: int) -> str | None:
+    if sign == "percussion":
+        return sign
     for name, spec in CLEFS.items():
         if spec == (sign, line, octave):
             return name
@@ -267,6 +270,50 @@ def _own_keys(sounding, concert, keys) -> tuple:
     return tidy_keys(own)
 
 
+def _percussion(name: str, lines: int, declared: str) -> str:
+    """The instrument of a part whose notes have no pitch."""
+    if declared in INSTRUMENTS and INSTRUMENTS[declared].percussion:
+        return declared
+    low = name.lower()
+    for word, key in (("snare", "snare-drum"), ("bass drum", "bass-drum"), ("cymbal", "cymbals"), ("triangle", "triangle"),
+                      ("tambourine", "tambourine")):
+        if word in low and lines == 1:
+            return key
+    return "percussion" if lines == 1 else "drums"
+
+
+def _lead_lines(attributes: ET.Element) -> list[ET.Element]:
+    """The <staff-details> that give the number of lines of a part's only staff."""
+    if int(_text(attributes, "staves", "1") or 1) > 1:
+        return []
+    return [d for d in attributes.findall("staff-details") if d.get("number", "1") == "1" and d.find("staff-lines") is not None
+            and _text(d, "staff-lines").isdigit() and 1 <= int(_text(d, "staff-lines")) <= 9]
+
+
+def _kit(part: Part) -> Part:
+    """The part with its kit: where most notes of each sound stand, and the head they have. Notes were read with their
+    own place and head, and keep only what differs."""
+    seen: dict[int, Counter] = defaultdict(Counter)
+    for e in part.events:
+        for h in e.heads:
+            if h.pitch.drum:
+                seen[h.pitch.midi][chosen(h.look, "position"), h.notehead] += 1
+    if not seen:
+        return part
+    kit = {key: next(((place, head) for (place, head), _ in rows.most_common() if place), None) for key, rows in seen.items()}
+    part = replace(part, kit=tuple(sorted((key, *row) for key, row in kit.items()
+                                          if row and row != usual(drum_name(key), part.staff_lines))))
+
+    def own(h: Head) -> Head:
+        if not h.pitch.drum:
+            return h
+        place, head = part.written_as(h.pitch)
+        there = chosen(h.look, "position")
+        return replace(h, look=choose(h.look, "position", there if there != place else ""),
+                       notehead="" if h.notehead == head else h.notehead or "normal")
+    return replace(part, events=tuple(replace(e, heads=tuple(map(own, e.heads))) if e.heads else e for e in part.events))
+
+
 def _instrument(name: str, staves: int, transposition: tuple[int, int], clef: str,
                 declared: str = "") -> tuple[str, bool]:
     """(instrument key, guessed). An instrument clefcore declared in the file comes first, then a
@@ -278,7 +325,7 @@ def _instrument(name: str, staves: int, transposition: tuple[int, int], clef: st
     low = name.lower().replace("♭", "b")
     candidates, named = [], []
     for inst in INSTRUMENTS.values():
-        if inst.key in ("staff", "grand-staff") or inst.key.endswith("-concert"):
+        if inst.key in ("staff", "grand-staff") or inst.key.endswith("-concert") or inst.percussion:
             continue
         words = {inst.key.replace("-", " "), inst.name.lower().replace("♭", "b"), inst.key.split("-")[0]}
         if any(w in low for w in words):
@@ -728,8 +775,17 @@ class _Scan:
 
     def _unrepresented(self, measure: ET.Element) -> None:
         index, kinds = self.index, self.kinds
+        lead = {id(y) for a in measure.findall("attributes")[:1] for d in _lead_lines(a) for y in d.findall("staff-lines")} \
+            if not index else ()
+        stroke = False                              # inside a percussion note, whose <instrument> is its sound
         for x in measure.iter():
             tag = x.tag
+            if tag == "note":
+                stroke = False
+            elif tag == "unpitched":
+                stroke = True
+            elif lead and id(x) in lead or stroke and tag == "instrument":
+                continue
             kind = kinds.get(tag)
             if kind is None:
                 kind = kinds[tag] = _loss_kind(tag)
@@ -909,6 +965,15 @@ class _Reader:
         bars = [replace(b, start=self.ticks(b.start), length=self.ticks(b.length)) for b in bars]
         self.view = _ScoreView(bars, meters, self.grid)
         self.sounds = {m.get("id"): m for sp in score_parts.values() for m in sp.findall("midi-instrument")}
+        self.drums = {}                             # the MIDI key of each percussion sound, by the id of its instrument
+        for sp in score_parts.values():
+            for m in sp.findall("midi-instrument"):
+                if _text(m, "midi-unpitched").isdigit() and 1 <= int(_text(m, "midi-unpitched")) <= 128:
+                    self.drums[m.get("id")] = int(_text(m, "midi-unpitched")) - 1
+            for i in sp.findall("score-instrument"):
+                name = "-".join(_text(i, "instrument-name").lower().split())
+                if i.get("id") not in self.drums and name in DRUMS:
+                    self.drums[i.get("id")] = DRUMS[name][0]
         parts: list[Part] = []
         tempos: list[Tempo] = []
         rehearsal: list[tuple[int, str]] = []
@@ -1126,6 +1191,7 @@ class _Reader:
         open_pedal: dict[int, int] = {}
         sounds: list[tuple[int, ET.Element | None]] = []      # (position, midi-instrument) of a change within the part
         instrument_id = ""                            # of the first note
+        lines = 5
         tempos, rehearsal, jumps = [], [], []
         voltas: list[Volta] = []
         open_volta: dict[str, tuple[int, tuple[int, ...]]] = {}
@@ -1147,6 +1213,10 @@ class _Reader:
             clock = _Clock(grid // divisions)
             for e in measure:
                 tag = e.tag
+                if tag == "attributes" and not index and not notes:
+                    for details in _lead_lines(e):
+                        lines = int(_text(details, "staff-lines"))
+                        details.remove(details.find("staff-lines"))
                 for staff, own in of_measure(e) if self.keeping and tag != "note" else ():
                     at = bar.start + t + round(float(_text(e, "offset", "0") or 0)) * (grid // divisions)
                     if tag == "barline":
@@ -1350,7 +1420,12 @@ class _Reader:
         # instrument
         first_clef = next((c for _, s, c in clefs if s == 1), "treble")
         base_transposition = first_transposition if changes_read else transposition
-        inst, guessed = _instrument(name, staves, base_transposition, first_clef, declared)
+        strokes = any(n.pitch is not None and n.pitch.drum for n in notes)
+        if staves == 1 and (first_clef == "percussion" or strokes) and (
+                first_clef == "percussion" and not any(n.pitch is not None and not n.pitch.drum for n in notes) or strokes and not changes_read):
+            inst, guessed = _percussion(name, lines, declared), False
+        else:
+            inst, guessed = _instrument(name, staves, base_transposition, first_clef, declared)
         if guessed:
             report.notes.append(f"part {name!r}: no matching instrument; read as {INSTRUMENTS[inst].name}")
         pid = xml_id if re.fullmatch(r"[a-z][a-z0-9-]*", xml_id or "") and xml_id not in taken \
@@ -1398,7 +1473,8 @@ class _Reader:
                     tuple(sorted(span_objs, key=span_order)),
                     tuple(sorted(direction_objs, key=lambda d: (d.at, d.staff, d.id))),
                     changes=tuple(change_objs), repeats=tuple(sorted(measure_repeats)),
-                    transpositions=((0, base_transposition), *changes_read))
+                    transpositions=((0, base_transposition), *changes_read), lines=lines if lines != INSTRUMENTS[inst].lines else 0)
+        part = _kit(part) if strokes else part
         if instrument_id not in self.sounds:
             instrument_id = midi_id
         rows = [(0, self.sounds.get(instrument_id)), *sounds]
@@ -1476,9 +1552,12 @@ class _Reader:
         pitch = None
         if rest is None:
             p = e.find("pitch")
-            if p is None:
-                report.missing("unpitched", bar.number)
+            if p is None and e.find("unpitched") is None:
+                report.missing("note without a pitch", bar.number)
                 return None
+            if p is None:
+                pitch = self._stroke(e, bar.number)
+        if rest is None and pitch is None:
             alter_text = _text(p, "alter", "0") or "0"
             alter = float(alter_text)
             nearest = round(2 * alter) / 2                # the score holds quarter tones, up to a double sharp or flat
@@ -1628,8 +1707,32 @@ class _Reader:
                      tie_stop=any(x.get("type") in ("stop", "continue")
                                   for x in ties + tied),
                      beam=beam, stem=stem if stem in STEMS else "", sides=tuple(sides), bracket=bracket,
-                     look=(("color", tint),) if tint else (),
+                     look=(*((("color", tint),) if tint else ()), *self._position(e, pitch)),
                      kept=kept)
+
+    def _stroke(self, e: ET.Element, bar: int) -> Pitch:
+        """The percussion sound of an <unpitched> note: that of its instrument, or of the only one that the file has."""
+        named = e.find("instrument")
+        key = self.drums.get(named.get("id")) if named is not None else None
+        if key is None:
+            known = set(self.drums.values())
+            key = known.pop() if len(known) == 1 else None
+        if key is None:                             # by its place on the staff
+            place = _text(e, "unpitched/display-step") + _text(e, "unpitched/display-octave")
+            head = _text(e, "notehead")
+            rows = sorted((-(where == place) - (head == (shape or "normal") or not head and not shape), key)
+                          for key, where, shape in DRUMS.values() if where == place)
+            key = rows[0][1] if rows else DRUMS["snare"][0]
+            self.report.alter(f"bar {bar}: percussion notes without a sound are read by their place on the staff")
+        return Stroke(key)
+
+    @staticmethod
+    def _position(e: ET.Element, pitch: Pitch | None) -> tuple[tuple[str, str], ...]:
+        """Where a percussion note stands, until the kit of the part is known (_kit)."""
+        if pitch is None or not pitch.drum:
+            return ()
+        step, octave = _text(e, "unpitched/display-step"), _text(e, "unpitched/display-octave")
+        return (("position", step + octave),) if step in STEPS and step and octave in tuple("0123456789") else ()
 
     def _keep_look(self, key: tuple, x, side: str | None = None) -> None:
         """Remember the side, the line and the colour of a direction, or of a line that starts here."""

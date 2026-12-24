@@ -17,6 +17,7 @@ from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
                            excerpt, id_text, lane_rank, main_at, tie_target)
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
+from ..score.drums import drum_name
 from ..score.pitch import CLEFS, Key, MusicError, Pitch, written_key
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line
 from ..score.look import SIDED_MARKS, chosen, usual_side
@@ -57,6 +58,8 @@ def _transpose_element(transposition: tuple[int, int]) -> str:
 
 def _clef(number: int, name: str) -> str:
     sign, line, octave = CLEFS.get(name, CLEFS["treble"])
+    if sign == "percussion":
+        return f'<clef number="{number}"><sign>percussion</sign></clef>'
     return (f'<clef number="{number}"><sign>{sign}</sign><line>{line}</line>'
             + (f"<clef-octave-change>{octave}</clef-octave-change>" if octave else "") + "</clef>")
 
@@ -203,7 +206,10 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
                              f"<virtual-instrument><virtual-library>clefcore</virtual-library><virtual-name>{p.instrument if xid == p.id + '-I1' else key}"
                              "</virtual-name></virtual-instrument></score-instrument>"
                              for (key, _), (xid, name) in _instruments(p).items())
+                   + "".join(f'<score-instrument id="{_drum_id(p, key)}"><instrument-name>{drum_name(key).replace("-", " ").title()}'
+                             "</instrument-name></score-instrument>" for key in _drums(p))
                    + "".join(_midi_instrument(xid, sound) for xid, sound in _declared_sounds(p).items() if sound != AUTOMATIC)
+                   + "".join(_midi_instrument(_drum_id(p, key), p.sound_at(0), key) for key in _drums(p))
                    + "</score-part>")
         for g in reversed(score.groups):
             if g.last == p.id:
@@ -231,6 +237,15 @@ def _instruments(part: Part) -> dict[tuple[str, tuple[int, int]], tuple[str, str
     return out
 
 
+def _drums(part: Part) -> list[int]:
+    """The keys of the percussion sounds of a part."""
+    return sorted({h.pitch.midi for e in part.events for h in e.heads if h.pitch.drum})
+
+
+def _drum_id(part: Part, key: int) -> str:
+    return f"{part.id}-X{key}"
+
+
 def _declared_sounds(part: Part) -> dict[str, Sound]:
     """The sound of each instrument of the part where it is first played."""
     ids, out = _instruments(part), {}
@@ -239,8 +254,10 @@ def _declared_sounds(part: Part) -> dict[str, Sound]:
     return out
 
 
-def _midi_instrument(xml_id: str, sound: Sound) -> str:
-    return (f'<midi-instrument id="{xml_id}">' + (f"<midi-program>{sound.program}</midi-program>" if sound.program else "")
+def _midi_instrument(xml_id: str, sound: Sound, drum: int | None = None) -> str:
+    return (f'<midi-instrument id="{xml_id}">' + ("" if drum is None else "<midi-channel>10</midi-channel>")
+            + (f"<midi-program>{sound.program}</midi-program>" if sound.program else "")
+            + ("" if drum is None else f"<midi-unpitched>{drum + 1}</midi-unpitched>")
             + (f"<volume>{sound.volume}</volume>" if sound.volume is not None else "")
             + (f"<pan>{sound.pan}</pan>" if sound.pan is not None else "") + "</midi-instrument>")
 
@@ -370,6 +387,10 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             if part.staves > 1:
                 attrs.append(f"<staves>{part.staves}</staves>")
             attrs += [_clef(s, part.clef_at(s, bar.start)) for s in range(1, part.staves + 1)]
+            if part.staff_lines != 5:
+                attrs += [f'<staff-details number="{s}"><staff-lines>{part.staff_lines}</staff-lines></staff-details>'
+                          if part.staves > 1 else f"<staff-details><staff-lines>{part.staff_lines}</staff-lines></staff-details>"
+                          for s in range(1, part.staves + 1)]
             t = _transpose_element(transposition)
             if t:
                 attrs.append(t)
@@ -540,7 +561,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     e = replace(e, whole_bar=False)
                 out += _note_xml(e, score.tpq, mvoice, part.staves > 1, dur, tuplet_of.get(e.id), beams.get(e.id), ids,
                                  starts.get(e.id, []), tied_into, accidentals, lines.get(e.id, []),
-                                 played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers)
+                                 played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers, part)
                 cursor = max(cursor, e.end)
             if host:
                 cursor = flush(cursor, staff, None)
@@ -656,7 +677,7 @@ def _tuplet_xml(role: str, number: int, t, value, bracket: str = "") -> str:
 
 
 def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, beam, ids: bool, slurs, tied_into,
-              accidentals, lines=(), instrument: str = "", numbers=None) -> list[str]:
+              accidentals, lines=(), instrument: str = "", numbers=None, part: Part | None = None) -> list[str]:
     out = []
     kept = e.kept or any(h.kept for h in e.heads)
     if e.grace:
@@ -687,6 +708,9 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             x.append("<chord/>")
         if h is None:
             x.append('<rest measure="yes"/>' if e.whole_bar else "<rest/>")
+        elif h.pitch.drum:
+            at = part.place(h)
+            x.append(f"<unpitched><display-step>{at.step}</display-step><display-octave>{at.octave}</display-octave></unpitched>")
         else:
             alter = f"<alter>{h.pitch.alter}</alter>" if h.pitch.alter else ""
             x.append(f"<pitch><step>{h.pitch.step}</step>{alter}<octave>{h.pitch.octave}</octave></pitch>")
@@ -697,12 +721,14 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             x.append('<tie type="stop"/>')
         if h is not None and h.tie and not cue:
             x.append('<tie type="start"/>')
-        if instrument:
+        if h is not None and h.pitch.drum:
+            x.append(f'<instrument id="{_drum_id(part, h.pitch.midi)}"/>')
+        elif instrument:
             x.append(f'<instrument id="{instrument}"/>')
         x.append(f"<voice>{voice}</voice>")
         if type_:
             x.append((f'<type size="cue">{type_}</type>' if cue else f"<type>{type_}</type>") + "<dot/>" * dots)
-        if h is not None:
+        if h is not None and not h.pitch.drum:
             acc = accidentals.show(h.pitch)
             if h.courtesy:                    # shown although the key or the bar already says it
                 name = ACCIDENTAL_NAMES[h.pitch.alter]
@@ -716,9 +742,9 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         stem = chosen(e.look, "stem") if e.look and h is not None else ""
         if stem and type_ not in ("whole", "breve"):
             x.append(f"<stem>{stem}</stem>")
-        if h is not None and h.notehead:
-            x.append('<notehead parentheses="yes">normal</notehead>' if h.notehead == "paren"
-                     else f"<notehead>{h.notehead}</notehead>")
+        shape = part.shape(h) if h is not None and (h.notehead or h.pitch.drum) else ""
+        if shape:
+            x.append('<notehead parentheses="yes">normal</notehead>' if shape == "paren" else f"<notehead>{shape}</notehead>")
         if multi_staff:
             x.append(f"<staff>{e.staff}</staff>")
         if beam and k == 0:

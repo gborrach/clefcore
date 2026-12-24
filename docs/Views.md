@@ -72,6 +72,9 @@ G4 A4 G4 A4… in audio, where each sound has the id of the written note and `"o
 A bar where a new line of music or a new page starts has `"system_break": true` or `"page_break": true` in graphics. Set
 them with `bar b5 system-break on` and `bar b9 page-break on`; see [Visual output](Import-export.md#visual-output).
 
+A percussion note has the name of its sound as `pitch` in text, such as `snare`. Graphics gives its place on the staff and
+its note head, with `staff_lines` for a part that has not five lines, and audio its MIDI key and `sound`.
+
 Positions on the page are in the SVG that `render` draws.
 
 <!-- pages -->

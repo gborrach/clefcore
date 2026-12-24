@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..score.drums import DRUMS
 from ..score.model import (BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS, META_FIELDS, NOTEHEADS,
                            OCTAVE_LINES, REST_MARKS)
 from ..score.look import BRACKETS, LINES, SIDED_MARKS, SIDED_SPANS, SIDES, STEMS
@@ -362,6 +363,17 @@ _ALL = (
         ("sound PART/bN ...", "any of these from a bar on")),
         ("sound violin program 49 volume 80 pan -30", "sound violin volume auto", "sound violin/b3 program 46"),
         values=(PART, BAR)),
+    Command("kit", "choose where a percussion sound is written", (
+        ("kit PART SOUND PLACE [HEAD]", "for the whole part; the place is named as in the treble clef"),
+        ("kit PART SOUND auto", "the usual place and note head again")),
+        ("kit drums hihat G5 cross", "kit drums snare auto"),
+        values=(PART, ("SOUND", _one_of(DRUMS) + "; or drumN for another MIDI key, such as drum97"), ("HEAD", _one_of(NOTEHEADS)))),
+    Command("staff-lines", "set the number of staff lines", (
+        ("staff-lines PART N", "from 1 to 9, for the whole part"), ("staff-lines PART auto", "as many as the instrument has")),
+        ("staff-lines drums 1", "staff-lines violin auto"), values=(PART,)),
+    Command("position", "move one percussion note on the staff", (
+        ("position ADDRESS[:SOUND] PLACE", "apart from the others of its sound"), ("position ADDRESS[:SOUND] auto", "where the kit writes it")),
+        ("position drums/b1.1:snare E5",), values=(NOTE,)),
     Command("move", "reorder instruments", (
         ("move instrument ID before OTHER", ""), ("move instrument ID after OTHER", "")),
         ("move instrument violin after piano",), values=(PART, ("OTHER", "another part id"))),

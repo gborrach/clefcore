@@ -178,8 +178,8 @@ for name, bars in (("first", 4), ("second", 2), ("third", 4)):
     song.export(f"songs/{name}.musicxml")
 
 third = Path("songs/third.musicxml")
-unpitched = "<unpitched><display-step>G</display-step><display-octave>4</display-octave></unpitched>"
-third.write_text(third.read_text().replace("<pitch><step>G</step><octave>4</octave></pitch>", unpitched, 1))
+microtone = "<pitch><step>G</step><alter>0.25</alter><octave>4</octave></pitch>"
+third.write_text(third.read_text().replace("<pitch><step>G</step><octave>4</octave></pitch>", microtone, 1))
 ```
 
 Transpose every song down a tone and add a dynamic to bar 3.

@@ -164,6 +164,7 @@ data.
 | History | Diff, blame, tags, restore, undo, redo and merge |
 | Combining | Join scores end to end or overlay them as separate parts |
 | Verification | Validate edits and compare notes and durations against a reference, bar by bar |
+| Percussion | Drum sets and single instruments, written by the name of each sound |
 | Formats | MusicXML and MXL, MIDI, Humdrum `**kern` export and lossless `.cleft` text |
 
 </div>

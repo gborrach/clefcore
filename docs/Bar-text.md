@@ -36,9 +36,27 @@ In 6/8 each numbered beat is an eighth note.
 | `gD5`, `GD5`, `aD5` | Acciaccatura, appoggiatura, grace after the principal note |
 | `F#5?`, `F#5??` | Cautionary or editorial accidental |
 | `C5^2`, `E5=100` | Fingering or MIDI velocity |
+| `kick+hihat` | Percussion sounds, in place of pitches |
 | `r`, `R` | Rest or whole-bar rest |
 
 </div>
+
+## Percussion
+
+A stroke is written by the name of its sound, not by its place on the staff:
+
+```
+b1 | drums.11: 1 kick+hihat 1/8; 1+1/8 hihat 1/8; 2 snare+hihat 1/4; 3 kick+hihat 1/4; 4 snare+open-hihat 1/4
+```
+
+`clefcore guide kit` lists the names, one for each sound of the General MIDI drum map from 27 to 87. `drum97` is MIDI
+key 97. The part has a kit, which says where each sound stands and which note head it has. `kit drums hihat G5 x` changes it
+for the whole part, `position drums/b1.1:snare E5` and `notehead drums/b1.1:snare slash` for one note. Places are
+named as in the treble clef: `E4` is the bottom line of five.
+
+`drums` has five lines. `snare-drum`, `bass-drum`, `cymbals`, `triangle`, `tambourine` and `percussion` have one;
+`staff-lines drums 3` sets another number. Commands about pitch leave strokes as they are, and say so when a range holds
+nothing else.
 
 ## Grammar
 
@@ -53,10 +71,11 @@ beat       = int [ "+" fraction ] ;                (* beats as printed *)
 content    = "r" | "R" | [ "g" | "G" | "a" ] head { "+" head } ;
                                                    (* r rest, R whole-bar rest, g acciaccatura, G appoggiatura
                                                       before the note at that beat, a grace note after it *)
-head       = step [ accidental ] octave [ "?" | "??" ] [ "/" notehead ] [ "^" finger ] [ "=" velocity ]
+head       = ( step [ accidental ] octave | sound ) [ "?" | "??" ] [ "/" notehead ] [ "^" finger ] [ "=" velocity ]
              [ "~" [ staff voice ] ] ;
              (* ? cautionary accidental, ?? editorial; =velocity 1 to 127; ~ ties to the next chord of the voice,
                 ~R2 or ~L1 to the chord in that staff and voice *)
+sound      = "snare" | "kick" | "hihat" | ... | "drum" int ;   (* percussion *)
 accidental = "#" | "##" | "b" | "bb" | "n"
            | "qs" | "qf" | "tqs" | "tqf" ;         (* a quarter tone sharp or flat, three quarters sharp or flat *)
 duration   = fraction { "." } | "0" ;              (* whole notes: 1/4 is a quarter; 0 for grace notes *)

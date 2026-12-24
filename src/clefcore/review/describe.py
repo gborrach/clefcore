@@ -85,6 +85,8 @@ NOT_UNDERSTOOD = "also here, not understood: "        # before the names of what
 
 
 def pitch_words(p: Pitch) -> str:
+    if p.drum:
+        return p.drum.replace("-", " ")
     return f"{p.step}{ALTER[p.alter]} {p.octave}"
 
 

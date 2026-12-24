@@ -1,6 +1,7 @@
 """Score invariants, checked after every accepted batch."""
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
@@ -8,11 +9,11 @@ from functools import lru_cache
 from .harmony import parse_figures, parse_symbol
 from .instruments import TABLE as INSTRUMENTS
 from .model import (event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS,
-                    NOTE_SPAN_NAMES, SPAN_KINDS, SYLLABIC, Event,
+                    NOTEHEADS, NOTE_SPAN_NAMES, SPAN_KINDS, SYLLABIC, Event,
                     Score, lane_rank, main_at, tie_target)
 from .notation import chain, explicit, lane_groups, nesting, notate_ticks, plain, tuplet_groups, unit
 from .look import EVENT_LOOK, HEAD_LOOK, MARK_LOOK, look_problem
-from .pitch import MusicError
+from .pitch import MusicError, Pitch, Stroke
 from .unfold import missing_starts
 
 
@@ -138,6 +139,11 @@ def part_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...]]:
         err(part.id, "a sound needs a position inside the score, in order")
     if any(not 0 <= x.program <= 128 or not 0 <= (x.volume or 0) <= 100 or not -180 <= (x.pan or 0) <= 180 for _, x in part.sounds):
         err(part.id, "a sound has a program from 1 to 128, a volume from 0 to 100 and a pan from -180 to 180")
+    if part.kit and (any(a[0] >= b[0] for a, b in zip(part.kit, part.kit[1:]))
+                     or any(not re.fullmatch(r"[A-G]-?\d", place) or head and head not in NOTEHEADS for _, place, head in part.kit)):
+        err(part.id, "a kit gives each percussion sound once, with a place such as C5 and a note head")
+    if not 0 <= part.lines <= 9:
+        err(part.id, "a staff has from 1 to 9 lines")
     _mark_checks(score, part, onsets, graces, err)
     return issues, order
 
@@ -185,9 +191,10 @@ def _plain_lane_valid(score, part, voice, events) -> bool:
     if part.changes or part.transpositions or type(score.tpq) is not int or score.tpq < 1:
         return False
     instrument = INSTRUMENTS.get(part.instrument)
+    other = Pitch if instrument and instrument.percussion else Stroke       # a kind of note that it does not play
     by_bar = defaultdict(list)
     for e in events:
-        if e.grace or e.marks or e.lyrics or any(h.tie for h in e.heads):
+        if e.grace or e.marks or e.lyrics or any(h.tie or type(h.pitch) is other for h in e.heads):
             return False
         try:
             bi = score.bar_of(e.onset)
@@ -348,7 +355,10 @@ def _note_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...], set,
                 if h.tie and tie_target(starts, e, h) is None and not (h.tie_open and e.end == score.end):
                     other = " of the voice it names" if h.tie_staff or h.tie_voice else ""
                     err(where, f"the tie on {h.pitch.name} does not reach the same pitch in the next chord{other}")
-                if inst_at:
+                if inst_at and inst_at.percussion != bool(h.pitch.drum):
+                    warn(where, f"{h.pitch.name} is a percussion sound, and {inst_at.name} plays pitches" if h.pitch.drum
+                         else f"{h.pitch.name} is a pitch, and {inst_at.name} plays percussion sounds such as snare")
+                elif inst_at and not h.pitch.drum:
                     sounding = h.pitch.midi + part.transposition_at(e.onset)[1]
                     if not inst_at.low <= sounding <= inst_at.high:
                         warn(where, f"{h.pitch.name} is outside the practical range of {inst_at.name} "

@@ -23,7 +23,8 @@ CHAPTERS = {
 # other words for a topic, as one would ask for it
 SYNONYMS = {**dict.fromkeys(("system-break", "page-break", "line-break", "break", "breaks", "new-line", "new-system", "new-page",
                              "layout"), "bar"),
-            **dict.fromkeys(("draw", "image", "engraving", "musescore", "verovio"), "proof")}
+            **dict.fromkeys(("draw", "image", "engraving", "musescore", "verovio"), "proof"),
+            **dict.fromkeys(("percussion", "drum", "drums", "unpitched", "sounds"), "kit")}
 KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings", "version": "integer or string"}
 
 

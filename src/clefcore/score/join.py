@@ -95,6 +95,16 @@ def _shift_part(part: Part, offset: int, index_shift: int, id_shift: int) -> Par
     )
 
 
+def _one_kit(first: Part, second: Part) -> Part:
+    """The first part, whose kit also says how the sounds that only the second has are written."""
+    own = {h.pitch.midi for e in first.events for h in e.heads if h.pitch.drum} | {row[0] for row in first.kit}
+    rows = []
+    for stroke in {h.pitch for e in second.events for h in e.heads if h.pitch.drum and h.pitch.midi not in own}:
+        if second.written_as(stroke) != first.written_as(stroke):
+            rows.append((stroke.midi, *second.written_as(stroke)))
+    return replace(first, kit=tuple(sorted((*first.kit, *rows)))) if rows else first
+
+
 def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: int,
                  mapping: dict[str, str | None]) -> tuple[Part, ...]:
     parts = []
@@ -119,6 +129,7 @@ def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: in
             keys += moved.keys
             transpositions += [(offset, second.transposition_at(0)), *moved.transpositions]
             sounds += [(offset, second.sound_at(0)), *moved.sounds]
+            first = _one_kit(first, second)
         parts.append(tidy_part(replace(first, transpositions=tuple(transpositions), sounds=tuple(sounds), events=sorted_events(events), spans=tuple(sorted(spans, key=span_order)),
                               directions=tuple(sorted(directions, key=lambda d: (d.at, d.staff, d.id))),
                               tuplets=tuple(sorted(tuplets, key=lambda t: (t.start, t.staff, t.voice))),

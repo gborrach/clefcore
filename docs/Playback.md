@@ -131,6 +131,8 @@ tune. MIDI has 15 channels for pitched parts: when a large score leaves none fre
 channel for quarter tones, and each note there sets the sound of its instrument. A MIDI import reads a
 bend held at a quarter tone as part of the pitch, and ignores slides and vibrato.
 
+Percussion sounds play on channel 10, at the key of their name. A trill or a roll on one repeats its sound.
+
 ## Velocity and articulations
 
 A note's own velocity (`velocity b3.1:E5 100`, `E5=100` in a bar, 1 to 127) overrides all of

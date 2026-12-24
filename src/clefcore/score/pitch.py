@@ -6,12 +6,15 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from functools import lru_cache
 
+from .drums import DRUM_PATTERN, drum_key, drum_name
+
 STEPS = "CDEFGAB"
 BASE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 # qs, qf, tqs, tqf: a quarter sharp and flat, three quarters sharp and flat
 ACCIDENTALS = {"bb": -2, "tqf": -1.5, "b": -1, "qf": -0.5, "n": 0, "": 0, "qs": 0.5, "#": 1, "tqs": 1.5, "##": 2}
 ACC_TEXT = {-2: "bb", -1.5: "tqf", -1: "b", -0.5: "qf", 0: "", 0.5: "qs", 1: "#", 1.5: "tqs", 2: "##"}
 ACC_PATTERN = "tqs|tqf|qs|qf|##|#|bb|b|n"
+PITCH_PATTERN = rf"(?:[A-G](?:{ACC_PATTERN})?-?\d|{DRUM_PATTERN})"        # a pitch, or a sound without one: snare
 _PITCH = re.compile(rf"^([A-G])({ACC_PATTERN})?(-?\d)$")
 
 
@@ -37,6 +40,11 @@ class Pitch:
         object.__setattr__(self, "midi", 12 * (self.octave + 1) + BASE[self.step] + self.alter)
 
     @property
+    def drum(self) -> str:
+        """The name of a percussion sound (see Stroke), "" for a pitch."""
+        return ""
+
+    @property
     def quarter_tone(self) -> bool:
         return type(self.alter) is float
 
@@ -56,11 +64,44 @@ class Pitch:
         return Pitch(step, alter, octave)
 
 
+class Stroke(Pitch):
+    """A sound of percussion, which has a name and no pitch: `snare`. It stands where a note has its pitch. Its
+    `midi` is its key in the drum map, so sounds compare, tie and sort as pitches do. It has no step: the place on
+    the staff comes from the kit of the part (Part.place)."""
+    __slots__ = ()
+
+    def __init__(self, key: int) -> None:
+        if not 0 <= key <= 127:
+            raise MusicError(f"percussion sound {key} is outside MIDI 0-127")
+        for name, value in (("step", ""), ("alter", 0), ("octave", key), ("midi", key)):
+            object.__setattr__(self, name, value)
+
+    @property
+    def drum(self) -> str:
+        return drum_name(self.octave)
+
+    @property
+    def name(self) -> str:
+        return drum_name(self.octave)
+
+    def __repr__(self) -> str:
+        return f"Stroke({self.name})"
+
+    def __reduce__(self):
+        return Stroke, (self.octave,)
+
+    def transpose(self, steps: int, semitones: int) -> Pitch:
+        return self
+
+
 def parse_pitch(text: str) -> Pitch:
+    key = drum_key(text)
+    if key is not None:
+        return Stroke(key)
     m = _PITCH.match(text)
     if not m:
         raise MusicError(f"bad pitch {text!r}: expected a step A-G, an optional accidental (#, ##, b, bb, n, "
-                         f"or qs, qf, tqs, tqf for quarter tones) and an octave, e.g. C#4 or Bb3")
+                         f"or qs, qf, tqs, tqf for quarter tones) and an octave, e.g. C#4 or Bb3; or a percussion sound such as snare")
     pitch = Pitch(m.group(1), ACCIDENTALS[m.group(2) or ""], int(m.group(3)))
     if not 0 <= pitch.midi <= 127:
         raise MusicError(f"pitch {text} is outside MIDI 0-127")
@@ -203,7 +244,15 @@ CLEFS = {  # name -> (sign, line, octave change)
     "bass8va": ("F", 4, 1), "treble15ma": ("G", 2, 2), "treble15mb": ("G", 2, -2),
     "bass15ma": ("F", 4, 2), "bass15mb": ("F", 4, -2),
     "french": ("G", 1, 0), "baritone-c": ("C", 5, 0), "subbass": ("F", 5, 0),
+    "percussion": ("percussion", 2, 0),               # places are named as in the treble clef
 }
+
+
+def clef_place(clef: str) -> int:
+    """The bottom line of a clef, counted in steps from C0."""
+    sign, line, octaves = CLEFS[clef]
+    step, octave = {"F": ("F", 3), "C": ("C", 4)}.get(sign, ("G", 4))
+    return STEPS.index(step) + 7 * (octave + octaves) - 2 * (line - 1)
 
 
 def parse_clef(text: str) -> str:
