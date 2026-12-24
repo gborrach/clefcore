@@ -307,32 +307,34 @@ def _line_there(score: Score, kind: str, address: str) -> bool:
 
 
 def _remove_mark(score: Score, kind: str, exact: str, rest: list[str]) -> Score:
-    from .edit import _events_at, cmd_mark
+    from .edit import _marked, change_notes
     if len(rest) != 1:
         raise MusicError(f"usage: remove {exact or kind} ADDRESS")
-    (_, e), = _events_at(score, parse_address(rest[0]), need_notes=False)
-    marks = [m for m in e.marks if (m == exact if exact else _family(m) == kind)]
-    return cmd_mark(score, [rest[0], *marks], remove=True) if marks else score
+
+    def change(part, e, pitch):
+        marks = [m for m in e.marks if (m == exact if exact else _family(m) == kind)]
+        return _marked(part, e, marks, True) if marks else e
+    return change_notes(score, rest[0], change, rests=True)
 
 
 def _remove_accidental(score: Score, rest: list[str]) -> Score:
-    from .edit import _events_at, _replace_event
+    from .edit import change_notes
     if len(rest) != 1:
-        raise MusicError("usage: remove ornament-accidental ADDRESS")
-    (part, e), = _events_at(score, parse_address(rest[0]), need_notes=False)
-    return _replace_event(score, part, e, replace(e, look=tuple(row for row in e.look if row[0] not in ORNAMENT_ACCIDENTALS)))
+        raise MusicError("usage: remove ornament-accidental ADDRESS|PASSAGE")
+    return change_notes(score, rest[0], lambda part, e, pitch: replace(
+        e, look=tuple(row for row in e.look if row[0] not in ORNAMENT_ACCIDENTALS)), rests=True)
 
 
 def _remove_place(score: Score, rest: list[str]) -> Score:
-    from .edit import LOOK_KINDS, _events_at, _replace_event, cmd_place
+    from .edit import LOOK_KINDS, change_notes, cmd_place
     if len(rest) > 1 or _ID.match(rest[0]) or rest[0] in LOOK_KINDS:
         return cmd_place(score, [*rest, "auto"])
-    a = parse_address(rest[0])
-    (part, e), = _events_at(score, a, need_notes=False)
-    heads = tuple(replace(h, look=tuple(row for row in h.look if not is_side(row[0]))) if h.look and a.pitch in (None, h.pitch) else h
-                  for h in e.heads)
-    look = e.look if a.pitch else tuple(row for row in e.look if not is_side(row[0]))
-    return _replace_event(score, part, e, replace(e, look=look, heads=heads))
+
+    def change(part, e, pitch):
+        heads = tuple(replace(h, look=tuple(row for row in h.look if not is_side(row[0]))) if h.look and pitch in (None, h.pitch) else h
+                      for h in e.heads)
+        return replace(e, look=e.look if pitch else tuple(row for row in e.look if not is_side(row[0])), heads=heads)
+    return change_notes(score, rest[0], change, rests=True)
 
 
 def _remove_row(score: Score, kind: str, rest: list[str]) -> Score:

@@ -27,7 +27,7 @@ from ..score.sound import usual_velocity
 from ..score.signs import KEY, METER, Sign, Tidy, leave_out
 from ..score.text import fraction
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_lane,
-                     parse_line, parse_range, parse_whole, unknown_mark)
+                     parse_line, parse_range, parse_stretch, parse_whole, unknown_mark)
 from .compact import is_compact, parse_compact, parse_sequence
 from ..score.validate import Issue, errors, validate
 
@@ -244,6 +244,50 @@ def _events_at(score: Score, a: Address, need_notes: bool = True) -> list[tuple[
 
 def _replace_event(score: Score, part: Part, old: Event, new: Event | None) -> Score:
     return change_events(score, part.id, {old.id: new})
+
+
+class NotHere(MusicError):
+    """This note cannot take the change. At an address it is the answer; in a stretch of music the note is passed over."""
+
+
+def change_notes(score: Score, text: str, change, rests: bool = False, notes: bool = True) -> Score:
+    """Change the note at an address, or every note of a stretch such as `R1/b1-b4`, `R1/b1.3-b2.2` or `b1-b4:F#5`, with
+    change(part, event, pitch) -> event, in one pass. `rests` takes rests too, `notes=False` rests only. A stretch without a
+    voice, staff or part takes them all, leaves grace notes out, and needs one note at least that takes the change."""
+    ends = parse_stretch(text)
+    if ends is None:
+        a = parse_address(text)
+        (part, e), = _events_at(score, a, need_notes=not rests or a.pitch is not None)
+        if not notes and not e.is_rest:
+            raise NotHere(f"no rest at {text}")
+        return _replace_event(score, part, e, change(part, e, a.pitch))
+    first, last = ends
+    start = position(score, first)
+    end = score.bars[score.bar_index(last.bar)].end - 1 if last.beat is None and not last.end else position(score, last)
+    if end < start:
+        raise MusicError(f"bad range {text!r}: the end comes before the start")
+    lane, pitch, why, changed = first.lane, first.pitch, None, False
+    for part in [score.part(first.part)] if first.part else score.parts:
+        new = {}
+        for e in part.events:
+            if not start <= e.onset <= end or e.grace or (e.is_rest if not rests else not notes and not e.is_rest) \
+                    or lane and (lane.staff not in (None, e.staff) or lane.voice not in (None, e.voice)) \
+                    or pitch and all(h.pitch != pitch for h in e.heads):
+                continue
+            try:
+                new[e.id] = change(part, e, pitch)
+            except NotHere as exc:
+                why = exc
+        if new:
+            score, changed = change_events(score, part.id, new), True
+    if not changed:
+        raise why or MusicError(f"no {'rest' if not notes else 'note or rest' if rests and not pitch else 'note'}{f' with {pitch.name}' if pitch else ''} in {text}")
+    return score
+
+
+def _on_heads(change):
+    """A change of the note head whose pitch is given, or of all the heads of the note."""
+    return lambda part, e, pitch: replace(e, heads=tuple(change(h) if pitch in (None, h.pitch) else h for h in e.heads))
 
 
 # ---- write and append -----------------------------------------------------------------------
@@ -762,19 +806,23 @@ def cmd_ottava(score: Score, args: list[str]) -> Score:
 
 
 def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
-    _need(args, 2, "mark ADDRESS MARK..., e.g. mark b3.1:E5 stacc")
-    a = parse_address(args[0])
+    _need(args, 2, "mark ADDRESS|PASSAGE MARK..., e.g. mark b3.1:E5 stacc or mark R1/b1-b4 stacc")
     try:
         marks = [MARK_ALIASES[m] for m in args[1:]]
     except KeyError as exc:
         raise MusicError(unknown_mark(exc.args[0])) from None
-    (part, e), = _events_at(score, a, need_notes=False)
+    several = parse_stretch(args[0]) is not None              # a stretch gives its notes the mark, and not its rests
+    return change_notes(score, args[0], lambda part, e, pitch: _marked(part, e, marks, remove), rests=remove or not several)
+
+
+def _marked(part: Part, e: Event, marks: list[str], remove: bool) -> Event:
+    """The note with these marks, or without them."""
     if e.is_rest and any(m not in REST_MARKS for m in marks):
-        raise MusicError("a rest takes only a fermata, a breath mark or a caesura")
+        raise NotHere("a rest takes only a fermata, a breath mark or a caesura")
     if not remove and any(m.startswith("arpeggio") for m in marks):
         across = any(m.endswith("across") or "across-" in m for m in marks)
         if len(e.heads) < 2 and not (across and any(x.heads and not x.grace and x.onset == e.onset and x.id != e.id for x in part.events)):
-            raise MusicError("an arpeggio needs a chord")
+            raise NotHere("an arpeggio needs a chord")
     if remove:
         shapes = [m for m in marks if m in ("fermata", "breath", "caesura")]          # the plain name takes any shape
         new = tuple(m for m in e.marks if m not in marks and m.split("-")[0] not in shapes)
@@ -786,7 +834,7 @@ def cmd_mark(score: Score, args: list[str], remove: bool = False) -> Score:
         new = ordered_marks(kept + tuple(m for m in marks if m not in kept))
     look = tuple(row for row in e.look if (row[0] not in SIDED_MARKS or row[0] in new) and (row[0] != "point" or "marcato" in new)
                  and (row[0] not in ORNAMENT_ACCIDENTALS or any(m in new for m in ORNAMENT_ACCIDENTALS[row[0]])))
-    return _replace_event(score, part, e, replace(e, marks=new, look=look))
+    return replace(e, marks=new, look=look)
 
 
 LOOK_KINDS = {"dyn": ("dynamic", "other-dynamics"), "text": ("text",), "chord": ("chord",), "figured-bass": ("figured-bass",),
@@ -835,20 +883,23 @@ def _choice(text: str, values: tuple[str, ...], usage: str) -> str:
 
 
 def cmd_stem(score: Score, args: list[str]) -> Score:
-    """stem ADDRESS up|down|none|double|auto."""
-    usage = f"stem ADDRESS {'|'.join(STEMS)}|auto, e.g. stem b3.1 up"
+    """stem ADDRESS|PASSAGE up|down|none|double|auto."""
+    usage = f"stem ADDRESS|PASSAGE {'|'.join(STEMS)}|auto, e.g. stem b3.1 up or stem R1/b1-b4 up"
     _need(args, 2, usage)
     value = _choice(args[1], STEMS, usage) if len(args) == 2 else _choice("", (), usage)
-    (part, e), = _events_at(score, parse_address(args[0]))
-    if value and not e.grace and e.duration >= score.ticks(Q(4)):
-        raise MusicError("a whole note has no stem")
-    return _replace_event(score, part, e, replace(e, look=choose(e.look, "stem", value)))
+    whole = score.ticks(Q(4))
+
+    def change(part: Part, e: Event, pitch) -> Event:
+        if value and not e.grace and e.duration >= whole:
+            raise NotHere("a whole note has no stem")
+        return replace(e, look=choose(e.look, "stem", value))
+    return change_notes(score, args[0], change)
 
 
 def cmd_place(score: Score, args: list[str]) -> Score:
     """place d000024|s000025 above|below|auto; place ADDRESS MARK above|below|auto."""
     usage = ("place KIND ADDRESS above|below|auto for words, a dynamic or a line, e.g. place dyn b1.1 above; "
-             "place ADDRESS MARK above|below|auto for a sign on a note, e.g. place b3.1 stacc below")
+             "place ADDRESS|PASSAGE MARK above|below|auto for a sign on a note, e.g. place b3.1 stacc below")
     _need(args, 2, usage)
     named = args[0]
     target, args = _look_target(score, args)
@@ -867,21 +918,22 @@ def cmd_place(score: Score, args: list[str]) -> Score:
     mark, value = MARK_ALIASES.get(args[1]), _choice(args[2], SIDES, usage)
     if mark not in SIDED_MARKS:
         raise MusicError(f"{args[1]!r} has no side to choose; these have: {', '.join((*SIDED_MARKS, *HEAD_SIDES, 'tuplet'))}")
-    (part, e), = _events_at(score, parse_address(args[0]), need_notes=False)
-    if mark not in e.marks:
-        raise MusicError(f"no {mark} there; `mark {args[0]} {args[1]}` adds it")
-    return _replace_event(score, part, e, replace(e, look=choose(e.look, mark, value)))
+
+    def change(part: Part, e: Event, pitch) -> Event:
+        if mark not in e.marks:
+            raise NotHere(f"no {mark} there; `mark {args[0]} {args[1]}` adds it")
+        return replace(e, look=choose(e.look, mark, value))
+    return change_notes(score, args[0], change, rests=True)
 
 
 def _place_on_heads(score: Score, address: str, name: str, value: str) -> Score:
     """The side of the ties or finger numbers of a note: of the one whose pitch is given, or of all."""
-    a = parse_address(address)
-    (part, e), = _events_at(score, a)
-    have = [h for h in e.heads if (h.tie or h.tie_open if name == "tie" else h.fingering) and a.pitch in (None, h.pitch)]
-    if not have:
-        raise MusicError(f"no {name} at {address}")
-    return _replace_event(score, part, e, replace(e, heads=tuple(replace(h, look=choose(h.look, name, value)) if h in have else h
-                                                                 for h in e.heads)))
+    def change(part: Part, e: Event, pitch) -> Event:
+        have = [h for h in e.heads if (h.tie or h.tie_open if name == "tie" else h.fingering) and pitch in (None, h.pitch)]
+        if not have:
+            raise NotHere(f"no {name} at {address}")
+        return replace(e, heads=tuple(replace(h, look=choose(h.look, name, value)) if h in have else h for h in e.heads))
+    return change_notes(score, address, change)
 
 
 def cmd_line(score: Score, args: list[str]) -> Score:
@@ -901,8 +953,8 @@ def cmd_line(score: Score, args: list[str]) -> Score:
 
 
 def cmd_color(score: Score, args: list[str]) -> Score:
-    """color ADDRESS[:PITCH]|d000024|s000025 #RRGGBB|auto."""
-    usage = "color ADDRESS[:PITCH] #RRGGBB|auto, e.g. color b3.1:E5 #C00000, or color KIND ADDRESS, e.g. color dyn b1.1 #0000C0"
+    """color ADDRESS[:PITCH]|PASSAGE|d000024|s000025 #RRGGBB|auto."""
+    usage = "color ADDRESS[:PITCH]|PASSAGE #RRGGBB|auto, e.g. color b3.1:E5 #C00000, or color KIND ADDRESS, e.g. color dyn b1.1 #0000C0"
     _need(args, 2, usage)
     named = args[0]
     target, args = _look_target(score, args)
@@ -914,10 +966,7 @@ def cmd_color(score: Score, args: list[str]) -> Score:
         if target[2].kind in ("chord", "figured-bass", "trill", "tremolo", "beam"):
             raise MusicError(f"{args[0]} ({target[2].kind}) cannot have a colour")
         return _with_look(score, target, "color", value)
-    a = parse_address(args[0])
-    (part, e), = _events_at(score, a)
-    heads = tuple(replace(h, look=choose(h.look, "color", value)) if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
-    return _replace_event(score, part, e, replace(e, heads=heads))
+    return change_notes(score, args[0], _on_heads(lambda h: replace(h, look=choose(h.look, "color", value))))
 
 
 def cmd_words(score: Score, args: list[str], name: str) -> Score:
@@ -949,50 +998,51 @@ def cmd_point(score: Score, args: list[str]) -> Score:
     usage = "point ADDRESS down|auto, e.g. point b3.1 down (the marcato on the note there)"
     _need(args, 2, usage)
     value = "" if args[1:] == ["up"] else _choice(args[1], ("down",), usage) if len(args) == 2 else _choice("", (), usage)
-    (part, e), = _events_at(score, parse_address(args[0]))
-    if "marcato" not in e.marks:
-        raise MusicError(f"no marcato there; `mark {args[0]} marc` adds it")
-    return _replace_event(score, part, e, replace(e, look=choose(e.look, "point", value)))
+
+    def change(part: Part, e: Event, pitch) -> Event:
+        if "marcato" not in e.marks:
+            raise NotHere(f"no marcato there; `mark {args[0]} marc` adds it")
+        return replace(e, look=choose(e.look, "point", value))
+    return change_notes(score, args[0], change)
 
 
 def cmd_size(score: Score, args: list[str]) -> Score:
-    """size ADDRESS|RANGE small|auto: small notes that are played, as in a cadenza."""
-    usage = "size ADDRESS|RANGE small|auto, e.g. size violin/b5-b6 small (notes and rests drawn small, and played)"
+    """size ADDRESS|PASSAGE small|auto: small notes that are played, as in a cadenza."""
+    usage = "size ADDRESS|PASSAGE small|auto, e.g. size violin/b5-b6 small (notes and rests drawn small, and played)"
     _need(args, 2, usage)
     value = _choice(args[1], SIZES, usage) if len(args) == 2 else _choice("", (), usage)
-    if re.search(r"(^|/)b\d+\.", args[0]):             # an address; its offset may have a / too
-        (part, e), = _events_at(score, parse_address(args[0]), need_notes=False)
-        return _replace_event(score, part, e, replace(e, look=choose(e.look, "size", value)))
-    pid, staff, voice, a, b = parse_range(args[0])
-    start, end = score.bars[score.bar_index(a)].start, score.bars[score.bar_index(b)].end
-    parts = tuple(p if pid not in (None, p.id) else replace(p, events=tuple(
-        replace(e, look=choose(e.look, "size", value)) if start <= e.onset < end and staff in (None, e.staff) and voice in (None, e.voice)
-        and not e.grace and not e.whole_bar else e for e in p.events)) for p in score.parts)
-    return replace(score, parts=parts)
+    where = _whole_bar(args[0])
+
+    def change(part: Part, e: Event, pitch) -> Event:
+        if e.whole_bar and parse_stretch(where):
+            raise NotHere("a rest for the whole bar is never small")
+        return replace(e, look=choose(e.look, "size", value))
+    return change_notes(score, where, change, rests=True)
+
+
+def _whole_bar(text: str) -> str:
+    """`b5` as the stretch b5-b5, for the commands where a bar alone stands for all its notes."""
+    m = re.fullmatch(r"((?:[A-Za-z0-9.-]+/)?b(\d+))", text)
+    return f"{text}-b{m[2]}" if m else text
 
 
 def cmd_cross_staff(score: Score, args: list[str]) -> Score:
-    """cross-staff ADDRESS|RANGE yes|auto: notes that stay in their voice and are drawn on the other staff."""
-    usage = "cross-staff ADDRESS|RANGE yes|auto, e.g. cross-staff L/b3.2 yes (the note stays in its voice and is drawn on the other staff)"
+    """cross-staff ADDRESS|PASSAGE yes|auto: notes that stay in their voice and are drawn on the other staff."""
+    usage = "cross-staff ADDRESS|PASSAGE yes|auto, e.g. cross-staff L/b3.2 yes (the note stays in its voice and is drawn on the other staff)"
     _need(args, 2, usage)
     value = _choice(args[1], CROSS, usage) if len(args) == 2 else _choice("", (), usage)
-    if re.search(r"(^|/)b\d+\.", args[0]):             # an address; its offset may have a / too
-        (part, e), = _events_at(score, parse_address(args[0]), need_notes=False)
-        if part.staves != 2:
-            raise MusicError(f"{part.id} has one staff; cross-staff is for a part with two, such as a piano")
-        if e.whole_bar and value:
-            raise MusicError("a rest for the whole bar stays on its staff")
-        return _replace_event(score, part, e, replace(e, look=choose(e.look, "cross-staff", value)))
-    pid, staff, voice, a, b = parse_range(args[0])
-    start, end = score.bars[score.bar_index(a)].start, score.bars[score.bar_index(b)].end
-    if not any(p.staves == 2 and pid in (None, p.id) for p in score.parts):
-        raise MusicError("cross-staff is for a part with two staves, such as a piano")
-    if staff is None:
+    where = _whole_bar(args[0])
+    ends = parse_stretch(where)
+    if ends and any(p.staves == 2 and ends[0].part in (None, p.id) for p in score.parts) and ends[0].lane is None:
         raise MusicError("name the staff whose notes are drawn on the other one, e.g. cross-staff L/b3 yes")
-    parts = tuple(p if p.staves != 2 or pid not in (None, p.id) else replace(p, events=tuple(
-        replace(e, look=choose(e.look, "cross-staff", value)) if start <= e.onset < end and e.staff == staff and voice in (None, e.voice)
-        and e.heads else e for e in p.events)) for p in score.parts)
-    return replace(score, parts=parts)
+
+    def change(part: Part, e: Event, pitch) -> Event:
+        if part.staves != 2:
+            raise NotHere(f"{part.id} has one staff; cross-staff is for a part with two staves, such as a piano")
+        if e.whole_bar and value:
+            raise NotHere("a rest for the whole bar stays on its staff")
+        return replace(e, look=choose(e.look, "cross-staff", value))
+    return change_notes(score, where, change, rests=ends is None)
 
 
 def cmd_tuplet_look(score: Score, args: list[str], name: str) -> Score:
@@ -1020,33 +1070,24 @@ def _tuplet_look(score: Score, address: str, name: str, value: str) -> Score:
 
 def cmd_head_detail(score: Score, args: list[str], field: str) -> Score:
     """fingering ADDRESS[:PITCH] N|off; notehead ADDRESS[:PITCH] NAME|off."""
-    usage = {"fingering": "fingering ADDRESS[:PITCH] FINGER|off, e.g. fingering b3.1:C5 2 (fingers 0 to 5)",
-             "notehead": f"notehead ADDRESS[:PITCH] NAME|off, e.g. notehead b3.1 diamond ({', '.join(NOTEHEADS)})"}[field]
+    usage = {"fingering": "fingering ADDRESS[:PITCH]|PASSAGE FINGER|off, e.g. fingering b3.1:C5 2 (fingers 0 to 5)",
+             "notehead": f"notehead ADDRESS[:PITCH]|PASSAGE NAME|off, e.g. notehead b3.1 diamond ({', '.join(NOTEHEADS)})"}[field]
     _need(args, 2, usage)
     value = "" if args[1] == "off" else args[1]
     if len(args) > 2 or (field == "fingering" and value not in ("", "0", "1", "2", "3", "4", "5")) or \
             (field == "notehead" and value and value not in NOTEHEADS):
         raise MusicError(usage)
-    a = parse_address(args[0])
-    (part, e), = _events_at(score, a)
-    heads = tuple(replace(h, **{field: value}, look=h.look if value else choose(h.look, field, "")) if not a.pitch or h.pitch == a.pitch else h
-                  for h in e.heads)
-    return _replace_event(score, part, e, replace(e, heads=heads))
+    return change_notes(score, args[0], _on_heads(lambda h: replace(h, **{field: value}, look=h.look if value else choose(h.look, field, ""))))
 
 
 def cmd_velocity(score: Score, args: list[str]) -> Score:
     """velocity ADDRESS[:PITCH] N|off: how loud a note (or one note of a chord) is played."""
-    usage = "velocity ADDRESS[:PITCH] N|off, e.g. velocity b3.1:E5 100 (1 to 127; off: from the dynamics)"
+    usage = "velocity ADDRESS[:PITCH]|PASSAGE N|off, e.g. velocity b3.1:E5 100 (1 to 127; off: from the dynamics)"
     _need(args, 2, usage)
     if len(args) > 2 or not (args[1] == "off" or (args[1].isdigit() and 1 <= int(args[1]) <= 127)):
         raise MusicError(usage)
     value = 0 if args[1] == "off" else int(args[1])
-    a = parse_address(args[0])
-    (part, e), = _events_at(score, a)
-    if e.is_rest:
-        raise MusicError("a rest has no velocity")
-    heads = tuple(replace(h, velocity=value) if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
-    return _replace_event(score, part, e, replace(e, heads=heads))
+    return change_notes(score, args[0], _on_heads(lambda h: replace(h, velocity=value)))
 
 
 def _mark_alias(mark: str, choices: dict | None = None, usage: str = ""):
@@ -1083,13 +1124,15 @@ def cmd_ornament(score: Score, args: list[str]) -> Score:
         sides, rest = [f"accidental-{rest[1]}"], rest[:1]
     if len(rest) > len(sides) or any(x not in _ACCIDENTAL_NAMES for x in rest):
         raise MusicError(f"{usage}; accidentals: {', '.join(ACCIDENTALS)}")
-    score = cmd_mark(score, [args[0], name])
-    (part, e), = _events_at(score, parse_address(args[0]))
-    look = e.look
-    for side, names in ORNAMENT_ACCIDENTALS.items():
-        if name in names:
-            look = choose(look, side, _ACCIDENTAL_NAMES[rest[sides.index(side)]] if side in sides[:len(rest)] else "")
-    return _replace_event(score, part, e, replace(e, look=look))
+
+    def change(part: Part, e: Event, pitch) -> Event:
+        e = _marked(part, e, [name], False)
+        look = e.look
+        for side, names in ORNAMENT_ACCIDENTALS.items():
+            if name in names:
+                look = choose(look, side, _ACCIDENTAL_NAMES[rest[sides.index(side)]] if side in sides[:len(rest)] else "")
+        return replace(e, look=look)
+    return change_notes(score, args[0], change)
 
 
 def cmd_arpeggio(score: Score, args: list[str]) -> Score:
@@ -1300,13 +1343,8 @@ def cmd_courtesy(score: Score, args: list[str]) -> Score:
     kind = args[1] if len(args) > 1 else "cautionary"
     if len(args) > 2 or kind not in ("cautionary", "editorial", "plain", "off"):
         raise MusicError("courtesy ADDRESS[:PITCH] [cautionary|editorial|plain|off], e.g. courtesy b5.1:F#5 editorial")
-    a = parse_address(args[0])
-    (part, e), = _events_at(score, a)
-    if not e.heads:
-        raise MusicError(f"courtesy needs a note; {args[0]} is a rest")
     value = "" if kind == "off" else kind
-    heads = tuple(replace(h, courtesy=value) if not a.pitch or h.pitch == a.pitch else h for h in e.heads)
-    return _replace_event(score, part, e, replace(e, heads=heads))
+    return change_notes(score, args[0], _on_heads(lambda h: replace(h, courtesy=value)))
 
 
 def cmd_meter(score: Score, args: list[str]) -> Score:

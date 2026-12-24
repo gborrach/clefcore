@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The commands about how a note looks or is played take a passage**: `stem R1/b1-b4 up`, from a note to a note `mark R1/b1.3-b2.2 stacc`, or one pitch
+  `color b1-b8:F#5 #C00000`. So do `unmark`, `ornament`, `place`, `point`, `size`, `cross-staff`, `position`, `fingering`, `velocity`, `notehead`,
+  `courtesy`, and `remove` with these kinds. Notes that cannot have the sign are passed over.
+- `size` and `cross-staff` on a range where nothing can change are refused. They did nothing, without a word.
 - `join` takes more than two scores in one call: `clefcore join a.clef b.clef c.clef --output all.clef`, `more` in Python and over MCP. The answer has `more`,
   with the file, the first bar and the parts of each further score, and the score that cannot follow is named.
 - `join` and `merge` leave out a meter or a key that is not printed when it is in force already, as they do with printed ones. A scan or a file without a

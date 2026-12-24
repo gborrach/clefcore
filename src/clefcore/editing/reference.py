@@ -33,6 +33,8 @@ class Command:
 
 ADDRESS = ("ADDRESS", "a beat, e.g. b3.1, b3.2+1/16, R/b3.1 or violin/b3.1; add :PITCH for one note of a chord")
 NOTE = ("ADDRESS", "a note, e.g. b3.1, L2/b3.1 or violin/b3.1; add :PITCH for one note of a chord, e.g. b3.1:E4")
+PASSAGE = ("PASSAGE", "notes from one place to another: whole bars, e.g. R1/b1-b4, or from a note to a note, e.g. R1/b1.3-b2.2; add :PITCH for the notes of one "
+                  "pitch, e.g. b1-b4:F#5. Without a voice, all the voices; rests and grace notes are left out")
 START_END = ("START, END", "beats, e.g. b1.1 and b2.3; END also takes the end of a bar, e.g. b4.end, for hairpins, "
                            "pedal and tempo lines")
 RANGE = ("RANGE", "whole bars, e.g. b5, b5-b8, violin/b1-b4 or piano.R1/b1-b4")
@@ -126,9 +128,10 @@ _ALL = (
             ('dashes b1.1 b2.4 "espress."',), values=(START_END, ("WORDS", "in quotes"))),
     Command("ornament", "add an ornament to a note", (
         ("ornament ADDRESS NAME [ACCIDENTAL]", "add the sign, with the accidental of the note above or below that it plays"),
+        ("ornament PASSAGE NAME", "every note there"),
         ("ornament ADDRESS turn ACCIDENTAL [ACCIDENTAL]", "of the note above, then of the note below; one alone can be followed by `above` or `below`")),
-            ("ornament b1.1 trill", "ornament b1.1 trill flat", "ornament b1.1 turn flat sharp", "ornament b1.1 turn sharp below"),
-            values=(NOTE, ("NAME", "trill, mordent, upper-mordent (or prall), turn, inverted-turn"),
+            ("ornament b1.1 trill", "ornament b1.1-b1.2 mordent", "ornament b1.1 trill flat", "ornament b1.1 turn flat sharp", "ornament b1.1 turn sharp below"),
+            values=(NOTE, PASSAGE, ("NAME", "trill, mordent, upper-mordent (or prall), turn, inverted-turn"),
                     ("ACCIDENTAL", _one_of(ACCIDENTALS) + "; without one, the key and the bar decide"))),
     Command("arpeggio", "roll a chord", (
         ("arpeggio ADDRESS [SHAPE]", "add the sign to a chord"),
@@ -157,17 +160,19 @@ _ALL = (
     # ---- how it looks ----
     Command("stem", "choose the direction of a stem", (
         ("stem ADDRESS DIRECTION", "for the note or chord; it stays when the pitch changes"),
+        ("stem PASSAGE DIRECTION", "every note there"),
         ("stem ADDRESS auto", "as the program that draws the score decides")),
-        ("stem b1.1 up", "stem b1.1 none", "stem b1.1 auto"), values=(NOTE, ("DIRECTION", _one_of(STEMS)))),
+        ("stem b1.1 up", "stem R1/b1-b2 up", "stem b1.1 none", "stem b1.1 auto"), values=(NOTE, PASSAGE, ("DIRECTION", _one_of(STEMS)))),
     Command("place", "choose the side of a sign, words or a line", (
         ("place ADDRESS MARK SIDE", "a sign on a note"),
+        ("place PASSAGE MARK SIDE", "every note there that has the sign"),
         ("place ADDRESS[:PITCH] tie|fingering SIDE", "its ties or its finger numbers"),
         ("place ADDRESS tuplet SIDE", "the number of the tuplet of the note there"),
         ("place KIND ADDRESS SIDE", "words, a dynamic or a line that starts there"),
         ("place ID SIDE", "the same, by its id"),
         ("place ... auto", "the usual side again")),
         ("place b1.1 stacc below", "place dyn b1.1 above", "place slur b1.1 below"),
-        values=(NOTE, ("SIDE", _one_of(SIDES)), ("MARK", _one_of((*SIDED_MARKS, *HEAD_SIDES, "tuplet"))),
+        values=(NOTE, PASSAGE, ("SIDE", _one_of(SIDES)), ("MARK", _one_of((*SIDED_MARKS, *HEAD_SIDES, "tuplet"))),
                 ("KIND", "dyn, text, chord, figured-bass, " + _one_of(SIDED_SPANS)))),
     Command("line", "choose how a line is drawn", (
         ("line KIND ADDRESS LINE", "the line that starts there"),
@@ -179,11 +184,12 @@ _ALL = (
                 ("PEDAL", "line (the usual one), signs (Ped. and a star), sign (Ped. alone) or sign-line (Ped. and a line)"))),
     Command("color", "colour a note, a sign or a line", (
         ("color ADDRESS[:PITCH] COLOR", "a note, or every note of a chord"),
+        ("color PASSAGE COLOR", "every note there, or those of one pitch"),
         ("color KIND ADDRESS COLOR", "words, a dynamic or a line that starts there"),
         ("color ID COLOR", "the same, by its id"),
         ("color ... auto", "black again")),
-        ("color b1.1 #C00000", "color dyn b1.1 #0000C0", "color b1.1 auto"),
-        values=(NOTE, ("COLOR", "#RRGGBB"), ("KIND", "dyn, text, slur, cresc, dim, pedal, glissando, slide, rit, accel, rall"))),
+        ("color b1.1 #C00000", "color b1-b2:E4 #C00000", "color dyn b1.1 #0000C0", "color b1.1 auto"),
+        values=(NOTE, PASSAGE, ("COLOR", "#RRGGBB"), ("KIND", "dyn, text, slur, cresc, dim, pedal, glissando, slide, rit, accel, rall"))),
     Command("bracket", "show or hide the bracket of a tuplet", (
         ("bracket ADDRESS SWITCH", "the tuplet of the note there"),
         ("bracket ADDRESS auto", "a bracket where no beam joins the notes")),
@@ -203,31 +209,38 @@ _ALL = (
         ("frame ... auto", "no frame")),
         ("frame text b1.1 rectangle", "frame text b1.1 auto"), values=(NOTE, ("KIND", "text, rit, accel, rall"), ("FRAME", _one_of(FRAMES)))),
     Command("point", "turn a marcato upside down", (
-        ("point ADDRESS down", "the marcato on the note there"), ("point ADDRESS auto", "pointing up")),
-        ("point b1.1 down",), values=(NOTE,)),
+        ("point ADDRESS down", "the marcato on the note there"),
+        ("point PASSAGE down", "every note there that has a marcato"), ("point ADDRESS auto", "pointing up")),
+        ("point b1.1 down",), values=(NOTE, PASSAGE)),
     Command("size", "draw notes small, and play them", (
         ("size ADDRESS small", "one note, chord or rest"), ("size RANGE small", "all of a passage, such as a cadenza"),
+        ("size PASSAGE small", "from a note to a note, rests too"),
         ("size ... auto", "the usual size")),
-        ("size b1.1 small", "size b1-b2 small", "size b1-b2 auto"), values=(NOTE, RANGE)),
+        ("size b1.1 small", "size b1-b2 small", "size b1.2-b2.1 small", "size b1-b2 auto"), values=(NOTE, RANGE, PASSAGE)),
     Command("cross-staff", "draw notes on the other staff, in their voice", (
         ("cross-staff ADDRESS yes", "one note, chord or rest"), ("cross-staff RANGE yes", "all notes of a staff or voice, whose name the range has"),
+        ("cross-staff PASSAGE yes", "from a note to a note of a staff or voice"),
         ("cross-staff ... auto", "on its own staff")),
-        ("cross-staff R/b1.2 yes", "cross-staff L/b1-b2 yes", "cross-staff L/b1-b2 auto"), values=(NOTE, RANGE)),
-    Command("fingering", "set a finger number", (("fingering ADDRESS[:PITCH] FINGER", "set or remove it"),),
-            ("fingering b1.1:E4 2", "fingering b1.1 off"), values=(NOTE, ("FINGER", "0 to 5, or off"))),
+        ("cross-staff R/b1.2 yes", "cross-staff L/b1-b2 yes", "cross-staff R/b1.1-b1.2 yes", "cross-staff L/b1-b2 auto"), values=(NOTE, RANGE, PASSAGE)),
+    Command("fingering", "set a finger number", (("fingering ADDRESS[:PITCH] FINGER", "set or remove it"),
+        ("fingering PASSAGE FINGER", "every note there")),
+            ("fingering b1.1:E4 2", "fingering b1.1 off", "fingering b1-b2 off"), values=(NOTE, PASSAGE, ("FINGER", "0 to 5, or off"))),
     Command("velocity", "set how loud a note is played", (
-        ("velocity ADDRESS[:PITCH] N", "override the dynamics for that note"),),
-        ("velocity b1.1:E4 100", "velocity b1.1 off"),
-        values=(NOTE, ("N", "1 to 127, or off to follow the dynamics"))),
-    Command("notehead", "change a notehead", (("notehead ADDRESS[:PITCH] SHAPE", "set or remove the shape"),),
-            ("notehead b1.1 diamond", "notehead b1.1 off"), values=(NOTE, ("SHAPE", _one_of(NOTEHEADS) + ", or off"))),
+        ("velocity ADDRESS[:PITCH] N", "override the dynamics for that note"),
+        ("velocity PASSAGE N", "every note there")),
+        ("velocity b1.1:E4 100", "velocity b1.1 off", "velocity b1-b2 90"),
+        values=(NOTE, PASSAGE, ("N", "1 to 127, or off to follow the dynamics"))),
+    Command("notehead", "change a notehead", (("notehead ADDRESS[:PITCH] SHAPE", "set or remove the shape"),
+        ("notehead PASSAGE SHAPE", "every note there, or those of one pitch")),
+            ("notehead b1.1 diamond", "notehead b1.1 off", "notehead b1-b2 cross"), values=(NOTE, PASSAGE, ("SHAPE", _one_of(NOTEHEADS) + ", or off"))),
     Command("regroup", "notate rhythms along the meter", (
         ("regroup RANGE", "cut ties along the beats and join held notes; what sounds stays the same"),),
         ("regroup b1-b4",), values=(RANGE,)),
     Command("courtesy", "show an accidental that is already in force", (
-        ("courtesy ADDRESS[:PITCH] [KIND]", "add or remove it"),),
-        ("courtesy b1.1:E4", "courtesy b1.1:E4 editorial", "courtesy b1.1:E4 plain", "courtesy b1.1 off"),
-        values=(NOTE, ("KIND", "cautionary (in parentheses, default), editorial (in brackets), plain (without either) or off"))),
+        ("courtesy ADDRESS[:PITCH] [KIND]", "add or remove it"),
+        ("courtesy PASSAGE [KIND]", "every note there")),
+        ("courtesy b1.1:E4", "courtesy b1-b2 off", "courtesy b1.1:E4 editorial", "courtesy b1.1:E4 plain", "courtesy b1.1 off"),
+        values=(NOTE, PASSAGE, ("KIND", "cautionary (in parentheses, default), editorial (in brackets), plain (without either) or off"))),
     Command("grace", "add a grace note", (
         ("grace ADDRESS PITCH [LENGTH] [KIND]", "before the note there, or after it"),),
         ("grace b1.2 A5", "grace b1.2 G5 1/16 appoggiatura", "grace b1.2 E5 after"),
@@ -287,13 +300,15 @@ _ALL = (
         values=(ADDRESS, ("VALUE", _one_of(DYNAMICS)))),
     _words_line("cresc", "draw a crescendo hairpin", "cresc b1.1 b2.3", 'cresc b1.1 b2.3 "cresc."'),
     _words_line("dim", "draw a diminuendo hairpin", "dim b3.1 b4.end", 'dim b3.1 b4.end "poco a poco dim."'),
-    Command("mark", "add marks to a note", (("mark ADDRESS MARK...", "one or more marks"),),
-            ("mark b1.1:E4 stacc acc", "mark b1.4 ferm"),
-            values=(NOTE, ("MARK", _one_of(MARKS) + "; short names: "
+    Command("mark", "add marks to a note", (("mark ADDRESS MARK...", "one or more marks"),
+        ("mark PASSAGE MARK...", "every note there")),
+            ("mark b1.1:E4 stacc acc", "mark b1.4 ferm", "mark R1/b1.1-b1.2 stacc"),
+            values=(NOTE, PASSAGE, ("MARK", _one_of(MARKS) + "; short names: "
                            + ", ".join(f"{k} ({v})" for k, v in MARK_ALIASES.items() if k != v)
                            + "; a rest takes only " + _one_of(REST_MARKS)))),
-    Command("unmark", "remove marks from a note", (("unmark ADDRESS MARK...", "one or more marks"),),
-            ("unmark b1.1 stacc",), values=(NOTE, ("MARK", "as for `mark`"))),
+    Command("unmark", "remove marks from a note", (("unmark ADDRESS MARK...", "one or more marks"),
+        ("unmark PASSAGE MARK...", "every note there that has them")),
+            ("unmark b1.1 stacc", "unmark b1-b2 stacc"), values=(NOTE, PASSAGE, ("MARK", "as for `mark`"))),
     Command("slur", "slur notes", (
         ("slur START END [from-grace] [to-grace]", "from the first to the last note, also across staves or voices"),),
         ("slur R1/b1.1 b2.1", "slur R1/b1.1 L1/b2.1"),
@@ -446,10 +461,11 @@ _ALL = (
         ("staff-lines PART N", "from 1 to 9, for the whole part"), ("staff-lines PART auto", "as many as the instrument has")),
         ("staff-lines drums 1", "staff-lines violin auto"), values=(PART,)),
     Command("position", "move one percussion note, or a rest, on the staff", (
-        ("position ADDRESS[:SOUND] PLACE", "apart from the others of its sound"), ("position ADDRESS[:SOUND] auto", "where the kit writes it"),
+        ("position ADDRESS[:SOUND] PLACE", "apart from the others of its sound"),
+        ("position PASSAGE PLACE", "every note there that can move"), ("position ADDRESS[:SOUND] auto", "where the kit writes it"),
         ("position REST PLACE", "a place such as G5, or steps from the middle line such as +4"),
         ("position REST auto", "where the drawing program puts it")),
-        ("position drums/b1.1:snare E5", "position b1.2 +4"), values=(NOTE, ("REST", "the address of a rest"))),
+        ("position drums/b1.1:snare E5", "position b1.2 +4"), values=(NOTE, PASSAGE, ("REST", "the address of a rest"))),
     Command("move", "reorder instruments", (
         ("move instrument ID before OTHER", ""), ("move instrument ID after OTHER", "")),
         ("move instrument violin after piano",), values=(PART, ("OTHER", "another part id"))),

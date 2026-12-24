@@ -46,7 +46,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          '`caesura b8.4 thick` (thick, short, curved, single); in a bar: `breath`, `breath-tick`, `caes`, `caes-thick`'),
         ('harmonic', ('harmonic',), '`harmonic b2.1` (the small circle, on the sounding note), `harmonic b2.1 artificial` (a diamond a fourth above, heard two octaves up), `harmonic b2.1 off`; in a bar: `harm`, `A4+D5/diamond`; a diamond alone changes only the note head'),
         ('let ring', ('lv', 'let-ring'), '`lv b2.1` (a tie into nothing; also `let-ring b2.1`); in a bar: `lv`'),
-        ('stem', ('stem',), '`stem b3.1 up` (up, down, none, double); it stays when the pitch changes; `stem b3.1 auto`: as the drawing program decides'),
+        ('stem', ('stem',), '`stem b3.1 up` (up, down, none, double), `stem R1/b1-b4 up` for every note of a passage; it stays when the pitch changes; `stem b3.1 auto`: as the drawing program decides'),
         ('side of a sign or line', ('place',), '`place b3.1 stacc below`, `place dyn b1.1 above`, `place slur b1.1 below`, `place d000024 above`, `place b3.1:E5 tie above`, `place b3.1 fingering below`, `place b4.1 tuplet above`; `auto`: the usual side'),
         ('kind of line', ('line',), '`line slur b1.1 dashed` (solid, dashed, dotted, wavy; slurs, hairpins, glissandos, slides), `line slur b1.1 auto`; `line pedal b1.1 signs` (line, signs: Ped. and a star, sign: Ped. alone, sign-line)'),
         ('colour', ('color',), '`color b3.1 #C00000`, `color b3.1:E5 #C00000`, `color dyn b1.1 #0000C0`, `color b3.1 auto`'),
