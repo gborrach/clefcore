@@ -669,46 +669,84 @@ def _drawing(path: str, out: str, version: int | None, draw, pdf: bool = False) 
     return _ok(version=project.version if version is None else version, files=files)
 
 
+ENGINES = ("verovio", "musescore")
+
+
+def _engine(name: str) -> None:
+    if name not in ENGINES:
+        raise ClefcoreError(2, "the engine is verovio (default) or musescore")
+
+
+def _by_musescore(path: str, out: str, version: int | None, parts: str, kinds: tuple[str, ...], bars=None) -> dict:
+    from ..adapters.extras import MissingComponent
+    from ..review.render import MAX_BARS, bars_of, musescore_drawing
+    if not out.endswith(kinds):
+        raise ClefcoreError(2, "give a file name ending in " + ", ".join(kinds[:-1]) + f" or {kinds[-1]}")
+    project = _open(path)
+    _protect(out, *map(str, Path(out).parent.glob(f"{Path(out).stem}-*{Path(out).suffix}")))
+    try:
+        score = project.state(version) if version is not None else project.score
+        if bars is not None:
+            score = bars_of(score, *bars, limit=MAX_BARS)
+        files = musescore_drawing(score, out, [p for p in parts.split(",") if p] or None, trim=bars is not None)
+    except MissingComponent as exc:
+        raise ClefcoreError(4, str(exc)) from None
+    except (ProjectError, MusicError) as exc:
+        raise ClefcoreError(2, str(exc)) from None
+    except OSError as exc:
+        raise ClefcoreError(6, _file_error(exc)) from None
+    return _ok(version=project.version if version is None else version, files=files)
+
+
+def _not_broken(result: dict, count: int) -> dict:
+    """Verovio fills each line: say so when the score asks for breaks of its own."""
+    if count:
+        result["warnings"] = [f"{count} system or page {'break is' if count == 1 else 'breaks are'} not drawn by Verovio; "
+                              f"engine musescore draws {'it' if count == 1 else 'them'}"]
+    return result
+
+
 @_operation
-def render(path: str, out: str, bars: str = "", parts: str = "", version: int | None = None) -> dict:
-    """SVG or PNG of bars (at most 64 at a time) through Verovio: OUT, or OUT-1, OUT-2... for
-    several pages. In SVG, note heads keep their ids."""
-    from ..review.render import render_svg
+def render(path: str, out: str, bars: str = "", parts: str = "", version: int | None = None,
+           engine: str = "verovio") -> dict:
+    """SVG or PNG of bars (at most 64 at a time): OUT, or OUT-1, OUT-2... for several pages. With
+    Verovio, note heads keep their ids in SVG; engine musescore draws the system and page breaks."""
+    from ..review.render import breaks_in, render_svg
+    _engine(engine)
+    first = last = None
+    if bars:
+        try:
+            _, _, _, first, last = parse_range(bars)
+        except MusicError as exc:
+            raise ClefcoreError(2, str(exc)) from None
+    if engine == "musescore":
+        return _by_musescore(path, out, version, parts, (".svg", ".png"), (first, last))
+    count = 0
 
     def draw(score):
-        first = last = None
-        if bars:
-            _, _, _, first, last = parse_range(bars)
-        return render_svg(score, first, last, [p for p in parts.split(",") if p] or None)
-    return _drawing(path, out, version, draw)
+        nonlocal count
+        pages = render_svg(score, first, last, [p for p in parts.split(",") if p] or None)
+        count = breaks_in(score, first, last)
+        return pages
+    return _not_broken(_drawing(path, out, version, draw), count)
 
 
 @_operation
 def proof(path: str, out: str, parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
     """The whole score as A4 pages: one PDF, or one PNG or SVG a page, to read what was written.
-    engine musescore engraves it with an installed MuseScore instead of Verovio."""
-    from ..review.render import proof_svg
-    if engine not in ("verovio", "musescore"):
-        raise ClefcoreError(2, "the engine is verovio (default) or musescore")
+    engine musescore engraves it with an installed MuseScore instead of Verovio, with its system and page breaks."""
+    from ..review.render import breaks_in, proof_svg
+    _engine(engine)
     if engine == "musescore":
-        from ..adapters.extras import MissingComponent
-        from ..review.render import musescore_proof
-        if not out.endswith((".svg", ".png", ".pdf")):
-            raise ClefcoreError(2, "give a file name ending in .pdf, .png or .svg")
-        project = _open(path)
-        _protect(out, *map(str, Path(out).parent.glob(f"{Path(out).stem}-*{Path(out).suffix}")))
-        try:
-            score = project.state(version) if version is not None else project.score
-            files = musescore_proof(score, out, [p for p in parts.split(",") if p] or None)
-        except MissingComponent as exc:
-            raise ClefcoreError(4, str(exc)) from None
-        except (ProjectError, MusicError) as exc:
-            raise ClefcoreError(2, str(exc)) from None
-        except OSError as exc:
-            raise ClefcoreError(6, _file_error(exc)) from None
-        return _ok(version=project.version if version is None else version, files=files)
-    return _drawing(path, out, version, lambda score: proof_svg(score, [p for p in parts.split(",") if p] or None),
-                    pdf=True)
+        return _by_musescore(path, out, version, parts, (".pdf", ".png", ".svg"))
+    count = 0
+
+    def draw(score):
+        nonlocal count
+        pages = proof_svg(score, [p for p in parts.split(",") if p] or None)
+        count = breaks_in(score)
+        return pages
+    return _not_broken(_drawing(path, out, version, draw, pdf=True), count)
 
 
 @_operation

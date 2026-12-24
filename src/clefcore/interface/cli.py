@@ -217,7 +217,7 @@ def human(command: str, r: dict) -> str:
         return head + ":\n" + "\n".join(
             f"  [{x['code']}] {x['where']}: {x['problem']} -> {x['fix']}" for x in r["repairs"])
     if command in ("render", "proof"):
-        return "wrote " + ", ".join(r["files"])
+        return "\n".join(["wrote " + ", ".join(r["files"]), *r.get("warnings", ())])
     if command == "export":
         return "wrote " + (", ".join(r["files"]) if "files" in r else r["file"])
     if command == "log":

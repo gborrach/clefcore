@@ -139,7 +139,20 @@ remains in the .clef project file. See [Files](Files.md).
 `render` draws a range of up to 64 bars to SVG or PNG. SVG note heads retain
 IDs. `proof` produces A4 pages in PDF, SVG or PNG. Multiple SVG or PNG pages
 receive numbered filenames. Install the `render` extra for Verovio rendering.
-`proof --engine musescore` requires an installed MuseScore 4.
+With `--engine musescore` both use an installed MuseScore 4 instead, without opening a window.
+
+To start a new line of music at a bar, use `bar b5 system-break on`, and `bar b9 page-break on`
+for a new page. The `graphics` view lists these breaks, and MusicXML keeps them. MuseScore draws
+them. Verovio fills each line with as many bars as fit, and the answer says how many breaks it did
+not draw:
+
+```bash
+clefcore new lines.clef --bars 8 --parts violin
+clefcore edit lines.clef 'bar b5 system-break on'
+clefcore view lines.clef graphics b5-b5
+```
+
+Then `clefcore proof lines.clef lines.pdf --engine musescore` draws two lines of four bars.
 
 ## Multiple movements in compressed MusicXML
 

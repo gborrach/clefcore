@@ -92,7 +92,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `apply-structure` | `file` `[reference]` `--dry-run` `--author` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
 | `check` | `file` | validate the score |
 | `repair` | `file` `[codes]` `--dry-run` `--message` `-m` `--author` | preview or apply targeted repairs for score diagnostics |
-| `render` | `file` `out` `--bars` `--parts` `--at` | draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids |
+| `render` | `file` `out` `--bars` `--parts` `--at` `--engine` | draw bars as SVG or PNG with Verovio (the [render] extra); in SVG note heads keep their ids |
 | `proof` | `file` `out` `--parts` `--at` `--engine` | the whole score as A4 pages: one PDF, or one PNG or SVG a page (the [render] extra) |
 | `export` | `file` `out` `--format` `--parts` `--each` `--unfold` `--as-written` `--without-ornaments` `--without-fermatas` `--bars` `--ties` | export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei (by extension or --format) |
 | `log` | `file` `--limit` | list versions, newest first |

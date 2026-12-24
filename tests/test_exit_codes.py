@@ -114,6 +114,10 @@ CASES = [
     ("repair invalid.clef @disk full", FILE, "No space left"),
     ("render a.clef a.jpg", INPUT, "ending in .svg or .png"),
     ("render a.clef a.svg --bars x", INPUT, "bad bar range 'x'"),
+    ("render a.clef a.svg --at 99", INPUT, "no version 99"),
+    ("render a.clef a.svg --engine other", INPUT, "verovio"),
+    ("render a.clef a.pdf --engine musescore", INPUT, "ending in .svg or .png"),
+    ("render a.clef a.svg --engine musescore @without musescore", MISSING, "MuseScore 4"),
     ("render a.clef a.svg @without verovio", MISSING, "clefcore[render]"),
     ("render a.clef none/a.svg @drawn", FILE, "none does not exist"),
     ("proof a.clef a.doc", INPUT, "ending in .svg or .png, or .pdf"),
@@ -265,7 +269,7 @@ def prepare(what, monkeypatch):
     elif what == "drawn":
         monkeypatch.setattr("clefcore.review.render.render_svg", lambda *a: ["<svg/>"])
     elif what == "musescore fails":
-        monkeypatch.setattr("clefcore.review.render.musescore_proof",
+        monkeypatch.setattr("clefcore.review.render.musescore_drawing",
                             fail(OSError(errno.EIO, "cannot run", "mscore")))
     elif what == "history damaged":
         monkeypatch.setattr("clefcore.history.project.Project.state", fail(ops.ProjectError("a patch is damaged")))

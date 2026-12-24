@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..adapters.extras import MissingComponent
-from ..score.model import Score, only_parts
+from ..score.model import Score, excerpt, only_parts
 from ..formats.musicxml import to_musicxml
 from ..score.pitch import MusicError
 
@@ -46,23 +46,42 @@ def _load(score: Score, parts: list[str] | None, pages: bool = False):
     return tk
 
 
+def _range(score: Score, first: int | None, last: int | None, limit: int = 0) -> tuple[int, int]:
+    i = score.bar_index(first) if first is not None else 0
+    j = score.bar_index(last) if last is not None else len(score.bars) - 1
+    if j < i:
+        raise MusicError("the range ends before it starts")
+    if limit and j - i + 1 > limit:
+        raise MusicError(f"render draws at most {limit} bars at a time; give a range, e.g. "
+                         f"b{score.bars[i].number}-b{score.bars[min(j, i + limit - 1)].number}")
+    return i, j
+
+
 def render_svg(score: Score, first: int | None = None, last: int | None = None,
                parts: list[str] | None = None) -> list[str]:
     """SVG pages of bars first..last (bar numbers; default all) of the given parts (default all)."""
     if not score.bars:
         raise MusicError("the score has no bars")
-    i = score.bar_index(first) if first is not None else 0
-    j = score.bar_index(last) if last is not None else len(score.bars) - 1
-    if j < i:
-        raise MusicError("the range ends before it starts")
-    if j - i + 1 > MAX_BARS:
-        raise MusicError(f"render draws at most {MAX_BARS} bars at a time; give a range, e.g. "
-                         f"b{score.bars[i].number}-b{score.bars[min(j, i + MAX_BARS - 1)].number}")
+    i, j = _range(score, first, last, MAX_BARS)
     tk = _load(score, parts)
     if (i, j) != (0, len(score.bars) - 1):
         tk.select({"measureRange": f"{i + 1}-{j + 1}"})     # Verovio counts bars by position
         tk.redoLayout()
     return [tk.renderToSVG(page) for page in range(1, tk.getPageCount() + 1)]
+
+
+def bars_of(score: Score, first: int | None = None, last: int | None = None, limit: int = 0) -> Score:
+    """Bars first..last (bar numbers; default all) as a score of their own, to draw them alone."""
+    if not score.bars:
+        raise MusicError("the score has no bars")
+    i, j = _range(score, first, last, limit)
+    return score if j - i + 1 == len(score.bars) else excerpt(score, score.bars[i].number, score.bars[j].number, ties=True)
+
+
+def breaks_in(score: Score, first: int | None = None, last: int | None = None) -> int:
+    """How many system and page breaks the bars ask for, after the first bar drawn."""
+    i, j = _range(score, first, last)
+    return sum(b.system_break or b.page_break for b in score.bars[i + 1:j + 1])
 
 
 def proof_svg(score: Score, parts: list[str] | None = None) -> list[str]:
@@ -137,9 +156,11 @@ def find_musescore() -> str:
                            "named by CLEFCORE_MUSESCORE")
 
 
-def musescore_proof(score: Score, out: str, parts: list[str] | None = None, timeout: int = 300) -> list[str]:
-    """The whole score engraved by MuseScore, from clefcore's MusicXML: a PDF, or one PNG or SVG a
-    page (MuseScore names them OUT-1.png, OUT-2.png ...). Returns the files written."""
+def musescore_drawing(score: Score, out: str, parts: list[str] | None = None, trim: bool = False,
+                      timeout: int = 300) -> list[str]:
+    """The score engraved by MuseScore without a window, from clefcore's MusicXML, with its system and page
+    breaks: a PDF, or one PNG or SVG a page (MuseScore names them OUT-1.png, OUT-2.png ...). `trim` cuts the
+    empty paper around the music. Returns the files written."""
     import os
     import subprocess
     import sys
@@ -157,8 +178,9 @@ def musescore_proof(score: Score, out: str, parts: list[str] | None = None, time
         if sys.platform.startswith("linux") and not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
             env.setdefault("QT_QPA_PLATFORM", "offscreen")  # a server without a display
         try:
-            resolution = ["-r", "254"] if target.suffix == ".png" else []   # A4 about 2,100 pixels across
-            done = subprocess.run([program, *resolution, "-o", str(target), str(source)], capture_output=True, text=True,
+            options = ["-r", "254"] if target.suffix == ".png" else []   # A4 about 2,100 pixels across
+            options += ["-T", "40"] if trim else []
+            done = subprocess.run([program, *options, "-o", str(target), str(source)], capture_output=True, text=True,
                                   timeout=timeout, env=env, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
         except subprocess.TimeoutExpired:
             raise MusicError(f"MuseScore did not finish in {timeout} s") from None

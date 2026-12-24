@@ -104,7 +104,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `apply_structure` | — | `reference` (string), `dry_run` (boolean) |
 | `check` | — | — |
 | `repair` | — | `codes` (string), `dry_run` (boolean), `message` (string) |
-| `render` | `output` (string) | `bars` (string), `parts` (string), `version` (integer) |
+| `render` | `output` (string) | `bars` (string), `parts` (string), `version` (integer), `engine` (string) |
 | `proof` | `output` (string) | `parts` (string), `version` (integer), `engine` (string) |
 | `export` | `output` (string) | `format` (string), `parts` (string), `each` (boolean), `unfold` (boolean), `as_written` (boolean), `without_ornaments` (boolean), `without_fermatas` (boolean), `bars` (string), `ties` (boolean) |
 | `log` | — | `limit` (integer) |
