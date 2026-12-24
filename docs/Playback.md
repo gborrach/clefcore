@@ -17,11 +17,15 @@ the project. The `unfold` edit changes the score itself.
   or to the first bar of the movement;
 - on pass n, the volta that holds n is played; a bar line that closes a volta repeats while a
   later volta of the same run is still to come;
-- D.C. goes back to the first bar and D.S. to the segno, once; after the jump, repeats are not
-  taken again and only the last volta of each run is played;
+- D.C. goes back to the first bar and D.S. to the segno, once; up to the bar of the jump, repeats are
+  then not taken again and only the last volta of each run is played. Beyond that bar, as in a coda or
+  the next movement, repeats and later jumps are played as usual;
+- with two segni or codas, a jump goes to the sign of its name (`jump b9 segno B`, `jump b16 ds B`), or
+  else to the nearest: the segno before it, the coda after it;
 - "al Fine" stops at the bar marked Fine (plain D.C. and D.S. too, when there is a Fine), and
-  "al Coda" goes from To Coda to the coda;
-- ties and slurs that the new order cuts are left out.
+  "al Coda" goes from To Coda to the coda (plain D.C. and D.S. too, when there is a To Coda and no Fine);
+- ties and slurs that the new order cuts are left out, but a tie before the repeat goes on into a second
+  ending whose first note receives it (`tie b9.1:C5 from-before`).
 
 An end repeat with no start sign goes back to the bar after the previous repeat. With end repeats at
 bars 2 and 4, clefcore plays 1 2 1 2 3 4 3 4. `check` warns about these repeats, because the notation

@@ -170,8 +170,10 @@ measure	print			layout
 *	print	page-number		layout
 *	print	staff-spacing		layout
 measure	sound			usual
-*	sound	coda		usual	the sign decides
-measure	sound	dacapo		reported
+measure	sound	coda		reported	read as a sign, which the file does not print
+direction	sound	coda		text+graphics
+measure	sound	dacapo	yes	reported	read as a jump, which the file does not print
+measure	sound	dacapo	no	usual
 measure	sound	dalsegno		reported
 *	sound	damper-pedal	yes	reported
 *	sound	damper-pedal	no	usual
@@ -179,11 +181,13 @@ measure	sound	dalsegno		reported
 *	sound	dynamics		reported
 *	sound	elevation		reported
 measure	sound	fine		reported
-*	sound	forward-repeat		usual	the repeats decide
+*	sound	forward-repeat	yes	reported	without a repeat sign
+*	sound	forward-repeat	no	usual
 *	sound	pan		reported
 *	sound	pizzicato	yes	reported
 *	sound	pizzicato	no	usual
-*	sound	segno		usual	the sign decides
+measure	sound	segno		reported	read as a sign, which the file does not print
+direction	sound	segno		text+graphics
 *	sound	soft-pedal	yes	reported
 *	sound	soft-pedal	no	usual
 *	sound	sostenuto-pedal	yes	reported
@@ -193,11 +197,11 @@ measure	sound	fine		reported
 measure	sound	tocoda		reported
 measure	listening			kept
 measure	barline			usual
-*	barline	coda		usual	only for a sign on the bar line
+*	barline	coda		text+graphics
 *	barline	divisions		usual
 *	barline	location	right|left	usual
 *	barline	location	middle	reported
-*	barline	segno		usual	only for a sign on the bar line
+*	barline	segno		text+graphics
 measure	grouping			kept
 measure	link			kept
 measure	bookmark			reported
@@ -398,12 +402,12 @@ barline	bar-style		light-light|light-heavy|dashed|tick|heavy|short|none|heavy-li
 barline	footnote			reported
 barline	level			reported
 barline	wavy-line			kept
-barline	segno			kept
-barline	coda			kept
+barline	segno			text+graphics
+barline	coda			text+graphics
 barline	fermata			kept
 barline	ending			text+graphics
 *	ending	end-length		layout
-*	ending	number		text+graphics
+*	ending	number		text	printed when the ending has no text of its own
 *	ending	print-object	yes	usual
 *	ending	print-object	no	reported
 *	ending	system		layout

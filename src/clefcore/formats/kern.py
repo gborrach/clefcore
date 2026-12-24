@@ -235,7 +235,7 @@ def to_kern(score: Score) -> str:
     for index, mark in score.rehearsal:
         notes[score.bars[index].start].append((top, f"!LO:TX:a:B:t={_text(mark)}"))
     for v in score.voltas:
-        notes[score.bars[v.first].start].append((top, "!LO:TX:a:t=" + ", ".join(f"{x}." for x in v.numbers)))
+        notes[score.bars[v.first].start].append((top, "!LO:TX:a:t=" + (_text(v.text) if v.text else ", ".join(f"{x}." for x in v.numbers))))
     jump_at = {}
     for j in score.jumps:
         bar = score.bars[j.bar]

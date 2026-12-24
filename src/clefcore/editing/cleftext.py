@@ -405,9 +405,10 @@ def show_marks(score: Score, part: str | None = None) -> str:
                 lines.append(f"repeat b{score.bars[first].number}-b{b.number}{times}")
         for v in score.voltas:
             span = f"b{score.bars[v.first].number}" + (f"-b{score.bars[v.last].number}" if v.last != v.first else "")
-            lines.append(f"volta {span} {','.join(map(str, v.numbers))}" + (" --open" if v.open_end else ""))
+            lines.append(f"volta {span} {','.join(map(str, v.numbers))}" + (" --open" if v.open_end else "")
+                         + (f" --text {_quote(v.text)}" if v.text else ""))
         for j in score.jumps:
-            lines.append(f"jump b{score.bars[j.bar].number} {j.kind}")
+            lines.append(f"jump b{score.bars[j.bar].number} {j.kind}" + (f" {_quote(j.name)}" if j.name else ""))
         for m in score.movements:
             lines.append(f"movement b{score.bars[m.first].number} {_quote(m.title)}")
         lines += [f"bar b{b.number} count off" for b in score.bars if not b.counted]
@@ -439,6 +440,10 @@ def show_marks(score: Score, part: str | None = None) -> str:
                 if given:
                     tail = " ".join(v for _, v in given) + (f" {given[0][0][11:]}" if len(given) == 1 and "turn" in mark else "")
                     lines.append(f"ornament {address_text(score, p.id, e.staff, e.onset, e.voice)} {mark} {tail}")
+        for e in p.events:
+            for h in e.heads:
+                if h.tie_stop:
+                    lines.append(f"tie {address_text(score, p.id, e.staff, e.onset, e.voice, h.pitch.name)} from-before")
         for s in sorted(p.spans, key=lambda x: (x.start, x.staff, x.kind, x.end)):
             voice = s.voice if s.kind in ("slur", "gliss", "slide", "trill", "tremolo", "beam") else None
             end = address_text(score, p.id, s.end_lane[0], s.end, s.end_lane[1]) if s.end_staff or s.end_voice \

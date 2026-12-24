@@ -10,9 +10,12 @@ Conventions:
   that closes a volta repeats while a later volta of the group is still to come;
 - D.C. goes back to the first bar and D.S. to the segno, once; after that jump repeats are not
   taken again and only the last volta of each group is played;
+- a D.S. or To Coda with a name goes to the segno or coda of that name, else to the nearest one: the segno
+  before it, the coda after it;
+- a bar after the jump is played as if there had been none: its repeats are taken, and so is a later jump;
 - "al Fine" stops at the bar marked Fine, and plain D.C. and D.S. do too when there is a Fine;
-  "al Coda" goes from the bar marked To Coda to the coda. Fine and To Coda count only after the
-  jump.
+  "al Coda" goes from the bar marked To Coda to the coda, and so do plain D.C. and D.S. when there is a To
+  Coda and no Fine. Fine and To Coda count only after the jump.
 """
 from __future__ import annotations
 
@@ -58,15 +61,16 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
         for i in range(v.first, v.last + 1):
             volta_at[i] = v
     later = {v.first: [w for w in voltas if w.first > v.last and _same_group(voltas, v, w)] for v in voltas}
-    markers = {j.kind: j.bar for j in score.jumps if j.kind in ("segno", "coda")}
-    ends = {}                                     # bar index -> jump kinds at its end
+    ends: dict[int, dict[str, str]] = {}          # bar index -> jump kinds at its end, with their names
     for j in score.jumps:
         if j.kind not in ("segno", "coda"):
-            ends.setdefault(j.bar, set()).add(j.kind)
+            ends.setdefault(j.bar, {})[j.kind] = j.name
+    to_coda = all(any(j.kind == k for j in score.jumps) for k in ("tocoda", "coda"))
     has_fine = any("fine" in k for k in ends.values())
     order: list[int] = []
     passes_out: list[int] = []
     i, start, passes, jumped, mode = 0, 0, 1, False, ""
+    jumps_taken: set[int] = set()
     # Pair explicitly marked repeats in written order. A skipped first
     # ending may have contained the closing repeat, so playback state alone
     # cannot distinguish a subsequent section from an inner repeat.
@@ -103,6 +107,8 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
         if i in openings and start < i:               # a movement begins: nothing goes back before it
             start, passes, active = i, 1, False
             enclosing.clear()
+        if jumped and not mode and i > max(jumps_taken):       # past the jump
+            jumped, start, passes, active = False, i, 1, False
         v = volta_at.get(i)
         if v is not None and i == v.first:
             wanted = (not later[v.first]) if jumped else passes in v.numbers
@@ -117,13 +123,14 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
             start, passes, active = i, 1, True
         order.append(i)
         passes_out.append(passes)
-        kinds = ends.get(i, set())
+        kinds = ends.get(i, {})
         if jumped and "fine" in kinds and mode == "fine":
             break
         if jumped and "tocoda" in kinds and mode == "coda":
-            if "coda" not in markers:
+            to = jump_target(score, "coda", kinds["tocoda"], i)
+            if to is None:
                 raise MusicError(f"To Coda at bar {bars[i].number} has no coda to go to")
-            i = markers["coda"]
+            i = to
             mode = ""
             continue
         times = bars[i].repeat_end
@@ -142,13 +149,15 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
             else:
                 start, passes, active = i + 1, 1, False
         jump = next((k for k in kinds if k.startswith(("dc", "ds"))), None)
-        if jump and not jumped:
+        if jump and not jumped and i not in jumps_taken:
             jumped = True
-            mode = "coda" if jump.endswith("coda") else "fine" if jump.endswith("fine") or has_fine else ""
+            jumps_taken.add(i)
+            mode = "coda" if jump.endswith("coda") else "fine" if jump.endswith("fine") or has_fine else "coda" if to_coda else ""
             if jump.startswith("ds"):
-                if "segno" not in markers:
+                to = jump_target(score, "segno", kinds[jump], i)
+                if to is None:
                     raise MusicError(f"D.S. at bar {bars[i].number} has no segno to go back to")
-                i = markers["segno"]
+                i = to
             else:
                 i = 0
             start, passes, active = i, 1, False
@@ -156,6 +165,15 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
             continue
         i += 1
     return order, passes_out
+
+
+def jump_target(score: Score, kind: str, name: str, at: int) -> int | None:
+    """The bar of the segno or coda that a jump at the end of bar `at` goes to: the one with its name, or the nearest."""
+    signs = [j for j in score.jumps if j.kind == kind]
+    found = sorted(j.bar for j in [j for j in signs if name and j.name == name] or signs)
+    if kind == "segno":
+        return next((b for b in reversed(found) if b <= at), found[0] if found else None)
+    return next((b for b in found if b > at), found[-1] if found else None)
 
 
 def _same_group(voltas: list[Volta], v: Volta, w: Volta) -> bool:
@@ -247,9 +265,13 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
                 if sources is not None:
                     sources.update((new.id, h.id) for new, h in zip(heads, e.heads))
                 # A matching pitch after a jump need not be the original
-                # destination. Only retain ties that follow the written order.
+                # destination. Only retain ties that follow the written order, and
+                # those into a note that says it receives one, as in a second ending.
                 if cut and e.end == b.end and any(h.tie for h in heads):
-                    heads = tuple(replace(h, tie=False, tie_staff=0, tie_voice=0) for h in heads)
+                    receive = _receivers(by_bar[order[k + 1]], score.bars[order[k + 1]].start) if k + 1 < len(order) else {}
+                    heads = tuple(_tied_to(h, e, receive.get(h.pitch.midi)) for h in heads)
+                if k and any(h.tie_stop for h in heads):
+                    heads = tuple(replace(h, tie_stop=False) for h in heads)
                 events.append(replace(e, id=eid, onset=e.onset + shift[k], heads=heads,
                                       lyrics=_verse_for_pass(e, passes_out[k])))
             for s in range(1, p.staves + 1):
@@ -292,6 +314,17 @@ def _verse_for_pass(e: Event, pass_n: int) -> tuple:
         earlier = [x for x in e.lyrics if x.verse <= pass_n]
         chosen = max(earlier, key=lambda x: x.verse) if earlier else None
     return (chosen,) if chosen is not None else ()
+
+
+def _receivers(events, start) -> dict[int, tuple[int, int]]:
+    """The notes at the start of a bar that receive a tie over a repeat or a jump: MIDI key -> (staff, voice)."""
+    return {h.pitch.midi: (e.staff, e.voice) for e in events if e.onset == start and not e.grace for h in e.heads if h.tie_stop}
+
+
+def _tied_to(h: Head, e: Event, lane: tuple[int, int] | None) -> Head:
+    if not h.tie or lane is None:
+        return replace(h, tie=False, tie_staff=0, tie_voice=0)
+    return replace(h, tie_staff=lane[0] if lane[0] != e.staff else 0, tie_voice=lane[1] if lane[1] != e.voice else 0)
 
 
 def _head_rest(h: Head) -> tuple:

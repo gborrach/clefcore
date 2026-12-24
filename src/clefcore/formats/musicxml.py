@@ -496,7 +496,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 left += "<bar-style>heavy-light</bar-style>"
             if volta_start:
                 nums = ",".join(map(str, volta_start.numbers))
-                left += f'<ending number="{nums}" type="start">{nums}.</ending>'
+                left += f'<ending number="{nums}" type="start">{escape(volta_start.text or nums + ".")}</ending>'
             if bar.repeat_start:
                 left += '<repeat direction="forward"/>'
             left += "</barline>"
@@ -575,10 +575,10 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     continue
                 if j.kind in ("segno", "coda"):
                     timed.append((bar.start, 1, f'<direction placement="above"><direction-type><{j.kind}/>'
-                                  f'</direction-type><staff>1</staff><sound {j.kind}="{j.kind}"/></direction>'))
+                                  f'</direction-type><staff>1</staff><sound {j.kind}="{escape(j.name or j.kind)}"/></direction>'))
                     continue
-                sound = {"fine": 'fine="yes"', "tocoda": 'tocoda="coda"'}.get(
-                    j.kind, 'dacapo="yes"' if j.kind.startswith("dc") else 'dalsegno="segno"')
+                sound = {"fine": 'fine="yes"', "tocoda": f'tocoda="{escape(j.name or "coda")}"'}.get(
+                    j.kind, 'dacapo="yes"' if j.kind.startswith("dc") else f'dalsegno="{escape(j.name or "segno")}"')
                 timed.append((bar.end, 1, f'<direction placement="above"><direction-type><words>'
                               f"{JUMP_TEXT[j.kind]}</words></direction-type><staff>1</staff><sound {sound}/>"
                               "</direction>"))

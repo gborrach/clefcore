@@ -83,7 +83,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | insert notes | `insert notes before b3.2: E5 1/8; D5 1/8`, `insert notes violin.11 after b3.2: ...` (the later notes of the voice move inside the bar; without a meter the bar grows) |
 | change a length | `set length b3.1 1/2` (later notes in the bar give way; within the bar), `set length b3.1 1/2 --shift` (they move instead) |
 | delete a note | `delete b4.2:E4` (a whole chord, or the last note, becomes a rest); `delete b4.2 --shift` (the later notes take its place); `delete b3-b4` empties whole bars |
-| tie / untie | `tie b4.4:C5`, `untie b4.4:C5`, `untie b4.4:C5 --chain` (the full connected tie chain), `tie R1/b2.4:C5 to R2` (target voice) |
+| tie / untie | `tie b4.4:C5`, `untie b4.4:C5`, `untie b4.4:C5 --chain` (the full connected tie chain), `tie R1/b2.4:C5 to R2` (target voice), `tie b9.1:C5 from-before` (a second ending receives the tie from before the repeat) |
 | octave line | `ottava b5.1 b8.4 8va` (also 8vb, 15ma, 15mb; `octave line` works too): from a note to the last note under the line; pitches stay as they sound by default. Add `--keep-written` to shift playback instead for all voices of the staff |
 | glissando, slide, trill line | `glissando b3.1 b3.3` from a note to the next, a wavy line (alias `gliss`), `slide b3.1 b3.3` a straight one; both are played as a chromatic run in the last third of the first note; `trill b4.1 b5.1` a trill line over the notes (add `ornament b4.1 trill` for the tr sign) |
 | tempo-change line | `rit b15.1 b16.4`, `accel b3.1 b4.1`, `rall b30.1 b32.1`; between two tempo marks, MIDI changes the tempo on every beat and reaches the next mark on its beat (`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`); without a tempo mark after it, nothing changes |
@@ -177,8 +177,8 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | short bar | `bar b8 length 3/4` (a short bar: a split bar, or before a repeat), `bar b8 length full`; `bar b8 count off` leaves the bar out of the printed bar numbers (addresses still count it), `bar b8 count on` |
 | new line or page | `bar b5 system-break on` (bar 5 starts a new line of music, a system), `bar b9 page-break on` (a new page); `off` in place of `on` takes the break away. `render` and `proof` draw breaks with `--engine musescore` |
 | repeat | `repeat b1-b8` (start and end repeat; `repeat b1-b8 3` is played three times) |
-| volta (ending) | `volta b7-b8 1`, `volta b9 2 --open` (`1,2` for several passes) |
-| jump or marker | `jump b1 segno`, `jump b12 coda`, `jump b8 fine`, `jump b11 tocoda`, `jump b16 ds-al-coda` (also dc, ds, dc-al-fine, dc-al-coda, ds-al-fine) |
+| volta (ending) | `volta b7-b8 1`, `volta b9 2 --open` (`1,2` for several passes), `volta b7-b8 1 --text "First time only"` |
+| jump or marker | `jump b1 segno`, `jump b12 coda`, `jump b8 fine`, `jump b11 tocoda`, `jump b16 ds-al-coda` (also dc, ds, dc-al-fine, dc-al-coda, ds-al-fine); with two segni or codas, `jump b9 segno B` and `jump b16 ds B` |
 | movement | `movement b9 "Adagio"` (a movement begins at bar 9; each movement has its own heading and its bar numbering restarts there); `remove movement b9` |
 | unfold | `unfold` (repeats, voltas, D.C. and D.S. written out in the order they are played; new bars numbered from 1; each pass sings the verse matching it, falling back to the last verse at or before the pass) |
 | score text | `meta title "Waltz"`, `meta composer "Anon."` (printed on the first page: title, subtitle, composer, arranger, lyricist, poet, translator, copyright; information about the work: work-number, movement-number, movement-title, source) |

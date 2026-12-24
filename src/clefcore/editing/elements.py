@@ -125,8 +125,8 @@ def _of_score(score: Score) -> Iterator[Element]:
     yield from (row("meter", i, m.text + (" hidden" if m.hidden else "")) for i, m in score.meters)
     yield from (row("key", i, k.name) for i, k in score.keys)
     yield from (row("rehearsal", i, text) for i, text in score.rehearsal)
-    yield from (row("volta", v.first, ",".join(map(str, v.numbers)), v.last) for v in score.voltas)
-    yield from (row("jump", j.bar, j.kind) for j in score.jumps)
+    yield from (row("volta", v.first, f"{','.join(map(str, v.numbers))} {v.text}".rstrip(), v.last) for v in score.voltas)
+    yield from (row("jump", j.bar, f"{j.kind} {j.name}".rstrip()) for j in score.jumps)
     yield from (row("movement", m.first, m.title) for m in score.movements)
     for t in score.tempos:
         yield Element("tempo", _bare(address_text(score, score.parts[0].id, 1, t.at)),
@@ -171,6 +171,8 @@ def _of_part(score: Score, p) -> Iterator[Element]:
             yield Element("grace" if e.grace else "note", address, f"{h.pitch.name} {length}" + (f" {e.grace}" if e.grace else ""), nid, **where)
             if h.tie:
                 yield Element("tie", address, f"{h.pitch.name}", nid, **where)
+            if h.tie_stop:
+                yield Element("tie", address, f"{h.pitch.name} from before", nid, **where)
             for kind, value in (("fingering", h.fingering), ("notehead", h.notehead), ("velocity", str(h.velocity or "")),
                                 ("courtesy", h.courtesy), *(("place", f"{k} {v}") if is_side(k) else (k, v) for k, v in head_look(h))):
                 if value:

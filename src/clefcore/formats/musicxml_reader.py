@@ -30,7 +30,7 @@ from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornam
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (AUTOMATIC, BARLINES, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (AUTOMATIC, BARLINES, JUMP_TEXT, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
@@ -300,6 +300,22 @@ def _inside_chords(measure: ET.Element) -> set[int]:
                 out.update(held)
             held.clear()
     return out
+
+
+def _own_text(text: str, numbers: tuple[int, ...]) -> str:
+    """What an ending says, when it is not its numbers written in some way."""
+    text = _line(text)
+    return "" if not re.search(r"[^\d\s.,;:)]", text) and [int(x) for x in re.findall(r"\d+", text)] in ([], list(numbers)) else text
+
+
+def _one_sign_each(jumps: tuple[Jump, ...]) -> tuple[Jump, ...]:
+    """The jumps, one of a kind at a bar, with the names of the segni and codas only where the names tell two apart."""
+    one: dict[tuple[int, str], Jump] = {}
+    for j in jumps:
+        one[j.bar, j.kind] = replace(j, name=j.name or one.get((j.bar, j.kind), j).name)
+    used = {kind for kind in ("segno", "coda") if len({j.name for j in one.values() if j.kind == kind}) > 1}
+    return tuple(j if ("segno" if j.kind[:2] in ("se", "ds") else "coda") in used and j.kind != "fine" and j.kind[:2] != "dc"
+                 else replace(j, name="") for j in one.values())
 
 
 def _whole(e, path: str, default: str) -> int:
@@ -1181,6 +1197,7 @@ class _Reader:
         self.unusual = False                 # the part needs the check for lengths that cannot be written
         self.sources = defaultdict(Counter)  # a kept text -> how many each bar of the file has, by bar index
         self.arpeggios: dict[int, str] = {}  # event id -> the number of its arpeggio, or of the bracket against one
+        self.entries: set[int] = set()       # where a note can receive a tie over a repeat or a jump: later endings and codas
         self.real_offsets = False            # the file is from a program that gives with <offset> the place of a tempo
         self.keeping = False                 # the file holds elements that the score cannot represent
         self.lost: Counter[tuple[str, int]] = Counter()      # how many the report names, by (element, bar index)
@@ -1322,7 +1339,7 @@ class _Reader:
         score = _plain_accidentals(_owned_looks(_joined_arpeggios(score, self.arpeggios)))
         if self.keeping:
             self._name_kept(score)
-        return score
+        return score.derive(jumps=_one_sign_each(score.jumps)) if score.jumps else score
 
     def _name_kept(self, score: Score) -> None:
         """Move what the score keeps from "not represented" to "kept" in the report."""
@@ -1497,6 +1514,7 @@ class _Reader:
         tempos, rehearsal, jumps = [], [], []
         voltas: list[Volta] = []
         open_volta: dict[str, tuple[int, tuple[int, ...]]] = {}
+        volta_text: dict[int, str] = {}
         barflags: dict[int, dict] = defaultdict(dict)
         breaks: dict[int, dict] = defaultdict(dict)
         measure_repeats: list[tuple[int, int]] = []   # (bar index, number of bars) of a measure-repeat sign
@@ -1522,6 +1540,8 @@ class _Reader:
                     for details in _lead_lines(e):
                         lines = int(_text(details, "staff-lines"))
                         details.remove(details.find("staff-lines"))
+                if tag == "barline" and first:
+                    self._signs_on_bar_line(e, index, len(bars), jumps)
                 for staff, own in of_measure(e) if self.keeping and tag != "note" else ():
                     at = (last_onset if id(e) in inside_chord else bar.start + t) + _offset(e, grid // divisions)
                     if tag == "barline":
@@ -1695,6 +1715,7 @@ class _Reader:
                         if end.get("type") == "start":
                             self._shared("ending", index, first)
                             open_volta[end.get("number", "1")] = (index, nums)
+                            volta_text[index] = _own_text(end.text, nums)
                         elif end.get("type") in ("stop", "discontinue"):
                             number = end.get("number", "1")
                             # Some exporters omit the ending number on a stop.
@@ -1716,9 +1737,8 @@ class _Reader:
                         if label in INSTRUMENTS and INSTRUMENTS[label].staves == staves:
                             named_changes[bar.start + t] = label
                 elif tag == "sound":
-                    for jump in ("dacapo", "dalsegno", "fine", "tocoda"):       # a jump is read with its printed text
-                        if e.get(jump):
-                            report.missing(f"sound {jump} without a text", bar.number)
+                    self._sound_jumps(e, index, first, jumps)
+                    self._hidden_repeat(e, index, first, barflags)
                     if e.get("dynamics"):
                         report.missing("sound dynamics without a sign", bar.number)
                     if e.get("tempo"):
@@ -1734,6 +1754,11 @@ class _Reader:
         for number, (first_bar, nums) in open_volta.items():
             voltas.append(Volta(first_bar, first_bar, nums, True))
             report.notes.append(f"a volta that starts in bar {bars[first_bar].number} has no end; it is closed there")
+        if first:
+            voltas = [replace(v, text=volta_text.get(v.first, "")) for v in voltas]
+            closed = {v.last + 1 for v in voltas}
+            self.entries = {bars[i].start for i in (*(v.first for v in voltas if v.first in closed),
+                                                    *(j.bar for j in jumps if j.kind == "coda")) if i < len(bars)}
         if open_repeat is not None:
             m, n = open_repeat                     # a measure-repeat with no stop runs to the end of the part
             measure_repeats.append((m, n if n is not None else len(bars) - m))
@@ -2217,6 +2242,34 @@ class _Reader:
         if text:
             directions.append(("text", staff, at, text))
 
+    def _signs_on_bar_line(self, e, index: int, count: int, jumps: list[Jump]) -> None:
+        """A segno or a coda on a bar line stands at the start of the bar after it."""
+        at = index + (e.get("location", "right") == "right")
+        for kind in ("segno", "coda"):
+            signs = e.findall(kind)
+            if (signs or e.get(kind)) and at < count:
+                jumps.append(Jump(at, kind, "-".join(e.get(kind, "").split())))
+                for x in signs:
+                    e.remove(x)
+                    self.lost[f"{kind} on a bar line", index] -= 1
+
+    def _sound_jumps(self, sound, index: int, first: bool, jumps: list[Jump]) -> None:
+        """The jumps of a <sound> on its own, which the file plays and does not print. Clefcore prints every jump."""
+        found = [Jump(index, kind, "-".join(sound.get(kind).split())) for kind in ("segno", "coda", "tocoda") if sound.get(kind)]
+        found += [Jump(index, "dc")] if sound.get("dacapo") == "yes" else []
+        found += [Jump(index, "ds", "-".join(sound.get("dalsegno").split()))] if sound.get("dalsegno") else []
+        found += [Jump(index, "fine")] if sound.get("fine") else []
+        for j in found:
+            self._shared("jump", index, first)
+            if first and not any((x.bar, x.kind) == (index, j.kind) for x in jumps):
+                jumps.append(j)
+                self.report.notes.append(f"bar {self.view.bars[index].number}: the file plays a jump and does not print it; "
+                                         f"it is read as {JUMP_TEXT[j.kind] or 'a ' + j.kind}")
+
+    def _hidden_repeat(self, sound, index: int, first: bool, barflags) -> None:
+        if first and sound.get("forward-repeat") == "yes" and not barflags.get(index, {}).get("repeat_start"):
+            self.report.missing("sound forward-repeat without a sign", self.view.bars[index].number)
+
     def _hairpins(self, ends, spans) -> None:
         """Pair the ends of the hairpins in time: a file can write a later end first. At one place a hairpin ends before the
         next starts."""
@@ -2354,8 +2407,10 @@ class _Reader:
                     self._shared("rehearsal", index, first)
                     rehearsal.append((index, (x.text or "").strip()))
                 elif x.tag in ("segno", "coda"):
+                    if sound is not None and sound.get({"segno": "dalsegno", "coda": "tocoda"}[x.tag]) and not sound.get(x.tag):
+                        continue                              # the sign in the text of the jump: "D.S. %"
                     self._shared(x.tag, index, first)
-                    jumps.append(Jump(index, x.tag))
+                    jumps.append(Jump(index, x.tag, "-".join(sound.get(x.tag, "").split()) if sound is not None else ""))
         if loud:
             signs = [k for k in range(before, len(directions)) if directions[k][0] in ("dynamic", "other-dynamics")]
             velocity = _velocity(loud, self.report, self.view.bars[index].number)
@@ -2364,8 +2419,13 @@ class _Reader:
             elif directions[signs[-1]][0] != "dynamic" or velocity != usual_velocity(directions[signs[-1]][3]):
                 directions[signs[-1]] = (*directions[signs[-1]], velocity)
         if sound is not None:
+            self._hidden_repeat(sound, index, first, {})
             kind = None
             low = words.lower()
+            for sign in ("segno", "coda"):
+                if first and sound.get(sign) and e.find(f"direction-type/{sign}") is None:      # drawn in another way
+                    jumps.append(Jump(index, sign, "-".join(sound.get(sign).split())))
+                    used_words = used_words or low in (sign, "$", "%", "\u00d8", "\U0001d10b", "\U0001d10c", "\ue047", "\ue048", "")
             if sound.get("dacapo") == "yes":
                 kind = "dc-al-fine" if "fine" in low else "dc-al-coda" if "coda" in low else "dc"
             elif sound.get("dalsegno"):
@@ -2379,7 +2439,8 @@ class _Reader:
             if sound.get("tempo"):
                 self._shared("tempo", index, first)
             if kind and first:
-                jumps.append(Jump(index, kind))
+                target = sound.get("dalsegno" if kind.startswith("ds") else "tocoda" if kind == "tocoda" else "", "")
+                jumps.append(Jump(index, kind, "-".join(target.split())))
                 used_words = True
             if first and sound.get("tempo") and not any(t.at == acts for t in tempos):
                 try:
@@ -2698,7 +2759,7 @@ class _Reader:
             events += fixed
         self.moved_graces = {}
         self.first_piece = next_id[0]                 # the notes made from here on are pieces of a note
-        events = _normalise(events, bars, next_id, report, name, incoming_ties, self.grid, self.moved_graces)
+        events = _normalise(events, bars, next_id, report, name, incoming_ties, self.grid, self.moved_graces, self.entries)
         beams = _BeamFilter(self.view, beam_marks) if beam_marks else None
         events = _fill(events, self.view, staves, next_id, report, name, voice_map, tuplet_spans, beams)
         beam_groups = list(beams.pending) if beams else []
@@ -3073,7 +3134,7 @@ def _graces_to_their_notes(lanes: dict, starts_at: dict, moved: dict) -> None:
 
 
 def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportReport, name: str,
-               incoming_ties: set[int] | None = None, tpq: int = 1, moved: dict | None = None) -> list[Event]:
+               incoming_ties: set[int] | None = None, tpq: int = 1, moved: dict | None = None, entries=()) -> list[Event]:
     """Split events at bar lines and into notatable lengths (tied), drop grace notes with no main
     note and ties that reach no equal pitch. `moved` gets the grace notes that go to the voice of their main
     note: {(staff, voice, onset): (staff, voice)}."""
@@ -3180,15 +3241,21 @@ def _normalise(events: list[Event], bars: list[Bar], next_id, report: ImportRepo
                 x = replace(x, heads=tuple(replace(h, tie=False) for h in x.heads))
             result.append(x)
     # A stop at the very beginning can represent an incoming excerpt tie.
-    # Internal orphan stops are still ignored. No earlier event can supply
+    # Other orphan stops are ignored. No earlier event can supply
     # a tie at the opening, except a tied before-grace at the same onset.
     opening_targets = {
         (h.tie_lane(e), h.pitch.midi)
         for e in result if e.grace and e.grace != "after" and e.end == bars[0].start
         for h in e.heads if h.tie
     }
+    if entries:                                      # at a second ending a tie can come from before the repeat
+        opening_targets |= {(h.tie_lane(e), h.pitch.midi, e.end) for e in result if e.end in entries for h in e.heads if h.tie}
     for i, e in enumerate(result):
-        if not e.grace and e.onset == bars[0].start:
+        if not e.grace and e.onset in entries and any(h.id in incoming_ties for h in e.heads):
+            result[i] = replace(e, heads=tuple(
+                replace(h, tie_stop=True) if h.id in incoming_ties and ((e.staff, e.voice), h.pitch.midi, e.onset) not in opening_targets
+                else h for h in e.heads))
+        elif not e.grace and e.onset == bars[0].start:
             heads = tuple(
                 replace(h, tie_stop=True)
                 if h.id in incoming_ties and ((e.staff, e.voice), h.pitch.midi) not in opening_targets
