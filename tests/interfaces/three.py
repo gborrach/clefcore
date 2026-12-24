@@ -91,8 +91,8 @@ def _timeless(value):
 
 def _content(path: Path):
     """What a file holds; of a project, everything but the times of its versions."""
-    if path.suffix == ".svg":                                  # Verovio numbers its own elements anew each time
-        return re.findall(r'id="n\d+"', path.read_text(encoding="utf-8"))
+    if path.suffix == ".svg":                                  # Verovio gives its own elements a new random id each time: the notes have ours
+        return re.findall(r'id="([^"]+)" class="note"', path.read_text(encoding="utf-8"))
     if not zipfile.is_zipfile(path):
         return path.read_bytes()
     with zipfile.ZipFile(path) as z:
