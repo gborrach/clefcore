@@ -104,7 +104,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `invert` | `file` `to` `--output` `--dry-run` `--message` `-m` `--author` | undo a batch from the scores: apply the inverse of the changes since a version |
 | `join` | `a` `b` `--output` `--dry-run` `--keep-signs` `--message` `-m` `--author` | join two independent scores end to end, the second following the first |
 | `overlay` | `a` `b` `--output` `--align` `--dry-run` `--message` `-m` `--author` | overlay two independent scores as separate parts on one shared timeline |
-| `find` | `file` `[pattern]` `--pitch` `--mark` `--lyrics` `--out-of-range` `--text` `--bpm` `--tempo` `--in` | find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
+| `find` | `file` `[pattern]` `--kind` `--value` `--pitch` `--mark` `--lyrics` `--out-of-range` `--text` `--bpm` `--tempo` `--in` | find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `summary` | `file` `[part]` | range, note counts, empty bars and dynamics per part |
 | `tag` | `file` `name` `[n]` | name a version (default: the current one) |
 | `blame` | `file` `[bars]` | the last version that changed each bar |

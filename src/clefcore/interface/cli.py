@@ -233,7 +233,8 @@ def human(command: str, r: dict) -> str:
     if command in ("undo", "redo"):
         return f"version {r['version']}: back to the state of version {r['state_of']}"
     if command == "find":
-        rows = [f"{h['address']}  {h['event']}  ({', '.join(h['found'])})" for h in r["found"]]
+        rows = [("  ".join(x for x in (h["kind"], h["address"], h["event"], h.get("id", "")) if x) if h["found"] == ["kind"] else
+                 f"{h['address']}  {h['event']}  ({', '.join(h['found'])})") for h in r["found"]]
         return "\n".join(rows + [f"{r['count']} found"])
     if command == "summary":
         lines = []

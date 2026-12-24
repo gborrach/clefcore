@@ -68,7 +68,7 @@ merged.clef` takes the bars each copy changed since `base.clef` and lists as con
 `clefcore join first.clef second.clef --output both.clef` puts one score after the other;
 `clefcore overlay violin.clef piano.clef --output duo.clef` puts them together as separate parts. Each
 previews with `--dry-run`. `merge` and `join` leave out a meter, key, tempo or clef that they made repeat the one in
-force, and say so; `--keep-signs` keeps it. `clefcore invert song.clef N` takes back the changes made since version N as a
+force, and say so; `--keep-signs` keeps it. `edit` leaves them out too, at the end of the batch. `clefcore invert song.clef N` takes back the changes made since version N as a
 new version. `clefcore upgrade song.clef` rewrites the history of an older project in the current format.
 
 ## See and change one thing
@@ -104,6 +104,9 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | velocity of a passage | text, audio | `dyn ADDRESS mf`, or `dyn ADDRESS mf=70`, with the address the view gives |
 | program, volume and pan of a part | audio | `sound flute program 74 volume 80 pan -30`, `sound flute auto` |
 | a note, a mark, a line, a tuplet | any | `delete n000012`, `remove d000024`, `remove s000025`, `remove t000026` |
+
+To take anything else away, use `remove` with its kind and the id or the address: `remove fingering n000012`,
+`remove color s000025`, `remove key b9`. `clefcore find FILE --kind key` gives both.
 
 ## Bar text (cleftext)
 
@@ -171,7 +174,9 @@ melisma); `*` skips a note without a syllable; `‿` joins two syllables on one 
 
 Outside `clefcore edit`: `clefcore find FILE "C5 1/4; D5 1/4"` lists where a pattern occurs (a pitch without
 octave matches every octave; also `--pitch F#`, `--mark stacc`, `--lyrics sun`, `--out-of-range`,
-`--in violin/b1-b8`); `clefcore summary FILE` gives each part's range, note count, empty bars and
+`--in violin/b1-b8`); `clefcore find FILE --kind slur,dyn` lists every element of those kinds, `--value p` only those
+that say so, and `--kind all` everything. The kinds are those of `remove KIND ADDRESS`, listed by `clefcore guide remove`,
+and each result has the address, and the id if there is one, that `remove` and the other commands take; `clefcore summary FILE` gives each part's range, note count, empty bars and
 dynamics; `clefcore undo FILE` steps back (again to go further) and `clefcore redo FILE` forward again.
 
 `clefcore instruments` lists instrument names. Transposing instruments (clarinet-bb, horn, alto-sax,

@@ -17,7 +17,7 @@ def piece(tmp_path):
 
 def test_find_tempo_and_text(piece):
     assert [r["kind"] for r in piece.find(text="ALLEGRO")["found"]] == ["text", "tempo"]
-    assert piece.find(text="SOTTO")["found"][0]["kind"] == "other-dynamics"
+    assert piece.find(text="SOTTO")["found"][0]["kind"] == "dyn"
     assert piece.find(text="Trio")["found"][0]["address"] == "b2.1"
     assert piece.find(tempo="Allegro con brio")["count"] == 1
     assert piece.find(tempo="sotto")["count"] == 0
@@ -56,4 +56,5 @@ def test_find_musicxml_roundtrip(piece, tmp_path):
     piece.export(str(xml))
     imported = Project.import_file(xml, tmp_path / "again.clef")
     for args in (dict(tempo="con brio"), dict(bpm=72.5), dict(text="sotto voce"), dict(text="trio")):
-        assert imported.find(**args)["found"] == piece.find(**args)["found"]
+        same = [[{k: v for k, v in hit.items() if k != "id"} for hit in p.find(**args)["found"]] for p in (imported, piece)]
+        assert same[0] == same[1]

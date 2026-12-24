@@ -303,10 +303,14 @@ OPERATIONS: tuple[Operation, ...] = (
         tool_summary="Overlay two independent scores as separate parts on one shared timeline: an ensemble. "
                      "Keeps each instrument distinct, lines the first downbeats up, flags conflicting tempo, "
                      "meter or repeat instructions, and writes only when the overlay is valid."),
-    Operation("find", 'find notes: a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every '
-              "octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels", ops.find, (
+    Operation("find", 'find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as '
+              '"C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, '
+              "text, BPM or tempo labels", ops.find, (
                   Param("pattern", help='notes in order, e.g. "C5 1/4; D5 1/4"; octaves may be left out',
                         default="", positional=True, optional_positional=True),
+                  Param("kind", help="kinds of element separated by commas, e.g. slur,dyn, or all; the names that "
+                                     "`remove` takes, which `guide remove` lists", default=""),
+                  Param("value", help="with kind: only those that say this, e.g. p for a dynamic or D for a key", default=""),
                   Param("pitch", help="a pitch with or without its octave, e.g. F#5 or F#", default=""),
                   Param("mark", help="a mark on a note, e.g. stacc or trill; `guide mark` lists them", default=""),
                   Param("lyrics", help="sung words or part of them", default=""),
@@ -371,7 +375,8 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "invert": ('clefcore invert song.clef 3 --dry-run',),
     "join": ('clefcore join first.clef second.clef --output both.clef',),
     "overlay": ('clefcore overlay violin.clef piano.clef --output duo.clef --align bar',),
-    "find": ('clefcore find song.clef "C5 1/4; D5 1/4" --in b1-b8', 'clefcore find song.clef --mark stacc',),
+    "find": ('clefcore find song.clef "C5 1/4; D5 1/4" --in b1-b8', 'clefcore find song.clef --mark stacc',
+             'clefcore find song.clef --kind dyn --value p',),
     "summary": ('clefcore summary song.clef violin',),
     "tag": ('clefcore tag song.clef draft',),
     "blame": ('clefcore blame song.clef b1-b4',),

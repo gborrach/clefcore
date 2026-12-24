@@ -9,6 +9,9 @@
 - `key`, `clef`, `tempo`, `change instrument`, `meter` and `delete bars` no longer leave a sign that says what is in force
   already: going back to the earlier key takes the change away. The answer lists such signs under `left_out`. They go at
   the end of the batch, so the order of its commands does not matter.
+- `find --kind slur,dyn` finds every kind of element, under the names that `remove` takes, `--value` only those that say
+  something, such as `--kind key --value D`. Results give the id to use in the next command, those for notes too.
+  Dynamics in words are now of the kind `dyn`, which was `other-dynamics`.
 - `remove KIND ADDRESS` takes away every kind of element, under the same names as the rest of Clefcore: signs on a note,
   fingerings, note heads, velocities, ties, colours and the other choices about the look, bar lines, breaks, sounds,
   transpositions, voices, title texts. An id can take the place of the address. The other forms (`unmark`, `off`,
