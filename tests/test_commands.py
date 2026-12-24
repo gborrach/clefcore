@@ -34,13 +34,13 @@ def test_copy_paste_cut_and_delete_range(tmp_path):
     r = ops.edit(path, ["copy violin/b1"])
     assert r["note"] == "copied to the clipboard"
     ops.edit(path, ["paste clarinet/b2 --octave down"])          # the clipboard survives between calls
-    text = ops.show_text(path, "b2", "clarinet")["text"]
+    text = ops.show_text(path, "b2", "clarinet", long=True)["text"]
     assert text == "b2 | clarinet.11: 1 D4 1/4; 2 E4 1/4; 3 F#4 1/2"   # written a tone higher, an octave down
     ops.edit(path, ["cut violin/b1", "paste violin/b3"])
-    assert ops.show_text(path, "b1", "violin")["text"] == "b1 | violin.11: 1 R 1"
-    assert "1 C5 1/4" in ops.show_text(path, "b3", "violin")["text"]
+    assert ops.show_text(path, "b1", "violin", long=True)["text"] == "b1 | violin.11: 1 R 1"
+    assert "1 C5 1/4" in ops.show_text(path, "b3", "violin", long=True)["text"]
     ops.edit(path, ["delete b3"])
-    assert ops.show_text(path, "b3")["text"] == "b3 | violin.11: 1 R 1 | clarinet.11: 1 R 1"
+    assert ops.show_text(path, "b3", long=True)["text"] == "b3 | violin.11: 1 R 1 | clarinet.11: 1 R 1"
     with pytest.raises(ops.ClefcoreError):
         ops.edit(str(tmp_path / "a.clef"), ["paste b1 --octave sideways"])
 
@@ -154,11 +154,11 @@ def test_find_summary_undo_redo(tmp_path):
     v = ops.info(path)["version"]
     ops.undo(path)
     ops.undo(path)
-    assert ops.show_text(path)["text"] == "b1 | 11: 1 R 1\nb2 | 11: 1 R 1\nb3 | 11: 1 R 1"
+    assert ops.show_text(path, long=True)["text"] == "b1 | 11: 1 R 1\nb2 | 11: 1 R 1\nb3 | 11: 1 R 1"
     ops.redo(path)
-    assert "C5" in ops.show_text(path)["text"] and "dyn" not in ops.show_text(path, marks=True)["marks"]
+    assert "C5" in ops.show_text(path, long=True)["text"] and "dyn" not in ops.show_text(path, marks=True, long=True)["marks"]
     ops.redo(path)
-    assert "dyn b1.1 p" in ops.show_text(path, marks=True)["marks"]
+    assert "dyn b1.1 p" in ops.show_text(path, marks=True, long=True)["marks"]
     with pytest.raises(ops.ClefcoreError, match="nothing to redo"):
         ops.redo(path)
     assert ops.info(path)["version"] == v + 4
@@ -354,7 +354,7 @@ def test_remove_one_syllable_and_a_rehearsal_mark(tmp_path):
     ops.write(path, "b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4")
     ops.edit(path, ['lyrics b1.1 "In the spring time"', "rehearsal b2 A"])
     ops.edit(path, ["remove lyric b1.2", 'lyrics b1.2 "a"', "remove rehearsal b2"])
-    marks = ops.show_text(path, marks=True)["marks"]
+    marks = ops.show_text(path, marks=True, long=True)["marks"]
     assert "In a spring time" in marks and "rehearsal" not in marks, marks
 
 
@@ -363,10 +363,10 @@ def test_grace_notes_are_added_and_removed_one_by_one(tmp_path):
     ops.new(path, bars=1, parts="flute")
     ops.write(path, "b1 | 11: 1 C5 1/4; 2 gA5 1/8; 2 B5 1/4; 3 D5 1/2")
     ops.edit(path, ["grace b1.2 G5 1/16 appoggiatura", "grace b1.3 E5 after", "grace b1.1 D5 1/32"])
-    assert ops.show_text(path)["text"] == \
+    assert ops.show_text(path, long=True)["text"] == \
         "b1 | 11: 1 gD5 1/32; 1 C5 1/4; 2 gA5 1/8; 2 GG5 1/16; 2 B5 1/4; 3 D5 1/2; 3 aE5 1/8"
     ops.edit(path, ["remove grace b1.2:A5", "remove grace b1.3 after", "remove grace b1.1"])
-    assert ops.show_text(path)["text"] == "b1 | 11: 1 C5 1/4; 2 GG5 1/16; 2 B5 1/4; 3 D5 1/2"
+    assert ops.show_text(path, long=True)["text"] == "b1 | 11: 1 C5 1/4; 2 GG5 1/16; 2 B5 1/4; 3 D5 1/2"
 
 
 def test_grace_slurs_follow_the_preceding_group_and_end_lane():

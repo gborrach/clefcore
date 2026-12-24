@@ -42,13 +42,13 @@ def song(tmp_path):
 
 def test_history(song, tmp_path):
     song.write("b1 | 11: 1 D5 1")
-    before = song.show()["text"]
+    before = song.show(long=True)["text"]
     song.undo()
-    assert "C5" in song.show()["text"] and song.log()["versions"][0]["author"] == "ann"
+    assert "C5" in song.show(long=True)["text"] and song.log()["versions"][0]["author"] == "ann"
     song.redo()
-    assert song.show()["text"] == before
+    assert song.show(long=True)["text"] == before
     song.invert(1, message="back")
-    assert "C5" in song.show()["text"] and song.log()["versions"][0]["message"] == "back"
+    assert "C5" in song.show(long=True)["text"] and song.log()["versions"][0]["message"] == "back"
     assert song.invert(0, output=tmp_path / "b.clef", dry_run=True)["dry_run"] and not (tmp_path / "b.clef").exists()
     song.compact(keep_last=1)
     song.flatten(tmp_path / "flat.clef")

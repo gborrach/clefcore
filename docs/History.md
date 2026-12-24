@@ -13,7 +13,7 @@ Run the examples in order, in an empty directory.
 
 ```bash
 clefcore new song.clef --parts violin --bars 4
-clefcore write song.clef 'b1 | 11: 1 C5 1/2; 3 E5 1/2' 'b2 | 11: 1 G5 1' 'b3 | 11: 1 F5 1/2; 3 D5 1/2' 'b4 | 11: 1 C5 1' --message 'Write the melody'
+clefcore write song.clef '11 b1: C5/2 E5' '11 b2: G5/1' '11 b3: F5/2 D5' '11 b4: C5/1' --message 'Write the melody'
 clefcore edit song.clef 'dyn b1.1 p' 'slur b1.1 b2.1' --message 'Add marks' --author agent:anna
 clefcore edit song.clef 'pitch b2.1:G5 A5' 'key b3 F' 'barline b4 final' --message 'Second phrase in F'
 ```

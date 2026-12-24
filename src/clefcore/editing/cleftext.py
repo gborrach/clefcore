@@ -243,9 +243,8 @@ def tie_text(e: Event, h, keyboard: bool) -> str:
     return "~" + (("R" if staff == 1 else "L") if keyboard else str(staff)) + str(voice)
 
 
-def format_event(score: Score, index: int, e: Event, ids: bool = False, keyboard: bool = False) -> str:
-    bar = score.bars[index]
-    beat = format_beat(score, index, e.onset - bar.start)
+def event_text(score: Score, e: Event, ids: bool = False, keyboard: bool = False) -> tuple[str, str, list[str]]:
+    """The notes, the length and the marks of an event."""
     if e.is_rest:
         content = "R" if e.whole_bar else "r"
     else:
@@ -255,17 +254,31 @@ def format_event(score: Score, index: int, e: Event, ids: bool = False, keyboard
             heads.append(f"{t}@{id_text('n', h.id)}" if ids else t)
         content = GRACE_TEXT.get(e.grace, "") + "+".join(heads)
     length = format_whole(score.quarters(e.display if e.grace else e.duration))
-    marks = "".join(" " + MARK_SHORT.get(m, m) for m in e.marks)
-    return f"{beat} {content} {length}{marks}"
+    return content, length, [MARK_SHORT.get(m, m) for m in e.marks]
+
+
+def format_event(score: Score, index: int, e: Event, ids: bool = False, keyboard: bool = False) -> str:
+    content, length, marks = event_text(score, e, ids, keyboard)
+    return " ".join([format_beat(score, index, e.onset - score.bars[index].start), content, length, *marks])
+
+
+def lane_events(score: Score, p, index: int, concert: bool = False) -> list[tuple[tuple[int, int], list[Event]]]:
+    """The voices of a part in a bar, (staff, voice) with their events; with concert=True at sounding pitch."""
+    from dataclasses import replace
+    lanes: dict[tuple[int, int], list[Event]] = {}
+    for e in score.bar_events(p.id)[index]:
+        lanes.setdefault((e.staff, e.voice), []).append(e)
+    steps, semis = p.transposition_at(score.bars[index].start) if concert else (0, 0)
+    if (steps, semis) != (0, 0):
+        lanes = {lane: [replace(e, heads=tuple(replace(h, pitch=h.pitch.transpose(steps, semis)) for h in e.heads)) for e in evs]
+                 for lane, evs in lanes.items()}
+    return sorted(lanes.items())
 
 
 def show(score: Score, first: int | None = None, last: int | None = None, part: str | None = None,
          ids: bool = False, concert: bool = False) -> str:
     """Bars as cleftext. With concert=True, pitches are shown as they sound (for reading only: `write`
     takes written pitch)."""
-    from dataclasses import replace as _replace
-
-    from ..score.instruments import TABLE as INSTRUMENTS
     lines = []
     for index, bar in enumerate(score.bars):
         if (first is not None and bar.number < first) or (last is not None and bar.number > last):
@@ -274,14 +287,7 @@ def show(score: Score, first: int | None = None, last: int | None = None, part: 
         for p in score.parts:
             if part and p.id != part:
                 continue
-            lanes: dict[tuple[int, int], list[Event]] = {}
-            for e in score.bar_events(p.id)[index]:
-                lanes.setdefault((e.staff, e.voice), []).append(e)
-            steps, semis = p.transposition_at(bar.start) if concert else (0, 0)
-            for (staff, voice), evs in sorted(lanes.items()):
-                if (steps, semis) != (0, 0):
-                    evs = [_replace(e, heads=tuple(_replace(h, pitch=h.pitch.transpose(steps, semis))
-                                                   for h in e.heads)) for e in evs]
+            for (staff, voice), evs in lane_events(score, p, index, concert):
                 items = "; ".join(format_event(score, index, e, ids, p.keyboard) for e in evs)
                 blocks.append(f"{lane_text(score, p.id, staff, voice)}: {items}")
         lines.append(f"b{bar.number} | " + " | ".join(blocks) if blocks else f"b{bar.number}")
@@ -362,57 +368,60 @@ def _quote(text: str) -> str:
     return '"' + text.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def _lyric_lines(score: Score, p) -> list[str]:
+def _lyric_lines(score: Score, p, start: int, end: int) -> list[str]:
     from .edit import lyric_notes
     lines = []
     lanes = sorted({(e.staff, e.voice) for e in p.events if e.lyrics})
     for staff, voice in lanes:
-        notes = lyric_notes(p, staff, voice)
+        notes = [e for e in lyric_notes(p, staff, voice) if start <= e.onset < end]
         verses = sorted({x.verse for e in notes for x in e.lyrics})
         for verse in verses:
-            start, tokens, pending, extend = None, [], [], False
+            head, tokens, pending, extend = None, [], [], False
             for e in notes:
                 lyr = next((x for x in e.lyrics if x.verse == verse), None)
                 if lyr:
-                    start = start or e
+                    head = head or e
                     tokens += pending + [lyr.text + ("-" if lyr.syllabic in ("begin", "middle") else "")]
                     pending, extend = [], lyr.extend
-                elif start is not None:
+                elif head is not None:
                     pending.append("_" if extend else "*")
             if pending and extend:
                 # the model keeps that the last syllable is extended, not over how many notes:
                 # one _ says it, where the remaining notes of the voice could be hundreds
                 tokens.append("_")
             verse_opt = f" --verse {verse}" if verse > 1 else ""
-            lines.append(f"lyrics {address_text(score, p.id, staff, start.onset, voice)} "
+            lines.append(f"lyrics {address_text(score, p.id, staff, head.onset, voice)} "
                          f"{_quote(' '.join(tokens))}{verse_opt}")
     return lines
 
 
-def show_marks(score: Score, part: str | None = None) -> str:
+def show_marks(score: Score, part: str | None = None, first: int | None = None, last: int | None = None) -> str:
     """Dynamics, text, hairpins, slurs, pedal, lyrics, part groups, repeats, voltas, jumps and
-    movements, as `clefcore edit` commands."""
+    movements, as `clefcore edit` commands. With bar numbers, those that stand or sound in the bars, without the part groups."""
     lines = []
+    a = score.bar_index(first) if first is not None else 0
+    z = score.bar_index(last) if last is not None else len(score.bars) - 1
+    low, high = (score.bars[a].start, score.bars[z].end + (z == len(score.bars) - 1)) if first is not None or last is not None else (-1, float("inf"))
     if not part:
-        for g in score.groups:
+        for g in score.groups if high == float("inf") else ():
             lines.append(f"group {g.first} {g.last} {g.symbol}" + (f" {_quote(g.name)}" if g.name else "") + (f" --short {_quote(g.short)}" if g.short else "")
                          + ("" if g.barline else " --no-barline"))
         starts = [i for i, b in enumerate(score.bars) if b.repeat_start]
         for i, b in enumerate(score.bars):
-            if b.repeat_end:
-                first = max((k for k in starts if k <= i), default=0)
+            opens = max((k for k in starts if k <= i), default=0)
+            if b.repeat_end and opens <= z and i >= a:
                 times = f" {b.repeat_end}" if b.repeat_end != 2 else ""
-                lines.append(f"repeat b{score.bars[first].number}-b{b.number}{times}")
-        for v in score.voltas:
+                lines.append(f"repeat b{score.bars[opens].number}-b{b.number}{times}")
+        for v in (v for v in score.voltas if v.first <= z and v.last >= a):
             span = f"b{score.bars[v.first].number}" + (f"-b{score.bars[v.last].number}" if v.last != v.first else "")
             lines.append(f"volta {span} {','.join(map(str, v.numbers))}" + (" --open" if v.open_end else "")
                          + (f" --text {_quote(v.text)}" if v.text else ""))
-        for j in score.jumps:
+        for j in (j for j in score.jumps if a <= j.bar <= z):
             lines.append(f"jump b{score.bars[j.bar].number} {j.kind}" + (f" {_quote(j.name)}" if j.name else ""))
-        for m in score.movements:
+        for m in (m for m in score.movements if a <= m.first <= z):
             lines.append(f"movement b{score.bars[m.first].number} {_quote(m.title)}")
-        lines += [f"bar b{b.number} count off" for b in score.bars if not b.counted]
-        for b in score.bars:
+        lines += [f"bar b{b.number} count off" for b in score.bars[a:z + 1] if not b.counted]
+        for b in score.bars[a:z + 1]:
             if b.system_break:
                 lines.append(f"bar b{b.number} system-break on")
             if b.page_break:
@@ -420,10 +429,10 @@ def show_marks(score: Score, part: str | None = None) -> str:
     for p in score.parts:
         if part and p.id != part:
             continue
-        for x in items_of(p) if has_kept(p) else ():       # a comment, since no command writes them
+        for x in (x for x in items_of(p) if low <= x.at < high) if has_kept(p) else ():       # a comment, since no command writes them
             lines.append(f"# kept {kept_address(score, x)} {facts(x.value).name}")
         for d in p.directions:
-            if d.kind == KEPT:
+            if d.kind == KEPT or not low <= d.at < high:
                 continue
             verb = {"dynamic": "dyn", "other-dynamics": "dyn", "chord": "chord symbol",
                     "figured-bass": "figured-bass"}.get(d.kind, "text")
@@ -433,18 +442,19 @@ def show_marks(score: Score, part: str | None = None) -> str:
             if d.velocity:
                 value += f" --velocity {d.velocity}" if d.kind == "other-dynamics" else f"={d.velocity}"
             lines.append(f"{verb} {address_text(score, p.id, d.staff, d.at)} {value}")
-        for e in p.events if any(e.look for e in p.events) else ():
+        events = [e for e in p.events if low <= e.onset < high]
+        for e in events if any(e.look for e in events) else ():
             for mark in e.marks:              # the accidentals of an ornament: above, below, or one of them with its side
                 given = [(side, value) for side, names in ORNAMENT_ACCIDENTALS.items() if (value := chosen(e.look, side))
                          and mark == next((m for m in e.marks if m in names), "")] if e.look else []
                 if given:
                     tail = " ".join(v for _, v in given) + (f" {given[0][0][11:]}" if len(given) == 1 and "turn" in mark else "")
                     lines.append(f"ornament {address_text(score, p.id, e.staff, e.onset, e.voice)} {mark} {tail}")
-        for e in p.events:
+        for e in events:
             for h in e.heads:
                 if h.tie_stop:
                     lines.append(f"tie {address_text(score, p.id, e.staff, e.onset, e.voice, h.pitch.name)} from-before")
-        for s in sorted(p.spans, key=lambda x: (x.start, x.staff, x.kind, x.end)):
+        for s in sorted((s for s in p.spans if s.start < high and s.end >= low), key=lambda x: (x.start, x.staff, x.kind, x.end)):
             voice = s.voice if s.kind in ("slur", "gliss", "slide", "trill", "tremolo", "beam") else None
             end = address_text(score, p.id, s.end_lane[0], s.end, s.end_lane[1]) if s.end_staff or s.end_voice \
                 else _bare(address_text(score, p.id, s.staff, s.end, voice))
@@ -483,10 +493,10 @@ def show_marks(score: Score, part: str | None = None) -> str:
                     chain_parts(c, False, acc)
             return acc
         for t in p.tuplets:
-            if parents.get(t.id) is not None:
+            if parents.get(t.id) is not None or not (t.start < high and t.end > low):
                 continue                       # written with its outer tuplet
             parts = chain_parts(t, True, [])
             if parts[0] is not None:
                 lines.append("tuplet " + " ".join(x for x in parts if x is not None))
-        lines += _lyric_lines(score, p)
+        lines += _lyric_lines(score, p, low, high)
     return "\n".join(lines)

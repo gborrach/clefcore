@@ -97,7 +97,7 @@ def test_removing_a_meter_lays_the_bars_out_again(tmp_path):
     score = new(tmp_path / "s.clef", 2, "append 11: D5 1/2.; E5 1/2.; F#5 1/4; G5 1/4; A5 1/4; B5 1/4", "meter b3 4/4")
     score.edit(["remove meter b3"])
     assert signs(score)[0] == ["b1 3/4"]
-    assert score.show("b3-b4")["text"].splitlines()[0] == "b3 | 11: 1 F#5 1/4; 2 G5 1/4; 3 A5 1/4"
+    assert score.show("b3-b4", long=True)["text"].splitlines()[0] == "b3 | 11: 1 F#5 1/4; 2 G5 1/4; 3 A5 1/4"
     assert score.check()["valid"]
 
 

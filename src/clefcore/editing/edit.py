@@ -25,8 +25,9 @@ from ..score.look import (ACCIDENTALS, ORNAMENT_ACCIDENTALS, BRACKETS, FONTS, FR
                           TUPLET_NUMBERS, WORDED, choose, chosen, colour, usual_side)
 from ..score.sound import usual_velocity
 from ..score.signs import KEY, METER, Sign, Tidy, leave_out
-from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_item, parse_lane,
-                     parse_line, parse_range, parse_whole, split_items, unknown_mark)
+from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_lane,
+                     parse_line, parse_range, parse_whole, unknown_mark)
+from .compact import is_compact, parse_compact, parse_sequence
 from ..score.validate import Issue, errors, validate
 
 Q = Fraction
@@ -469,6 +470,10 @@ def _apply_command(score: Score, line: str) -> Score:
         fill = False
         if rest.startswith("--fill"):
             fill, rest = True, rest[6:].strip()
+        if is_compact(rest):
+            for number, lane, items in parse_compact(score, rest):
+                score = write_bar(_fit_free_bar(score, number, [(lane, items)]), number, lane, items, fill)
+            return score
         number, blocks = parse_line(rest)
         score = _fit_free_bar(score, number, blocks)
         for lane, items in blocks:
@@ -480,7 +485,7 @@ def _apply_command(score: Score, line: str) -> Score:
             raise MusicError("use `append R1: C4 1/4; D4 1/4`, `append R1 in b5: ...` or `append R1 from b5.3: ...`")
         lane = parse_lane(m.group(1))
         start = parse_address(m.group(2)) if m.group(2) else None
-        items = [parse_item(t, False)[1] for t in split_items(m.group(4))]
+        items = parse_sequence(m.group(4))
         if not items:
             raise MusicError("give items without beats, e.g. `C4 1/4; D4 1/8; E4 1/8`")
         return append(score, lane, items, start, int(m.group(3)) if m.group(3) else None)
@@ -511,7 +516,7 @@ def _insert_notes(score: Score, rest: str) -> Score:
             part, staff, voice = _lane(score, lane)
             a = replace(a, part=part.id, lane=Lane(part.id, staff, voice))
         (part, e), = _events_at(score, a, need_notes=False)
-    return insert_notes(score, part.id, e, [parse_item(t, False)[1] for t in split_items(m.group(4))], m.group(2) == "after")
+    return insert_notes(score, part.id, e, parse_sequence(m.group(4)), m.group(2) == "after")
 
 
 _NOTE_ID = re.compile(r"^[ner]\d{6,}$")

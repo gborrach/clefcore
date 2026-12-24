@@ -46,7 +46,7 @@ def test_history_versions_diff_and_restore(tmp_path):
     assert d["bars"] == [{"bar": 2, "before": "b2 | 11: 1 D5 1", "after": "b2 | 11: 1 E5 1"}]
     assert d["marks_added"] == ["dyn b1.1 f"]
     ops.restore(path, 1)
-    assert ops.show_text(path)["text"] == ops.show_text(path, version=1)["text"]
+    assert ops.show_text(path, long=True)["text"] == ops.show_text(path, version=1, long=True)["text"]
     assert [v["n"] for v in ops.log(path)["versions"]] == [4, 3, 2, 1, 0]
 
 
@@ -265,7 +265,7 @@ def test_import_reports_what_it_cannot_represent(tmp_path):
     src.write_text(xml, encoding="utf-8")
     r = ops.import_file(str(src), str(tmp_path / "a.clef"))
     assert set(r["report"]["kept"]) == {"delayed-turn"} and r["lossless"]      # the chord symbol is read (below)
-    assert ops.show_text(str(tmp_path / "a.clef"))["text"] == "b1 | 11: 1 G4 1/4; 2 A4 1/8; 2+1/8 r 1/8"
+    assert ops.show_text(str(tmp_path / "a.clef"), long=True)["text"] == "b1 | 11: 1 G4 1/4; 2 A4 1/8; 2+1/8 r 1/8"
     assert "chord symbol b1.1 G" in show_marks(Project.open(str(tmp_path / "a.clef")).score)
     ops.import_file(str(src), str(tmp_path / "b.clef"), strict=True)               # what is kept is not lost
     src.write_text(xml.replace("<print ", '<sound time-only="1"/><print '), encoding="utf-8")
@@ -410,12 +410,12 @@ def test_tags_blame_and_flatten(tmp_path):
     ops.write(path, "b2 | 11: 1 D5 1")
     assert [b["n"] for b in ops.blame(path)["bars"]] == [1, 2]
     assert ops.restore(path, "draft")["restored"] == 1
-    assert "D5" not in ops.show_text(path)["text"]
+    assert "D5" not in ops.show_text(path, long=True)["text"]
     with pytest.raises(ops.ClefcoreError):
         ops.tag(path, "12")
     ops.flatten(path, str(tmp_path / "clean.clef"))
     assert ops.log(str(tmp_path / "clean.clef"))["versions"][0]["n"] == 0
-    assert ops.show_text(str(tmp_path / "clean.clef"))["text"] == ops.show_text(path)["text"]
+    assert ops.show_text(str(tmp_path / "clean.clef"), long=True)["text"] == ops.show_text(path, long=True)["text"]
 
 
 # ---- [import] extra (music21) -----------------------------------------------------------------
@@ -430,14 +430,14 @@ def test_abc_write_and_kern_import(tmp_path):
     krn = tmp_path / "x.krn"
     krn.write_text(to_kern(r.score), encoding="utf-8")
     out = ops.import_file(str(krn), str(tmp_path / "k.clef"))
-    assert "G5" in ops.show_text(str(tmp_path / "k.clef"))["text"] and out["report"]["notes"][0].startswith("read")
+    assert "G5" in ops.show_text(str(tmp_path / "k.clef"), long=True)["text"] and out["report"]["notes"][0].startswith("read")
 
 
 def test_python_facade_concert_view_and_apply_structure(tmp_path):
     from clefcore import Project as Facade
     song = Facade.new(str(tmp_path / "a.clef"), meter="4/4", key="G", bars=2, parts="piano,clarinet-bb")
     song.write("b1 | clarinet.11: 1 D5 1\nb2 | clarinet.11: 1 E5 1")
-    assert "1 C5 1" in song.show("b1", concert=True)["text"] and "1 D5 1" in song.show("b1")["text"]
+    assert "1 C5 1" in song.show("b1", concert=True, long=True)["text"] and "1 D5 1" in song.show("b1", long=True)["text"]
     ref = tmp_path / "ref.musicxml"
     ref.write_text(to_musicxml(piece()), encoding="utf-8")
     other = Facade.new(str(tmp_path / "b.clef"), meter="4/4", key="C", bars=2, parts="piano,clarinet-bb")
@@ -517,18 +517,18 @@ def test_compact_keeps_tags_and_recent_versions(tmp_path, monkeypatch):
         ops.write(path, f"b{k} | 11: 1 C5 1")
         if k == 3:
             ops.tag(path, "early")
-    text = ops.show_text(path)["text"]
+    text = ops.show_text(path, long=True)["text"]
     r = ops.compact(path, keep_last=3)
     assert r["versions"] == [0, 3, 9, 10, 11] and r["merged"] == 7
-    assert ops.show_text(path)["text"] == text
-    assert "C5" in ops.show_text(path, version=3)["text"] and "b5 | 11: 1 C5" not in ops.show_text(path, version=3)["text"]
+    assert ops.show_text(path, long=True)["text"] == text
+    assert "C5" in ops.show_text(path, version=3, long=True)["text"] and "b5 | 11: 1 C5" not in ops.show_text(path, version=3, long=True)["text"]
     with pytest.raises(ops.ClefcoreError, match="merged"):
-        ops.show_text(path, version=5)
+        ops.show_text(path, version=5, long=True)
     assert [b["n"] for b in ops.blame(path, "b4-b5")["bars"]] == [9, 9]
     ops.write(path, "b12 | 11: 1 D5 1")
-    assert ops.log(path)["versions"][0]["n"] == 12 and "D5" in ops.show_text(path, version=12)["text"]
+    assert ops.log(path)["versions"][0]["n"] == 12 and "D5" in ops.show_text(path, version=12, long=True)["text"]
     ops.restore(path, "early")
-    assert ops.show_text(path)["text"] == ops.show_text(path, version=3)["text"]
+    assert ops.show_text(path, long=True)["text"] == ops.show_text(path, version=3, long=True)["text"]
 
 
 def test_explicit_tuplets_round_trip_through_musicxml(tmp_path):

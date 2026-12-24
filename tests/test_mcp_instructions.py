@@ -24,7 +24,7 @@ def test_the_examples_work(tmp_path):
         assert not answer["result"].get("isError"), answer
         return json.loads(answer["result"]["content"][0]["text"])
     call("new", path=str(tmp_path / "a.clef"), parts="piano", bars=2)
-    call("write", text=re.search(r"`(b1 \|[^`]+)`", INSTRUCTIONS)[1])
+    call("write", text=re.search(r"`(R1 b1:[^`]+)`", INSTRUCTIONS)[1])
     commands = re.findall(r"`([^`]+)`", INSTRUCTIONS.partition("Commands, for `edit`:")[2].partition("\n")[0])
     assert len(commands) == 4
     call("edit", commands=commands)

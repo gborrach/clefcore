@@ -32,7 +32,7 @@ Write a bar of violin music, copy it and transpose the second bar up a perfect f
 from clefcore import Project
 
 score = Project.new("song.clef", parts="violin", bars=2)
-score.write("b1 | 11: 1 G4 1/4; 2 A4 1/4; 3 B4 1/2")
+score.write("11 b1: G4/4 A4 B4/2")
 score.edit(["copy b1 to b2", "transpose b2 up P4"])
 ```
 
@@ -65,10 +65,10 @@ The command line has the same operations as Python. Write a four-bar waltz for p
 
 ```bash
 clefcore new waltz.clef --parts piano --meter 3/4 --key D --bars 4 --title "Waltz" --tempo "120"
-clefcore write waltz.clef 'b1 | R1: 1 F#5 1/4; 2 A5 1/4; 3 D6 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2'
+clefcore write waltz.clef 'R1 b1: F#5/4 A5 D6' 'L1 b1: D3/4 A3+D4+F#4/2'
 ```
 
-Each item is a beat, a pitch or chord, and a length in whole notes.
+A line is a voice from a bar on. A length follows its note, `/4` for a quarter, and holds until the next one in the bar.
 
 <p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/bar-text.png" alt="Bar 1 of the waltz, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note." width="700"></p>
 
@@ -77,8 +77,8 @@ The violin above has one staff, so its first voice is `11`: staff 1, voice 1.
 Continue both hands of the waltz. `append` finds the bar lines, and splits and ties the notes that cross them.
 
 ```bash
-clefcore append waltz.clef R1 'G5 1/2.; D5 1/4; C#5 1/8; B4 1/8; A4 1/2'
-clefcore append waltz.clef L1 'A2 1/4; A3+C#4+G4 1/2; B2 1/4; B3+D4+F#4 1/2; D3 1/4; A3+D4+F#4 1/2'
+clefcore append waltz.clef R1 'G5/2. D5/4 C#5/8 B4 A4/2'
+clefcore append waltz.clef L1 'A2/4 A3+C#4+G4/2 B2/4 B3+D4+F#4/2 D3/4 A3+D4+F#4/2'
 clefcore edit waltz.clef 'dyn b1.1 p' 'slur R1/b1.1 b1.3' 'barline b4 final'
 ```
 
@@ -87,10 +87,8 @@ clefcore show waltz.clef --marks
 ```
 
 ```
-b1 | R1: 1 F#5 1/4; 2 A5 1/4; 3 D6 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2
-b2 | R1: 1 G5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
-b3 | R1: 1 D5 1/4; 2 C#5 1/8; 2+1/8 B4 1/8; 3 A4~ 1/4 | L1: 1 B2 1/4; 2 B3+D4+F#4 1/2
-b4 | R1: 1 A4 1/4; 2 r 1/4; 3 r 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2
+R1 b1: F#5/4 A5 D6 | G5/2. | D5/4 C#5/8 B4 A4~/4 | A4/4 r r
+L1 b1: D3/4 A3+D4+F#4/2 | A2/4 A3+C#4+G4/2 | B2/4 B3+D4+F#4/2 | D3/4 A3+D4+F#4/2
 dyn R/b1.1 p
 slur R1/b1.1 b1.3
 ```
@@ -142,8 +140,7 @@ print(score.show(marks=True)["text"])
 ```
 the result is not valid: violin.11 b1: the tie on B4 does not reach the same pitch in the next chord
   command 2: tie b1.3:B4
-b1 | 11: 1 G4 1/4; 2 A4 1/4; 3 B4 1/2
-b2 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2
+11 b1: G4/4 A4 B4/2 | C5/4 D5 E5/2
 ```
 
 The batch is rolled back, dynamic included. `error.to_dict()` gives the reason, the command and its index as JSON-ready

@@ -4,34 +4,43 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · **Bar text** · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-One line per bar. Within a bar, one block per part, staff and voice. The bar lines printed by `show` are valid input for `write` in the default written pitch view. Omit `--ids` and `--marks` when copying output into `write`.
+One line for each voice, with its bars divided by `|`. What `show` prints is valid input for `write` in the default written pitch view. Omit `--ids` and `--marks` when copying output into `write`.
 
-A bar is a line of text. Each item is a beat, a pitch or chord, and a length in whole notes.
+A line starts with a voice and its first bar. The notes follow, each with its length.
 
 ```
-b1 | R1: 1 F#5 1/4; 2 A5 1/4; 3 D6 1/4 | L1: 1 D3 1/4; 2 A3+D4+F#4 1/2
+R1 b1: F#5/4 A5 D6
+L1 b1: D3/4 A3+D4+F#4/2
 ```
 
 <p align="center"><img src="assets/figures/bar-text.png" width="700" alt="A bar for piano, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note."></p>
 
-Marks follow the length, and a tie follows the pitch:
+Marks follow the length in parentheses, and a tie follows the pitch:
 
 ```
-b1 | R1: 1 E5 1/4 stacc; 2 D5+F5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/2 | L1: 1 C3 1/2.; 4 r 1/4
+R1 b1: E5/4(stacc) D5+F5/8 C5~ C5/2
+L1 b1: C3/2. r/4
 ```
 
 ## Reading a bar
 
 `R1` is voice 1 on the upper staff and `L1` is voice 1 on the lower staff.
 For a violin, use `11` for staff 1, voice 1. In a multi-part score use `violin.11`.
-Beat numbers start at 1. The offset in `2+1/8` is an eighth of a whole note after beat 2.
-In 6/8 each numbered beat is an eighth note.
+
+- **Lengths** follow the note: `/4` is a quarter, `/4.` a dotted quarter, `/1` a whole note. Any other length is written in whole
+  notes after `*`, as in `C5*5/8`. A length holds until the next one in the bar, and each bar starts with one.
+- **Beats** are not written, because the notes follow each other. After a gap the beat stands in brackets: `C5/4 [3] D5`. Beat numbers start
+  at 1, and the offset in `[2+1/8]` is an eighth of a whole note after beat 2. In 6/8 each numbered beat is an eighth note.
+- **Bars** are divided by `|`: `11 b5: C5/4 D5 E5/2 | F5/1` holds bars 5 and 6. `-` leaves a bar as it is.
+- **Marks** are joined by commas: `C5/8(stacc,acc)`.
+
+`show` starts new lines after eight bars, so that the voices of a passage stay near each other.
 
 <div align="center">
 
 | Token | Meaning |
 |:---|:---|
-| `C4+E4+G4` | One chord with three heads |
+| `C4+E4+G4/2` | One chord with three heads, a half note |
 | `C4~`, `C4~R2` | Tie to the next matching pitch in the same voice or in R2 |
 | `gD5`, `GD5`, `aD5` | Acciaccatura, appoggiatura, grace after the principal note |
 | `F#5?`, `F#5??`, `F#5!` | Accidental that the key or the bar already gives: in parentheses, in brackets, plain |
@@ -46,7 +55,7 @@ In 6/8 each numbered beat is an eighth note.
 A stroke is written by the name of its sound, not by its place on the staff:
 
 ```
-b1 | drums.11: 1 kick+hihat 1/8; 1+1/8 hihat 1/8; 2 snare+hihat 1/4; 3 kick+hihat 1/4; 4 snare+open-hihat 1/4
+drums.11 b1: kick+hihat/8 hihat snare+hihat/4 kick+hihat snare+open-hihat
 ```
 
 `clefcore guide kit` lists the names, one for each sound of the General MIDI drum map from 27 to 87. `drum97` is MIDI
@@ -58,9 +67,27 @@ named as in the treble clef: `E4` is the bottom line of five.
 `staff-lines drums 3` sets another number. Commands about pitch leave strokes as they are, and say so when a range holds
 nothing else.
 
+## The long form
+
+`show --long` prints a line for each bar, and each item with its beat and its length. `write` reads both forms, and `append` reads
+its items in both. Use it to see on which beat each note falls.
+
+```
+b1 | R1: 1 E5 1/4 stacc; 2 D5+F5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/2 | L1: 1 C3 1/2.; 4 r 1/4
+```
+
+`diff` compares bars in this form. An item is `BEAT NOTES LENGTH [MARKS]`, and lengths are parts of a whole note: `1/4`, `1/4.`, `1`.
+
 ## Grammar
 
 ```
+line       = voice-name " b" int ":" cell { "|" cell } ;
+cell       = "-" | note { " " note } ;             (* - leaves the bar as it is *)
+note       = [ "[" beat "] " ] content [ length ] [ "(" mark { "," mark } ")" ] ;
+length     = "/" int { "." } | "*" fraction { "." } ;   (* left out: as the note before; a grace note: an eighth *)
+voice-name = [ part "." ] staff voice ;
+
+(* the long form *)
 bar        = "b" int [ " | " ] block { " | " block } ;
 block      = [ part "." ] staff voice ":" item { "; " item } ;
 staff      = "R" | "L" | int ;                    (* R/L = staff 1/2 of a keyboard part *)
@@ -87,14 +114,15 @@ mark       = "stacc" | "staccatiss" | "ten" | "acc" | "marc" | "ferm" | "ferm-sh
            | "upbow" | "downbow" | "open" | "stopped" | "snap" | "softacc" | "spicc" | "stress" | "unstress" ;
 ```
 
-- A grace note takes no musical time. Its length controls the displayed value. Both
-  `gD5 0` and `gD5 1/8` display an eighth note.
-- A triplet eighth is `1/12`: tuplets are inferred from consecutive lengths in a beat; other
+- A grace note takes no musical time. Its length controls the displayed value, an eighth when it has none: `gD5`, `gD5/16`.
+- A whole-bar rest is `R`, without a length.
+- A triplet eighth is `/12`: tuplets are inferred from consecutive lengths in a beat; other
   groupings use the `tuplet` command.
 - Dynamics, hairpins, slurs, lines and pedal are not in the bar text: `show --marks` lists them on
   lines of their own, in the syntax of the commands that write them (`dyn b1.1 p`,
-  `slur R1/b1.1 b2.1`).
-- `show --ids` adds ids to the bar text (`E5@n000123`).
+  `slur R1/b1.1 b2.1`), for the bars asked for. Several commands of one voice name it once: `R1: slur b1.1 b2.1; slur b3.1 b3.4`.
+  `edit` reads that form too.
+- `show --ids` adds ids to the bar text (`E5@n000123/4`).
 - `write soprano/b1 abc: "E2 D2 C4"` reads a bar of ABC for the soprano part (with the `[import]` extra).
 
 `clefcore guide` prints the full syntax with addresses and every command.

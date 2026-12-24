@@ -61,14 +61,16 @@ CASES = [
     ("describe a.clef b99", INPUT, "no bar 99"),
     ("view a.clef sound", INPUT, "no kind of information 'sound'; use text, graphics, audio"),
     ("view a.clef text b99", INPUT, "no bar 99"),
-    ("write a.clef ''", INPUT, "give bar lines, e.g."),
+    ("write a.clef ''", INPUT, "give a line for each voice, e.g."),
     ("write a.clef 'b1 | violin.11: 1 H5 1'", INPUT, "bad notes 'H5'"),
     ("write a.clef 'b1 | violin.11: 1 C5 1/4 loud'", INPUT, "unknown mark 'loud': use stacc"),
     ("write a.clef 'b1 | violin.11: 1 C5 1/4'", INVALID, "violin.11 b1: the voice does not fill the bar"),
     ("write a.clef 'b1 | violin.11: 1 C5 1/2; 2 D5 1/2; 4 E5 1/4'", INVALID, "the note at beat 2 overlaps the note before"),
     ("write a.clef 'b1 | violin.11: 1 C5 1/4; 3 D5 1/2'", INVALID, "a gap at beat 2"),
     ("write a.clef 'b1 | violin.11: 1 C5 1' @disk full", FILE, "No space left"),
-    ("append a.clef violin.11 ''", INPUT, "give items without beats"),
+    ("append a.clef violin.11 ''", INPUT, "give notes one after the other"),
+    ("edit a.clef 'violin.11: append C5/4'", INPUT, "names its own voice"),
+    ("write a.clef 'violin.11 b1: C5 D5'", INPUT, "'C5' needs a length"),
     ("append a.clef violin.11 '1 C5 1/4'", INPUT, "`append` does not take: write `C5 1/4`"),
     ("append a.clef violin.11 'C5 1/4' --from b1.1 --in b1", INPUT, "not both"),
     ("append a.clef violin 'C5 1/4'", INPUT, "bad voice name 'violin'"),
@@ -373,7 +375,7 @@ def test_an_unknown_argument_is_pythons_own_error(folder):
 def test_paths_and_default_values_are_accepted(folder):
     song = Project.open(folder / "a.clef")
     assert song.export(folder / "out.mid")["ok"] and song.edit(("dyn violin/b1.1 p",))["changed"]
-    assert song.show(None)["text"] == song.show()["text"]
+    assert song.show(None, long=True)["text"] == song.show(long=True)["text"]
     assert Project.new(folder / "n.clef", bars="3").info()["bars"]["count"] == 3
     assert clefcore.ClefcoreError is ops.ClefcoreError
 

@@ -18,7 +18,7 @@ def _song(tmp_path):
 
 def test_courtesy_is_written_read_and_kept_everywhere(tmp_path):
     path = _song(tmp_path)
-    bar2 = ops.show_text(path, "b2")["text"]
+    bar2 = ops.show_text(path, "b2", long=True)["text"]
     assert "F#5? 1/4" in bar2 and "F#5?? 1/4" in bar2
     out = tmp_path / "s.musicxml"
     ops.export(path, str(out))
@@ -27,12 +27,12 @@ def test_courtesy_is_written_read_and_kept_everywhere(tmp_path):
     assert ("sharp", "yes", None) in shown and ("sharp", None, "yes") in shown
     back = str(tmp_path / "back.clef")
     ops.import_file(str(out), back)
-    assert ops.show_text(back, "b2")["text"].count("?") == 3
+    assert ops.show_text(back, "b2", long=True)["text"].count("?") == 3
     cleft = tmp_path / "s.cleft"
     ops.export(path, str(cleft))
     again = str(tmp_path / "again.clef")
     ops.import_file(str(cleft), again)
-    assert ops.show_text(again, "b2")["text"] == bar2
+    assert ops.show_text(again, "b2", long=True)["text"] == bar2
     kern = tmp_path / "s.krn"
     ops.export(path, str(kern))
     assert "f#X" in kern.read_text(encoding="utf-8")
@@ -41,7 +41,7 @@ def test_courtesy_is_written_read_and_kept_everywhere(tmp_path):
 def test_the_courtesy_command(tmp_path):
     path = _song(tmp_path)
     ops.edit(path, ["courtesy b1.1:F#5", "courtesy R1/b1.3 editorial", "courtesy R1/b2.1 off"])
-    text = ops.show_text(path, "b1-b2")["text"]
+    text = ops.show_text(path, "b1-b2", long=True)["text"]
     assert "F#5? 1/4" in text.split("\n")[0] and "Fn5?? 1/2" not in text and "F5?? 1/2" in text
     assert "1 F#5 1/4" in text.split("\n")[1]
     for bad in (["courtesy R1/b1.1 loud"], ["courtesy L/b1.1:C3"]):
@@ -78,7 +78,7 @@ def test_a_plain_accidental_that_is_not_needed(tmp_path):
     ops.new(path, bars=1, parts="flute", key="G")
     ops.write(path, "b1 | 11: 1 F#5! 1/4; 2 F#5 1/4; 3 C5 1/4; 4 Fn5 1/4")
     ops.edit(path, ["courtesy b1.3 plain"])
-    line = ops.show_text(path, "b1")["text"]
+    line = ops.show_text(path, "b1", long=True)["text"]
     assert "F#5! 1/4" in line and "C5! 1/4" in line
     out = tmp_path / "p.musicxml"
     ops.export(path, str(out))
@@ -87,7 +87,7 @@ def test_a_plain_accidental_that_is_not_needed(tmp_path):
     for name in ("p.musicxml", "p.cleft"):
         ops.export(path, str(tmp_path / name))
         ops.import_file(str(tmp_path / name), str(tmp_path / f"{name}.clef"))
-        assert ops.show_text(str(tmp_path / f"{name}.clef"), "b1")["text"] == line
+        assert ops.show_text(str(tmp_path / f"{name}.clef"), "b1", long=True)["text"] == line
 
 
 def test_import_keeps_a_plain_accidental_only_where_it_is_not_needed(tmp_path):
@@ -98,4 +98,4 @@ def test_import_keeps_a_plain_accidental_only_where_it_is_not_needed(tmp_path):
     out.write_text(text, encoding="utf-8")
     back = str(tmp_path / "back.clef")
     ops.import_file(str(out), back)
-    assert ops.show_text(back, "b1-b2")["text"].count("!") == 2        # not the natural that bar 1 needs
+    assert ops.show_text(back, "b1-b2", long=True)["text"].count("!") == 2        # not the natural that bar 1 needs

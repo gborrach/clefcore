@@ -44,7 +44,7 @@ def test_an_accidental_is_heard_described_and_read_again(song, tmp_path, command
     assert dict(first(song).look) == look and set(pitches(song)) == heard and words in str(song.describe())
     xml, back, report = again(song, tmp_path)
     assert back.parts[0].events[0].look == first(song).look and not report.kept and xml.count("<accidental-mark") == len(look)
-    commands = [x for x in ops.show_text(song.path, marks=True)["marks"].splitlines() if x.startswith("ornament")]
+    commands = [x for x in ops.show_text(song.path, marks=True, long=True)["marks"].splitlines() if x.startswith("ornament")]
     assert len(commands) == bool(look)
     song.edit(["unmark b1.1 " + first(song).marks[0]])
     assert not first(song).look

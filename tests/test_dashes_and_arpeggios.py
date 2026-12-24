@@ -78,7 +78,7 @@ def test_the_words_have_a_font_and_a_side_but_no_other_line(path, tmp_path):
 def test_other_words_are_the_same_line_with_another_text(path):
     ops.edit(path, ['rit b1.1 b2.1 "poco rit."'])
     assert ops.edit(path, ["remove rit b1.1", 'rit b1.1 b2.1 "molto rit."'])["changed"]
-    assert 'rit R/b1.1 b2.1 "molto rit."' in str(ops.show_text(path, marks=True))
+    assert 'rit R/b1.1 b2.1 "molto rit."' in str(ops.show_text(path, marks=True, long=True))
 
 
 @pytest.mark.parametrize("change, kind, words", [

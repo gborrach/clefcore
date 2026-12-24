@@ -62,18 +62,19 @@ def _words_line(name: str, summary: str, *examples: str, words: str = "these wor
 
 _ALL = (
     # ---- notes and rhythm ----
-    Command("write", "replace voices in one bar with bar text", (
-        ("write [--fill] bN | VOICE: ITEMS [| VOICE: ITEMS]", "write the voices named in that bar"),
+    Command("write", "replace voices in bars with bar text", (
+        ("write [--fill] VOICE bN: ITEMS [| ITEMS]", "write a voice from that bar on, with | between the bars and - for a bar to leave as it is"),
+        ("write [--fill] bN | VOICE: LONG [| VOICE: LONG]", "write the voices named in that bar, with the beat of every item"),
         ('write RANGE abc: "ABC"', "write one voice from ABC notation (the [import] extra)")),
-        ("write b5 | R1: 1 E5 1/2; 3 D5 1/2", "write --fill b5 | R1: 1 E5 1/4"),
+        ("write R1 b3: E5/2 D5(stacc) | C5/1", "write --fill R1 b4: E5/4", "write b4 | R1: 1 E5 1/2; 3 D5 1/2"),
         options=(("--fill", "fill gaps with rests"),),
-        values=(BAR, VOICE, ("ITEMS", "BEAT NOTES LENGTH [MARKS], separated by `;`; see `clefcore guide bar-text`"))),
+        values=(BAR, VOICE, ("ITEMS", "NOTES[/LENGTH][(MARKS)], e.g. C5/4(stacc) D5 E5+G5/2; see `clefcore guide bar-text`"), ("LONG", "BEAT NOTES LENGTH [MARKS], separated by `;`"))),
     Command("append", "continue a voice across bar lines", (
         ("append VOICE: ITEMS", "continue after the last note of the voice"),
         ("append VOICE in bN: ITEMS", "after the last note of the voice in that bar, never past the bar; without a meter the bar grows"),
         ("append VOICE from ADDRESS: ITEMS", "start at a position that holds rests")),
-        ("append R1: E5 1/4; D5 1/4", "append R1 in b5: E5 1/4; D5 1/4", "append R1 from b5.3: E5 1/4; D5 1/4"),
-        values=(VOICE, ADDRESS, ("ITEMS", "NOTES LENGTH [MARKS] without beats, separated by `;`"))),
+        ("append R1: E5/4 D5", "append R1 in b5: E5/4 D5", "append R1 from b5.3: E5/4 D5"),
+        values=(VOICE, ADDRESS, ("ITEMS", "as for write, without | and beats; or NOTES LENGTH [MARKS], separated by `;`"))),
     Command("pitch", "change the pitch of one note", (("pitch ADDRESS:OLD NEW", "replace the note OLD with NEW"),),
             ("pitch b1.1:E4 Eb4",), values=(ADDRESS, ("OLD, NEW", PITCH[1]))),
     Command("add", "add a note to a chord, an instrument or a pickup bar", (
@@ -350,8 +351,8 @@ _ALL = (
     Command("insert", "insert notes that move the later ones, or empty bars", (
         ("insert notes [VOICE] before|after ADDRESS: ITEMS", "the later notes of the voice move inside the bar; without a meter the bar grows"),
         ("insert bars COUNT after bN", ""), ("insert bars COUNT before bN", ""), ("insert bars COUNT at end", "")),
-        ("insert bars 2 after b2", "insert bars 1 before b1", "insert bars 4 at end", "insert notes before b1.1: E5 1/8; D5 1/8"),
-        values=(BAR, VOICE, ADDRESS, ("ITEMS", "NOTES LENGTH [MARKS] without beats, separated by `;`"))),
+        ("insert bars 2 after b2", "insert bars 1 before b1", "insert bars 4 at end", "insert notes before b1.1: E5/8 D5"),
+        values=(BAR, VOICE, ADDRESS, ("ITEMS", "as for write, without | and beats; or NOTES LENGTH [MARKS], separated by `;`"))),
     Command("meter", "change the meter from a bar on", (
         ("meter bN METER [--keep-bars | --pad-bars] [--hidden | --force]", "lays the notes out again up to the next meter change; bars without notes keep their number"),
         ("meter bN free", "no meter from there on: each bar becomes as long as the notes written in it"),

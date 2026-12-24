@@ -74,7 +74,7 @@ def test_optional_entries(tmp_path, version):
     assert ops.compare(str(path))["reference"] == "reference.mid"
     ops.edit(str(path), ["paste b3"])                      # the stored clipboard
     assert Project.open(path).state(3).parts[0].events[-1].heads
-    marks = str(ops.show_text(str(path), marks=True)["marks"])
+    marks = str(ops.show_text(str(path), marks=True, long=True)["marks"])
     for mark in ("dyn R/b1.1 p", "slur R1/b2.1 b2.3", "lyrics", "repeat b1-b2"):
         assert mark in marks
 
@@ -83,7 +83,7 @@ def test_optional_entries(tmp_path, version):
 def test_undo_and_redo_in_a_compacted_project(tmp_path, version):
     path = tmp_path / "score.clef"
     shutil.copyfile(FIXTURES / f"{version}-compacted.clef", path)
-    pitches = lambda: ops.show_text(str(path))["text"]  # noqa: E731
+    pitches = lambda: ops.show_text(str(path), long=True)["text"]  # noqa: E731
     for note in ("G5", "D5"):
         ops.undo(str(path))
         assert note in pitches()
@@ -123,7 +123,7 @@ def test_notation_since_0_2():
 
 def test_notation_since_0_3():
     path = str(FIXTURES / "0.3.0a1-kept.clef")
-    shown = str(ops.show_text(path, marks=True)["marks"]) + str(ops.view(path, "graphics,audio"))
+    shown = str(ops.show_text(path, marks=True, long=True)["marks"]) + str(ops.view(path, "graphics,audio"))
     for part in ("dyn b1.1 p=40", "caesura", "dashed", "#C00000", "up-bow"):
         assert part in shown, part
     sound = ops.view(path, "audio")["audio"]["parts"][0]

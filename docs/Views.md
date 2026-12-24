@@ -27,7 +27,7 @@ Edit commands accept the ids that `view` gives. This example changes the first n
 from clefcore import Project
 
 song = Project.new("waltz.clef", meter="3/4", bars=4)
-song.write("b1 | R1: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4 | L1: 1 G2 1/2.")
+song.write("R1 b1: G4/4 B4 D5\nL1 b1: G2/2.")
 found = song.view("graphics,audio", "b1-b4", part="piano")
 heard = {note["id"]: note["seconds"] for note in found["audio"]["parts"][0]["notes"]}
 

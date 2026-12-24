@@ -150,18 +150,18 @@ def test_read_only_tools_write_nothing(server, tmp_path):
 def test_long_results_are_cut_at_a_line_and_say_so(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     server = mcp.Server()
-    server.call("new", {"path": "long.clef", "parts": "violin", "bars": 1200})
+    server.call("new", {"path": "long.clef", "parts": "violin", "bars": 6000})
     server.call("write", {"text": "\n".join(f"b{n} | 11: " + "; ".join(f"{k} C5 1/4" for k in range(1, 5))
-                                              for n in range(1, 1201))})
+                                              for n in range(1, 6001))})
     for name, arguments, field in (("show", {}, "text"), ("describe", {}, "text"), ("blame", {}, "bars"),
                                    ("find", {"pitch": "C5"}, "found")):
         reply = server.handle(tool(1, name, **arguments))["result"]["content"][0]["text"]
         data = json.loads(reply)
         (cut,) = data["truncated"]["fields"]
         assert len(reply) <= 50_000 and cut["field"] == field and 0 < cut["kept"] < cut["of"]
-        assert list(data)[:3] == ["schema", "ok", "truncated"]
+        assert list(data)[:2] == ["ok", "truncated"]
     lines = json.loads(server.handle(tool(1, "show"))["result"]["content"][0]["text"])["text"].splitlines()
-    assert lines[-1].endswith("4 C5 1/4")
+    assert lines[-1].endswith("C5/4 C5 C5 C5")
     assert "truncated" not in ask(server, "show", bars="b1-b400")[0]
 
 

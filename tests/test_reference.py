@@ -94,7 +94,7 @@ def test_opening_reads_the_history_only_when_needed(tmp_path):
         ops.edit(project, [f"dyn b1.{k + 1} p"])
     p = Project.open(project)
     assert all(isinstance(c, bytes) for c in p.chunks)          # not parsed by opening
-    assert ops.show_text(project)["text"] and ops.check(project)["ok"]
+    assert ops.show_text(project, long=True)["text"] and ops.check(project)["ok"]
     assert [p.state(n).parts[0].events for n in range(p.version + 1)]   # every version still rebuilds
     ops.edit(project, ["dyn b2.1 f"])
     assert Project.open(project).state(1) == p.state(1)

@@ -13,7 +13,7 @@ Over MCP, call `guide` with `list` or `topic`.
 1. `clefcore new song.clef --parts piano --meter 3/4 --key G --bars 8 --title "Waltz" --tempo "120 1/4"`
 2. Write bars with `clefcore write` (replace a voice in a bar) or `clefcore append` (continue a voice, or complete one bar).
 3. Add dynamics, slurs and other marks with `clefcore edit`.
-4. `clefcore show song.clef` (add `--marks` for marks) to read back what you wrote; `clefcore check` to validate.
+4. `clefcore show song.clef` (add `--marks` for the signs of the same bars) to read back what you wrote; `clefcore check` to validate.
    When check finds a problem it can fix, `clefcore repair song.clef --dry-run` previews the named repairs and
    `clefcore repair song.clef open-tie,empty-voice,overlap,overlapping-mark,repeat-start,loose-mark,double-note` applies the ones you choose.
    `clefcore repair song.clef repeated-sign` takes out meters, keys, tempos, clefs and instrument changes that say
@@ -93,7 +93,7 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | pitch | text, graphics, audio | `pitch n000012 Eb4` |
 | length, also of a grace note | text, graphics, audio | `set length n000012 1/2` |
 | length, and the later notes move | text, graphics, audio | `set length n000012 1/2 --shift` |
-| new notes between others | text, graphics, audio | `insert notes before n000012: E5 1/8; D5 1/8` |
+| new notes between others | text, graphics, audio | `insert notes before n000012: E5/8 D5` |
 | the music from a place on, later or earlier | text, graphics, audio | `shift b3 right 1/4`, `shift b3 left 1/2` |
 | articulation, ornament, fermata | text, graphics, audio | `mark n000012 stacc`, `unmark n000012 stacc` |
 | tie | text, graphics, audio | `tie n000012`, `untie n000012` |
@@ -130,8 +130,8 @@ which some notation programs leave out. `meter b9 4/4` prints a meter again. To 
 A cadenza is one free bar of small notes, which are still played (`cue` notes are not):
 
     meter b5 free
-    append violin.11 in b5: G5 1/8; A5 1/8; B5 1/8; C6 1/8
-    append violin.11 in b5: A5 1/1 tr
+    append violin.11 in b5: G5/8 A5 B5 C6
+    append violin.11 in b5: A5/1(tr)
     size violin/b5 small
     text violin/b5.1 "Cadenza"
     meter b6 4/4
@@ -142,17 +142,16 @@ notes of the voice, and the bar becomes longer or shorter. In a bar with a meter
 
 ## Bar text (cleftext)
 
-`clefcore show` prints one line per bar; `clefcore write` reads the same lines. `clefcore describe`
+`clefcore show` prints one line for each voice; `clefcore write` reads the same lines. `clefcore describe`
 reads the score in full sentences, one paragraph a bar, for screen readers.
 
-    b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/4; 4 r 1/4 | L1: 1 G2 1/2.; 4 r 1/4
+    R1 b1: D5/4(stacc) B4+D5/8 C5~ C5/4 r | E5/1
+    L1 b1: G2/2. r/4 | C3/2 [4] D3/4
 
-- A block is `VOICE: items`. VOICE is staff and voice: `R1`/`L1` for the right/left hand of a
+- A line is `VOICE bN: notes | notes`, from bar N on, with `|` between the bars. VOICE is staff and voice: `R1`/`L1` for the right/left hand of a
   keyboard part (`R2` = second voice of the upper staff), `11` for staff 1 voice 1 of other
-  instruments. With several parts, prefix the part id: `violin.11`, `piano.L1`.
-- An item is `BEAT NOTES LENGTH [MARKS]`.
-  - BEAT: beats as printed (in 6/8 the beat is the eighth), plus an offset in whole notes:
-    `1`, `2+1/8`, `3+1/16`. In a pickup bar, beats start where the printed bar would.
+  instruments. With several parts, prefix the part id: `violin.11`, `piano.L1`. `-` in place of the notes leaves a bar as it is.
+- An item is `NOTES[/LENGTH][(MARKS)]`, without spaces inside.
   - NOTES: a pitch `C4` (middle C), `F#5`, `Bb3`, `Cn4` (explicit natural), `E##4`;
     quarter tones `Gqs4` (sharp), `Gqf4` (flat), `Gtqs4` and `Gtqf4` (three quarters); a chord
     `C4+E4+G4`; `r` a rest; `R` a whole-bar rest. A `~` after a pitch ties it to the same pitch
@@ -160,22 +159,27 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
     there in another voice or staff. `F#5?` shows an accidental the key or the bar already
     gives (a courtesy accidental, in parentheses); `F#5??` an editorial one (in brackets);
     `F#5!` shows it plain.
+    `E5^2` has the fingering 2 (0 to 5).
     `E5=100` plays that note at velocity 100 (1 to 127), whatever the dynamics; `velocity
     b3.1:E5 100` sets it on a written note.
     Grace notes: `g` (acciaccatura) or `G`
-    (appoggiatura) before the pitch, with length `0` or their written value: `gD5 1/16`; they come
-    before the note at the same beat. `a` marks a grace note written after the principal note
-    at that beat, as in `1 C5 1/2; 1 aD5 1/16`. MIDI export skips cue notes.
+    (appoggiatura) before the pitch, as in `gD5` (an eighth) or `gD5/16`; they come
+    before the next note. `a` marks a grace note written after the note before it, as in `C5/2 aD5/16`. MIDI export skips cue notes.
     Percussion has sounds in place of pitches: `kick+hihat`, `snare~`, `gsnare`. In every command a
     sound stands where a pitch would, as in `replace snare clap in b1-b4`. `clefcore guide kit`
     lists the names. Parts: `drums`, or one instrument such as `triangle`. For a sound of its own
     place or note head, use `kit drums hihat G5 x`.
-  - LENGTH in whole notes: `1` whole, `1/2` half, `1/4` quarter, `1/8`, `1/16`, `1/32`; dots
-    `1/4.` and `1/4..`. Triplets: `1/12` is a triplet eighth, `1/6` a triplet quarter,
-    `1/24` a triplet sixteenth; quintuplet sixteenths are `1/20`. A tuplet group must be complete. Other
-    groupings and tuplets inside tuplets need the `tuplet` edit command.
-  - MARKS: `stacc`, `staccatiss`, `ten`, `acc`, `marc`, `ferm`, `ferm-short`, `ferm-long`, `softacc`, `spicc`,
+  - LENGTH: `/1` whole, `/2` half, `/4` quarter, `/8`, `/16`, `/32`; dots `/4.` and `/4..`. It holds until the next one in the
+    bar, and the first note of a bar always has one. Triplets: `/12` is a triplet eighth, `/6` a triplet quarter,
+    `/24` a triplet sixteenth; quintuplet sixteenths are `/20`. Any other length is in whole notes after `*`: `C5*5/8`.
+    A tuplet group must be complete. Other groupings and tuplets inside tuplets need the `tuplet` edit command.
+  - MARKS, joined by commas: `stacc`, `staccatiss`, `ten`, `acc`, `marc`, `ferm`, `ferm-short`, `ferm-long`, `softacc`, `spicc`,
     `upbow`, `downbow`, `open`, `stopped`, `snap`.
+- Notes follow each other. A beat is written only after a gap, in brackets: `C3/2 [4] D3/4`. Beats are those printed (in 6/8 the
+  beat is the eighth), plus an offset in whole notes, `[2+1/8]`. In a pickup bar, beats start where the printed bar would.
+- `clefcore show --long` prints a line for each bar, with the beat and the length of every item, and `write` reads it too:
+  `b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8`. Use it to see on which beat a note falls. Items of `append` and `insert notes` have both forms:
+  `C5/4 D5` and `C5 1/4; D5 1/4`.
 - Pitches are written pitch (what the player reads); spelling is kept as you write it. Key
   signatures do not change what you write: write `F#4` in G major.
 - Each voice you write must fill the bar. `--fill` (or `write --fill` in a batch) fills gaps with rests.
@@ -183,17 +187,18 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
 
 ## Writing faster
 
-- `clefcore write` takes many lines at once (one bar per line), from arguments or standard input:
+- `clefcore write` takes many lines at once (from arguments or standard input:
 
       clefcore write song.clef - <<'EOF'
-      b1 | R1: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4 | L1: 1 G2 1/2.
-      b2 | R1: 1 C5 1/2.  | L1: 1 C3 1/2.
+      R1 b1: G4/4 B4 D5 | C5/2.
+      L1 b1: G2/2. | C3/2.
       EOF
 
-- `clefcore append song.clef R1 'E5 1/4; D5 1/8; C5 1/8; B4 1/2'` continues the voice from its last
+- `clefcore append song.clef R1 'E5/4 D5/8 C5 B4/2'` continues the voice from its last
   note; notes that cross a bar line are split and tied, and bars are added at the end when
   needed. `--from b5.3` starts at a position over rests.
 - One `clefcore edit` call can carry many commands, one per line (standard input or `--file`).
+  Commands about one voice can name it once: `violin.11: dyn b5.1 p; slur b5.1 b5.3`.
 
 ## Edit commands (`clefcore edit FILE 'command' ...`)
 

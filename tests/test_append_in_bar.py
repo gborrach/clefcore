@@ -23,7 +23,7 @@ def path(tmp_path, meter):
 
 
 def bar(path, number=1, voice="violin.11"):
-    line = ops.show_text(path, f"b{number}")["text"]
+    line = ops.show_text(path, f"b{number}", long=True)["text"]
     return next(b.split(": ", 1)[1] for b in line.strip().split(" | ") if b.startswith(voice))
 
 

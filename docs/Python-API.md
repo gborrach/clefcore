@@ -17,7 +17,7 @@ from clefcore import ClefcoreError, Project
 
 try:
     song = Project.new("song.clef", bars=2, parts="piano", author="user")
-    result = song.write("b1 | R1: 1 C5 1/4; 2 D5 1/4", fill=True)
+    result = song.write("R1 b1: C5/4 D5", fill=True)
     song.edit(["dyn R1/b1.1 p"], message="Add dynamic")
     print(song.show("b1", marks=True)["text"])
     song.check()
@@ -97,7 +97,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `find(pattern='', **options)` | find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `describe(bars='', **options)` | the score in full sentences, one paragraph a bar, for screen readers |
 | `view(kinds, bars='', **options)` | the score's information by kind, as JSON: text (notation), graphics (drawing), audio (sound) |
-| `write(text, fill=False, dry_run=False, message='')` | replace voices in bars with cleftext lines (one bar per line) |
+| `write(text, fill=False, dry_run=False, message='')` | replace voices in bars, with a line for each voice or for each bar |
 | `append(lane, text, start='', dry_run=False, message='', bar='')` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit(commands, dry_run=False, message='')` | apply edit commands as one atomic batch |
 | `unfold(dry_run=False, message='')` | write the repeats, voltas and jumps out in the order they are played |
