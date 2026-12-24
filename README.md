@@ -138,8 +138,9 @@ print(score.show(marks=True)["text"])
 ```
 
 ```
-the result is not valid: violin.11 b1: the tie on B4 does not reach the same pitch in the next chord
+the result is not valid: violin.11 b1: the tie on B4 does not reach the same pitch in the next chord: C5 follows in b2
   command 2: tie b1.3:B4
+  suggestion: write both notes in one call, e.g. `write R1 b1: C5/2 D5~ | D5/2 r`, or add `tie R1/b1.3:D5` when the next note is there
 11 b1: G4/4 A4 B4/2 | C5/4 D5 E5/2
 ```
 

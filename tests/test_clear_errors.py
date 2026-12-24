@@ -58,3 +58,31 @@ def test_diff_prints_commands_that_edit_reads(path):
     line, = ops.diff(path, 2)["marks_added"]
     ops.undo(path)
     assert line.startswith("place dyn ") and ops.edit(path, [line])["changed"]
+
+
+@pytest.mark.parametrize("bars, says", [
+    ("b1: C5/2 D5~", "a rest follows in b2"), ("b1: C5/2 D5~ | E5+G5/1", "E5\\+G5 follows in b2"), ("b1: D5~/2 C5", "C5 follows in b1"),
+    ("b2: C5/2 D5~", "the score ends there"),
+])
+def test_an_open_tie_is_told_with_what_follows_it(path, bars, says):
+    with pytest.raises(ops.ClefcoreError, match=says) as caught:
+        ops.write(path, f"11 {bars}")
+    assert "tie R1/b1.3:D5" in caught.value.details["suggestion"]
+
+
+def test_a_tie_into_a_voice_that_has_nothing_there(path):
+    with pytest.raises(ops.ClefcoreError, match="of the voice it names: nothing follows in b2"):
+        ops.edit(path, ["tie b1.3:D5 to 12"])
+
+
+def test_the_two_ways_that_the_message_gives(tmp_path):
+    import re
+    from clefcore.editing.edit import SUGGESTIONS
+    first, later, *_ = re.findall(r"`((?:write|tie) [^`]*)`", SUGGESTIONS["does not reach the same pitch"])
+    a, b = (str(tmp_path / x) for x in ("a.clef", "b.clef"))
+    for name in (a, b):
+        ops.new(name, bars=2)
+    ops.edit(a, [first])
+    ops.edit(b, [first.replace("~", "").partition(" |")[0]])
+    ops.edit(b, ["write R1 b2: D5/2 r", later])
+    assert ops.show_text(a, long=True)["text"] == ops.show_text(b, long=True)["text"]

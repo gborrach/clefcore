@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A tie that reaches no note is refused with what follows it, such as `a rest follows in b2`, and with how to write a tie into the next bar. Over MCP, a
+  missing argument is answered with what it takes.
 - **The commands about how a note looks or is played take a passage**: `stem R1/b1-b4 up`, from a note to a note `mark R1/b1.3-b2.2 stacc`, or one pitch
   `color b1-b8:F#5 #C00000`. So do `unmark`, `ornament`, `place`, `point`, `size`, `cross-staff`, `position`, `fingering`, `velocity`, `notehead`,
   `courtesy`, and `remove` with these kinds. Notes that cannot have the sign are passed over.

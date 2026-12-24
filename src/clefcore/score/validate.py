@@ -30,6 +30,14 @@ class Issue:
         return f"{self.level}: {self.where}: {self.message}"
 
 
+def _after(score: Score, e: Event | None, at: int) -> str:
+    """What stands where a tie ends."""
+    if at >= score.end:
+        return "the score ends there"
+    what = "nothing" if e is None else "a rest" if e.is_rest else "+".join(h.pitch.name for h in e.heads)
+    return f"{what} follows in b{score.bars[score.bar_of(at)].number}"
+
+
 def lane_name(score: Score, pid: str, staff: int, voice: int) -> str:
     part = score.part(pid)
     s = ("R" if staff == 1 else "L") if part.keyboard else str(staff)
@@ -361,7 +369,8 @@ def _note_checks(score: Score, part) -> tuple[list[Issue], tuple[str, ...], set,
                     starts = main_at(part)
                 if h.tie and tie_target(starts, e, h) is None and not (h.tie_open and e.end == score.end):
                     other = " of the voice it names" if h.tie_staff or h.tie_voice else ""
-                    err(where, f"the tie on {h.pitch.name} does not reach the same pitch in the next chord{other}")
+                    err(where, f"the tie on {h.pitch.name} does not reach the same pitch in the next chord{other}: "
+                               + _after(score, starts.get((*h.tie_lane(e), e.end)), e.end))
                 if inst_at and inst_at.percussion != bool(h.pitch.drum):
                     warn(where, f"{h.pitch.name} is a percussion sound, and {inst_at.name} plays pitches" if h.pitch.drum
                          else f"{h.pitch.name} is a pitch, and {inst_at.name} plays percussion sounds such as snare")

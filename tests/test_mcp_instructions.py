@@ -62,7 +62,7 @@ def test_the_server_command_has_the_option():
 
 def test_a_wrong_call_through_run_is_explained(tmp_path):
     server = Server(author="agent:test")
-    for arguments, says in (({"tool": "photograph"}, "no tool is called photograph"), ({}, "tool is required"), ({"tool": "run"}, "no tool is called run"),
+    for arguments, says in (({"tool": "photograph"}, "no tool is called photograph"), ({}, "tool is required: "), ({"tool": "run"}, "no tool is called run"),
                             ({"tool": "diff", "arguments": {"c": 1}}, "the arguments are a, b"), ({"tool": "diff", "arguments": "a"}, "arguments must be an object"),
                             ({"tool": "log"}, "no project")):
         answer = _call(server, "run", arguments)
@@ -95,3 +95,9 @@ def test_the_examples_work(tmp_path):
     assert len(commands) == 4
     call("edit", commands=commands)
     assert call("check")["ok"]
+
+
+def test_a_missing_argument_is_answered_with_what_it_takes():
+    from clefcore.interface.mcp import Server
+    reply = Server().handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run", "arguments": {"tool": "view", "arguments": {}}}})
+    assert "kind is required: notation, graphics or playback" in reply["result"]["content"][0]["text"]

@@ -2600,6 +2600,8 @@ SUGGESTIONS = {
     "overlaps the note before it": "start it where the previous note ends, shorten that note, or write another voice",
     "crosses the bar line": "use append, which ties across bar lines",
     "incomplete": "complete the tuplet: three 1/12 make a beat of triplet eighths",
+    "does not reach the same pitch": "write both notes in one call, e.g. `write R1 b1: C5/2 D5~ | D5/2 r`, or add "
+                                     "`tie R1/b1.3:D5` when the next note is there",
     "cannot be written as one note": "split it into two tied notes, e.g. C4~ 1/4; C4 1/16",
 }
 
