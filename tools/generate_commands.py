@@ -72,10 +72,10 @@ def python_api() -> str:
     for name in vars(Project):
         if name.startswith("_"):
             continue
-        params = inspect.signature(getattr(Project, name)).parameters
-        args = ", ".join(str(p.replace(annotation=inspect.Parameter.empty))
-                         for key, p in params.items() if key != "self")
-        lines.append(f"| `{name}({args})` | {summaries[name]} |")
+        signature = inspect.signature(getattr(Project, name))
+        params = [p.replace(annotation=inspect.Parameter.empty) for key, p in signature.parameters.items() if key != "self"]
+        args = signature.replace(parameters=params, return_annotation=inspect.Signature.empty)      # with * before the options
+        lines.append(f"| `{name}{args}` | {summaries[name]} |")
     return centred(lines)
 
 

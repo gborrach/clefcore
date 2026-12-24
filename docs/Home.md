@@ -30,7 +30,7 @@ These pages describe the `main` branch. The [changelog](../CHANGELOG.md) lists u
 | [Getting started](Getting-started.md) | A first piano score, from an empty project to MusicXML |
 | [Bar text](Bar-text.md) | How to write beats, chords and lengths, with the grammar |
 | [Examples](Examples.md) | Chords, ties, grace notes, tuplets and repeats, each with its code and its engraving |
-| [Workflows](Workflows.md) | Four jobs from start to end: correct a score, review a scan, write a cadenza, edit many files |
+| [Workflows](Workflows.md) | Five jobs from start to end: correct a score, review a scan, write a cadenza, print a meter or a key again, edit many files |
 
 </div>
 

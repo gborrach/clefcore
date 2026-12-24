@@ -203,7 +203,7 @@ Then `clefcore proof lines.clef lines.pdf --engine musescore` draws two lines of
 
 ## Multiple movements in compressed MusicXML
 
-Export to `.mxl` to keep movement boundaries. Each movement has its own file
+Export to `.mxl` to keep movement boundaries. A plain MusicXML file holds all the bars as one piece, without the titles of the movements. Each movement has its own file
 and local numbering. Bars preceding the first heading travel in a separate
 unnumbered prelude. Import reads the archive in manifest order and restores
 global bar addresses. Only score files inside the archive are supported.
