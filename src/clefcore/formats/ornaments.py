@@ -120,12 +120,12 @@ class Ornaments:
         return taken, [w * taken / total for w in written]
 
     # ---- signs ----
-    @staticmethod
-    def _distances(a: Event, b: Event) -> dict[int, int]:
-        """How many semitones each note of a chord goes: the lowest to the lowest, and so on up. Of chords with more notes
+    def _distances(self, a: Event, b: Event) -> dict[int, int]:
+        """How many semitones each note of a chord goes, as it sounds: the lowest to the lowest, and so on up. Of chords with more notes
         than the other, the notes left over stay."""
         low, high = (sorted(h.pitch.midi for h in e.heads if not h.pitch.drum) for e in (a, b))
-        return {p: q - p for p, q in zip(low, high)}
+        moved = self.part.transposition_at(b.onset)[1] - self.part.transposition_at(a.onset)[1]       # another instrument
+        return {p: q + moved - p for p, q in zip(low, high)}
 
     def play(self, first: Event, head: Head, start, end, length: Q, last: Event | None = None):
         """(name of the ornament, [(start, end, semitones from the note)]) of a note that sounds from start to
