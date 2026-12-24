@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
+from ..collector import resume
 from ..adapters.extras import MissingComponent
 from ..score.model import Score, id_text, main_at, tie_target
 from ..score.pitch import MusicError, whole
@@ -127,6 +128,7 @@ def written_notes(score: Score, parts: list[str] | None = None) -> list[Written]
 # ---- alignment -------------------------------------------------------------------------------
 
 def _numpy():
+    resume()
     try:
         import numpy  # noqa: PLC0415
     except ImportError:

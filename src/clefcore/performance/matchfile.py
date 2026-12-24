@@ -13,6 +13,7 @@ import tempfile
 import warnings
 from pathlib import Path
 
+from ..collector import resume
 from ..adapters.extras import MissingComponent
 from ..score.model import Score
 from ..formats.musicxml import to_musicxml
@@ -25,6 +26,7 @@ def _partitura():
     synthesises audio, so fluidsynth is hidden while partitura is first imported."""
     import sys
     hidden = "fluidsynth" not in sys.modules or sys.modules["fluidsynth"] is not None
+    resume()
     saved = sys.modules.get("fluidsynth")
     if "partitura" not in sys.modules and hidden:
         sys.modules["fluidsynth"] = None          # `import fluidsynth` fails: no soundfont download

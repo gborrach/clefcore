@@ -12,7 +12,8 @@
 - MCP answers leave out the fields that are empty and the name of the schema, and `view` and `find` give their lists as tables. `--json` and
   Python keep every field.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
-  large score takes a few milliseconds. `find` with a range looks only at those bars.
+  large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
+  collector during an operation.
 - Percussion. `write b1 | drums.11: 1 kick+hihat 1/4; 2 snare+hihat 1/4` writes strokes by the name of their sound, and every
   command takes the name where it takes a pitch. New instruments: `drums`, on five lines, and `snare-drum`, `bass-drum`,
   `cymbals`, `triangle`, `tambourine` and `percussion`, on one. `kit` says where a sound stands and which note head it has,
