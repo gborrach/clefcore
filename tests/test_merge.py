@@ -199,7 +199,7 @@ def test_independent_note_edits_in_two_bars_merge(tmp_path):
     assert merged[4] == bar_contents(ops._open(b).score)[4]
 
 
-# ---- the invert operation -----------------------------------------------------------------------
+# ---- the revert operation -----------------------------------------------------------------------
 
 def test_invert_reverts_a_batch_in_place(tmp_path):
     path = str(tmp_path / "a.clef")
@@ -208,7 +208,7 @@ def test_invert_reverts_a_batch_in_place(tmp_path):
     base = bar_contents(ops._open(path).score)
     ops.edit(path, ["dyn b2 f"])
     assert bar_contents(ops._open(path).score)[2] != base[2]
-    r = ops.invert(path, 1)
+    r = ops.revert(path, 1)
     assert r["state_of"] == 1 and r["bars"] == [2]
     assert bar_contents(ops._open(path).score)[2] == base[2]
 
@@ -218,7 +218,7 @@ def test_invert_dry_run_changes_nothing(tmp_path):
     ops.new(path, bars=8, parts="flute", title="T")
     ops.edit(path, ["dyn b2 p"])
     before = bar_contents(ops._open(path).score)
-    r = ops.invert(path, 0, dry_run=True)
+    r = ops.revert(path, 0, dry_run=True)
     assert r["dry_run"] and r["bars"] == [2]
     assert bar_contents(ops._open(path).score) == before
 
@@ -229,7 +229,7 @@ def test_invert_writes_a_fresh_copy_and_keeps_the_original(tmp_path):
     ops.edit(path, ["dyn b2 p"])
     edited = bar_contents(ops._open(path).score)
     fresh = str(tmp_path / "fresh.clef")
-    r = ops.invert(path, 0, output=fresh)
+    r = ops.revert(path, 0, output=fresh)
     assert r["file"] == fresh and r["state_of"] == 0
     assert bar_contents(ops._open(fresh).score)[2] != edited[2]      # the fresh copy is reverted
     assert bar_contents(ops._open(path).score) == edited             # the original is untouched
@@ -240,7 +240,7 @@ def test_invert_refuses_a_version_that_changed_the_bars(tmp_path):
     ops.new(path, bars=8, parts="flute", title="T")
     ops.edit(path, ["insert bars 2 after b8"])
     with pytest.raises(ops.ClefcoreError) as exc:
-        ops.invert(path, 0, dry_run=True)
+        ops.revert(path, 0, dry_run=True)
     assert exc.value.code == 2
 
 def test_merge_keeps_two_parts_in_one_bar_and_allocates_unique_ids():

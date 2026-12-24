@@ -154,8 +154,8 @@ class Project:
     def redo(self) -> dict:
         return ops.redo(self.path, author=self.author)
 
-    def invert(self, version: int, *, output: str = "", dry_run: bool = False, message: str = "") -> dict:
-        return ops.invert(self.path, version, output=output, dry_run=dry_run, message=message, author=self.author)
+    def revert(self, version: int, *, output: str = "", dry_run: bool = False, message: str = "") -> dict:
+        return ops.revert(self.path, version, output=output, dry_run=dry_run, message=message, author=self.author)
 
     def tag(self, name: str, version: int | None = None) -> dict:
         return ops.tag(self.path, name, version)

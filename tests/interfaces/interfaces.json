@@ -326,27 +326,6 @@
    },
    "info": {},
    "instruments": {},
-   "invert": {
-    "version": {
-     "by": "position",
-     "type": "int"
-    },
-    "output": {
-     "by": "name",
-     "default": "",
-     "type": "str"
-    },
-    "dry_run": {
-     "by": "name",
-     "default": false,
-     "type": "bool"
-    },
-    "message": {
-     "by": "name",
-     "default": "",
-     "type": "str"
-    }
-   },
    "join": {
     "a": {
      "by": "position",
@@ -653,6 +632,27 @@
     "version": {
      "by": "position",
      "type": "int | str"
+    }
+   },
+   "revert": {
+    "version": {
+     "by": "position",
+     "type": "int"
+    },
+    "output": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "dry_run": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "message": {
+     "by": "name",
+     "default": "",
+     "type": "str"
     }
    },
    "show": {
@@ -1046,7 +1046,7 @@
    "--message -m": {},
    "--author": {}
   },
-  "invert": {
+  "revert": {
    "--json": {},
    "file": {},
    "version": {},
@@ -1654,7 +1654,7 @@
     }
    }
   },
-  "invert": {
+  "revert": {
    "required": [
     "version"
    ],
@@ -2623,17 +2623,6 @@
    "ok": "bool",
    "schema": "str"
   },
-  "invert": {
-   "bars": "list",
-   "bars[]": "number",
-   "dry_run": "bool",
-   "file": "str",
-   "ok": "bool",
-   "preview": "str",
-   "schema": "str",
-   "state_of": "number",
-   "version": "number"
-  },
   "join": {
    "bar_count": "number",
    "changes": "list",
@@ -2794,6 +2783,17 @@
    "ok": "bool",
    "restored": "number",
    "schema": "str",
+   "version": "number"
+  },
+  "revert": {
+   "bars": "list",
+   "bars[]": "number",
+   "dry_run": "bool",
+   "file": "str",
+   "ok": "bool",
+   "preview": "str",
+   "schema": "str",
+   "state_of": "number",
    "version": "number"
   },
   "show": {

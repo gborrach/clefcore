@@ -54,7 +54,7 @@ CALLS = [("edit", {"commands": ["dyn b1.1 p"]}), ("edit", {"commands": ["dyn b1.
          ("show", {"bars": "b40"}), ("show", {"version": 1}), ("diff", {"a": 0}), ("blame", {}), ("view", {"kind": "notation,graphics,playback"}),
          ("find", {"kind": "all"}), ("summary", {}), ("describe", {}), ("repair", {}), ("export", {"output": "out.musicxml"}), ("export", {"output": "out.mid"}),
          ("reference", {"source": "out.musicxml"}), ("compare", {}), ("apply_structure", {}), ("performance", {"source": "out.mid"}), ("performance", {}),
-         ("reference", {"clear": True}), ("performance", {"clear": True}), ("unfold", {}), ("invert", {"version": 2}), ("compact", {"keep_last": 2}), ("log", {})]
+         ("reference", {"clear": True}), ("performance", {"clear": True}), ("unfold", {}), ("revert", {"version": 2}), ("compact", {"keep_last": 2}), ("log", {})]
 
 
 def test_what_is_kept_is_what_the_file_holds(server, tmp_path, monkeypatch):

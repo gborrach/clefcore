@@ -887,12 +887,12 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
 
 
 @_operation
-def invert(path: str, version: int, output: str = "", dry_run: bool = False, author: str = "user",
+def revert(path: str, version: int, output: str = "", dry_run: bool = False, author: str = "user",
            message: str = "") -> dict:
     """Undo a batch from the scores alone: apply the inverse of the changes since a version, as a new
     version or to a fresh project. The diff is computed from the two scores, not the command history,
     so it fits any copy of the score; it needs the same bars, so a batch that inserted or deleted bars
-    cannot be inverted this way."""
+    cannot be reverted this way."""
     from ..editing.merge import MergeError, apply_patch, diff
     project = _open(path)
     try:

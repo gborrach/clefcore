@@ -109,7 +109,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `undo` | `file` `--author` | go back one step (as a new version); repeat to go further back |
 | `redo` | `file` `--author` | go forward again after undo |
 | `merge` | `base` `a` `b` `--output` `--dry-run` `--strict` `--keep-signs` `--message` `-m` `--author` | merge two descendants of one score bar by bar, reporting conflicts |
-| `invert` | `file` `version` `--output` `--dry-run` `--message` `-m` `--author` | undo a batch from the scores: apply the inverse of the changes since a version |
+| `revert` | `file` `version` `--output` `--dry-run` `--message` `-m` `--author` | undo every change made after a version, here or in another project |
 | `join` | `a` `b` `--output` `--dry-run` `--keep-signs` `--message` `-m` `--author` | join two independent scores end to end, the second following the first |
 | `overlay` | `a` `b` `--output` `--align` `--dry-run` `--message` `-m` `--author` | overlay two independent scores as separate parts on one shared timeline |
 | `find` | `file` `[pattern]` `--kind` `--value` `--pitch` `--mark` `--lyrics` `--out-of-range` `--text` `--bpm` `--tempo` `--in` | find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |

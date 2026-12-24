@@ -1,4 +1,4 @@
-"""`invert` and `merge` keep the events of a part voice by voice, and projects in which they did not are still read."""
+"""`revert` and `merge` keep the events of a part voice by voice, and projects in which they did not are still read."""
 from __future__ import annotations
 
 import random
@@ -26,7 +26,7 @@ def path(tmp_path):
 
 def test_an_edit_after_invert_changes_its_bar_only(path):
     before = ops.show_text(path)["text"]
-    ops.invert(path, 1)
+    ops.revert(path, 1)
     assert in_voices(path) and ops.show_text(path)["text"] == before
     assert ops.write(path, "R1 b3: G5/1")["bars"] == [3]
     assert "R2 b2: E4/1" in ops.show_text(path)["text"]
@@ -51,7 +51,7 @@ def test_a_project_saved_bar_by_bar_is_read_and_goes_on(path, monkeypatch):
     before = ops.show_text(path)["text"]
     with monkeypatch.context() as old:                      # as 0.3.0a1 stored it
         old.setattr(merge, "sorted_events", tuple)
-        ops.invert(path, 1)
+        ops.revert(path, 1)
         assert in_voices(path) and ops.show_text(path)["text"] == before
     assert ops.write(path, "R1 b3: G5/1")["bars"] == [3]
     for version in range(5):
@@ -71,7 +71,7 @@ def test_random_edits_after_invert(tmp_path):
             lane = rng.choice(("violin.11", "violin.12", "piano.R1", "piano.R2", "piano.L1"))
             ops.write(path, f"{lane} b{rng.randint(1, 6)}: {rng.choice('CDEFG')}4/2 {rng.choice('CDEFG')}4")
         versions = {k: ops.show_text(path, version=k)["text"] for k in range(5)}
-        ops.invert(path, 3)
+        ops.revert(path, 3)
         assert ops.show_text(path)["text"] == versions[3]
         bar = rng.randint(1, 6)
         assert set(ops.write(path, f"piano.R1 b{bar}: B4/1")["bars"]) <= {bar}

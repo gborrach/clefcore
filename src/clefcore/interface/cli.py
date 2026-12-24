@@ -253,7 +253,7 @@ def human(command: str, r: dict) -> str:
                          f"{p['out_of_range']} out of range; empty bars: {empty}; "
                          f"dynamics: {' '.join(p['dynamics']) or 'none'}")
         return "\n".join(lines)
-    if command in ("merge", "invert", "join", "overlay", "unfold"):
+    if command in ("merge", "revert", "join", "overlay", "unfold"):
         return _combined(command, r)
     if command == "tag":
         return f"tagged version {r['tagged']} as {r['tag']}"
@@ -272,7 +272,7 @@ def human(command: str, r: dict) -> str:
 
 
 def _combined(command: str, r: dict) -> str:
-    """What merge, invert, join, overlay and unfold did, in the words that write and edit use."""
+    """What merge, revert, join, overlay and unfold did, in the words that write and edit use."""
     bars = r.get("bars")
     where = "" if bars is None else f": changed bars {_ranges(bars)}" if bars else ": no bar changed"
     count = f": {r['bar_count']} bars" if "bar_count" in r else ""
