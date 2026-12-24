@@ -9,7 +9,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from . import edit as _edit
-from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
+from .edit import (cmd_ottava as _ottava, NotHere, change_notes, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
                    append, change_parts, cmd_transpose, extend_bars, fill_rests, move_part_bars, say)
 from ..score.text import format_beat
 from ..score.kept import home
@@ -735,27 +735,21 @@ def cmd_position(score: Score, args: list[str]) -> Score:
     usage = "position ADDRESS[:SOUND] PLACE or auto, e.g. position drums/b1.1:snare E5, or position b1.2 +4 for a rest"
     if len(args) != 2 or args[1] not in ("auto", "off") and not re.fullmatch(r"[A-G]-?\d|[+-]?\d\d?", args[1]):
         raise MusicError(usage)
-    a = parse_address(args[0])
-    part, e = _one(score, args[0], notes=a.pitch is not None)
-    if e.is_rest:
-        value = args[1]
-        if value in ("auto", "off"):
-            value = ""
-        elif value[0] in STEPS:
-            value = height(STEPS.index(value[0]) + 7 * int(value[1:]) - clef_place(part.clef_at(e.staff, e.onset)) - 4)
-        else:
-            value = height(int(value))
-        return _replace_event(score, part, e, replace(e, look=choose(e.look, "position", value)))
-    if args[1] not in ("auto", "off") and args[1][0] not in STEPS:
-        raise MusicError(usage)
-    chosen = [h for h in e.heads if h.pitch.drum and a.pitch in (None, h.pitch)]
-    if not chosen:
-        raise MusicError(f"no percussion note or rest at {args[0]}; only these have a place apart from their sound")
 
-    def put(h: Head) -> Head:
-        usual = part.written_as(h.pitch)[0]
-        return replace(h, look=choose(h.look, "position", "" if args[1] in ("auto", "off", usual) else args[1]))
-    return _replace_event(score, part, e, replace(e, heads=tuple(put(h) if h in chosen else h for h in e.heads)))
+    def change(part: Part, e: Event, pitch) -> Event:
+        value = "" if args[1] in ("auto", "off") else args[1]
+        if e.is_rest:
+            if value:
+                value = height(STEPS.index(value[0]) + 7 * int(value[1:]) - clef_place(part.clef_at(e.staff, e.onset)) - 4
+                               if value[0] in STEPS else int(value))
+            return replace(e, look=choose(e.look, "position", value))
+        if value and value[0] not in STEPS:
+            raise NotHere(usage)
+        if not any(h.pitch.drum and pitch in (None, h.pitch) for h in e.heads):
+            raise NotHere(f"no percussion note or rest at {args[0]}; only these have a place apart from their sound")
+        return replace(e, heads=tuple(replace(h, look=choose(h.look, "position", "" if value == part.written_as(h.pitch)[0] else value))
+                                      if h.pitch.drum and pitch in (None, h.pitch) else h for h in e.heads))
+    return change_notes(score, args[0], change, rests=True)
 
 
 def cmd_staff_lines(score: Score, args: list[str]) -> Score:

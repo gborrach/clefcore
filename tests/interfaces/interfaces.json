@@ -1899,6 +1899,7 @@
   ],
   "color": [
    "color ADDRESS[:PITCH] COLOR",
+   "color PASSAGE COLOR",
    "color KIND ADDRESS COLOR",
    "color ID COLOR",
    "color ... auto"
@@ -1908,7 +1909,8 @@
    "copy RANGE to bN"
   ],
   "courtesy": [
-   "courtesy ADDRESS[:PITCH] [KIND]"
+   "courtesy ADDRESS[:PITCH] [KIND]",
+   "courtesy PASSAGE [KIND]"
   ],
   "cresc": [
    "cresc START END",
@@ -1917,6 +1919,7 @@
   "cross-staff": [
    "cross-staff ADDRESS yes",
    "cross-staff RANGE yes",
+   "cross-staff PASSAGE yes",
    "cross-staff ... auto"
   ],
   "cut": [
@@ -1954,7 +1957,8 @@
    "figured-bass ADDRESS FIGURE..."
   ],
   "fingering": [
-   "fingering ADDRESS[:PITCH] FINGER"
+   "fingering ADDRESS[:PITCH] FINGER",
+   "fingering PASSAGE FINGER"
   ],
   "font": [
    "font KIND ADDRESS FONT",
@@ -2025,7 +2029,8 @@
    "lyrics ADDRESS \"TEXT\" [--verse N]"
   ],
   "mark": [
-   "mark ADDRESS MARK..."
+   "mark ADDRESS MARK...",
+   "mark PASSAGE MARK..."
   ],
   "meta": [
    "meta FIELD [\"TEXT\"]"
@@ -2043,7 +2048,8 @@
    "movement bN \"TITLE\""
   ],
   "notehead": [
-   "notehead ADDRESS[:PITCH] SHAPE"
+   "notehead ADDRESS[:PITCH] SHAPE",
+   "notehead PASSAGE SHAPE"
   ],
   "octave": [
    "octave DIRECTION RANGE",
@@ -2051,6 +2057,7 @@
   ],
   "ornament": [
    "ornament ADDRESS NAME [ACCIDENTAL]",
+   "ornament PASSAGE NAME",
    "ornament ADDRESS turn ACCIDENTAL [ACCIDENTAL]"
   ],
   "ottava": [
@@ -2067,6 +2074,7 @@
   ],
   "place": [
    "place ADDRESS MARK SIDE",
+   "place PASSAGE MARK SIDE",
    "place ADDRESS[:PITCH] tie|fingering SIDE",
    "place ADDRESS tuplet SIDE",
    "place KIND ADDRESS SIDE",
@@ -2075,10 +2083,12 @@
   ],
   "point": [
    "point ADDRESS down",
+   "point PASSAGE down",
    "point ADDRESS auto"
   ],
   "position": [
    "position ADDRESS[:SOUND] PLACE",
+   "position PASSAGE PLACE",
    "position ADDRESS[:SOUND] auto",
    "position REST PLACE",
    "position REST auto"
@@ -2149,6 +2159,7 @@
   "size": [
    "size ADDRESS small",
    "size RANGE small",
+   "size PASSAGE small",
    "size ... auto"
   ],
   "slide": [
@@ -2178,6 +2189,7 @@
   ],
   "stem": [
    "stem ADDRESS DIRECTION",
+   "stem PASSAGE DIRECTION",
    "stem ADDRESS auto"
   ],
   "swap": [
@@ -2227,13 +2239,15 @@
    "unfold"
   ],
   "unmark": [
-   "unmark ADDRESS MARK..."
+   "unmark ADDRESS MARK...",
+   "unmark PASSAGE MARK..."
   ],
   "untie": [
    "untie ADDRESS[:PITCH] [--chain]"
   ],
   "velocity": [
-   "velocity ADDRESS[:PITCH] N"
+   "velocity ADDRESS[:PITCH] N",
+   "velocity PASSAGE N"
   ],
   "volta": [
    "volta RANGE NUMBERS [--open] [--text \"TEXT\"]"

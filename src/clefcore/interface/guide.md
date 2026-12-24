@@ -105,7 +105,7 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | start of a line of music, or of a page | graphics | `bar b3 system-break on`, `bar b4 page-break on` |
 | bracket and number of a tuplet | graphics | `bracket n000012 no`, `tuplet-number n000012 none`, `place n000012 tuplet above` |
 | font and frame of words | graphics | `font text ADDRESS italic`, `frame text ADDRESS rectangle` |
-| small notes that are played | graphics | `size n000012 small`, `size violin/b2 small` |
+| small notes that are played | graphics | `size n000012 small`, `size piano/b2 small` |
 | height of a rest | graphics | `position piano.R1/b2.3 +4`, in steps from the middle line |
 | texts of the first page | graphics | `meta title "Waltz"`, `meta copyright "© 2026 A. Nonymous"` |
 | velocity of one note | playback | `velocity n000012 90`, `velocity n000012 off` |
@@ -205,7 +205,10 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
 Addresses: `b12` (bar), `b12.3` (beat 3), `b12.3+1/16` (an offset in whole notes),
 `b12.3:E4` (a note), `b12.end` (the end of a bar). Prefixes choose part, staff and voice:
 `R/b3.1` (upper staff), `L2/b3.1` (lower staff, voice 2), `violin/b4.1`, `piano.L/b4.1`.
-Ranges: `b5-b8`, `violin/b1-b4`.
+Ranges: `b5-b8`, `violin/b1-b4`. The commands about how a note looks or is played (`stem`, `color`, `mark`, `notehead`,
+`velocity`, `place`, `size` and others) take a passage where they take a note: `stem R1/b1-b4 up` (whole bars), `mark R1/b1.3-b2.2 stacc`
+(from a note to a note), `color b1-b8:F#5 #C00000` (one pitch). Rests, grace notes and notes that cannot have the sign are passed over.
+`b5` alone is its first beat; write `b5-b5` for the whole bar.
 
 <!-- edit-commands -->
 

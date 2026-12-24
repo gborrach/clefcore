@@ -33,6 +33,8 @@ _ADDRESS = re.compile(
     r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<bar>\d+)(?:\.(?P<beat>\d+|end)(?:\+(?P<frac>\d+/\d+|\d+))?)?"
     rf"(?::(?P<pitch>{PITCH_PATTERN}))?(?:@(?P<id>[ner]\d+))?$")
 _RANGE = re.compile(r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<a>\d+)(?:-b?(?P<b>\d+))?$")
+_PLACE = r"\.(?:\d+|end)(?:\+(?:\d+/\d+|\d+))?"
+_STRETCH = re.compile(rf"^(?P<prefix>[A-Za-z0-9.-]+/)?b(?P<a>\d+(?:{_PLACE})?)-b?(?P<b>\d+(?:{_PLACE})?)(?::(?P<pitch>{PITCH_PATTERN}))?$")
 
 
 @dataclass(frozen=True)
@@ -224,6 +226,16 @@ def parse_range(text: str) -> tuple[str | None, int | None, int | None, int, int
     if b < a:
         raise MusicError(f"bad bar range {text!r}: the end comes before the start")
     return part, staff, voice, a, b
+
+
+def parse_stretch(text: str) -> tuple[Address, Address] | None:
+    """The first and the last place of `R1/b1-b4`, `R1/b1.3-b2.2` or `b1-b4:F#5`; None when it is not a stretch of music.
+    An end without a beat is the end of its bar, and both have the voice and the pitch."""
+    m = _STRETCH.match(text.strip())
+    if not m:
+        return None
+    prefix, pitch = m.group("prefix") or "", f":{m.group('pitch')}" if m.group("pitch") else ""
+    return parse_address(f"{prefix}b{m.group('a')}{pitch}"), parse_address(f"{prefix}b{m.group('b')}{pitch}")
 
 
 def parse_ranges(score: Score, text: str) -> list[tuple[int, int]]:
