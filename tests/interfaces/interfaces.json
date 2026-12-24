@@ -575,6 +575,11 @@
      "by": "name",
      "default": "verovio",
      "type": "str"
+    },
+    "staff_size": {
+     "by": "name",
+     "default": null,
+     "type": "float | None"
     }
    },
    "redo": {},
@@ -614,6 +619,11 @@
      "by": "name",
      "default": "verovio",
      "type": "str"
+    },
+    "staff_size": {
+     "by": "name",
+     "default": null,
+     "type": "float | None"
     }
    },
    "repair": {
@@ -986,7 +996,8 @@
    "--bars": {},
    "--parts": {},
    "--at": {},
-   "--engine": {}
+   "--engine": {},
+   "--staff-size": {}
   },
   "proof": {
    "--json": {},
@@ -994,7 +1005,8 @@
    "output": {},
    "--parts": {},
    "--at": {},
-   "--engine": {}
+   "--engine": {},
+   "--staff-size": {}
   },
   "export": {
    "--json": {},
@@ -1518,6 +1530,9 @@
       "verovio",
       "musescore"
      ]
+    },
+    "staff_size": {
+     "type": "number"
     }
    }
   },
@@ -1541,6 +1556,9 @@
       "verovio",
       "musescore"
      ]
+    },
+    "staff_size": {
+     "type": "number"
     }
    }
   },

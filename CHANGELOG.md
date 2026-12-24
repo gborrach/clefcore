@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `render` and `proof` take `--staff-size`, the height of a staff in millimetres, with Verovio and with MuseScore. A smaller staff puts more bars on
+  a line, for example when a line that ends with a break has more music than fits.
 - An unknown edit command is answered with the example that fits it: `system-break b4` with `bar b3 system-break on`, and no longer with the length of a
   bar. `guide invisible` and `guide zoom` find what `guide hidden` and `guide size` find.
 - A tie that reaches no note is refused with what follows it, such as `a rest follows in b2`, and with how to write a tie into the next bar. Over MCP, a

@@ -19,10 +19,21 @@ from .views import _printed_keys
 
 MAX_BARS = 64                       # bars in one render: images are for checking passages
 PAGE_WIDTH, PAGE_HEIGHT = 2100, 2970   # A4 in Verovio units (tenths of a millimetre at scale 100)
+VEROVIO_STAFF = 7.2                    # the height of its staff in millimetres, when it is not told another
+STAFF_SIZES = (4.0, 9.5)               # the height of a staff in millimetres, from its lowest line to its highest: what both programs can draw
 
 
-def _toolkit(pages: bool = False):
+def staff_height(size: float | None) -> float | None:
+    """The height of a staff in millimetres, checked; None: as the program that draws has it, about 7."""
+    if size is not None and not STAFF_SIZES[0] <= size <= STAFF_SIZES[1]:
+        raise MusicError(f"the staff size is the height of a staff in millimetres, from {STAFF_SIZES[0]:g} to {STAFF_SIZES[1]:g} (usually about 7), "
+                         f"not {size:g}")
+    return size
+
+
+def _toolkit(pages: bool = False, size: float | None = None):
     """Bars: one page as wide as the music. Pages (a proof): A4 pages with page numbers."""
+    staff_height(size)
     resume()
     try:
         import verovio  # noqa: PLC0415
@@ -36,6 +47,12 @@ def _toolkit(pages: bool = False):
     else:
         tk.setOptions({"pageWidth": PAGE_WIDTH, "adjustPageHeight": True, "adjustPageWidth": True,
                        "header": "none", "footer": "none", "breaks": "auto"})
+    if size:
+        # the page grows as the drawing shrinks, so that the notes stand closer too; Verovio takes whole percents, and
+        # `unit`, half the space between two lines, has the rest
+        percent = round(size / VEROVIO_STAFF * 100)
+        tk.setOptions({"scale": percent, "pageWidth": round(PAGE_WIDTH * 100 / percent), "unit": size * 10 / 8 * 100 / percent,
+                       **({"pageHeight": round(PAGE_HEIGHT * 100 / percent)} if pages else {})})
     return tk
 
 
@@ -43,14 +60,14 @@ def verovio_version() -> str:
     return _toolkit().getVersion()
 
 
-def _load(score: Score, parts: list[str] | None, pages: bool = False):
+def _load(score: Score, parts: list[str] | None, pages: bool = False, size: float | None = None):
     score = _to_draw(only_parts(score, parts))
-    tk = _toolkit(pages)
+    tk = _toolkit(pages, size)
     if not tk.loadData(to_musicxml(score, ids=True, drawing=True)):
         raise MusicError("Verovio could not read the score: " + tk.getLog().strip()[:300])
     if keys := _keys_by_staff(score):
         mei = _with_keys(tk.getMEI(), keys)
-        tk = _toolkit(pages)
+        tk = _toolkit(pages, size)
         if not tk.loadData(mei):
             raise MusicError("Verovio could not read the keys of the score: " + tk.getLog().strip()[:300])
     return tk
@@ -126,12 +143,13 @@ def _range(score: Score, first: int | None, last: int | None, limit: int = 0) ->
 
 
 def render_svg(score: Score, first: int | None = None, last: int | None = None,
-               parts: list[str] | None = None) -> list[str]:
-    """SVG pages of bars first..last (bar numbers; default all) of the given parts (default all)."""
+               parts: list[str] | None = None, size: float | None = None) -> list[str]:
+    """SVG pages of bars first..last (bar numbers; default all) of the given parts (default all). `size` is the
+    height of a staff in millimetres."""
     if not score.bars:
         raise MusicError("the score has no bars")
     i, j = _range(score, first, last, MAX_BARS)
-    tk = _load(score, parts)
+    tk = _load(score, parts, size=size)
     if (i, j) != (0, len(score.bars) - 1):
         tk.select({"measureRange": f"{i + 1}-{j + 1}"})     # Verovio counts bars by position
         tk.redoLayout()
@@ -159,11 +177,11 @@ def breaks_in(score: Score, first: int | None = None, last: int | None = None) -
     return sum(b.system_break or b.page_break for b in score.bars[i + 1:j + 1])
 
 
-def proof_svg(score: Score, parts: list[str] | None = None) -> list[str]:
-    """The whole score as A4 pages of SVG, with title and page numbers."""
+def proof_svg(score: Score, parts: list[str] | None = None, size: float | None = None) -> list[str]:
+    """The whole score as A4 pages of SVG, with title and page numbers. `size` is the height of a staff in millimetres."""
     if not score.bars:
         raise MusicError("the score has no bars")
-    tk = _load(score, parts, pages=True)
+    tk = _load(score, parts, pages=True, size=size)
     return [tk.renderToSVG(page) for page in range(1, tk.getPageCount() + 1)]
 
 
@@ -233,10 +251,10 @@ def find_musescore() -> str:
 
 
 def musescore_drawing(score: Score, out: str, parts: list[str] | None = None, trim: bool = False,
-                      timeout: int = 300, protect=lambda *files: None) -> list[str]:
+                      timeout: int = 300, protect=lambda *files: None, size: float | None = None) -> list[str]:
     """The score engraved by MuseScore without a window, from clefcore's MusicXML, with its system and page
     breaks: a PDF, or one PNG or SVG a page (MuseScore names them OUT-1.png, OUT-2.png ...). `trim` cuts the
-    empty paper around the music. `protect` is asked about the names before they are written. Returns the files written."""
+    empty paper around the music. `size` is the height of a staff in millimetres. `protect` is asked about the names before they are written. Returns the files written."""
     import os
     import shutil
     import subprocess
@@ -244,6 +262,7 @@ def musescore_drawing(score: Score, out: str, parts: list[str] | None = None, tr
     import tempfile
     if not score.bars:
         raise MusicError("the score has no bars")
+    staff_height(size)
     program = find_musescore()
     target = Path(out)
     with tempfile.TemporaryDirectory(prefix="clefcore-") as tmp:
@@ -256,8 +275,9 @@ def musescore_drawing(score: Score, out: str, parts: list[str] | None = None, tr
         try:
             options = ["-r", "254"] if target.suffix == ".png" else []   # A4 about 2,100 pixels across
             options += ["-T", "40"] if trim else []
-            style = Path(tmp) / "naturals.mss"               # MuseScore leaves them out unless its style asks for them
-            style.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<museScore version="4.20"><Style><keySigNaturals>1</keySigNaturals></Style></museScore>\n',
+            style = Path(tmp) / "clefcore.mss"               # MuseScore leaves the naturals of a key out unless its style asks for them
+            spatium = f"<spatium>{size / 4:g}</spatium>" if size else ""                 # the space between two lines, in millimetres
+            style.write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<museScore version="4.20"><Style><keySigNaturals>1</keySigNaturals>{spatium}</Style></museScore>\n',
                              encoding="utf-8")
             options += ["-S", str(style)]
             done = subprocess.run([program, *options, "-o", str(drawn), str(source)], capture_output=True, text=True,

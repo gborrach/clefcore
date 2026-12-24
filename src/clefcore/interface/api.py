@@ -133,11 +133,12 @@ class Project:
         return ops.export(self.path, output, format=format, parts=parts, each=each, unfold=unfold, as_written=as_written,
                           without_ornaments=without_ornaments, without_fermatas=without_fermatas, bars=bars, ties=ties)
 
-    def render(self, output: str, *, bars: str = "", parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
-        return ops.render(self.path, output, bars=bars, parts=parts, version=version, engine=engine)
+    def render(self, output: str, *, bars: str = "", parts: str = "", version: int | None = None, engine: str = "verovio",
+               staff_size: float | None = None) -> dict:
+        return ops.render(self.path, output, bars=bars, parts=parts, version=version, engine=engine, staff_size=staff_size)
 
-    def proof(self, output: str, *, parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
-        return ops.proof(self.path, output, parts=parts, version=version, engine=engine)
+    def proof(self, output: str, *, parts: str = "", version: int | None = None, engine: str = "verovio", staff_size: float | None = None) -> dict:
+        return ops.proof(self.path, output, parts=parts, version=version, engine=engine, staff_size=staff_size)
 
     def log(self, *, limit: int = 20) -> dict:
         return ops.log(self.path, limit=limit)
