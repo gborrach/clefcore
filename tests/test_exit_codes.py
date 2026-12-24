@@ -138,9 +138,9 @@ CASES = [
     ("export a.clef a.mid --bars 2-1", INPUT, "bar"),
     ("export a.clef a.mid --bars 1-2-3", INPUT, "bad bar range '1-2-3'"),
     ("export a.clef a.mid --bars 90-99", INPUT, "bar"),
-    ("export jumps.clef j.xml --unfold", INTERNAL, "no segno to go back to"),
+    ("export jumps.clef j.xml --unfold", INPUT, "no segno to go back to"),
     ("export a.clef a.mei @without verovio", MISSING, "clefcore[render]"),
-    ("export jumps.clef j.mid", INTERNAL, "no segno to go back to"),
+    ("export jumps.clef j.mid", INPUT, "no segno to go back to"),
     ("export a.clef dir.xml", FILE, "dir.xml is a folder, not a file"),
     ("export a.clef dir.mid", FILE, "dir.mid is a folder, not a file"),
     ("export a.clef none/a.mid", FILE, "none does not exist"),
@@ -299,7 +299,7 @@ def test_exit(folder, monkeypatch, capsys, line, code, words):
     before = {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file() and p.suffix == ".clef"}
     assert cli.main([*argv, "--json"]) == code
     data = json.loads(capsys.readouterr().out)
-    assert data["schema"] == "clefcore/1" and data["ok"] is False and data["exit_code"] == code
+    assert data["schema"] == "clefcore-answer/1" and data["ok"] is False and data["exit_code"] == code
     assert words in data["error"] and ".clefcore-" not in data["error"]
     assert cli.main(argv) == code
     out, err = capsys.readouterr()
@@ -317,7 +317,7 @@ def _same_through_mcp(op, argv, data):
         value = getattr(args, p.arg)
         value = "\n".join(value) if p.kind == "text" else ",".join(value) if p.kind == "ranges" else value
         if value != p.default:
-            given[p.mcp or p.arg] = value
+            given[p.arg] = value
     server = Server()
     server.project = args.file if op.project else None
     reply = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -357,9 +357,9 @@ def test_every_problem_of_an_invalid_result_is_listed(folder):
     (lambda p: p.edit("dyn violin/b1.1 p"), "commands must be a list of strings, one command each, not str"),
     (lambda p: p.edit([1]), "commands must be a list of strings"), (lambda p: p.edit(None), "commands must be a list"),
     (lambda p: p.write(None), "text must be a string, not NoneType"), (lambda p: p.show(3), "bars must be a string, not int 3"),
-    (lambda p: p.export(None), "out must be a string"), (lambda p: p.log("x"), "limit must be a whole number, not str 'x'"),
+    (lambda p: p.export(None), "output must be a string"), (lambda p: p.log(limit="x"), "limit must be a whole number, not str 'x'"),
     (lambda p: p.write("b1 | violin.11: 1 C5 1", fill="no"), "fill must be True or False"),
-    (lambda p: p.restore(1.5), "n must be a version number or a tag"),
+    (lambda p: p.restore(1.5), "version must be a version number or a tag"),
     (lambda p: Project.new("n.clef", bars="x"), "bars must be a whole number, not str 'x'"),
 ])
 def test_wrong_types_are_named(folder, call, words):
@@ -377,7 +377,7 @@ def test_paths_and_default_values_are_accepted(folder):
     song = Project.open(folder / "a.clef")
     assert song.export(folder / "out.mid")["ok"] and song.edit(("dyn violin/b1.1 p",))["changed"]
     assert song.show(None, long=True)["text"] == song.show(long=True)["text"]
-    assert Project.new(folder / "n.clef", bars="3").info()["bars"]["count"] == 3
+    assert Project.new(folder / "n.clef", bars="3").info()["bar_count"] == 3
     assert clefcore.ClefcoreError is ops.ClefcoreError
 
 

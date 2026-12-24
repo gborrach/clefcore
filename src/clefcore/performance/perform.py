@@ -373,7 +373,7 @@ def report(score: Score, written: list[Written], played: list[Played], result: A
             b["tempo"] = round(60 * float(score.quarters(score.bars[i].length)) / (end - start), 1)     # quarters a minute
     return {"written_notes": result.written, "played_notes": result.played, "paired": len(result.pairs),
             "recall": round(result.recall, 4), "precision": round(result.precision, 4),
-            "missing": len(result.missing), "extra": len(result.extra),
+            "missing_count": len(result.missing), "extra_count": len(result.extra),
             "bars": [bars[i] for i in sorted(bars)]}
 
 

@@ -59,7 +59,7 @@ def test_history(song, tmp_path):
 def test_several_projects(song, tmp_path):
     other = Project.new(tmp_path / "other.clef", bars=3, parts="cello")
     Project.join(song, song.path, output=tmp_path / "joined.clef")
-    assert Project.open(tmp_path / "joined.clef").info()["bars"]["count"] == 4
+    assert Project.open(tmp_path / "joined.clef").info()["bar_count"] == 4
     Project.overlay(song, other, output=tmp_path / "both.clef", align="bar", message="two")
     both = Project.open(tmp_path / "both.clef")
     assert [p["id"] for p in both.info()["parts"]] == ["violin", "cello"] and both.log()["versions"][0]["message"] == "two"
@@ -72,7 +72,7 @@ def test_several_projects(song, tmp_path):
 
 def test_help_and_import_options(song, tmp_path):
     assert Project.guide() == ops.guide() and Project.guide("slur") == ops.guide("slur")
-    assert Project.guide(topics=True) == ops.guide("", True)
+    assert Project.guide(list=True) == ops.guide("", True)
     assert Project.instruments() == ops.instruments()
     song.export(tmp_path / "a.mid")
     assert "C5" in Project.import_file(tmp_path / "a.mid", tmp_path / "off.clef", quantize="off").show()["text"]

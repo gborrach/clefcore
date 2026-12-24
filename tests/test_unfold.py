@@ -174,8 +174,8 @@ def test_export_and_align_with_unfold(tmp_path):
     pytest.importorskip("numpy")
     out = ops.align(path, unfolded, unfold=True)
     assert [(b["bar"], b["written_bar"]) for b in out["bars"]] == [(1, 1), (2, 2), (3, 1), (4, 2), (5, 3)]
-    assert out["paired"] == 5 and out["extra"] == 0
-    assert ops.align(path, unfolded)["extra"] == 2          # without unfold the second pass is extra
+    assert out["paired"] == 5 and out["extra_count"] == 0
+    assert ops.align(path, unfolded)["extra_count"] == 2          # without unfold the second pass is extra
 
 
 def test_repeated_pitch_is_not_a_tie_destination_across_a_jump():
@@ -206,7 +206,7 @@ def test_the_unfold_operation_writes_the_score_out_as_a_new_version(tmp_path):
     path = _repeat_project(tmp_path)
     before = Project.open(path).version
     out = ops.unfold(path)
-    assert out["changed"] and out["version"] == before + 1 and out["bars"] == 5
+    assert out["changed"] and out["version"] == before + 1 and out["bar_count"] == 5
     score = Project.open(path).score
     assert len(score.bars) == 5 and not any(b.repeat_start or b.repeat_end for b in score.bars)
     assert not errors(validate(score))
@@ -227,7 +227,7 @@ def test_the_unfold_operation_dry_run_changes_nothing(tmp_path):
     path = _repeat_project(tmp_path, "d.clef")
     before = Project.open(path).version
     out = ops.unfold(path, dry_run=True)
-    assert out["dry_run"] and out["changed"] and out["bars"] == 5 and "preview" in out
+    assert out["dry_run"] and out["changed"] and out["bar_count"] == 5 and "preview" in out
     assert Project.open(path).version == before and len(Project.open(path).score.bars) == 3
 
 
@@ -235,8 +235,8 @@ def test_the_unfold_operation_is_reachable_from_the_python_api(tmp_path):
     path = _repeat_project(tmp_path, "api.clef")
     from clefcore import Project
     out = Project.open(path).unfold()
-    assert out["changed"] and out["bars"] == 5
-    assert Project.open(path).info()["bars"]["count"] == 5
+    assert out["changed"] and out["bar_count"] == 5
+    assert Project.open(path).info()["bar_count"] == 5
 
 
 def test_nested_repeats_replay_inner_section_on_each_outer_pass():

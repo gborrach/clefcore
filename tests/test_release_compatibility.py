@@ -120,7 +120,7 @@ def test_optional_entries(tmp_path, version):
     shutil.copyfile(FIXTURES / f"{version}-history.clef", path)
     assert ops.reference(str(path))["reference"]["name"] == "reference.mid"
     assert ops.performance(str(path))["performance"]["name"] == "reference.mid"
-    assert ops.compare(str(path))["reference"] == "reference.mid"
+    assert ops.compare(str(path))["reference_name"] == "reference.mid"
     ops.edit(str(path), ["paste b3"])                      # the stored clipboard
     assert Project.open(path).state(3).parts[0].events[-1].heads
     marks = str(ops.show_text(str(path), marks=True, long=True)["marks"])

@@ -74,14 +74,14 @@ def test_no_change_is_reported_when_the_second_score_matches():
 
 
 def test_a_part_new_in_the_second_score_is_added():
-    b = apply_command(_score(bars=4), "part add cello")
+    b = apply_command(_score(bars=4), "add instrument cello")
     r = join(_score(bars=4), b)
     assert r.valid and [p.id for p in r.score.parts] == ["violin", "cello"]
     assert ("cello", None) in r.mapping
 
 
 def test_a_part_only_in_the_first_score_continues():
-    a = apply_command(_score(bars=4), "part add cello")
+    a = apply_command(_score(bars=4), "add instrument cello")
     r = join(a, _score(bars=4))
     assert r.valid and [p.id for p in r.score.parts] == ["violin", "cello"]
 
@@ -97,7 +97,7 @@ def test_a_part_matched_by_instrument_joins_the_first():
 # ---- what blocks the join ---------------------------------------------------------------------
 
 def test_an_ambiguous_part_match_blocks_the_join():
-    a = apply_command(_score(bars=4), "part add violin")          # violin, violin2
+    a = apply_command(_score(bars=4), "add instrument violin")          # violin, violin2
     b = _score(bars=4)
     b = replace(b, parts=(replace(b.parts[0], id="vn"),))
     r = join(a, b)
@@ -154,8 +154,8 @@ def test_join_writes_a_project_and_leaves_both_inputs(tmp_path):
     before = (open(a, "rb").read(), open(b, "rb").read())
     out = str(tmp_path / "piece.clef")
     r = ops.join(a, b, output=out)
-    assert r["valid"] and r["bars"] == 24 and r["join_bar"] == 9
-    assert ops.info(out)["bars"]["count"] == 24
+    assert r["valid"] and r["bar_count"] == 24 and r["join_bar"] == 9
+    assert ops.info(out)["bar_count"] == 24
     assert (open(a, "rb").read(), open(b, "rb").read()) == before   # both inputs unchanged
 
 

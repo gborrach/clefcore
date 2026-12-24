@@ -10,7 +10,7 @@ from fractions import Fraction
 
 from . import edit as _edit
 from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
-                   append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars, say)
+                   append, change_parts, cmd_transpose, extend_bars, fill_rests, move_part_bars, say)
 from ..score.text import format_beat
 from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
@@ -248,7 +248,7 @@ def cmd_add(score: Score, args: list[str]) -> Score:
     _need(args, 2, "add note ADDRESS PITCH..., add instrument NAME, add pickup LENGTH")
     what, rest = args[0], args[1:]
     if what == "instrument":
-        return cmd_part(score, ["add", *rest])
+        return change_parts(score, ["add", *rest])
     if what == "pickup":
         return add_pickup(score, rest)
     if what != "note":
@@ -660,7 +660,7 @@ def cmd_instrument(verb: str):
         if verb == "remove":
             return remove_instrument(score, rest)
         if verb == "rename":
-            return cmd_part(score, [verb, *rest])
+            return change_parts(score, [verb, *rest])
         if verb == "change":
             return change_instrument(score, rest)
         if verb == "move":
@@ -1208,13 +1208,7 @@ def remove_instrument(score: Score, args: list[str]) -> Score:
     part = score.part(args[0])
     order = [p.id for p in score.parts if p.id != part.id]
     groups = regroup(score, order)
-    return cmd_part(replace(score, groups=groups), ["remove", part.id])
-
-
-def cmd_part_safe(score: Score, args: list[str]) -> Score:
-    if args and args[0] == "remove" and len(args) > 1:
-        return remove_instrument(score, args[1:])
-    return cmd_part(score, args)
+    return change_parts(replace(score, groups=groups), ["remove", part.id])
 
 
 def cmd_regroup(score: Score, args: list[str]) -> Score:
@@ -1246,8 +1240,7 @@ COMMANDS = {
     "copy": cmd_copy, "cut": cmd_cut, "paste": cmd_paste, "delete": cmd_delete,
     "add": cmd_add, "set": cmd_set, "split": cmd_split, "swap": _tie_safe(cmd_swap), "join": cmd_join,
     "enharmonic": _tie_safe(cmd_enharmonic), "octave": lambda s, a: _ottava(s, a[1:]) if a[:1] == ["line"] else _tie_safe(cmd_octave)(s, a), "replace": _tie_safe(cmd_replace),
-    "transpose": _tie_safe(cmd_transpose), "part": cmd_part_safe,
-    "transposition": cmd_transposition, "sound": cmd_sound, "kit": cmd_kit, "harmonic": cmd_harmonic, "staff-lines": cmd_staff_lines, "written-key": cmd_written_key, "position": cmd_position, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
+    "transpose": _tie_safe(cmd_transpose),    "transposition": cmd_transposition, "sound": cmd_sound, "kit": cmd_kit, "harmonic": cmd_harmonic, "staff-lines": cmd_staff_lines, "written-key": cmd_written_key, "position": cmd_position, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
     "rename": cmd_instrument("rename"),
     "augment": _tie_safe(cmd_augment), "diminish": _tie_safe(cmd_diminish), "invert": _tie_safe(cmd_invert),
     "retrograde": cmd_retrograde,

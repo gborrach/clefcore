@@ -242,7 +242,7 @@ out.mkdir()
 for source in sorted(Path("songs").glob("*.musicxml")):
     try:
         song = Project.import_file(source, out / f"{source.stem}.clef", strict=True)
-        last = song.info()["bars"]["last"]
+        last = song.info()["last_bar"]
         song.edit([f"transpose b1-b{last} down M2", "dyn b3.1 p"], message="Down a tone")
         song.export(str(out / source.name))
         print(f"{source.name}: done")

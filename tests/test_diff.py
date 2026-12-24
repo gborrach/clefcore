@@ -31,7 +31,7 @@ def score(tmp_path):
 def test_a_change_of_a_bar_is_shown_with_its_command(score, command, bar, line):
     assert ops.edit(score, [command])["bars"] == [bar]
     assert line in ops.diff(score, 1)["marks_added"]
-    assert [b["bar"] for b in ops.blame(score)["bars"] if b["n"] == 2] == [bar]
+    assert [b["bar"] for b in ops.blame(score)["bars"] if b["version"] == 2] == [bar]
     ops.undo(score)
     assert ops.diff(score, 1)["marks_added"] == ops.diff(score, 1)["marks_removed"] == []
     ops.edit(score, [line])                                     # the line of the diff is a command that does the same

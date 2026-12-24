@@ -183,8 +183,6 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          '`kit drums hihat G5 x` (where a sound is written in the part, and its note head), `kit drums hihat auto`, `staff-lines drums 1`, `position drums/b1.1:snare E5` (one note only), `position b1.2 +4` (a rest, in steps from the middle line); sounds have names in place of pitches in every command, e.g. `write b1 | drums.11: 1 kick+hihat 1/4; 2 snare+hihat 1/4; 3 r 1/2`'),
         ('instruments', ('change', 'move', 'duplicate', 'rename'),
          '`add instrument clarinet-bb --name "Clarinet"`, `remove instrument clarinet`, `rename instrument violin "Violin I"`, `change instrument violin viola` (keeps the sound), `change instrument violin/b3 clarinet-bb` (an instrument change within the part: the written notes stay, the instrument in effect changes from that bar), `change instrument clarinet concert` (write sounding pitches and chord symbols, keep the instrument and playback), `move instrument flute before violin` (part groups keep their members), `duplicate instrument violin --name "Violin II"`'),
-        ('parts (older names)', ('part',),
-         '`part add violin`, `part add clarinet-bb --id cl`, `part remove cl`, `part rename violin "Violin I"`'),
         ('part group', ('group',),
          '`group violin cello bracket "Strings" --short "Str."` (bracket, brace, line, square; `--no-barline`)'),
     )),

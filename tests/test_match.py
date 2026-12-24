@@ -32,7 +32,7 @@ def test_an_alignment_written_and_read_back_as_a_match_file(tmp_path):
     assert again["paired"] == first["paired"]
     assert again["agreement"] == {"pairs_in_file": first["paired"], "found_again": first["paired"], "share": 1.0}
     stored = ops.performance(path, out)["performance"]
-    assert stored["notes"] == first["played_notes"]
+    assert stored["note_count"] == first["played_notes"]
 
 
 def test_bad_match_names(tmp_path):

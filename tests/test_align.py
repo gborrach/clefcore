@@ -78,7 +78,7 @@ def test_a_clean_performance_pairs_every_note(tmp_path):
     take, kept = _perform(path, tmp_path)
     r = ops.align(path, take)
     assert r["paired"] == r["written_notes"] == r["played_notes"] == len(kept)
-    assert r["missing"] == r["extra"] == 0
+    assert r["missing_count"] == r["extra_count"] == 0
     tempi = [b["tempo"] for b in r["bars"] if "tempo" in b]
     assert all(95 <= t <= 105 for t in tempi[1:-1])
 
@@ -131,7 +131,7 @@ def test_a_stored_performance_and_the_fit_of_each_bar(tmp_path):
     take, _ = _perform(path, tmp_path, jitter=0.01)
     assert ops.performance(path)["performance"] is None
     stored = ops.performance(path, take)["performance"]
-    assert stored["name"] == "take.mid" and stored["notes"] > 100
+    assert stored["name"] == "take.mid" and stored["note_count"] > 100
     assert ops.align(path)["paired"] == ops.align(path, take)["paired"]
     good = ops.fit(path)
     assert good["mean_fit"] > 0.85

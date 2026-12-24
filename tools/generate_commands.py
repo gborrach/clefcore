@@ -65,7 +65,7 @@ def python_api() -> str:
     summaries.update(open="open an existing project", show="read bars as text",
                      import_file="create a project by importing a score",
                      info="inspect parts, bars, meters, keys and tempos",
-                     export="write the score to a file, inferring the format unless fmt is set",
+                     export="write the score to a file, inferring the format unless format is set",
                      reference="store or inspect a reference score, or remove it with clear=True",
                      performance="store or inspect a performance, or remove it with clear=True")
     lines = ["| Method | Purpose |", "|:---|:---|"]

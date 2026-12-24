@@ -105,7 +105,7 @@ def test_the_guide_and_the_format_table_name_everything():
     guide = ops.guide()["text"]
     assert [op.name for op in OPERATIONS if op.cli and f"clefcore {op.name}" not in guide] == []
     table = (DOCS / "Import-export.md").read_text(encoding="utf-8").lower()
-    export = next(p for p in BY_NAME["export"].params if p.arg == "fmt")
+    export = next(p for p in BY_NAME["export"].params if p.arg == "format")
     assert [f for f in export.values if not re.search(rf"^\|[^|]*\b{f}\b", table, re.M)] == []
 
 

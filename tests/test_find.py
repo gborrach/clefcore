@@ -22,7 +22,7 @@ def test_find_tempo_and_text(piece):
     assert piece.find(tempo="Allegro con brio")["count"] == 1
     assert piece.find(tempo="sotto")["count"] == 0
     hit, = piece.find(bpm="145/2", tempo="PIÙ", text="mosso")["found"]
-    assert hit["found"] == ["text", "bpm", "tempo"]
+    assert hit["matched_by"] == ["text", "bpm", "tempo"]
     assert hit["address"] == "b2.2" and "1/4." in hit["event"]
     assert piece.find(bpm=72)["found"][0]["address"] == "b3.1"
     assert piece.find(bpm=108)["count"] == 0
@@ -30,12 +30,12 @@ def test_find_tempo_and_text(piece):
 
 
 def test_find_limits(piece):
-    assert piece.find(text="allegro", where="piano.R/b1")["count"] == 1
-    assert piece.find(text="allegro", where="piano.L/b1")["count"] == 2
-    assert piece.find(tempo="allegro", where="b2-b3")["count"] == 0
-    assert piece.find(bpm=120, where="missing/b1")["count"] == 0
-    assert piece.find(text="sotto", where="piano/b2")["count"] == 0
-    assert piece.find(text="sotto", where="violin/b2")["count"] == 1
+    assert piece.find(text="allegro", range="piano.R/b1")["count"] == 1
+    assert piece.find(text="allegro", range="piano.L/b1")["count"] == 2
+    assert piece.find(tempo="allegro", range="b2-b3")["count"] == 0
+    assert piece.find(bpm=120, range="missing/b1")["count"] == 0
+    assert piece.find(text="sotto", range="piano/b2")["count"] == 0
+    assert piece.find(text="sotto", range="violin/b2")["count"] == 1
     for value in (0, -1, "1/0", "nan", "fast"):
         with pytest.raises(ops.ClefcoreError, match="positive BPM"):
             piece.find(bpm=value)

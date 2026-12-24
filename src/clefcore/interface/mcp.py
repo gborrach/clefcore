@@ -55,9 +55,7 @@ def _tool(op: Operation) -> dict:
     """An MCP tool from an operation of operations.py."""
     props, required = {}, []
     for p in op.params:
-        name = p.mcp or p.arg
-        if name == "-":
-            continue
+        name = p.arg
         props[name] = {**SCHEMA_TYPES[p.kind], "description": for_mcp(p.describe(p.mcp_help or p.help), op)}
         if p.values:
             props[name]["enum"] = list(p.values)
@@ -119,7 +117,7 @@ class Server:
         op = BY_TOOL.get(name)
         if op is None:
             raise ops.ClefcoreError(2, f"unknown tool {name}")
-        values = {p.arg: a[p.mcp or p.arg] for p in op.params if (p.mcp or p.arg) in a}
+        values = {p.arg: a[p.arg] for p in op.params if p.arg in a}
         if op.name == "guide":
             return guide(**values)
         path = self._need() if op.project else None

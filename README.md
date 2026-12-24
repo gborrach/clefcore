@@ -227,7 +227,7 @@ Measured on an Apple M5 with 16 GB of RAM, macOS 27.3 and Python 3.15.3. Reprodu
 ```
 
 Start with `guide`: `list` names every tool and edit command, and `topic` explains one. Then use
-`new`, `open` or `import` to select a project. Tools return JSON using the `clefcore/1` schema.
+`new`, `open` or `import` to select a project. Tools return JSON using the `clefcore-answer/1` schema.
 
 ## Scope
 

@@ -222,7 +222,7 @@ def test_repair_reports_nothing_for_a_valid_score(tmp_path):
     ops.new(path, bars=2, parts="violin")
     ops.write(path, "b1 | 11: 1 C4 1\nb2 | 11: 1 D4 1")
     out = ops.repair(path)
-    assert not out["changed"] and "no repairable" in out["note"]
+    assert not out["changed"] and "no repairable" in out["reason"]
 
 
 def test_repair_is_reachable_from_the_python_api(tmp_path):

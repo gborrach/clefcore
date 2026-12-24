@@ -9,7 +9,7 @@ import shlex
 
 from .. import __version__
 from . import ops
-from . import topics as _topics             # the argument of guide() is called topics
+from . import topics as _topics             # the name `topics` reads better in the code below
 from .operations import BY_NAME, OPERATIONS, Operation
 
 LIMIT = 50_000              # characters of a result, about as much as clients accept in one reply
@@ -33,7 +33,7 @@ def for_mcp(text: str, op: Operation | None = None) -> str:
         flag = p.cli if p.cli.startswith("--") else "" if p.positional else "--" + p.arg.replace("_", "-")
         if flag:
             text = re.sub(rf"{flag}(?![\w-])( \S+\.\w+)?",
-                          lambda m, name=p.mcp or p.arg: f"`{name}`" + (f":{m[1]}" if m[1] else ""), text)
+                          lambda m, name=p.arg: f"`{name}`" + (f":{m[1]}" if m[1] else ""), text)
     return text
 
 
@@ -141,7 +141,7 @@ def shorten(data: dict, op: Operation) -> dict:
             if room < 0:
                 break
             kept += 1
-        names = {p.mcp or p.arg for p in op.params}
+        names = {p.arg for p in op.params}
         narrow = next((n for n in ("bars", "range", "limit", "parts", "part") if n in names), "")
         cut.append({"field": field, "kept": kept, "of": len(items), "unit": "lines" if isinstance(value, str) else "items"})
         hint = f"ask for less with `{narrow}`" if narrow else "`export` writes the whole score to a file"
@@ -154,16 +154,16 @@ def shorten(data: dict, op: Operation) -> dict:
 
 # ---- the guide -------------------------------------------------------------------------------
 
-def guide(topic: str = "", topics: bool = False) -> dict:
+def guide(topic: str = "", list: bool = False) -> dict:
     """The guide as text alone: the whole of it, the list of topics, or one of them."""
-    if topics:
+    if list:
         text = _listing()
     elif topic:
         text = "\n\n".join(map(_entry, _topics.explain(topic)["entries"]))
     else:
         head, _, rest = ops.guide()["text"].partition("\n\n")
         text = f"{head}\n\n{NOTE}\n\n{rest}"
-    return {"schema": ops.SCHEMA, "ok": True, "version": __version__, "text": text}
+    return {"schema": ops.SCHEMA, "ok": True, "clefcore": __version__, "text": text}
 
 
 def _listing() -> str:
@@ -218,5 +218,5 @@ def _as_call(op: Operation, line: str) -> dict | None:
         elif p.kind == "ranges":
             value = ",".join(value)
         if value != p.default and value not in (None, "", []):
-            out[p.mcp or p.arg] = value
+            out[p.arg] = value
     return out

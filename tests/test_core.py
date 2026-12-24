@@ -186,7 +186,7 @@ def test_bars_insert_delete_copy_and_meter():
 
 
 def test_parts_and_transposing_instruments():
-    s = run(score(parts=("piano",)), "part add clarinet-bb --id cl", "write b1 | cl.11: 1 D5 1")
+    s = run(score(parts=("piano",)), "add instrument clarinet-bb --id cl", "write b1 | cl.11: 1 D5 1")
     assert [p.id for p in s.parts] == ["piano", "cl"]
     assert "cl.11: 1 D5 1" in show(s, 1, 1)
     with pytest.raises(EditError):

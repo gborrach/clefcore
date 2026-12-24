@@ -459,12 +459,6 @@ _ALL = (
         options=(("--id NEW", "the id of the copy"), ("--name NAME", "its printed name")), values=(PART,)),
     Command("rename", "rename an instrument", (('rename instrument ID "NAME"', "the id stays the same"),),
             ('rename instrument violin "Violin I"',), values=(PART,)),
-    Command("part", "older names for the instrument commands", (
-        ('part add INSTRUMENT [--id ID] [--name "NAME"]', "as `add instrument`"),
-        ("part remove ID", "as `remove instrument`"), ('part rename ID "NAME"', "as `rename instrument`")),
-        ("part add cello --id vc", 'part rename violin "Violin I"', "part remove violin"),
-        options=(("--id ID", "the id of the new part"), ("--name NAME", "its printed name")),
-        values=(PART, INSTRUMENT)),
     Command("group", "join parts with a bracket", (
         ('group FIRST LAST [SYMBOL] ["NAME"] [--short "NAME"] [--no-barline]', "replaces a group that starts with FIRST"),),
         ('group violin piano bracket "All"', 'group violin piano bracket "Strings" --short "Str."', "group violin piano brace --no-barline"),

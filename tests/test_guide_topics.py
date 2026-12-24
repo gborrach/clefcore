@@ -129,7 +129,7 @@ def test_every_argument_is_described():
 def test_the_list_names_every_operation_command_and_chapter():
     from clefcore.interface.operations import OPERATIONS
     from clefcore.interface.topics import CHAPTERS
-    r = ops.guide(topics=True)
+    r = ops.guide(list=True)
     names = {(t["kind"], t["name"]) for t in r["topics"]}
     assert names == {("operation", op.name) for op in OPERATIONS} | {("edit command", n) for n in ENTRIES} \
         | {("chapter", n) for n in CHAPTERS}
@@ -212,7 +212,7 @@ def test_the_mcp_guide_tool_takes_a_topic():
     assert "Over MCP, `clefcore NAME FILE ...` is the tool NAME" in whole and "## Bar text" in whole
     listed = server.call("guide", {"list": True})["text"]
     assert len(listed) < len(whole) / 2
-    for name in [t["name"] for t in ops.guide(topics=True)["topics"]]:
+    for name in [t["name"] for t in ops.guide(list=True)["topics"]]:
         text = server.call("guide", {"topic": name})["text"]
         assert text.strip()
         assert f"- {name.replace('-', '_')}: " in listed or f"- {name}: " in listed or "no tool for it" in text
