@@ -70,8 +70,8 @@ clefcore diff minuet.clef 0
 
 ```
 version 1: changed bars 2-3
-- b2 | 11: 1 D5 1/4; 2 G4 1/4; 3 G4 1/4
-+ b2 | 11: 1 D5 1/4; 2 G4 1/4; 3 A4 1/4
+- 11 b2: D5/4 G4 G4
++ 11 b2: D5/4 G4 A4
 + dyn b3.1 f
 ```
 

@@ -106,8 +106,8 @@ clefcore diff waltz.clef 4 5
 
 ```
 version 5: changed bars 2
-- b2 | R1: 1 G5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
-+ b2 | R1: 1 E5 1/2. | L1: 1 A2 1/4; 2 A3+C#4+G4 1/2
+- R1 b2: G5/2.
++ R1 b2: E5/2.
 + dyn R/b2.1 mf
 ```
 

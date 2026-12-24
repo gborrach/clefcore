@@ -70,13 +70,13 @@ nothing else.
 ## The long form
 
 `show --long` prints a line for each bar, and each item with its beat and its length. `write` reads both forms, and `append` reads
-its items in both. Use it to see on which beat each note falls.
+its items in both. It is about twice as long. To find the beat of a note without it, add the lengths before the note, or name the note by its id.
 
 ```
 b1 | R1: 1 E5 1/4 stacc; 2 D5+F5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/2 | L1: 1 C3 1/2.; 4 r 1/4
 ```
 
-`diff` compares bars in this form. An item is `BEAT NOTES LENGTH [MARKS]`, and lengths are parts of a whole note: `1/4`, `1/4.`, `1`.
+An item is `BEAT NOTES LENGTH [MARKS]`, and lengths are parts of a whole note: `1/4`, `1/4.`, `1`.
 
 ## Grammar
 

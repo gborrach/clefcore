@@ -124,3 +124,22 @@ def test_a_table_keeps_values_apart():
     rows = [{"id": "a", "text": "two words", "n": 1}, {"id": "-", "n": 2, "ok": False}, {"id": "c", "text": "x=y", "n": [1, 2]}]
     table = lean({"schema": "x", "found": rows, "none": []}, BY_NAME["find"])
     assert table == {"found": 'id text n\na "two words" 1\n"-" - 2 ok=false\nc "x=y" 1,2'}
+
+
+def test_bars_that_do_not_follow_each_other(tmp_path, capsys):
+    from clefcore.interface.cli import main
+    path = str(tmp_path / "a.clef")
+    ops.new(path, bars=12, parts="violin")
+    ops.write(path, "11 b1: " + " | ".join(f"{'CDEFGAB'[n % 7]}5/1" for n in range(12)))
+    ops.edit(path, ["slur b2.1 b6.1", "dyn b4.1 p", "dyn b5.1 f"])
+    text = "11 b2: D5/1\n11 b4: F5/1\n11 b6: A5/1 | B5/1 | C5/1"
+    for bars in ("b2,b4,b6-b8", "b6-b7, b4, b2 b8", "b2,b2,b4,b6-b8,b7"):
+        assert ops.show_text(path, bars)["text"] == text
+    assert ops.show_text(path, "b2,b4", long=True)["text"] == "b2 | 11: 1 D5 1\nb4 | 11: 1 F5 1"
+    assert ops.show_text(path, "b2,b4,b6", marks=True)["marks"].splitlines() == ["slur 11/b2.1 b6.1", "dyn b4.1 p"]
+    for argv in (["b2", "b4", "b6-b8"], ["b2,b4", "--part", "violin", "b6-b8"], ["--part", "violin", "b2,b4,b6-b8"]):
+        assert main(["show", path, *argv]) == 0 and capsys.readouterr().out.strip() == text
+    assert main(["show", path]) == 0 and capsys.readouterr().out.count("\n") == 2
+    for bars, words in (("b2,b40", "no bar 40"), ("b2,x", "bad bar range 'x'"), ("b5-b2", "the end comes before")):
+        with pytest.raises(ops.ClefcoreError, match=words):
+            ops.show_text(path, bars)

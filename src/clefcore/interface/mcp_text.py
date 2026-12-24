@@ -215,6 +215,8 @@ def _as_call(op: Operation, line: str) -> dict | None:
         value = getattr(args, p.arg)
         if p.kind == "text":
             value = " ".join(value) if len(value) == 1 else "\n".join(value)
+        elif p.kind == "ranges":
+            value = ",".join(value)
         if value != p.default and value not in (None, "", []):
             out[p.mcp or p.arg] = value
     return out

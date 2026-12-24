@@ -43,7 +43,7 @@ def test_history_versions_diff_and_restore(tmp_path):
     r = ops.edit(path, ["pitch b2.1:D5 E5"])
     assert r["version"] == 3 and r["bars"] == [2]
     d = ops.diff(path, 1, 3)
-    assert d["bars"] == [{"bar": 2, "before": "b2 | 11: 1 D5 1", "after": "b2 | 11: 1 E5 1"}]
+    assert d["bars"] == [{"bar": 2, "before": "11 b2: D5/1", "after": "11 b2: E5/1"}]
     assert d["marks_added"] == ["dyn b1.1 f"]
     ops.restore(path, 1)
     assert ops.show_text(path, long=True)["text"] == ops.show_text(path, version=1, long=True)["text"]

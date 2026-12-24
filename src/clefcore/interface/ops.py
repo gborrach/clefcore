@@ -18,8 +18,8 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
 from ..score.pitch import Key, MusicError, parse_key, parse_meter
 from ..history.project import Project, ProjectError, is_project
-from ..editing.compact import expand, grouped, show_compact
-from ..editing.cleftext import _bare, address_text, format_whole, parse_range, parse_whole, show, show_marks, show_settings
+from ..editing.compact import bar_voices, expand, grouped, show_compact
+from ..editing.cleftext import _bare, address_text, format_whole, lane_text, parse_range, parse_ranges, parse_whole, show, show_marks, show_settings
 from ..score.validate import errors, validate
 
 SCHEMA = "clefcore/1"
@@ -211,15 +211,12 @@ def show_text(path: str, bars: str = "", part: str = "", ids: bool = False, mark
         score = project.state(version) if version is not None else project.score
     except ProjectError as exc:
         raise ClefcoreError(2, str(exc)) from None
-    first = last = None
     try:
-        if bars:
-            _, _, _, first, last = parse_range(bars)
-            score.bar_index(first), score.bar_index(last)
+        ranges: list = parse_ranges(score, bars) if bars.strip(", ") else [(None, None)]
         if part:
             score.part(part)
-        text = (show if long else show_compact)(score, first, last, part or None, ids, concert)
-        signs = show_marks(score, part or None, first, last).splitlines() if marks else []
+        text = "\n".join((show if long else show_compact)(score, a, b, part or None, ids, concert) for a, b in ranges)
+        signs = list(dict.fromkeys(x for a, b in ranges for x in show_marks(score, part or None, a, b).splitlines())) if marks else []
         marks_text = "\n".join(signs if long else grouped(signs))
     except MusicError as exc:
         raise ClefcoreError(2, str(exc)) from None
@@ -785,10 +782,14 @@ def diff(path: str, a: int, b: int | None = None) -> dict:
         sb = project.state(project.version if b is None else b)
     except ProjectError as exc:
         raise ClefcoreError(2, str(exc)) from None
-    la = {line.split(" ", 1)[0]: line for line in show(sa).splitlines()}
-    lb = {line.split(" ", 1)[0]: line for line in show(sb).splitlines()}
-    order = sorted(set(la) | set(lb), key=lambda x: int(x[1:]))
-    bars = [{"bar": int(k[1:]), "before": la.get(k, ""), "after": lb.get(k, "")} for k in order if la.get(k) != lb.get(k)]
+    va, vb = bar_voices(sa), bar_voices(sb)
+    changed: dict[int, tuple[list[str], list[str]]] = {}
+    place = {p.id: k for s in (sa, sb) for k, p in enumerate(s.parts)}
+    for key in sorted((k for k in va.keys() | vb.keys() if va.get(k) != vb.get(k)), key=lambda k: (k[0], place[k[1]], k[1:])):
+        for lines, score, voices in zip(changed.setdefault(key[0], ([], [])), (sa, sb), (va, vb)):
+            if key in voices:
+                lines.append(f"{lane_text(score, *key[1:])} b{key[0]}: {voices[key]}")
+    bars = [{"bar": n, "before": "\n".join(before), "after": "\n".join(after)} for n, (before, after) in changed.items()]
     ma, mb = ({*show_marks(s).splitlines(), *show_settings(s).splitlines()} for s in (sa, sb))
     return _ok(a=a, b=project.version if b is None else b, bars=bars, marks_added=sorted(mb - ma),
                marks_removed=sorted(ma - mb))
