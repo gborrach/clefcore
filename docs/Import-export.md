@@ -183,7 +183,8 @@ IDs. `proof` produces A4 pages in PDF, SVG or PNG. Multiple SVG or PNG pages
 receive numbered filenames. Install the `render` extra for Verovio rendering.
 With `--engine musescore` both use an installed MuseScore 4 instead, without opening a window.
 
-The title of each movement stands over its first bar. A percussion staff has no key signature. MuseScore draws a range as
+The title of each movement stands over its first bar. A percussion staff has no key signature. A
+key signature that takes sharps or flats away starts with their naturals. MuseScore draws a range as
 music of its own, without the title and the tempo in force, and without the ties and slurs from outside it, whose open ends
 Verovio draws.
 

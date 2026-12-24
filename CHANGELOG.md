@@ -38,6 +38,7 @@
   notes without a slash are written too.
 - An accidental now holds for every voice of a staff, as a player reads it: a natural after the sharp of another voice is drawn, in MusicXML,
   in the drawn score and in the `graphics` view.
+- `render` and `proof` draw naturals before a key signature that takes sharps or flats away, with Verovio and with MuseScore.
 - `render`, `proof` and MEI export. Each staff has its own key signature where keys change: Verovio put the one of the first part on all of
   them, wrong for transposing instruments and for parts with a key of their own. A percussion staff has no key signature, and movement titles
   are drawn. With MuseScore, file names may have accents and brackets, and a range has no title or earlier tempo.

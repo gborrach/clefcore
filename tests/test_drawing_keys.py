@@ -69,7 +69,7 @@ def test_the_key_of_percussion_staves_in_a_file_says_nothing(tmp_path):
 def test_movement_titles_are_drawn_and_not_exported():
     s = score('movement b1 "Allegro"', 'movement b3 "Adagio & fuga"')
     assert "Adagio" not in to_musicxml(s)
-    drawn = to_musicxml(s, headings=True)
+    drawn = to_musicxml(s, drawing=True)
     assert [x for x in re.findall(r"<words[^>]*>([^<]*)</words>", drawn)] == ["Allegro", "Adagio &amp; fuga"]
 
 
@@ -102,3 +102,15 @@ def test_musescore_pages_with_any_file_name(tmp_path, monkeypatch, name):
         ops.new(path, parts="violin", bars=1)
         with pytest.raises(ops.ClefcoreError, match="project"):
             ops.proof(path, out, engine="musescore")
+
+
+def test_naturals_cancel_the_signs_that_go():
+    keys = [f"key b{n} {k}" for n, k in enumerate(("D", "G", "F", "C", "Eb", "Bb", "Cb"), 1)]
+    s = score(*keys, bars=7)
+    assert re.findall(r"<key>(?:<cancel>(-?\d)</cancel>)?<fifths>(-?\d)", to_musicxml(s, drawing=True)) == [
+        ("", "2"), ("2", "1"), ("1", "-1"), ("-1", "0"), ("", "-3"), ("-3", "-2"), ("", "-7")]
+    assert "<cancel>" not in to_musicxml(s)
+    pytest.importorskip("verovio")
+    naturals = lambda s: len(re.findall(r'<use [^>]*#E261', "".join(render.render_svg(s))))               # noqa: E731
+    assert naturals(score(*keys[:6], bars=6)) == 1 + 1 + 1 + 0 + 1
+    assert naturals(score(*keys[:6], bars=6, parts=("violin", "clarinet-bb"))) == 4 + (1 + 2 + 0 + 2 + 1)      # E A G D F C
