@@ -72,7 +72,8 @@ def test_musicxml_keeps_the_pitch_and_the_sign(tmp_path):
     xml = to_musicxml(s)
     assert "<step>G</step><alter>0.5</alter><octave>4</octave>" in xml
     signs = [line.split("</accidental>")[0] for line in xml.split("<accidental>")[1:]]
-    assert signs == ["quarter-sharp", "quarter-flat", "three-quarters-sharp", "three-quarters-flat", "quarter-sharp", "sharp"]
+    # G and G a quarter tone higher on one line at one moment both take a sign, and so does the next note there
+    assert signs == ["quarter-sharp", "quarter-flat", "three-quarters-sharp", "three-quarters-flat", "natural", "quarter-sharp", "quarter-sharp", "sharp"]
     path = tmp_path / "a.musicxml"
     path.write_text(xml, encoding="utf-8")
     back, report = read_musicxml(path)

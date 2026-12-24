@@ -8,6 +8,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import replace
 from fractions import Fraction
+from itertools import groupby
 from math import gcd
 from pathlib import Path
 
@@ -624,6 +625,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         hosts = {}
         for staff, voice in lanes_here:
             hosts.setdefault(staff, voice)
+        accidentals = needed_accidentals(part, wk, by_bar.get(index, []))
         for staff, voice in lanes_here:
             evs = sorted((e for e in by_bar[index] if (e.staff, e.voice) == (staff, voice)),
                          key=lambda e: (e.onset, lane_rank(e)))
@@ -631,7 +633,6 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
             tuplet_of, _ = lane_groups(evs, [t for t in part.tuplets if (t.staff, t.voice) == (staff, voice)
                                              and bar.start <= t.start < bar.end], score.tpq)
             beams = _beam_groups(score, index, evs, m, explicit_beams.get((index, staff, voice)))
-            shown = {s: AccidentalState(wk) for s in range(1, part.staves + 1)}      # by the staff a note is drawn on
             mvoice = (staff - 1) * 4 + voice
             for e in evs:
                 if host and e.grace != "after":
@@ -642,7 +643,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     # readers draw a whole-bar rest as a full bar: in a short bar write its value
                     e = replace(e, whole_bar=False)
                 out += _note_xml(e, score.tpq, mvoice, part.staves > 1, dur, tuplet_of.get(e.id), beams.get(e.id), ids,
-                                 starts.get(e.id, []), tied_into, shown[drawn_staff(part, e)], lines.get(e.id, []),
+                                 starts.get(e.id, []), tied_into, accidentals, lines.get(e.id, []),
                                  played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers, part, arpeggios.get(e.id, ()))
                 cursor = max(cursor, e.end)
             if host:
@@ -753,17 +754,37 @@ def _move(out: list[str], cursor: Q, target: Q, dur) -> Q:
     return target
 
 
-class AccidentalState:
-    def __init__(self, key: Key):
-        self.key = key
-        self.seen: dict[tuple[str, int], int] = {}
-
-    def show(self, p: Pitch) -> str | None:
-        current = self.seen.get((p.step, p.octave), self.key.alter_of(p.step))
-        self.seen[(p.step, p.octave)] = p.alter
-        if current == p.alter:
-            return None
-        return ACCIDENTAL_NAMES[p.alter]
+def needed_accidentals(part: Part, key: Key, events: list[Event]) -> dict[int, str]:
+    """{id of a head: the accidental to draw} for the notes of one bar that need one. An accidental holds for its line of the staff that
+    a note is drawn on, in every voice, to the end of the bar. Two alterations on one line at one moment are both drawn, and so is
+    the next one there."""
+    staves: dict[int, list] = defaultdict(list)
+    lane, count, ends = None, 0, 0
+    for e in sorted(events, key=lambda e: (e.staff, e.voice, e.onset, lane_rank(e))):
+        if lane != (here := (e.staff, e.voice, e.onset, lane_rank(e))):
+            lane, count = here, 0
+        count += 1
+        if not e.grace:
+            ends = e.end
+        if e.heads:                                # grace notes sound one after the other: after a note, before a note, the note
+            when = (ends, 0, count) if e.grace == "after" else (e.onset, 1, count) if e.grace else (e.onset, 2, 0)
+            staves[drawn_staff(part, e)].append((when, e))
+    needed = {}
+    for rows in staves.values():
+        rows.sort(key=lambda row: row[0])
+        said: dict[tuple[str, int], int | None] = {}
+        for _, moment in groupby(rows, key=lambda row: row[0]):
+            heads = [h for _, e in moment for h in e.heads if not h.pitch.drum]
+            there: dict[tuple[str, int], set] = {}
+            for h in heads:
+                there.setdefault((h.pitch.step, h.pitch.octave), set()).add(h.pitch.alter)
+            for h in heads:
+                line = h.pitch.step, h.pitch.octave
+                if len(there[line]) > 1 or said.get(line, key.alter_of(h.pitch.step)) != h.pitch.alter:
+                    needed[h.id] = ACCIDENTAL_NAMES[h.pitch.alter]
+            for line, alters in there.items():
+                said[line] = next(iter(alters)) if len(alters) == 1 else None
+    return needed
 
 
 ACCIDENTAL_NAMES = {-2: "flat-flat", -1: "flat", 0: "natural", 1: "sharp", 2: "double-sharp",
@@ -850,7 +871,7 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         if type_:
             x.append((f'<type size="cue">{type_}</type>' if cue or e.look and chosen(e.look, "size") else f"<type>{type_}</type>") + "<dot/>" * dots)
         if h is not None and not h.pitch.drum:
-            acc = accidentals.show(h.pitch)
+            acc = accidentals.get(h.id)
             if h.courtesy:                    # shown although the key or the bar already says it
                 name = ACCIDENTAL_NAMES[h.pitch.alter]
                 attr = {"editorial": 'editorial="yes" bracket="yes"', "plain": 'cautionary="yes" parentheses="no"'}.get(
