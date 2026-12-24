@@ -401,14 +401,16 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
 
 
 def _reference(project: Project, reference: str):
-    """(score, spelled, name) from a file, or from the reference stored in the project."""
+    """(score, spelled, name, {"notes": what the program that read a scan said}) from a file, or from the reference stored in
+    the project."""
     from ..review.compare import load_reference
     if reference:
-        return (*load_reference(reference), Path(reference).name)
+        notes: list[str] = []
+        return (*load_reference(reference, notes), Path(reference).name, {"notes": notes} if notes else {})
     stored = project.reference_score()
     if stored is None:
         raise ClefcoreError(2, "no reference: give a file, or store one with `clefcore reference PROJECT FILE`")
-    return (*stored, project.reference["name"])
+    return (*stored, project.reference["name"], {})
 
 
 @_operation
@@ -420,11 +422,12 @@ def reference(path: str, source: str = "", clear: bool = False) -> dict:
     from ..review.compare import load_reference
     from ..adapters.extras import MissingComponent
     project = _open(path)
+    notes: list[str] = []                              # of a scan: what the program that read it said
     try:
         if clear:
             project.set_reference(None)
         elif source:
-            score, spelled = load_reference(source)
+            score, spelled = load_reference(source, notes)
             project.set_reference(score, Path(source).name, hashlib.sha256(Path(source).read_bytes()).hexdigest(), spelled)
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
@@ -439,7 +442,7 @@ def reference(path: str, source: str = "", clear: bool = False) -> dict:
         return _ok(version=project.version, reference=None)
     ref = project.reference_score()[0]
     return _ok(version=project.version, reference={"name": r["name"], "sha256": r["sha256"], "bars": len(ref.bars),
-                                                   "parts": [p.id for p in ref.parts]})
+                                                   "parts": [p.id for p in ref.parts]}, **({"notes": notes} if notes else {}))
 
 
 @_operation
@@ -450,8 +453,8 @@ def compare(path: str, reference: str = "", version: int | None = None) -> dict:
     project = _open(path)
     try:
         score = project.state(version) if version is not None else project.score
-        ref, spelled, name = _reference(project, reference)
-        result = {**compare_scores(score, ref, spelled), "reference": name}
+        ref, spelled, name, notes = _reference(project, reference)
+        result = {**compare_scores(score, ref, spelled), "reference": name, **notes}
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except FileNotFoundError:
@@ -471,7 +474,7 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
 
     project = _open(path)
     try:
-        ref, _, name = _reference(project, reference)
+        ref, _, name, notes = _reference(project, reference)
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except FileNotFoundError:
@@ -507,12 +510,12 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
                                        ("jumps", score.jumps, new.jumps), ("part groups", score.groups, new.groups),
                                        ("score text", score.meta, new.meta)) if a != b]
     if not changes or dry_run:
-        return _ok(version=project.version, changed=changes, dry_run=dry_run)
+        return _ok(version=project.version, changed=changes, dry_run=dry_run, **notes)
     try:
         n = project.commit(new, author, f"apply structure from {name}", [f"# apply-structure {name}"], [])
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
-    return _ok(version=n, changed=changes)
+    return _ok(version=n, changed=changes, **notes)
 
 
 @_operation

@@ -170,6 +170,7 @@ def human(command: str, r: dict) -> str:
             lines.append(f"b{b['bar']} {b['part']}: " + " | ".join(items))
         lines.append(f"{r['matched']} of {r['reference_notes']} reference notes matched; "
                      f"{r['score_notes']} notes in the score; note F1 {r['note_f1']}")
+        lines += r.get("notes", [])
         return ("same as the reference\n" if r["same"] else "") + "\n".join(lines)
     if command == "align":
         lines = []
@@ -206,10 +207,11 @@ def human(command: str, r: dict) -> str:
         ref = r["reference"]
         if not ref:
             return "no reference stored"
-        return f"reference {ref['name']}: {ref['bars']} bars, parts {', '.join(ref['parts'])} (sha256 {ref['sha256'][:12]})"
+        head = f"reference {ref['name']}: {ref['bars']} bars, parts {', '.join(ref['parts'])} (sha256 {ref['sha256'][:12]})"
+        return "\n".join([head, *r.get("notes", [])])
     if command == "apply-structure":
         what = ", ".join(r["changed"]) or "nothing"
-        return f"would copy {what}" if r.get("dry_run") else f"version {r['version']}: copied {what}"
+        return "\n".join([f"would copy {what}" if r.get("dry_run") else f"version {r['version']}: copied {what}", *r.get("notes", [])])
     if command == "check":
         return "valid" + "".join("\n" + w for w in r["warnings"])
     if command == "repair":

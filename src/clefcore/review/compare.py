@@ -21,9 +21,9 @@ from ..editing.cleftext import _bare, address_text, format_whole
 Q = Fraction
 
 
-def load_reference(path: str) -> tuple[Score, bool]:
+def load_reference(path: str, notes: list[str] | None = None) -> tuple[Score, bool]:
     """(score, spelled): a MusicXML/MXL file, a notated MIDI file, a .clef project, or a PDF or
-    image of printed music (through Audiveris)."""
+    image of printed music (through Audiveris), whose report goes to `notes`."""
     low = path.lower()
     if low.endswith((".mid", ".midi")):
         from ..formats.midi import read_midi
@@ -33,7 +33,10 @@ def load_reference(path: str) -> tuple[Score, bool]:
         return Project.open(path).score, True
     from ..adapters.omr import is_scan, read_scan
     if is_scan(low):
-        return read_scan(path)[0], True
+        score, report = read_scan(path)
+        if notes is not None:
+            notes += report.notes
+        return score, True
     from ..formats.musicxml_reader import read_musicxml
     return read_musicxml(path)[0], True
 
