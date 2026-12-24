@@ -12,7 +12,7 @@ from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.formats.textformat import dumps, loads, to_document
 from clefcore.score.model import from_dict, to_dict
 
-from helpers import empty
+from helpers import MELODY, edited, empty, song
 
 
 def _score(bars=4):
@@ -69,3 +69,26 @@ def test_part_extraction(tmp_path):
     assert [Path(f).name for f in files] == ["part-violin.mid", "part-clarinet.mid", "part-cello.mid"]
     with pytest.raises(ops.ClefcoreError, match="no part 'viola'"):
         ops.export(path, str(out), parts="viola")
+
+
+def test_structure_round_trips_as_commands():
+    s = song()
+    marks = show_marks(s).splitlines()
+    assert marks[:6] == ['group soprano piano bracket "Choir"', "repeat b1-b2 3", "volta b2 1", "volta b3 2 --open",
+                         "jump b1 segno", "jump b2 fine"]
+    again = edited(empty(meter="3/4", key="F", parts=("soprano", "piano")), MELODY, *marks)
+    assert show_marks(again) == show_marks(s) and from_dict(to_dict(again)) == again
+
+
+def test_structure_follows_inserted_and_deleted_bars():
+    s = edited(song(), "insert bars 1 after b1")
+    assert "repeat b1-b3 3" in show_marks(s) and "volta b3 1" in show_marks(s) and "jump b5 dc-al-fine" in show_marks(s)
+    s2 = edited(s, "delete bars b2")
+    assert show_marks(s2) == show_marks(song())
+
+
+def test_bad_structure_is_rejected():
+    for cmd in ("lyrics soprano/b1.1 " + " ".join(["la"] * 20), "group piano soprano", "jump b1 dalsegno",
+                "repeat b1-b2 1", "volta b9 1"):
+        with pytest.raises(EditError):
+            apply_batch(song(), [cmd])

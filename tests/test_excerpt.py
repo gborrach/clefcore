@@ -15,7 +15,7 @@ from clefcore.score.model import excerpt, from_dict, to_dict
 from clefcore.score.pitch import MusicError
 from clefcore.score.validate import errors, validate
 
-from helpers import empty
+from helpers import empty, read_back, score_of
 
 SCHEMA = Path(__file__).parent / "schema"
 xsd = pytest.mark.skipif(not (SCHEMA / "musicxml.xsd").is_file() or not shutil.which("xmllint"),
@@ -272,3 +272,19 @@ def test_writing_beyond_excerpt_end_clears_the_open_endpoint(tmp_path):
     extended = apply_batch(score, ["write b4 | 11: 1 D5 1"]).score
     assert not any(h.tie_open for h in heads(extended))
     assert not errors(validate(extended))
+
+
+def again(tmp_path, s):
+    _, out, _ = read_back(tmp_path, s)
+    assert not errors(validate(out))
+    return out
+
+
+@pytest.mark.parametrize("line", ["slur b1.3 b2.1", "gliss b1.3 b2.1", "slide b1.3 b2.1", "trill b1.3 b2.1", "tremolo b1.3 b2.1 3", "cresc b1.3 b2.3"])
+def test_a_line_over_the_edge_of_a_range(tmp_path, line):
+    s = score_of(*[f"write b{n} | 11: 1 C5 1/2; 3 D5 1/2" for n in (1, 2, 3)], line)
+    for first, last, whole in ((1, 1, False), (2, 3, False), (1, 2, True)):
+        part = excerpt(s, first, last)
+        assert not errors(validate(part))
+        assert len(part.parts[0].spans) == (whole or line.startswith("cresc"))
+        assert len(again(tmp_path, part).parts[0].spans) == len(part.parts[0].spans)

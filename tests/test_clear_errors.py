@@ -2,6 +2,9 @@
 import pytest
 
 from clefcore.interface import ops
+from clefcore.editing.edit import EditError, apply_batch
+
+from helpers import edited, empty, melody
 
 
 @pytest.fixture
@@ -36,30 +39,6 @@ def test_a_version_that_cannot_be_saved(path, monkeypatch, change):
     assert caught.value.code == 6
 
 
-def test_an_octave_line_written_again(path):
-    ops.edit(path, ["ottava 11/b1.1 b1.3 8va"])
-    assert not ops.edit(path, ["ottava 11/b1.1 b1.3 8va"])["changed"]
-    ops.edit(path, ["ottava 11/b1.1 b1.3 15ma"])
-    assert [x["event"] for x in ops.find(path, kind="8va,15ma")["found"]] and len(ops.find(path, kind="8va,15ma")["found"]) == 1
-
-
-def test_find_and_remove_a_grace_note_after_its_note(path):
-    ops.edit(path, ["grace 11/b1.1 D4 1/8 after"])
-    hit, = ops.find(path, kind="grace")["found"]
-    ops.edit(path, [f"remove grace {hit['address']}"])
-    assert not ops.find(path, kind="grace")["found"]
-    ops.edit(path, ["grace 11/b1.1 D4 1/8 after", "grace 11/b1.1 D4 1/8", "remove grace 11/b1.1:D4"])       # the one before, as always
-    assert "after" in ops.find(path, kind="grace")["found"][0]["event"]
-
-
-def test_diff_prints_commands_that_edit_reads(path):
-    ops.edit(path, ["dyn b1.1 p"])
-    ops.edit(path, ["place dyn b1.1 above"])
-    line, = ops.diff(path, 2)["marks_added"]
-    ops.undo(path)
-    assert line.startswith("place dyn ") and ops.edit(path, [line])["changed"]
-
-
 @pytest.mark.parametrize("bars, says", [
     ("b1: C5/2 D5~", "a rest follows in b2"), ("b1: C5/2 D5~ | E5+G5/1", "E5\\+G5 follows in b2"), ("b1: D5~/2 C5", "C5 follows in b1"),
     ("b2: C5/2 D5~", "the score ends there"),
@@ -86,3 +65,30 @@ def test_the_two_ways_that_the_message_gives(tmp_path):
     ops.edit(b, [first.replace("~", "").partition(" |")[0]])
     ops.edit(b, ["write R1 b2: D5/2 r", later])
     assert ops.show_text(a, long=True)["text"] == ops.show_text(b, long=True)["text"]
+
+
+def test_range_with_an_unknown_part_is_refused():
+    s = melody()
+    for command in ("transpose flute/b1 up M2", "octave up flute/b1", "replace C5 D5 in flute/b1"):
+        with pytest.raises(EditError, match="no part 'flute'"):
+            apply_batch(s, [command])
+
+
+@pytest.mark.parametrize("line, message", [
+    ("write b1 | R1: 1 C5 1/4", "does not fill the bar"),
+    ("write b1 | R1: 1 C5 1/2; 2 D5 1/2; 3 E5 1/2", "overlaps"),
+    ("write b1 | R1: 1 C5~ 1/2; 3 D5 1/2", "tie"),
+    ("write b1 | R1: 1 C5 1/12; 1+1/12 D5 1/12; 1+1/6 E5 1/4; 2+1/6 F5 1/12; 3 G5 1/2", "tuplet"),
+    ("write b1 | R1: 1 C5 5/16; 2+1/16 D5 3/16; 3 E5 1/2", "cannot be written as one note"),
+])
+def test_invalid_batches_are_rejected_whole(line, message):
+    s = empty(bars=2, parts=("piano",))
+    with pytest.raises(EditError) as exc:
+        apply_batch(s, ["dyn b1.1 p", line])
+    assert message in str(exc.value)
+
+
+def test_error_names_the_command():
+    with pytest.raises(EditError) as exc:
+        apply_batch(empty(bars=2, parts=("piano",)), ["dyn b1.1 p", "dyn b1.1 loud"])
+    assert exc.value.index == 2 and exc.value.command == "dyn b1.1 loud"

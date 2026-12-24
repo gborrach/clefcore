@@ -1,6 +1,8 @@
 """clefcore/2: lossless text, history chunks and .cleft files."""
 from __future__ import annotations
 
+from fractions import Fraction as F
+
 import pytest
 
 from clefcore.interface import ops
@@ -8,8 +10,10 @@ from clefcore.editing.edit import apply_batch
 from clefcore.score.model import canonical
 from clefcore.score.pitch import MusicError
 from clefcore.formats.textformat import dumps, loads, to_document
+from clefcore.editing.cleftext import show, show_marks
+from clefcore.score.validate import errors, validate
 
-from helpers import empty
+from helpers import edited, empty
 
 
 def _rich():
@@ -112,3 +116,41 @@ def test_an_older_project_keeps_working_and_upgrades(tmp_path):
     assert [canonical(Project.open(path).state(n)) for n in range(5)] == before
     ops.write(path, "b1 | R1: 1 D5 1")
     assert ops.compact(path, 1)["merged"] and _chunks(path)[0]["format"] == "clefcore/2"
+
+
+LINES = [
+    "b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/4 acc ten; 4 r 1/4 | L1: 1 G2 1/2.; 4 r 1/4",
+    "b2 | R1: 1 A4 1/12; 1+1/12 B4 1/12; 1+1/6 C5 1/12; 2 gC5 1/8; 2 Bb4 1/2.",
+    "b2 | R2: 1 F4 1/2; 3 E4 1/2",
+    "b2 | L1: 1 R 1",
+]
+
+
+def test_show_round_trips_through_write():
+    s = edited(empty(key="G", bars=2, parts=("piano",)), *("write " + line for line in LINES))
+    text = show(s)
+    again = edited(empty(key="G", bars=2, parts=("piano",)), *("write " + line for line in text.splitlines()))
+    assert show(again) == text
+    assert "b2 | R1: 1 A4 1/12; 1+1/12 B4 1/12; 1+1/6 C5 1/12; 2 gC5 1/8; 2 Bb4 1/2. | R2: 1 F4 1/2; 3 E4 1/2" in text
+
+
+def test_pickup_beats_are_counted_as_printed():
+    s = empty(meter="3/4", bars=2, parts=("flute",), pickup=F(1))
+    s = edited(s, "write b0 | 11: 3 G4 1/4", "write b1 | 11: 1 C5 1/2.", "write b2 | 11: 1 B4 1/2.")
+    assert show(s).splitlines()[0] == "b0 | 11: 3 G4 1/4"
+    assert not errors(validate(s))
+
+
+def test_fill_completes_a_bar_with_rests():
+    s = edited(empty(bars=2, parts=("piano",)), "write --fill b1 | R1: 2 C5 1/8")
+    assert show(s, 1, 1).startswith("b1 | R1: 1 r 1/4; 2 C5 1/8; 2+1/8 r 1/8; 3 r 1/2")
+
+
+def test_marks_round_trip_as_commands():
+    s = edited(empty(bars=2, parts=("piano",)), "write " + LINES[0], "dyn b1.1 p", "text b1.2 \"dolce\"", "slur R1/b1.1 b1.3",
+               "cresc b1.1 b2.end", "pedal L/b1.1 b1.4", "mark b1.3:C5 ferm")
+    marks = show_marks(s).splitlines()
+    assert marks == ["dyn R/b1.1 p", 'text R/b1.2 "dolce"', "cresc R/b1.1 b2.end", "slur R1/b1.1 b1.3",
+                     "pedal L/b1.1 b1.4"]
+    again = edited(empty(bars=2, parts=("piano",)), "write " + LINES[0], "mark b1.3:C5 ferm", *marks)
+    assert show_marks(again) == show_marks(s)

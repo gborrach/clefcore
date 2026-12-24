@@ -6,6 +6,9 @@ import pytest
 from clefcore import Project
 from clefcore.interface import ops
 from clefcore.interface.operations import OPERATIONS
+from clefcore.formats.musicxml import to_musicxml
+
+from helpers import piece, song
 
 METHODS = {"import": "import_file"}
 RENAMED = {("restore", "n"): "version"}
@@ -78,3 +81,18 @@ def test_help_and_import_options(song, tmp_path):
     assert "C5" in Project.import_file(tmp_path / "a.mid", tmp_path / "off.clef", quantize="off").show()["text"]
     with pytest.raises(ops.ClefcoreError):
         Project.import_file(tmp_path / "a.mid", tmp_path / "bad.clef", quantize="nonsense")
+
+
+def test_python_facade_concert_view_and_apply_structure(tmp_path):
+    from clefcore import Project as Facade
+    song = Facade.new(str(tmp_path / "a.clef"), meter="4/4", key="G", bars=2, parts="piano,clarinet-bb")
+    song.write("b1 | clarinet.11: 1 D5 1\nb2 | clarinet.11: 1 E5 1")
+    assert "1 C5 1" in song.show("b1", concert=True, long=True)["text"] and "1 D5 1" in song.show("b1", long=True)["text"]
+    ref = tmp_path / "ref.musicxml"
+    ref.write_text(to_musicxml(piece()), encoding="utf-8")
+    other = Facade.new(str(tmp_path / "b.clef"), meter="4/4", key="C", bars=2, parts="piano,clarinet-bb")
+    r = other.apply_structure(str(ref))
+    assert {"keys", "tempo marks", "rehearsal marks", "bar lines and repeats"} <= set(r["changes"])
+    assert other.info()["keys"] == ["b1 G"]
+    with pytest.raises(ops.ClefcoreError):
+        Facade.new(str(tmp_path / "c.clef"), bars=3).apply_structure(str(ref))

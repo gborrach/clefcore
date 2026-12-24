@@ -1,12 +1,20 @@
 """MusicXML written by clefcore reads back as the same music, and what a score cannot hold is reported."""
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
+import pytest
+
 from clefcore.editing.edit import apply_batch, same_music
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
-from clefcore.score.pitch import Key
+from clefcore.score.pitch import Key, parse_key, parse_meter
+from clefcore.editing.cleftext import show_marks
+from clefcore.score.model import event_id, id_text, new_score
+from clefcore.history.project import Project
+from clefcore.interface import ops
 
-from helpers import empty
+from helpers import empty, piece, read_back, score_of, song
 
 
 def _again(tmp_path, score):
@@ -182,3 +190,131 @@ def test_directions_at_bar_boundaries_are_written_once():
     xml = ET.fromstring(to_musicxml(score.with_part(replace(part, directions=marks))))
     assert [[w.text for w in bar.findall(".//words")] for bar in xml.findall("part/measure")] == [
         ["start"], ["middle"], ["end"]]
+
+
+def test_musicxml_is_well_formed_and_deterministic():
+    text = to_musicxml(piece())
+    assert text == to_musicxml(piece())
+    root = ET.fromstring(text.split("\n", 2)[2])
+    assert root.tag == "score-partwise" and len(root.findall("part")) == 2
+    piano, clarinet = root.findall("part")
+    assert piano.find("measure/attributes/staves").text == "2"
+    assert clarinet.find("measure/attributes/transpose/chromatic").text == "-2"
+    assert clarinet.find("measure/attributes/key/fifths").text == "3"   # G major sounds; A major written
+    for measure in piano.findall("measure"):
+        for note in measure.findall("note"):
+            assert note.find("voice") is not None
+
+
+def test_musicxml_reimports_into_music21_with_the_same_notes():
+    music21 = pytest.importorskip("music21")
+    score = music21.converter.parse(to_musicxml(piece()), format="musicxml")
+    parts = score.parts
+    upper = [(n.measureNumber, float(n.offset), n.pitch.nameWithOctave if n.isNote else "chord",
+              float(n.duration.quarterLength))
+             for n in parts[0].recurse().notes if n.isNote and n.duration.quarterLength]
+    assert upper[:3] == [(1, 0.0, "D5", 1.0), (1, 1.5, "C5", 0.5), (1, 2.0, "C5", 1.0)]
+    triplet = [n for n in parts[0].recurse().notes if n.measureNumber == 2 and n.duration.tuplets]
+    assert len(triplet) == 3
+    assert any(n.duration.isGrace for n in parts[0].recurse().notes)
+    clarinet = [n for n in score.parts if "Clarinet" in (n.partName or "")][0]
+    assert [n.pitch.nameWithOctave for n in clarinet.recurse().notes] == ["E5", "F#5"]
+    assert any(isinstance(x, music21.dynamics.Dynamic) for x in parts[0].recurse())
+
+
+def test_musicxml_carries_lyrics_groups_repeats_and_jumps():
+    music21 = pytest.importorskip("music21")
+    sc = music21.converter.parse(to_musicxml(song()), format="musicxml")
+    soprano = sc.parts[0]
+    lyrics = [(n.lyrics[0].text, n.lyrics[0].syllabic) for n in soprano.recurse().notes if n.lyrics]
+    assert lyrics[:4] == [("Hap", "begin"), ("py", "end"), ("birth", "begin"), ("day", "end")]
+    kinds = {type(x).__name__ for x in soprano.recurse()}
+    assert {"Repeat", "RepeatBracket", "Segno", "Fine", "DaCapoAlFine"} <= kinds
+    assert any(type(x).__name__ == "StaffGroup" for x in sc.recurse())
+
+
+def test_export_then_import_is_lossless(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+    from clefcore.editing.cleftext import show, show_marks
+    for s in (piece(), song()):
+        path = tmp_path / "x.musicxml"
+        path.write_text(to_musicxml(s), encoding="utf-8")
+        again, report = read_musicxml(path)
+        assert report.lossless and show(again) == show(s) and show_marks(again) == show_marks(s)
+        assert dict(again.meta) == dict(s.meta) and again.keys == s.keys and again.meters == s.meters
+
+
+def test_explicit_tuplets_round_trip_through_musicxml(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+    from clefcore.editing.cleftext import show_marks
+    s = new_score(parse_meter("6/8"), parse_key("C"), 1, ("flute",))
+    s = apply_batch(s, ["write b1 | 11: 1 C5 3/16; 2+1/16 D5 3/16; 4 E5 3/8", "tuplet 2:3 b1.1 b1.2+1/16"]).score
+    (tmp_path / "d.musicxml").write_text(to_musicxml(s), encoding="utf-8")
+    again, report = read_musicxml(tmp_path / "d.musicxml")
+    assert report.lossless and show_marks(again) == show_marks(s)
+    assert again.parts[0].tuplets[0].actual == 2
+
+
+def test_musicxml_ids_are_unique_stable_and_valid(tmp_path):
+    import re
+
+    from clefcore.editing.edit import apply_batch
+    s = piece()
+    xml = to_musicxml(s)
+    found = re.findall(r'<(?:measure|note)\b[^>]*\bid="([^"]+)"', xml)
+    heads = [id_text("n", h.id) for p in s.parts for e in p.events for h in e.heads]
+    rests = [event_id(e) for p in s.parts for e in p.events if not e.heads]
+    assert len(found) == len(set(found)) and set(heads + rests) <= set(found)
+    assert f'id="{s.parts[0].id}-b1"' in xml
+    edited = apply_batch(s, ["dyn piano.R/b1.1 p"]).score         # ids survive an edit that keeps the notes
+    assert re.findall(r'<note\b[^>]*\bid="([^"]+)"', to_musicxml(edited)) == \
+        re.findall(r'<note\b[^>]*\bid="([^"]+)"', xml)
+    assert not re.findall(r'<(?:measure|note)\b[^>]*\bid=', to_musicxml(s, ids=False))
+
+
+def test_hairpin_at_barline_writes_stop_in_previous_measure(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+    from clefcore.editing.edit import same_music
+    s = new_score(parse_meter("4/4"), parse_key("C"), 2, ("piano",))
+    s = apply_batch(s, ["write b1 | R1: 1 C5 1/2; 3 D5 1/2 | L1: 1 C3 1",
+                        "write b2 | R1: 1 E5 1 | L1: 1 D3 1",
+                        "cresc R/b1.1 b2.1", "dim L/b1.1 b2.1", "dim R/b2.1 b2.3"]).score
+    xml = to_musicxml(s)
+    measures = ET.fromstring(xml).findall("part/measure")
+    starts = measures[0].findall("direction/direction-type/wedge")
+    assert [w.get("type") for w in starts].count("stop") == 2
+    assert len({w.get("number") for w in starts if w.get("type") != "stop"}) == 2
+    assert measures[1].find("direction/direction-type/wedge").get("type") == "diminuendo"
+    path = tmp_path / "wedge.musicxml"
+    path.write_text(xml, encoding="utf-8")
+    actual, _ = read_musicxml(path)
+    assert same_music(s, actual)
+
+
+def test_system_and_page_breaks_survive_project_and_musicxml(tmp_path):
+    from clefcore.formats.musicxml_reader import read_musicxml
+    from clefcore.editing.edit import same_music
+    path = str(tmp_path / "layout.clef")
+    ops.new(path, bars=4, parts="violin,cello")
+    ops.edit(path, ["bar b2 system-break on", "bar b3 page-break on", "bar b3 system-break on"])
+    s = Project.open(path).score
+    assert s.bars[1].system_break and s.bars[2].page_break and s.bars[2].system_break
+    assert "bar b2 system-break on" in show_marks(s)
+    xml = to_musicxml(s)
+    root = ET.fromstring(xml)
+    for part in root.findall("part"):
+        assert part.findall("measure")[1].find("print").get("new-system") == "yes"
+        assert part.findall("measure")[2].find("print").get("new-page") == "yes"
+    file = tmp_path / "layout.musicxml"
+    file.write_text(xml, encoding="utf-8")
+    again, _ = read_musicxml(file)
+    assert same_music(s, again)
+    ops.edit(path, ["bar b3 page-break off", "insert bars 1 before b2"])
+    edited = Project.open(path).score
+    assert edited.bars[2].system_break and edited.bars[3].system_break and not edited.bars[3].page_break
+
+
+def test_an_elision_keeps_the_syllabic_of_its_last_part(tmp_path):
+    s = score_of("write b1 | 11: 1 C5 1/2; 3 D5 1/2", 'lyrics b1.1 "Sun‿a- men"', bars=1, parts=("voice",))
+    again = read_back(tmp_path, s)[1]
+    assert show_marks(again) == show_marks(s) == 'lyrics 11/b1.1 "Sun‿a- men"'

@@ -104,3 +104,19 @@ def test_the_length_of_a_bar_and_the_order_of_the_parts(score):
     ops.edit(score, ["add instrument violin"])
     ops.edit(score, ["move instrument violin before piano"])
     assert ops.diff(score, 5)["marks_added"] == ["# parts: violin, piano"]
+
+
+@pytest.fixture
+def path(tmp_path):
+    path = str(tmp_path / "a.clef")
+    ops.new(path, parts="violin", bars=2)
+    ops.write(path, "11 b1: C5/2 D5")
+    return path
+
+
+def test_diff_prints_commands_that_edit_reads(path):
+    ops.edit(path, ["dyn b1.1 p"])
+    ops.edit(path, ["place dyn b1.1 above"])
+    line, = ops.diff(path, 2)["marks_added"]
+    ops.undo(path)
+    assert line.startswith("place dyn ") and ops.edit(path, [line])["changed"]

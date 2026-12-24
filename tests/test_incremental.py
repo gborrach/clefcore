@@ -7,7 +7,7 @@ from clefcore.editing.edit import _musical, _touched_all, apply_batch, same_musi
 from clefcore.score.model import BarIndex
 from clefcore.formats.musicxml import to_musicxml
 
-from helpers import empty
+from helpers import edited, empty
 
 def duo():
     s = empty(parts=("piano", "violin"))
@@ -85,3 +85,17 @@ def test_every_version_rebuilds_across_chunks(tmp_path):
     assert score_hash(states[-1]) == score_hash(project.score)
     for a, b in zip(states, states[1:]):
         assert apply_patch(to_dict(a), make_patch(to_dict(a), to_dict(b))) == to_dict(b)
+
+
+LINES = [
+    "b1 | R1: 1 D5 1/4 stacc; 2 B4+D5 1/8; 2+1/8 C5~ 1/8; 3 C5 1/4 acc ten; 4 r 1/4 | L1: 1 G2 1/2.; 4 r 1/4",
+    "b2 | R1: 1 A4 1/12; 1+1/12 B4 1/12; 1+1/6 C5 1/12; 2 gC5 1/8; 2 Bb4 1/2.",
+    "b2 | R2: 1 F4 1/2; 3 E4 1/2",
+    "b2 | L1: 1 R 1",
+]
+
+
+def test_changing_nothing_is_reported():
+    s = edited(empty(bars=2, parts=("piano",)), "write " + LINES[0])
+    r = apply_batch(s, ["write " + LINES[0]])
+    assert not r.changed and r.bars == [] and r.score is s

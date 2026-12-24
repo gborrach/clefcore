@@ -1,5 +1,6 @@
 """Music without a meter, meters that are not printed, and small notes that are played."""
 import re
+import random
 
 import pytest
 
@@ -10,8 +11,11 @@ from clefcore.interface import ops
 from clefcore.interface.ops import ClefcoreError
 from clefcore.score.model import from_dict, to_dict
 from clefcore.score.validate import errors, validate
+from clefcore.editing.compact import show_compact
+from clefcore.editing.edit import apply_batch
+from clefcore.editing.cleftext import show_marks
 
-from helpers import score_in
+from helpers import score_in, score_of
 
 CADENZA = "write b2 | violin.11: 1 G5 1/8; 1+1/8 A5 1/8; 2 B5 1/4; 3 C6 1/1; 7 A5 1/2 tr"
 
@@ -162,3 +166,40 @@ def test_a_bar_that_fits_no_meter_is_imported_without_one(path, tmp_path):
     _, again, report = through_musicxml(score, tmp_path, lambda text: re.sub(r"<time><senza-misura></senza-misura></time>", "", text))
     assert meters(again)[1:] == [(1, "free"), (2, "4/4 --hidden")]
     assert not errors(validate(again)) and any("without a meter" in n for n in report.notes)
+
+
+def written_back(before):
+    return apply_batch(before, [f"write {line}" for line in show_compact(before).splitlines() if line and not line.startswith("#")]).score
+
+
+@pytest.mark.parametrize("lines", [["b1 | R1: 1 C5 1/2; 3 r 1/2 | L1: 1 R 1"], ["b1 | R1: 1 C5 1/2; 3 r 1/2 | R2: 1 E4 1/4; 2 r 3/4 | L1: 1 C3 1/4; 2 r 3/4"],
+                                   ["b1 | R1: 1 C5 1/4; 2 D5 1/1; 6 r 1/4 | L1: 1 R 1", "b2 | L1: 1 C3 1/8; 1+1/8 r 1/8"]])
+def test_a_bar_without_a_meter_written_back(lines):
+    before = score_of(*[f"write {x}" for x in lines], parts=("piano",), meter="free")
+    after = written_back(before)
+    assert show_compact(after) == show_compact(before) and [b.length for b in after.bars] == [b.length for b in before.bars]
+
+
+def test_random_bars_without_a_meter_written_back():
+    rng = random.Random(9)
+    for _ in range(60):
+        lines = []
+        for n in range(1, 4):
+            beats = rng.randint(1, 6)                       # each voice fills the bar, some with rests only
+            for lane in ("R1", "R2", "L1"):
+                kind = rng.choice(("notes", "rest", "none"))
+                if kind == "notes" or lane == "R1":
+                    items = [rng.choice(("C5/4", "D5/4", "r/4", "E5/4(stacc)", "C5+E5/4", "D5/8 E5/8", "r/8 G5/8")) for _ in range(beats)]
+                    lines.append(f"write {lane} b{n}: " + " ".join(items))
+                elif kind == "rest" and lane == "L1":
+                    lines.append(f"write L1 b{n}: R")
+        before = score_of(*lines, parts=("piano",), meter="free")
+        after = written_back(before)
+        assert show_compact(after) == show_compact(before) and show_marks(after) == show_marks(before)
+
+
+def test_a_new_line_still_sets_the_length_of_its_bar():
+    before = score_of("write R1 b1: C5/4 D5 E5 F5 G5", parts=("piano",), meter="free")
+    assert before.quarters(before.bars[0].length) == 5
+    after = apply_batch(before, ["write R1 b1: C5/4 D5"]).score
+    assert after.quarters(after.bars[0].length) == 2

@@ -96,7 +96,7 @@ python benchmarks/run.py --check
 
 Some tests compare notes with music21 and skip without it. Others validate exports against the MusicXML 4.0
 schema with xmllint. Set `CLEFCORE_MUSICXML_CORPUS` to a directory of additional `.musicxml` files to validate
-them recursively with `tests/test_io.py`. Use only scores you are entitled to read.
+them recursively with `tests/test_import_musicxml.py`. Use only scores you are entitled to read.
 
 ## Checking documentation
 
