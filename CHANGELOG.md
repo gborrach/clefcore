@@ -23,6 +23,10 @@
   degrees, `C(b5,b9)`, no longer stops it, and divisions that change after the last note of a bar are read. A key stays when the instrument
   changes in the same bar, a meter before the second voice of a bar is printed, a chord that only its text names is kept, and a triangle or
   another percussion part of one sound plays that sound.
+- `export --bars` works when a slur or another line crosses the edge of the range: the line is left out. A transposition or an instrument that
+  changes inside a bar is written where it changes, and quotes are allowed in the name of a segno or coda.
+- `shift` keeps the two-note tremolos that it does not move, and names the words and chord symbols over the time that it takes. In a bar without
+  a meter, writing one voice again keeps the rests of the others, so that what `show` prints can be written back.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.
