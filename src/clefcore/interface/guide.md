@@ -95,6 +95,7 @@ note has the pitch and beat of its main note, and it stays the same when bars ar
 | articulation, ornament, fermata | text, graphics, audio | `mark n000012 stacc`, `unmark n000012 stacc` |
 | tie | text, graphics, audio | `tie n000012`, `untie n000012` |
 | note head, fingering, courtesy accidental | graphics | `notehead n000012 diamond`, `fingering n000012 2`, `courtesy n000012` |
+| harmonic | text, graphics, audio | `harmonic n000012`, `harmonic n000012 artificial` |
 | beam | graphics | `beam n000012 n000016` |
 | direction of a stem | graphics | `stem n000012 up`, `stem n000012 auto` |
 | side of a sign, words or a line | graphics | `place n000012 stacc below`, `place d000024 above`, `place s000025 auto` |

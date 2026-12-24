@@ -1675,6 +1675,11 @@ class _Reader:
                 sides += [(m, art.get("placement")) for m in ARTICULATIONS.get(art.tag, ()) if m in SIDED_MARKS]
             if art.tag == "strong-accent" and art.get("type") == "down":
                 sides.append(("point", "down"))
+        harmonic = e.find("notations/technical/harmonic") if has_notations and rest is None else None
+        if harmonic is not None:
+            marks.append("harmonic")
+            if harmonic.get("placement") in SIDES:
+                sides.append(("harmonic", harmonic.get("placement")))
         fermata = e.find("notations/fermata") if has_notations else None
         if fermata is not None:
             marks.append({"angled": "fermata-short", "square": "fermata-long"}.get((fermata.text or "").strip(), "fermata"))

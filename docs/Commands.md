@@ -91,6 +91,7 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | tremolo | `tremolo b3.1 3` on one note (1 to 4 strokes); `tremolo b3.1 b4.1 3` a two-note tremolo joining two notes of one voice (strokes default to 3); in a bar: `trem1` to `trem4` |
 | beam | `beam b3.1 b3.4` (beam those notes together, overriding the meter's grouping; it stays within one bar and one voice, and replaces any beam it overlaps) |
 | breath mark, caesura | `breath b4.4`, `caesura b8.4` (after that note or rest); other shapes: `breath b4.4 tick` (tick, upbow, salzedo), `caesura b8.4 thick` (thick, short, curved, single); in a bar: `breath`, `breath-tick`, `caes`, `caes-thick` |
+| harmonic | `harmonic b2.1` (the small circle, on the sounding note), `harmonic b2.1 artificial` (a diamond a fourth above, heard two octaves up), `harmonic b2.1 off`; in a bar: `harm`, `A4+D5/diamond`; a diamond alone changes only the note head |
 | let ring | `lv b2.1` (a tie into nothing; also `let-ring b2.1`); in a bar: `lv` |
 | stem | `stem b3.1 up` (up, down, none, double); it stays when the pitch changes; `stem b3.1 auto`: as the drawing program decides |
 | side of a sign or line | `place b3.1 stacc below`, `place dyn b1.1 above`, `place slur b1.1 below`, `place d000024 above`, `place b3.1:E5 tie above`, `place b3.1 fingering below`, `place b4.1 tuplet above`; `auto`: the usual side |

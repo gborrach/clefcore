@@ -13,7 +13,7 @@ from .edit import (cmd_ottava as _ottava, _events_at, _lane, _need, _options, _r
                    append, cmd_part, cmd_transpose, extend_bars, fill_rests, move_part_bars)
 from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
-from ..score.model import AUTOMATIC, NOTEHEADS, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
+from ..score.model import main_at, tie_target, AUTOMATIC, NOTEHEADS, ordered_marks, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
 from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, clef_place, parse_interval, parse_pitch, whole
 from ..score.look import choose, height
 from ..score.sound import own_sound
@@ -260,6 +260,43 @@ def cmd_add(score: Score, args: list[str]) -> Score:
     heads = tuple(sorted(e.heads + tuple(Head(x, p) for x, p in zip(ids, pitches)), key=lambda h: h.pitch.midi))
     new = replace(e, heads=heads)
     return _replace_event(score, part, e, new)
+
+
+def cmd_harmonic(score: Score, args: list[str]) -> Score:
+    """harmonic ADDRESS [natural|artificial|off]: the sign of a harmonic, or a diamond a fourth above the note."""
+    usage = "harmonic ADDRESS [natural|artificial|off], e.g. harmonic b3.1, or harmonic b3.1 artificial"
+    kind = args[1] if len(args) > 1 else "natural"
+    if not 1 <= len(args) <= 2 or kind not in ("natural", "artificial", "off"):
+        raise MusicError(usage)
+    part, e = _one(score, args[0])
+    if any(h.pitch.drum for h in e.heads):
+        raise MusicError("a percussion sound has no harmonics")
+    if kind == "natural":
+        return _replace_event(score, part, e, replace(e, marks=ordered_marks((*e.marks, "harmonic")) if "harmonic" not in e.marks else e.marks))
+    if kind == "artificial":
+        if len(e.heads) != 1 or e.heads[0].notehead == "diamond":
+            raise MusicError("an artificial harmonic needs one note, the one that is stopped; for others write the diamond, e.g. `A4+D5/diamond`")
+        tied = _tied_on(part, e, e.heads[0].pitch)
+        if any(len(x.heads) != 1 for x in tied):
+            raise MusicError("the note is tied into a chord; write the diamonds by hand, e.g. `A4+D5/diamond`")
+        score, ids = score.new_ids("n", len(tied))
+        return change_events(score, part.id, {x.id: replace(x, heads=(*x.heads, Head(i, x.heads[0].pitch.transpose(3, 5), x.heads[0].tie, notehead="diamond")))
+                                             for i, x in zip(ids, tied)})
+    if "harmonic" not in e.marks and not any(h.notehead == "diamond" for h in e.heads):
+        raise MusicError(f"no harmonic at {args[0]}")
+    new = {}
+    for x in _tied_on(part, e, e.heads[0].pitch):
+        heads = tuple(h for h in x.heads if h.notehead != "diamond") or tuple(replace(h, notehead="") for h in x.heads)
+        new[x.id] = replace(x, marks=tuple(m for m in x.marks if m != "harmonic"), heads=heads)
+    return change_events(score, part.id, new)
+
+
+def _tied_on(part: Part, e: Event, pitch: Pitch) -> list[Event]:
+    """A note and those that it is tied on to."""
+    index, out = main_at(part), [e]
+    while (h := next((x for x in out[-1].heads if x.pitch.midi == pitch.midi and x.tie), None)) and (after := tie_target(index, out[-1], h)):
+        out.append(after)
+    return out
 
 
 def cmd_set(score: Score, args: list[str]) -> Score:
@@ -1155,7 +1192,7 @@ COMMANDS = {
     "add": cmd_add, "set": cmd_set, "split": cmd_split, "swap": _tie_safe(cmd_swap), "join": cmd_join,
     "enharmonic": _tie_safe(cmd_enharmonic), "octave": lambda s, a: _ottava(s, a[1:]) if a[:1] == ["line"] else _tie_safe(cmd_octave)(s, a), "replace": _tie_safe(cmd_replace),
     "transpose": _tie_safe(cmd_transpose), "part": cmd_part_safe,
-    "transposition": cmd_transposition, "sound": cmd_sound, "kit": cmd_kit, "staff-lines": cmd_staff_lines, "position": cmd_position, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
+    "transposition": cmd_transposition, "sound": cmd_sound, "kit": cmd_kit, "harmonic": cmd_harmonic, "staff-lines": cmd_staff_lines, "position": cmd_position, "change": cmd_instrument("change"), "move": cmd_instrument("move"), "duplicate": cmd_instrument("duplicate"),
     "rename": cmd_instrument("rename"),
     "augment": _tie_safe(cmd_augment), "diminish": _tie_safe(cmd_diminish), "invert": _tie_safe(cmd_invert),
     "retrograde": cmd_retrograde,

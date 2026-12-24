@@ -73,7 +73,8 @@ MARKS = ("staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata", 
          # ornaments, breath and caesura (after the note), arpeggio, single-note tremolo, let ring
          "trill", "mordent", "upper-mordent", "turn", "inverted-turn", "breath", "breath-tick", "breath-upbow", "breath-salzedo",
          "caesura", "caesura-thick", "caesura-short", "caesura-curved", "caesura-single",
-         "arpeggio", "arpeggio-up", "arpeggio-down", "tremolo1", "tremolo2", "tremolo3", "tremolo4", "lv")
+         "arpeggio", "arpeggio-up", "arpeggio-down", "tremolo1", "tremolo2", "tremolo3", "tremolo4", "lv",
+         "harmonic")                                                                     # a small circle
 FERMATAS = ("fermata", "fermata-short", "fermata-long")       # normal, angled and square
 BREATHS = tuple(m for m in MARKS if m.startswith("breath"))             # a comma, and the other shapes
 CAESURAS = tuple(m for m in MARKS if m.startswith("caesura"))

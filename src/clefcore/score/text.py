@@ -15,7 +15,7 @@ MARK_SHORT = {"staccato": "stacc", "staccatissimo": "staccatiss", "tenuto": "ten
               "trill": "tr", "mordent": "mord", "upper-mordent": "prall",
               "inverted-turn": "invturn", "caesura": "caes", "caesura-thick": "caes-thick",
               "caesura-short": "caes-short", "caesura-curved": "caes-curved", "caesura-single": "caes-single", "arpeggio": "arp", "arpeggio-up": "arp-up",
-              "arpeggio-down": "arp-down", "tremolo1": "trem1", "tremolo2": "trem2", "tremolo3": "trem3", "tremolo4": "trem4"}
+              "arpeggio-down": "arp-down", "tremolo1": "trem1", "tremolo2": "trem2", "tremolo3": "trem3", "tremolo4": "trem4", "harmonic": "harm"}
 MARK_ALIASES = {**{short: m for m, short in MARK_SHORT.items()}, **{m: m for m in MARKS}, "let-ring": "lv"}
 _DUR = re.compile(r"^(\d+(?:/\d+)?)(\.{0,2})$")
 GRACE_PREFIX = {"g": "acciaccatura", "G": "appoggiatura", "a": "after"}   # before the pitches

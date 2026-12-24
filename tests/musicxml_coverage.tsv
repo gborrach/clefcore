@@ -701,7 +701,16 @@ ornaments	other-ornament			kept
 ornaments	accidental-mark			kept
 technical	up-bow			kept
 technical	down-bow			kept
-technical	harmonic			kept
+technical	harmonic			text+graphics
+*	harmonic	placement	above	usual
+*	harmonic	placement	below	graphics
+*	harmonic	print-object	yes	usual
+*	harmonic	print-object	no	kept
+harmonic	natural			usual
+harmonic	artificial			kept
+harmonic	base-pitch			kept
+harmonic	touching-pitch			kept
+harmonic	sounding-pitch			kept
 technical	open-string			kept
 technical	thumb-position			kept
 technical	fingering			graphics

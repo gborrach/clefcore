@@ -21,6 +21,7 @@ from math import gcd, lcm
 from pathlib import Path
 
 from .ornaments import Ornaments, has_ornaments
+from ..score.harmonics import has_harmonics, sounds
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Bar, Direction, Event, Head, Key, Lyric, Meter, Part, Score, Span, Tempo, from_quarters, make_part, sorted_events, tidy_part
 from ..score.pitch import BASE, MusicError, Pitch, Stroke, whole
@@ -277,11 +278,14 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
                 yield (_whole(start), (end.numerator, end.denominator), pitch, _velocity(loudness, level_at, e, h), (h,),
                        e.grace if e.grace != "after" else "grace-after")
     base = part.transposition_at(0)[1]
+    harmonics = has_harmonics(part)
     for e in played:
         semis = part.transposition_at(e.onset)[1] if part.changes or part.transpositions else base
-        for h in e.heads:
-            pitch = h.pitch.midi + (0 if h.pitch.drum else semis)
-            if not 0 <= pitch <= 127:
+        pitches = [h.pitch.midi + (0 if h.pitch.drum else semis) for h in e.heads]
+        if harmonics:
+            pitches = sounds(part.instrument_at(e.onset), e.marks, [(p, h.notehead == "diamond") for p, h in zip(pitches, e.heads)])
+        for h, pitch in zip(e.heads, pitches):
+            if pitch is None or not 0 <= pitch <= 127:
                 continue
             chains = tied_from.pop((e.staff, e.voice, pitch), None)
             started = [(first, e, (*heads, h)) for first, _, heads in chains] if chains else [(e, e, (h,))]
@@ -293,8 +297,7 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
                     yield first.onset, _release(e), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""
                 else:
                     yield from sound(first, e, pitch, heads)
-    for first, last, heads in (chain for chains in tied_from.values() for chain in chains):       # a tie still open at the end sounds its last note
-        pitch = heads[0].pitch.midi + (0 if heads[0].pitch.drum else part.transposition_at(first.onset)[1])
+    for (_, _, pitch), (first, last, heads) in ((key, chain) for key, chains in tied_from.items() for chain in chains):       # a tie still open at the end sounds its last note
         if extra is None:
             yield first.onset, _release(last), pitch, _velocity(loudness, level_at, first, heads[0]), heads, ""
         else:

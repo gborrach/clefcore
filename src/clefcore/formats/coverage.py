@@ -25,16 +25,16 @@ _put("read", """accent accidental actual-notes alter arpeggiate backup bar-style
  repeat rest rf rfz rights source movement-number work-number root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
  midi-unpitched sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
  step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
- turn type unpitched display-step display-octave voice wavy-line wedge words work work-title""")
-_put("other", """accidental-mark accord accordion-high accordion-low accordion-middle accordion-registration artificial
- base-pitch bend bend-alter bracket damp damp-all delayed-turn
+ turn type harmonic natural artificial base-pitch touching-pitch sounding-pitch unpitched display-step display-octave voice wavy-line wedge words work work-title""")
+_put("other", """accidental-mark accord accordion-high accordion-low accordion-middle accordion-registration
+ bend bend-alter bracket damp damp-all delayed-turn
  doit double-tongue down-bow falloff fingernails
- first-fret frame frame-frets frame-note frame-strings fret group grouping hammer-on harmonic harp-pedals heel
- instrument inversion key-alter key-octave key-step natural non-arpeggiate open-string
+ first-fret frame frame-frets frame-note frame-strings fret group grouping hammer-on harp-pedals heel
+ instrument inversion key-alter key-octave key-step non-arpeggiate open-string
  other-articulation other-direction pedal-alter pedal-step pedal-tuning plop pluck pre-bend
  pull-off release schleifer scoop scordatura senza-misura shake slash slide snap-pizzicato
- sounding-pitch spiccato staff-lines staff-tuning stopped stress string tap thumb-position toe
- touching-pitch triple-tongue tuning-alter tuning-octave tuning-step unstress up-bow with-bar""")
+ spiccato staff-lines staff-tuning stopped stress string tap thumb-position toe
+ triple-tongue tuning-alter tuning-octave tuning-step unstress up-bow with-bar""")
 _put("layout", """appearance bottom-margin cancel credit credit-type credit-words defaults display-text distance
  eyeglasses glyph group-barline left-margin line-width lyric-font lyric-language measure-numbering millimeters
  multiple-rest music-font normal-dot note-size page-height page-layout page-margins page-width
@@ -171,6 +171,7 @@ SIMPLIFIED = {
     "figured-bass": _figured_bass,
     "fingering": lambda e: [f"fingering {x}" for x in ("substitution", "alternate") if e.get(x) == "yes"],
     "glissando": _glissando,
+    "harmonic": lambda e: [*_hidden("harmonic")(e), *(f"harmonic {x.tag}" for x in e if x.tag != "natural")],
     "harmony": _hidden("chord symbol"),
     "key": _hidden("key signature"),
     "lyric": _lyric,

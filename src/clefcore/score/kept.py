@@ -27,7 +27,7 @@ PITCHED = {"string", "fret", "harmonic", "open-string", "accidental-mark", "hole
 # the marks that each sign stands for, when it takes the place of Clefcore's own
 SIGNS = {"turn": ("turn",), "inverted-turn": ("inverted-turn",), "mordent": ("mordent",), "inverted-mordent": ("upper-mordent",),
          "trill-mark": ("trill",), "fermata": ("fermata", "fermata-short", "fermata-long"), "breath-mark": BREATHS,
-         "caesura": CAESURAS}
+         "caesura": CAESURAS, "harmonic": ("harmonic",)}
 NUMBERED = {"bracket", "dashes", "slide", "glissando", "hammer-on", "pull-off", "wavy-line", "slur"}       # lines that can have a number
 _PATH = re.compile(r"(=?)(|notations(?:/(?:technical|articulations|ornaments))?)(?::([^@|/]+))?")
 # what Clefcore writes itself, which a damaged project could hold as kept

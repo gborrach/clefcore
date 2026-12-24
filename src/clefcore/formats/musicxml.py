@@ -829,6 +829,8 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
             ornaments = "".join(_sided(ORNAMENT[m], sides.get(m, "")) for m in e.marks if m in ORNAMENT)
             if ornaments:
                 notations.append(f"<ornaments>{ornaments}</ornaments>")
+            if "harmonic" in e.marks:
+                notations.append(f"<technical>{_sided('<harmonic><natural/></harmonic>', sides.get('harmonic', ''))}</technical>")
             for role, number, t, value in (tuplet[2] if tuplet else ()):
                 notations.append(_tuplet_xml(role, number, t, value, chosen(e.look, "bracket"), _tuplet_look(e) if role == "start" else ""))
             for typ, n, look in slurs:
