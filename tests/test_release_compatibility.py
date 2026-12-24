@@ -1,4 +1,5 @@
 """Read immutable projects produced by the published alphas."""
+import hashlib
 import json
 import shutil
 import sys
@@ -7,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from clefcore.history.project import Project, ProjectError
+from clefcore.history.project import Project, ProjectError, is_later
 from clefcore.interface import ops
 from clefcore.score.model import canonical
 
@@ -63,6 +64,54 @@ def test_future_project_format_is_refused_without_writing(tmp_path):
     with pytest.raises(ProjectError, match="clefcore-project/999"):
         Project.open(path)
     assert path.read_bytes() == original
+
+
+def _from(tmp_path, writer, change=None, extra=None, **manifest):
+    """A project as another version of clefcore would write it."""
+    path = tmp_path / "other.clef"
+    ops.new(str(tmp_path / "own.clef"), bars=1, parts="violin")
+    with zipfile.ZipFile(tmp_path / "own.clef") as source, zipfile.ZipFile(path, "w") as target:
+        files = {name: json.loads(source.read(name)) for name in source.namelist()}
+        files["manifest.json"].update(clefcore=writer, **manifest)
+        if change:
+            change(files["score.json"])
+        text = json.dumps(files["score.json"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        files["history/index.json"][-1]["hash"] = hashlib.sha256(text.encode()).hexdigest()
+        for name, data in {**files, **(extra or {})}.items():
+            target.writestr(name, text if name == "score.json" else json.dumps(data))
+    return path
+
+
+@pytest.mark.parametrize("change, extra, manifest", [
+    (lambda score: score.update(slashes=[1]), None, {}),
+    (lambda score: score["parts"][0]["events"][0].update(slashes=True), None, {}),
+    (lambda score: score["parts"][0]["spans"].append({"id": "s000900", "kind": "bend", "staff": 1, "voice": 1, "start": "0", "end": "1"}), None, {}),
+    (lambda score: score["parts"][0].update(clefs=None), None, {}),
+    (None, {"tablature.json": {}}, {}),
+    (None, None, {"needs": "99.2"}),
+])
+def test_a_later_version_wrote_what_this_one_does_not_know(tmp_path, change, extra, manifest):
+    path = _from(tmp_path, "99.3", change, extra, **manifest)
+    original = path.read_bytes()
+    with pytest.raises(ops.ClefcoreError, match=f"clefcore {manifest.get('needs', '99.3')}.*is intact") as error:
+        ops.edit(str(path), ["dyn b1.1 p"])
+    assert error.value.code == 6 and path.read_bytes() == original
+
+
+def test_a_later_version_wrote_only_what_this_one_knows(tmp_path):
+    path = _from(tmp_path, "99.3", needs="0.1")
+    ops.edit(str(path), ["dyn b1.1 p"])
+    with zipfile.ZipFile(path) as z:
+        assert json.loads(z.read("manifest.json"))["needs"] == "0.1"         # kept for whoever opens it next
+
+
+def test_the_order_of_versions(monkeypatch):
+    names = ["0.3.0a1", "0.3.0a2", "0.3.0b1", "0.3.0rc1", "0.3", "0.3.1", "0.10", "1.0.0b2", "1.0"]
+    for k, own in enumerate(names):
+        monkeypatch.setattr("clefcore.history.project.__version__", own)
+        assert [is_later(x) for x in names] == [j > k for j in range(len(names))]
+    monkeypatch.setattr("clefcore.history.project.__version__", "1.0.0")
+    assert not any(map(is_later, ("1.0", "1.0.0", "", "unknown", None)))
 
 
 @pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"])

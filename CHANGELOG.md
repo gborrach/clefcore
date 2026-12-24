@@ -4,6 +4,8 @@
 
 - **The views have new names**: `view` takes `notation` in place of `text`, and `playback` in place of `audio`, and the answer uses the same
   names. `graphics` stays, and its older name `image` is gone. The old names are refused with a message that gives the new one.
+- A project from a later version of clefcore is refused when it holds something that this version does not know, and the message says which
+  version to install. It opened, and the next save left out what was not known. Projects of all earlier versions open as before.
 - **`show` prints a shorter bar text**, a line for each voice: `R1 b1: C5/4(stacc) D5/8 E5 | F5/1`. A length follows its note and holds until the
   next one in the bar, and beats are written only after a gap. `write`, `append` and `insert notes` read it, and go on reading the long form,
   which `show --long` prints. Programs that take the output of `show` apart need `--long`, or `long=True` in Python.

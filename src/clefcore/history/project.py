@@ -1,7 +1,7 @@
 """Project file with history: a zip with the current score, a version index
 and chunks of RFC 6902 patches with a full state at the start of every chunk.
 
-    manifest.json            format, clefcore version
+    manifest.json            format, clefcore version, and `needs` when a later version is needed
     clipboard.json           what `copy` or `cut` took last (optional)
     score.json               the current score (canonical JSON)
     history/index.json       one record per version: number, time, author, message, bars, commands, hash
@@ -18,6 +18,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import tempfile
 import zipfile
 from dataclasses import dataclass, field
@@ -28,20 +29,43 @@ from .. import __version__
 from .jsonpatch import PatchError, apply_patches, make_patch
 from ..score.model import Score, canonical_bytes, document, from_dict, in_order, score_hash, to_dict
 from ..score.pitch import MusicError
+from ..score.validate import errors, validate
 from ..formats.textformat import FORMAT as FORMAT2, from_document, to_document
 
 CHUNK = 50
 MAX_VERSIONS = 10_000
 MAX_BYTES = 64 * 1024 * 1024
 FORMAT = "clefcore-project/1"
+ENTRIES = {"manifest.json", "score.json", "history/index.json", "history/tags.json", "clipboard.json", "reference.json", "performance.json"}
 
 
 class ProjectError(Exception):
     """A project file is missing, damaged or too large."""
 
 
+def _too_new(path: Path, writer: str) -> ProjectError:
+    return ProjectError(f"{path} was written by clefcore {writer} and holds something that this version, {__version__}, does not know. "
+                        "The file is intact: install that version to open it")
+
+
 def _dumps(obj) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def _order(version: str) -> tuple:
+    """A version of clefcore as a key that sorts: 1.0.0a1 < 1.0.0b1 < 1.0.0rc1 < 1.0.0 = 1.0. () when it is not a version."""
+    found = re.fullmatch(r"(\d+(?:\.\d+)*)(?:(a|b|rc)(\d+))?(?:\.?(?:dev|post)\d+)?(?:\+.*)?", str(version))
+    if not found:
+        return ()
+    numbers = [int(x) for x in found[1].split(".")]
+    while numbers and not numbers[-1]:
+        numbers.pop()
+    return numbers, found[2] or "z", int(found[3] or 0)
+
+
+def is_later(version: str) -> bool:
+    """Whether a version of clefcore comes after this one."""
+    return _order(version) > _order(__version__) if _order(version) else False
 
 
 def is_project(path: str | Path) -> bool:
@@ -84,6 +108,7 @@ class Project:
     reference: dict | None = None     # {"name", "sha256", "spelled", "score"}: compare and apply-structure use it
     performance: dict | None = None   # {"name", "sha256", "notes": [[onset s, offset s, pitch, velocity]]}
     stamp: tuple[int, int, int, int] | None = field(default=None, compare=False, repr=False)      # of the file as it was read or saved
+    needs: str = ""                    # the first version of clefcore that can open it, when a later one said so
 
     # ---- create, open, save ----
     @classmethod
@@ -98,7 +123,7 @@ class Project:
 
     @classmethod
     def open(cls, path: str | Path) -> Project:
-        path = Path(path)
+        path, writer = Path(path), ""
         if path.is_dir():
             raise ProjectError(f"{path} is a folder, not a project file")
         if not path.is_file():
@@ -113,6 +138,10 @@ class Project:
                 manifest = json.loads(z.read("manifest.json"))
                 if manifest.get("format") != FORMAT:
                     raise ProjectError(f"{path} is not a clefcore project ({manifest.get('format')!r})")
+                writer, needs = manifest.get("clefcore", ""), manifest.get("needs", "")
+                if is_later(needs):
+                    raise ProjectError(f"{path} needs clefcore {needs} or later, and this is {__version__}. The file is intact: "
+                                       "install that version to open it")
                 raw = z.read("score.json")
                 score = in_order(from_dict(json.loads(raw)))
                 index = json.loads(z.read("history/index.json"))
@@ -126,14 +155,21 @@ class Project:
                     raise ValueError("performance.json: a note needs onset, offset, pitch and velocity")
                 if reference is not None:
                     from_dict(reference["score"])            # a damaged reference is found on open
+                unknown = set(z.namelist()) - ENTRIES - set(names) if is_later(writer) else ()
         except (zipfile.BadZipFile, KeyError, TypeError, json.JSONDecodeError, ValueError) as exc:
+            if is_later(writer):
+                raise _too_new(path, writer) from None
             raise ProjectError(f"{path} is damaged: {exc}") from None
+        # what a later version wrote and this one does not know would go with the next save
+        if is_later(writer) and (unknown or index and hashlib.sha256(raw).hexdigest() == index[-1]["hash"] != score_hash(score)
+                                 or errors(validate(score))):
+            raise _too_new(path, writer)
         # the file holds the canonical document, so its bytes give the hash without building the
         # document again; a file written otherwise falls back to the document of the score read
         if not index or (hashlib.sha256(raw).hexdigest() != index[-1]["hash"]
                          and index[-1]["hash"] != score_hash(score)):
             raise ProjectError(f"{path} is damaged: the score does not match the last version")
-        return cls(path, score, index, chunks, tags, clipboard, reference, performance, stamp)
+        return cls(path, score, index, chunks, tags, clipboard, reference, performance, stamp, needs)
 
     def is_current(self) -> bool:
         """Whether the file is still the one that this project was read from or saved to."""
@@ -146,7 +182,7 @@ class Project:
         self._save(canonical_bytes(self.score))
 
     def _save(self, raw: bytes) -> None:
-        files = {"manifest.json": _dumps({"format": FORMAT, "clefcore": __version__}),
+        files = {"manifest.json": _dumps({"format": FORMAT, "clefcore": __version__, **({"needs": self.needs} if self.needs else {})}),
                  "score.json": raw,
                  "history/index.json": _dumps(self.index)}
         if self.tags:
