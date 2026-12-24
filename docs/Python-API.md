@@ -117,7 +117,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `restore(version)` | make an earlier version current (as a new version) |
 | `undo()` | go back one step (as a new version); repeat to go further back |
 | `redo()` | go forward again after undo |
-| `invert(version, output='', dry_run=False, message='')` | undo a batch from the scores: apply the inverse of the changes since a version |
+| `revert(version, output='', dry_run=False, message='')` | undo every change made after a version, here or in another project |
 | `tag(name, version=None)` | name a version (default: the current one) |
 | `blame(bars='')` | the last version that changed each bar |
 | `compact(keep_last=20)` | merge old versions; keeps version 0, tagged versions and the last N |

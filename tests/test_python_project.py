@@ -47,9 +47,9 @@ def test_history(song, tmp_path):
     assert "C5" in song.show(long=True)["text"] and song.log()["versions"][0]["author"] == "ann"
     song.redo()
     assert song.show(long=True)["text"] == before
-    song.invert(1, message="back")
+    song.revert(1, message="back")
     assert "C5" in song.show(long=True)["text"] and song.log()["versions"][0]["message"] == "back"
-    assert song.invert(0, output=tmp_path / "b.clef", dry_run=True)["dry_run"] and not (tmp_path / "b.clef").exists()
+    assert song.revert(0, output=tmp_path / "b.clef", dry_run=True)["dry_run"] and not (tmp_path / "b.clef").exists()
     song.compact(keep_last=1)
     song.flatten(tmp_path / "flat.clef")
     assert len(Project.open(tmp_path / "flat.clef").log()["versions"]) == 1

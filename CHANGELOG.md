@@ -8,14 +8,16 @@
   version to install. It opened, and the next save left out what was not known. Projects of all earlier versions open as before.
 - **One name for each thing** in Python, over MCP, on the command line and in the answers. Old names are gone:
   - Python: `export(format=)` for `fmt`, `output` for `out` in `export`, `render`, `proof` and `flatten`, `guide(list=)` for `topics`,
-    `view(kind)` for `kinds`, `invert(version)` for `to`, `find(range=)` for `where`. Options are given by name, as in `write(text, fill=True)`:
+    `view(kind)` for `kinds`, `revert(version)` for `to`, `find(range=)` for `where`. Options are given by name, as in `write(text, fill=True)`:
     only what a method works on can be given by position.
   - Answers: `schema` is `clefcore-answer/1`. `bar_count` says how many bars there are, and `bars` lists them. `info` has `first_bar`, `last_bar`,
     `pickup` and `not_counted` beside it. The versions of `log` and `blame` have `version` for `n`. `export` always gives `files`. A text that says why nothing
     changed is `reason`, for `note`. `apply-structure` has `changed`, true or false, and `changes`. `summary` has `id`, `note_count`,
     `rest_count` and `grace_note_count`; `align` has `missing_count` and `extra_count`; `find` has `matched_by` for the inner `found`; `compare` has
-    `reference_name`; `invert` has `state_of` for `to`; `compact` has `kept_versions`; `overlay` names a `part`; `guide` gives the version of the program as `clefcore`;
+    `reference_name`; `revert` has `state_of` for `to`; `compact` has `kept_versions`; `overlay` names a `part`; `guide` gives the version of the program as `clefcore`;
     a stored reference has `bar_count` and a stored performance `note_count`. `dry_run` is there after every dry run.
+  - The operation `invert`, which undoes the changes made after a version, is called `revert`. `invert` is now only the edit command that mirrors a
+    melody.
   - Exit code 3 is only a defect of Clefcore. A score that cannot be exported, such as one with jumps that lead nowhere, gives 2.
   - The edit commands `part add`, `part remove` and `part rename` are gone: `add instrument`, `remove instrument` and `rename instrument` do the same.
 - **Two programs that change a project at the same moment both keep their changes.** One of them was lost, without a word. An operation now starts
@@ -35,7 +37,7 @@
   form, and a new instrument no longer makes every bar differ.
 - MCP answers leave out the fields that are empty and the name of the schema, and `view` and `find` give their lists as tables. `--json` and
   Python keep every field.
-- An edit after `invert` or `merge` could delete notes in other bars or be refused, and `undo` could not go back to that version, when a part had
+- An edit after `revert` or `merge` could delete notes in other bars or be refused, and `undo` could not go back to that version, when a part had
   more than one voice or staff. Projects that 0.3.0a1 or an earlier version saved this way open again with all their versions.
 - `copy`, `paste`, `cut`, `delete` and `remove voice` on one voice or staff leave the lines and dynamics of the others alone. Dynamics, words and
   hairpins go with a voice where it is the only one of its staff. `swap voices`, `join voices`, `set voice` and `set staff` treat glissandos,

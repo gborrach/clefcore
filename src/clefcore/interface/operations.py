@@ -277,9 +277,9 @@ OPERATIONS: tuple[Operation, ...] = (
     ), project=False, author=True,
         tool_summary="Merge two descendants of one score bar by bar: a bar one side changed "
                      "takes that side, a bar both changed differently is a conflict left at the base."),
-    Operation("invert", "undo a batch from the scores: apply the inverse of the changes since a version",
-              ops.invert, (
-        Param("version", "int", help="the version to revert to", required=True, positional=True),
+    Operation("revert", "undo every change made after a version, here or in another project",
+              ops.revert, (
+        Param("version", "int", help="the version to go back to; the changes after it are undone", required=True, positional=True),
         Param("output", help="write the reverted score to a fresh project (.clef) instead of this one",
               default=""),
         DRY_RUN, MESSAGE,
@@ -375,7 +375,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "undo": ('clefcore undo song.clef',),
     "redo": ('clefcore redo song.clef',),
     "merge": ('clefcore merge base.clef mine.clef yours.clef --output merged.clef',),
-    "invert": ('clefcore invert song.clef 3 --dry-run',),
+    "revert": ('clefcore revert song.clef 3 --dry-run',),
     "join": ('clefcore join first.clef second.clef --output both.clef',),
     "overlay": ('clefcore overlay violin.clef piano.clef --output duo.clef --align bar',),
     "find": ('clefcore find song.clef "C5 1/4; D5 1/4" --in b1-b8', 'clefcore find song.clef --mark stacc',

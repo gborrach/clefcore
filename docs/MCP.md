@@ -119,7 +119,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `undo` | — | — |
 | `redo` | — | — |
 | `merge` | `base` (string), `a` (string), `b` (string) | `output` (string), `dry_run` (boolean), `strict` (boolean), `keep_signs` (boolean), `message` (string) |
-| `invert` | `version` (integer) | `output` (string), `dry_run` (boolean), `message` (string) |
+| `revert` | `version` (integer) | `output` (string), `dry_run` (boolean), `message` (string) |
 | `join` | `a` (string), `b` (string) | `output` (string), `dry_run` (boolean), `keep_signs` (boolean), `message` (string) |
 | `overlay` | `a` (string), `b` (string) | `output` (string), `align` (string), `dry_run` (boolean), `message` (string) |
 | `find` | — | `pattern` (string), `kind` (string), `value` (string), `pitch` (string), `mark` (string), `lyrics` (string), `out_of_range` (boolean), `text` (string), `bpm` (string), `tempo` (string), `range` (string) |

@@ -65,7 +65,7 @@ b4    v3    user         Second phrase in F
 | `undo` | Goes back one step. Repeat it to go further back |
 | `redo` | Goes forward again after `undo` |
 | `restore N` | Makes version N current. `tag` gives a version a name that `restore` accepts |
-| `invert N` | Applies the opposite of the changes since version N, and can write to another project |
+| `revert N` | Undoes every change made after version N, and N itself stays. With `--output` it writes to another project |
 
 </div>
 

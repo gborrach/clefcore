@@ -67,7 +67,7 @@ def test_commands_on_whole_scores_print_text(score, tmp_path, capsys):
     assert said("merge", base, a, b, "--dry-run")[0] == "would merge: changed bars 1-2"
     ops.edit(b, ["dyn b1.1 ff"])
     assert "conflict at bar 1, left as it was: " in said("merge", base, a, b, "--output", out + "2.clef")[1]
-    assert said("invert", a, "0") == ["version 2: changed bars 1"]
+    assert said("revert", a, "0") == ["version 2: changed bars 1"]
     assert said("join", base, other, "--output", out + "3.clef") == \
         [f"wrote {out}3.clef (version 0): 6 bars", "the second score starts at b5", "part violin: new",
          "left out meter b5 4/4: already in force", "left out key b5 C: already in force"]

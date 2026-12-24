@@ -168,7 +168,9 @@ def test_an_edit_command_as_data():
     assert {o["option"] for o in entry["options"]} == {"from-grace", "to-grace"}
     dynamics = next(v for v in ops.guide("dyn")["entries"][0]["values"] if v["name"] == "VALUE")
     assert "sffz" in dynamics["help"]
-    assert [e["kind"] for e in ops.guide("invert")["entries"]] == ["operation", "edit command"]
+    assert [e["kind"] for e in ops.guide("join")["entries"]] == ["operation", "edit command"]
+    assert [e["kind"] for e in ops.guide("invert")["entries"]] == ["edit command"]
+    assert [e["kind"] for e in ops.guide("revert")["entries"]] == ["operation"]
 
 
 def test_the_whole_guide_is_unchanged_without_a_topic(capsys):
