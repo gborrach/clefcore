@@ -8,8 +8,10 @@ from clefcore.interface import ops
 from clefcore.editing.edit import apply_command
 from clefcore.score.join import JoinError, join
 from clefcore.history.project import Project
-from clefcore.score.model import Head, new_score
-from clefcore.score.pitch import parse_key, parse_meter, parse_pitch
+from clefcore.score.model import Head
+from clefcore.score.pitch import parse_pitch
+
+from helpers import empty
 
 
 def test_unshifted_part_is_reused():
@@ -20,7 +22,7 @@ def test_unshifted_part_is_reused():
 
 
 def _score(meter="4/4", key="C", bars=4, parts=("violin",)):
-    return new_score(parse_meter(meter), parse_key(key), bars, parts)
+    return empty(meter=meter, key=key, bars=bars, parts=parts)
 
 
 def _project(tmp_path, name, score):

@@ -4,17 +4,17 @@ from __future__ import annotations
 import pytest
 
 from clefcore.editing.edit import apply_batch
-from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 from clefcore.editing.cleftext import show_marks
+
+from helpers import empty
 
 HANDS = [f"write b{n} | R1: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4 | L1: 1 C3 1/4; 2 D3 1/4; 3 E3 1/4; 4 F3 1/4" for n in (1, 3)]
 LEFT = ["dyn L/b3.1 p", "slur L1/b3.1 b3.3", "cresc L/b3.1 b3.4", 'text L/b3.2 "dolce"']
 
 
 def score(*commands, parts=("piano",), bars=4):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), bars, parts), list(commands))
+    return apply_batch(empty(bars=bars, parts=parts), list(commands))
 
 
 def edited(before, *commands):

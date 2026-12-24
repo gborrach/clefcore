@@ -5,9 +5,10 @@ import pytest
 
 from clefcore import Project
 from clefcore.formats.musicxml import to_musicxml
-from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.interface import ops
 from clefcore.interface.ops import ClefcoreError
+
+from helpers import read_back, score_in
 
 
 @pytest.fixture
@@ -22,9 +23,7 @@ def first(p):
 
 
 def again(p, tmp_path, change=lambda text: text):
-    file = tmp_path / "t.musicxml"
-    file.write_text(change(to_musicxml(ops._open(p.path).score)), encoding="utf-8")
-    return file.read_text(encoding="utf-8"), *read_musicxml(file)
+    return read_back(tmp_path, score_in(p), change)
 
 
 def pitches(p):

@@ -10,12 +10,12 @@ from clefcore.interface import ops
 from clefcore.interface.mcp import Server
 from clefcore.interface.mcp_text import lean
 from clefcore.interface.operations import BY_NAME
-from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
+
+from helpers import empty
 
 
 def make(*commands, bars=2, parts=("violin",), meter="4/4"):
-    return apply_batch(new_score(parse_meter(meter), parse_key("C"), bars, parts), commands).score
+    return apply_batch(empty(meter=meter, bars=bars, parts=parts), commands).score
 
 
 @pytest.mark.parametrize("long, compact", [

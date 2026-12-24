@@ -12,14 +12,15 @@ from clefcore.editing.edit import apply_batch
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.formats.textformat import dumps, loads, to_document
-from clefcore.score.model import (check_ticks, event_id, from_dict, id_number, id_text, new_score, rescale,
-                                  to_dict)
-from clefcore.score.pitch import MusicError, parse_key, parse_meter
+from clefcore.score.model import check_ticks, event_id, from_dict, id_number, id_text, rescale, to_dict
+from clefcore.score.pitch import MusicError
 from clefcore.score.validate import errors, validate
+
+from helpers import empty
 
 
 def _score(meter="4/4", bars=2):
-    return new_score(parse_meter(meter), parse_key("C"), bars=bars, instruments=("piano",))
+    return empty(meter=meter, bars=bars, parts=("piano",))
 
 
 def _times(s):

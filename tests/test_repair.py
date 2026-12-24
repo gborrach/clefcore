@@ -14,14 +14,16 @@ import pytest
 from clefcore.editing.edit import apply_batch
 from clefcore.editing.primitives import set_events
 from clefcore.interface import ops
-from clefcore.score.model import Event, Head, new_score
-from clefcore.score.pitch import parse_key, parse_meter, parse_pitch
+from clefcore.score.model import Event, Head
+from clefcore.score.pitch import parse_pitch
 from clefcore.score.repair import CODES, apply, find
 from clefcore.score.validate import errors, validate
 
+from helpers import empty
+
 
 def _base(bars=2, parts=("violin",)):
-    return new_score(parse_meter("4/4"), parse_key("C"), bars, parts)
+    return empty(bars=bars, parts=parts)
 
 
 def _open_tie_score():

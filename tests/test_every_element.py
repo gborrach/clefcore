@@ -7,8 +7,9 @@ from clefcore.editing.edit import EditError, apply_batch, same_music
 from clefcore.editing.elements import KINDS, MARK_KINDS, elements
 from clefcore.editing.query import find
 from clefcore.score import model
-from clefcore.score.model import new_score
-from clefcore.score.pitch import MusicError, parse_key, parse_meter
+from clefcore.score.pitch import MusicError
+
+from helpers import score_of
 
 MUSIC = ["write b1 | R1: 1 C5 1/4; 2 D5+F5 1/4; 3 E5 1/4; 4 E5 1/4 | L1: 1 C3 1",
          "write b2 | R1: 1 E5 1/2; 3 G5 1/2 | L1: 1 G3 1"]
@@ -49,7 +50,7 @@ MORE = {
 
 
 def piece(*commands):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), 2, ("piano",)), [*MUSIC, *commands]).score
+    return score_of(*MUSIC, *commands, bars=2, parts=("piano",))
 
 
 def with_kind(kind):

@@ -1,14 +1,13 @@
 """D.C., Fine and `unfold` in a score of several movements, and what a part keeps when it is unfolded."""
 import pytest
 
-from clefcore.editing.edit import apply_batch
-from clefcore.score.model import new_score
-from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.unfold import playing_order, unfold
+
+from helpers import score_of
 
 
 def score(*commands, bars=8, parts=("violin",)):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), bars, parts), list(commands)).score
+    return score_of(*commands, bars=bars, parts=parts)
 
 
 FINALE = ['movement b1 "Minuet"', 'movement b7 "Finale"']

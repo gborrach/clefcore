@@ -50,6 +50,9 @@ commands, and how a notation program shows it, if one does.
 Tests check behaviour, not speed, and each one says in its name what holds. Every commit passes the whole suite by itself, with the
 extras and without them.
 
+A test file is about one subject, which its name says. What many files need is in `tests/helpers.py`: a score made by commands, the score of a
+project, a score written to MusicXML and read back. A file keeps a function of its own for what is particular to it.
+
 <div align="center">
 
 | Change | Tests to add |

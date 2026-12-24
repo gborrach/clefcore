@@ -10,12 +10,13 @@ from pathlib import Path
 import pytest
 
 from clefcore.editing.edit import touched_bars
-from clefcore.history.project import Project as Stored
 from clefcore.interface import ops
 
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_guide_topics import EXAMPLES, SETUP, _project  # noqa: E402
+
+from helpers import score_in
 
 COMMANDS = [example for _, example in EXAMPLES]
 SAID = ("changed", "bars", "warnings", "dropped", "left_out", "notes")
@@ -43,10 +44,6 @@ def before(tmp_path):
     return make
 
 
-def _score(path):
-    return Stored.open(path).score
-
-
 def _shown(path, bars="", ids=False):
     text = ops.show_text(path, bars=bars, marks=True, ids=ids)
     return text["text"], text.get("marks", "")
@@ -55,9 +52,9 @@ def _shown(path, bars="", ids=False):
 @pytest.mark.parametrize("command", COMMANDS)
 def test_a_dry_run_says_what_the_edit_does(before, command):
     path = before(command)
-    score = _score(path)
+    score = score_in(path)
     said = ops.edit(path, [command], dry_run=True)
-    assert _score(path) == score
+    assert score_in(path) == score
     done = ops.edit(path, [command])
     assert {k: said.get(k) for k in SAID} == {k: done.get(k) for k in SAID}
 
@@ -65,23 +62,23 @@ def test_a_dry_run_says_what_the_edit_does(before, command):
 @pytest.mark.parametrize("command", COMMANDS)
 def test_undo_and_redo_are_exact(before, command):
     path = before(command)
-    first = _score(path)
+    first = score_in(path)
     if not ops.edit(path, [command])["changed"]:
         pytest.skip("the example changes nothing here")
-    after = _score(path)
+    after = score_in(path)
     ops.undo(path)
-    assert _score(path) == first
+    assert score_in(path) == first
     ops.redo(path)
-    assert _score(path) == after and ops.check(path)["valid"]
+    assert score_in(path) == after and ops.check(path)["valid"]
 
 
 @pytest.mark.parametrize("command", COMMANDS)
 def test_only_the_bars_that_are_named_change(before, command):
     path = before(command)
-    old = _score(path)
+    old = score_in(path)
     shown = {b.number: _shown(path, f"b{b.number}", ids=True) for b in old.bars}
     named = ops.edit(path, [command])["bars"]
-    new = _score(path)
+    new = score_in(path)
     if [b.number for b in new.bars] != list(shown):
         pytest.skip("bars came or went")
     for number, text in shown.items():

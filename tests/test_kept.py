@@ -25,6 +25,8 @@ from clefcore.score.model import excerpt
 from clefcore.score.unfold import unfold
 from clefcore.score.validate import errors, validate
 
+from helpers import one_part, read_text
+
 
 
 def note(p, tech='', length=1, chord=False, notations=''):
@@ -40,13 +42,7 @@ def line(tag, typ, number=1):
 
 
 def read(tmp_path, *bars):
-    x = '<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Violin</part-name></score-part></part-list><part id="P1">'
-    for i, b in enumerate(bars, 1):
-        first = '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>' if i == 1 else ''
-        x += f'<measure number="{i}">{first}{b}</measure>'
-    f = tmp_path / 'a.musicxml'
-    f.write_text(x + '</part></score-partwise>', encoding='utf-8')
-    return read_musicxml(f)[0]
+    return read_text(tmp_path, one_part(*bars))[0]
 
 
 def edit(score, *commands):

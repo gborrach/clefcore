@@ -17,6 +17,8 @@ from clefcore.score.model import new_score
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.score.pitch import parse_key, parse_meter
 
+from helpers import empty
+
 SCHEMA = Path(__file__).parent / "schema"
 NEEDED = os.environ.get("CLEFCORE_NEEDS_SCHEMA")         # a missing schema then fails instead of skipping
 pytestmark = pytest.mark.skipif(not NEEDED and (not (SCHEMA / "musicxml.xsd").is_file() or not shutil.which("xmllint")),
@@ -45,7 +47,7 @@ def check(schema: Path, xml: str, tmp_path: Path) -> None:
 
 def everything():
     """A score that uses every feature the writer knows."""
-    s = new_score(parse_meter("4/4"), parse_key("D"), 4, ("piano", "clarinet-bb", "soprano"))
+    s = empty(key="D", parts=("piano", "clarinet-bb", "soprano"))
     return apply_batch(s, [
         'meta title "Schema test"', 'meta composer "Nobody"',
         "write b1 | piano.R1: 1 D5+F#5 1/4 stacc; 2 E5 1/12; 2+1/12 F#5 1/12; 2+1/6 G5 1/12; 3 A5 1/2 accent "

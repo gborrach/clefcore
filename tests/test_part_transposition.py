@@ -14,22 +14,16 @@ from clefcore.formats.textformat import from_document, to_document
 from clefcore.interface import ops
 from clefcore.review.views import views
 from clefcore.score.join import join
-from clefcore.score.model import excerpt, from_dict, new_score, to_dict
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.model import excerpt, from_dict, to_dict
 from clefcore.score.unfold import unfold
-from clefcore.score.validate import errors, validate
+
+from helpers import edited, empty
 
 NOTES = ["write b1 | 11: 1 C5 1", "write b3 | 11: 1 C5 1"]
 
 
-def run(score, *commands):
-    result = apply_batch(score, list(commands)).score
-    assert not errors(validate(result))
-    return result
-
-
 def part(instrument="trumpet-c", *commands, bars=4):
-    return run(new_score(parse_meter("4/4"), parse_key("C"), bars, (instrument,)), *commands)
+    return edited(empty(bars=bars, parts=(instrument,)), *commands)
 
 
 def written(score):
@@ -54,17 +48,17 @@ def rows(score):
 def test_a_transposition_by_name_or_interval(instrument, words, transposition, name):
     before = part(instrument, *NOTES)
     pid = before.parts[0].id
-    s = run(before, f"transposition {pid} {words}")
+    s = edited(before, f"transposition {pid} {words}")
     assert s.parts[0].transposition_at(0) == transposition and s.parts[0].name == name
     assert heard(s) == heard(before)                                  # what sounds stays
-    off = run(s, f"transposition {pid} off")
+    off = edited(s, f"transposition {pid} off")
     assert off.parts[0].transpositions == () and written(off) == written(before)
 
 
 def test_from_a_bar_on_the_written_notes_stay():
     s = part("trumpet-c", *NOTES, "transposition trumpet/b3 Eb")
     assert rows(s) == [(3, (2, 3))] and written(s) == ["C5", "C5"] and heard(s) == [72, 75]
-    assert rows(run(s, "transposition trumpet/b4 off")) == [(3, (2, 3)), (4, (0, 0))]
+    assert rows(edited(s, "transposition trumpet/b4 off")) == [(3, (2, 3)), (4, (0, 0))]
 
 
 def test_a_part_without_a_transposition_sounds_as_written():
@@ -111,23 +105,23 @@ def test_import_reads_the_instrument_a_part_names(tmp_path, name, instrument):
     ("meter b1 5/4 --pad-bars", [(3, (2, 3))]),
 ])
 def test_it_follows_its_bars(command, expected):
-    assert rows(run(part("trumpet-c", NOTES[0], "transposition trumpet/b3 Eb"), command)) == expected
+    assert rows(edited(part("trumpet-c", NOTES[0], "transposition trumpet/b3 Eb"), command)) == expected
 
 
 def test_a_change_of_instrument_ends_it():
     s = part("trumpet-c", *NOTES, "transposition trumpet Eb", "change instrument trumpet/b3 trumpet-bb")
     assert [s.parts[0].transposition_at(b.start) for b in s.bars] == [(2, 3)] * 2 + [(-1, -2)] * 2
-    s = run(s, "transposition trumpet/b3 A")
+    s = edited(s, "transposition trumpet/b3 A")
     assert s.parts[0].transposition_at(s.bars[3].start) == (-2, -3)
     whole = part("trumpet-c", *NOTES, "transposition trumpet Eb")
-    flute = run(whole, "change instrument trumpet flute")
+    flute = edited(whole, "change instrument trumpet flute")
     assert flute.parts[0].transpositions == () and flute.parts[0].name == "Flute" and heard(flute) == heard(whole)
-    concert = run(whole, "change instrument trumpet concert")
+    concert = edited(whole, "change instrument trumpet concert")
     assert concert.parts[0].transpositions == () and heard(concert) == heard(whole)
 
 
 def test_chord_symbols_follow_the_written_notes():
-    s = run(part("trumpet-c", *NOTES), "chord symbol b1.1 Eb7", "transposition trumpet Eb")
+    s = edited(part("trumpet-c", *NOTES), "chord symbol b1.1 Eb7", "transposition trumpet Eb")
     assert s.parts[0].directions[0].value == "C7" and written(s)[0] == "A4"
 
 
@@ -135,13 +129,13 @@ def test_excerpt_unfold_join_overlay_paste_and_patch():
     s = part("trumpet-c", *NOTES, "transposition trumpet/b3 Eb")
     tail = excerpt(s, 3, 4)
     assert tail.parts[0].transposition_at(0) == (2, 3) and heard(tail) == [75]
-    assert heard(unfold(run(s, "repeat b1-b3"))[0]) == [72, 75, 72, 75]
+    assert heard(unfold(edited(s, "repeat b1-b3"))[0]) == [72, 75, 72, 75]
     plain = part("trumpet-c", *NOTES)
     both = join(s, plain).score
     assert heard(both) == [72, 75, 72, 72] and [n for n, _ in rows(both)] == [3, 5]
     assert heard(join(plain, tail).score) == [72, 72, 75]
     assert heard(overlay(plain, s).score) == [72, 72, 72, 75]
-    assert heard(run(s, "copy b1", "paste b3")) == [72, 72]            # pasted at the sound it had
+    assert heard(edited(s, "copy b1", "paste b3")) == [72, 72]            # pasted at the sound it had
     assert apply_patch(plain, diff(plain, s)) == s and apply_patch(s, diff(plain, s), True) == plain
 
 

@@ -8,12 +8,14 @@ from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import validate
 
+from helpers import empty
+
 PIANO_BAR = ("write b{n} | piano.R1: 1 C5 1/4; 2 D5+F5 1/8; 2+1/8 E5~ 1/8; 3 E5 1/4; 4 G5 1/4 "
              "| piano.L1: 1 C3 1/2; 3 r 1/2")
 
 
 def _score():
-    s = new_score(parse_meter("4/4"), parse_key("C"), 12, ("piano", "violin"))
+    s = empty(bars=12, parts=("piano", "violin"))
     return apply_batch(s, [PIANO_BAR.format(n=n) for n in range(1, 13)]
                        + ["write b2 | violin.11: 1 A4 1/2; 3 B4 1/2", "write b3 | piano.R2: 1 G4 1/2; 3 A4 1/2"]).score
 

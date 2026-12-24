@@ -7,15 +7,16 @@ from clefcore import Project
 from clefcore.editing.edit import apply_batch
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
-from clefcore.score.model import Movement, new_score
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.model import Movement
 from clefcore.score.repair import apply, find
 from clefcore.score.unfold import playing_order
 from clefcore.score.validate import validate
 
+from helpers import empty
+
 
 def score(ends, starts=(), voltas=(), bars=6):
-    s = new_score(parse_meter("4/4"), parse_key("C"), bars, ("violin",))
+    s = empty(bars=bars)
     if voltas:
         s = apply_batch(s, [f"volta b{bar} {numbers}" for bar, numbers in voltas]).score
     return replace(s, bars=tuple(replace(b, repeat_end=2 if k in ends else 0, repeat_start=k in starts)

@@ -15,7 +15,7 @@ import zipfile
 import pytest
 
 from clefcore.editing.cleftext import show_marks
-from clefcore.editing.edit import EditError, apply_batch
+from clefcore.editing.edit import EditError
 from clefcore.formats.musicxml import write_mxl
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.interface import ops
@@ -24,17 +24,15 @@ from clefcore.score.model import Movement, excerpt, from_dict, new_score, to_dic
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
+from helpers import edited, empty
+
 
 def _score(bars=16):
-    return new_score(parse_meter("4/4"), parse_key("C"), bars, ("flute",))
-
-
-def _run(s, *commands):
-    return apply_batch(s, list(commands)).score
+    return empty(bars=bars, parts=("flute",))
 
 
 def _two(s):
-    return _run(s, 'movement b1 "Allegro"', 'movement b9 "Adagio"')
+    return edited(s, 'movement b1 "Allegro"', 'movement b9 "Adagio"')
 
 
 # ---- the model ----------------------------------------------------------------------------------
@@ -50,7 +48,7 @@ def test_a_movement_records_its_title_and_first_bar():
 
 
 def test_movements_are_kept_in_bar_order():
-    s = _run(_score(), 'movement b9 "Adagio"', 'movement b1 "Allegro"')
+    s = edited(_score(), 'movement b9 "Adagio"', 'movement b1 "Allegro"')
     assert [m.first for m in s.movements] == [0, 8]
 
 
@@ -63,7 +61,7 @@ def test_movement_at_finds_the_movement_a_bar_falls_in():
 
 
 def test_movement_at_is_none_before_the_first_movement():
-    s = _run(_score(), 'movement b5 "Adagio"')
+    s = edited(_score(), 'movement b5 "Adagio"')
     assert s.movement_at(0) is None and s.movement_at(3) is None
     assert s.movement_at(4) == Movement("Adagio", 4)
 
@@ -74,7 +72,7 @@ def test_local_numbers_restart_at_each_movement():
 
 
 def test_local_numbers_are_none_before_the_first_movement():
-    s = _run(_score(), 'movement b5 "Adagio"')
+    s = edited(_score(), 'movement b5 "Adagio"')
     assert s.local_numbers()[:4] == [None, None, None, None]
     assert s.local_numbers()[4] == 1
 
@@ -82,57 +80,57 @@ def test_local_numbers_are_none_before_the_first_movement():
 # ---- the movement command ----------------------------------------------------------------------
 
 def test_movement_sets_a_title_at_a_bar():
-    s = _run(_score(), 'movement b9 "Adagio"')
+    s = edited(_score(), 'movement b9 "Adagio"')
     assert s.movements == (Movement("Adagio", 8),)
 
 
 def test_movement_replaces_a_movement_already_at_that_bar():
-    s = _run(_score(), 'movement b9 "Adagio"', 'movement b9 "Allegro"')
+    s = edited(_score(), 'movement b9 "Adagio"', 'movement b9 "Allegro"')
     assert s.movements == (Movement("Allegro", 8),)
 
 
 def test_movement_needs_a_title():
     with pytest.raises(EditError):
-        _run(_score(), "movement b9")
+        edited(_score(), "movement b9")
 
 
 def test_movement_rejects_a_bar_that_is_not_there():
     with pytest.raises(EditError):
-        _run(_score(4), 'movement b9 "Adagio"')
+        edited(_score(4), 'movement b9 "Adagio"')
 
 
 def test_remove_movement_drops_the_movement_at_a_bar():
-    s = _run(_two(_score()), "remove movement b9")
+    s = edited(_two(_score()), "remove movement b9")
     assert s.movements == (Movement("Allegro", 0),)
 
 
 def test_remove_movement_reports_a_bar_with_no_movement():
     with pytest.raises(EditError):
-        _run(_score(), "remove movement b9")
+        edited(_score(), "remove movement b9")
 
 
 # ---- editing keeps movements where the music is ------------------------------------------------
 
 def test_inserting_bars_moves_a_later_movement():
-    s = _run(_two(_score()), "insert bars 2 after b4")
+    s = edited(_two(_score()), "insert bars 2 after b4")
     assert s.movements == (Movement("Allegro", 0), Movement("Adagio", 10))
 
 
 def test_deleting_bars_before_a_movement_shifts_it_back():
-    s = _run(_two(_score()), "delete bars b1-b2")
+    s = edited(_two(_score()), "delete bars b1-b2")
     assert s.movements == (Movement("Adagio", 6),)
 
 
 def test_deleting_a_whole_movement_drops_it():
-    s = _run(_two(_score()), "delete bars b9-b16")
+    s = edited(_two(_score()), "delete bars b9-b16")
     assert s.movements == (Movement("Allegro", 0),)
 
 
 def test_editing_the_second_movement_leaves_the_first_alone():
-    s = _run(_score(), "write b1 | 11: 1 C4 1", 'movement b1 "Allegro"', 'movement b9 "Adagio"')
+    s = edited(_score(), "write b1 | 11: 1 C4 1", 'movement b1 "Allegro"', 'movement b9 "Adagio"')
     second_movement_start = s.bars[8].start
     before = tuple(e for e in s.part("flute").events if e.onset < second_movement_start)
-    after = _run(s, "write b12 | 11: 1 G4 1")
+    after = edited(s, "write b12 | 11: 1 G4 1")
     assert after.movements == s.movements
     assert tuple(e for e in after.part("flute").events if e.onset < second_movement_start) == before
 
@@ -148,7 +146,7 @@ def test_movements_round_trip_through_cleftext():
     s = _two(_score())
     marks = show_marks(s).splitlines()
     assert 'movement b1 "Allegro"' in marks and 'movement b9 "Adagio"' in marks
-    again = _run(_score(), *marks)
+    again = edited(_score(), *marks)
     assert again.movements == s.movements
 
 
@@ -237,7 +235,7 @@ def test_measure_numbers_restart_in_each_movement(tmp_path):
 
 
 def test_bars_before_the_first_movement_survive_the_opus(tmp_path):
-    s = _run(_score(), 'movement b5 "Adagio"')
+    s = edited(_score(), 'movement b5 "Adagio"')
     with zipfile.ZipFile(_opus(tmp_path, s)) as z:
         first = z.read("mvt1.musicxml").decode()
     restored, _ = read_musicxml(tmp_path / "opus.mxl")
@@ -269,7 +267,7 @@ def test_export_recognises_the_mxl_extension(tmp_path):
     assert zipfile.is_zipfile(tmp_path / "opus.mxl")
 
 def test_import_entire_opus(tmp_path):
-    s = _run(_titled_two(), "write b9 | 11: 1 D5 1")
+    s = edited(_titled_two(), "write b9 | 11: 1 D5 1")
     restored, report = read_musicxml(_opus(tmp_path, s))
     assert report.lossless and not errors(validate(restored))
     assert restored.movements == s.movements and restored.local_numbers() == s.local_numbers()

@@ -2,11 +2,11 @@
 import pytest
 
 from clefcore import Project
-from clefcore.formats.musicxml import to_musicxml
-from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.interface import ops
 from clefcore.interface.ops import ClefcoreError
 from clefcore.score.model import DYNAMICS, MARKS
+
+from helpers import read_back, score_in
 
 SIGNS = {"upbow": "up-bow", "downbow": "down-bow", "open": "open-string", "stopped": "stopped", "snap": "snap-pizzicato",
          "softacc": "soft-accent", "spicc": "spiccato", "stress": "stress", "unstress": "unstress"}
@@ -20,9 +20,7 @@ def song(tmp_path):
 
 
 def again(p, tmp_path):
-    file = tmp_path / "t.musicxml"
-    file.write_text(to_musicxml(ops._open(p.path).score), encoding="utf-8")
-    return file.read_text(encoding="utf-8"), *read_musicxml(file)
+    return read_back(tmp_path, score_in(p))
 
 
 @pytest.mark.parametrize("short, mark", SIGNS.items())

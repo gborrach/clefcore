@@ -3,29 +3,23 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from clefcore.editing.edit import apply_batch
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
-from clefcore.score.model import excerpt, new_score
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.model import excerpt
 from clefcore.score.validate import errors, validate
 
-
-def score(*commands, bars=4, parts=("violin",)):
-    return apply_batch(new_score(parse_meter("4/4"), parse_key("C"), bars, parts), list(commands)).score
+from helpers import read_back, score_of
 
 
 def again(tmp_path, s):
-    path = tmp_path / "a.musicxml"
-    path.write_text(to_musicxml(s), encoding="utf-8")
-    out, _ = read_musicxml(str(path))
+    _, out, _ = read_back(tmp_path, s)
     assert not errors(validate(out))
     return out
 
 
 @pytest.mark.parametrize("line", ["slur b1.3 b2.1", "gliss b1.3 b2.1", "slide b1.3 b2.1", "trill b1.3 b2.1", "tremolo b1.3 b2.1 3", "cresc b1.3 b2.3"])
 def test_a_line_over_the_edge_of_a_range(tmp_path, line):
-    s = score(*[f"write b{n} | 11: 1 C5 1/2; 3 D5 1/2" for n in (1, 2, 3)], line)
+    s = score_of(*[f"write b{n} | 11: 1 C5 1/2; 3 D5 1/2" for n in (1, 2, 3)], line)
     for first, last, whole in ((1, 1, False), (2, 3, False), (1, 2, True)):
         part = excerpt(s, first, last)
         assert not errors(validate(part))
@@ -49,6 +43,6 @@ def test_a_transposition_that_changes_inside_a_bar(tmp_path):
 
 @pytest.mark.parametrize("name", ['A"', "A&B", "<x>"])
 def test_names_of_signs_with_any_character(tmp_path, name):
-    s = score(f"jump b1 segno '{name}'", f"jump b2 tocoda '{name}'", f"jump b3 ds-al-coda '{name}'", f"jump b4 coda '{name}'")
+    s = score_of(f"jump b1 segno '{name}'", f"jump b2 tocoda '{name}'", f"jump b3 ds-al-coda '{name}'", f"jump b4 coda '{name}'")
     ET.fromstring(to_musicxml(s))
     assert [j.name for j in again(tmp_path, s).jumps if j.kind in ("segno", "coda")] in ([name, name], ["", ""])

@@ -5,12 +5,13 @@ from clefcore.formats.midi import parse_smf, read_midi, to_midi
 from clefcore.formats.musicxml import write_musicxml
 from clefcore.formats.musicxml_reader import read_musicxml
 from clefcore.formats.textformat import dumps, loads, to_document
-from clefcore.history.project import Project
 from clefcore.interface import ops
 from clefcore.score.join import join
 from clefcore.score.model import AUTOMATIC, Sound, excerpt, from_dict, to_dict
 from clefcore.score.unfold import unfold
 from clefcore.score.validate import errors, validate
+
+from helpers import score_in
 
 
 def _project(tmp_path, *commands, parts="violin,cello", bars=4):
@@ -21,10 +22,6 @@ def _project(tmp_path, *commands, parts="violin,cello", bars=4):
     if commands:
         ops.edit(path, list(commands))
     return path
-
-
-def _score(path):
-    return Project.open(path).score
 
 
 def _controls(score):
@@ -49,19 +46,19 @@ NOTE = "<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</durati
 
 def test_the_command_sets_changes_and_clears_a_sound(tmp_path):
     path = _project(tmp_path, "sound violin program 49 volume 80 pan -30")
-    assert _score(path).part("violin").sounds == ((0, Sound(49, 80, -30)),)
+    assert score_in(path).part("violin").sounds == ((0, Sound(49, 80, -30)),)
     ops.edit(path, ["sound violin volume auto", "sound violin/b3 program 46"])
-    violin = _score(path).part("violin")
-    start = _score(path).bars[2].start
+    violin = score_in(path).part("violin")
+    start = score_in(path).bars[2].start
     assert violin.sounds == ((0, Sound(49, None, -30)), (start, Sound(46, None, -30)))
     ops.edit(path, ["sound violin/b3 auto", "sound violin auto"])
-    assert _score(path).part("violin").sounds == ()
+    assert score_in(path).part("violin").sounds == ()
 
 
 def test_the_usual_sound_is_not_stored(tmp_path):
     path = _project(tmp_path)
     ops.edit(path, ["sound violin program 41 pan 0"])
-    assert _score(path).part("violin").sounds == ()
+    assert score_in(path).part("violin").sounds == ()
 
 
 @pytest.mark.parametrize("bad", ["sound violin program 0", "sound violin program 129", "sound violin program 4.5",
@@ -78,7 +75,7 @@ def test_what_cannot_be_played_is_refused(tmp_path, bad):
 def test_sounds_survive_every_format(tmp_path):
     path = _project(tmp_path, "sound violin program 49 volume 80.5 pan -30", "sound violin/b3 program 46 volume auto",
                     "dyn violin/b1.1 p=40", "dyn violin/b2.1 sfz=100", 'dyn violin/b3.1 --text "sotto voce" --velocity 30')
-    score = _score(path)
+    score = score_in(path)
     assert from_dict(to_dict(score)) == score
     assert loads(dumps(to_document(score))) == score
     out = tmp_path / "out.musicxml"
@@ -98,12 +95,12 @@ def test_the_marks_listing_gives_the_loudness_back(tmp_path):
     other = str(tmp_path / "o.clef")
     ops.new(other, bars=4, parts="violin,cello")
     ops.edit(other, [m for m in marks if m.startswith("dyn")])
-    assert [(d.value, d.velocity) for d in _score(other).part("violin").directions] == [("p", 40), ("x=5", 30)]
+    assert [(d.value, d.velocity) for d in score_in(other).part("violin").directions] == [("p", 40), ("x=5", 30)]
 
 
 def test_midi_plays_the_sound_and_reads_it_back(tmp_path):
     path = _project(tmp_path, "sound violin program 49 volume 80 pan -30", "sound violin/b3 program 46")
-    score = _score(path)
+    score = score_in(path)
     assert len(_controls(score)) == 4
     out = tmp_path / "out.mid"
     out.write_bytes(to_midi(score))
@@ -114,12 +111,12 @@ def test_midi_plays_the_sound_and_reads_it_back(tmp_path):
 
 
 def test_midi_without_own_sounds_has_no_controls(tmp_path):
-    data = to_midi(_score(_project(tmp_path)))
+    data = to_midi(score_in(_project(tmp_path)))
     assert bytes([0xB0, 7]) not in data and bytes([0xB0, 10]) not in data
 
 
 def test_a_dynamic_with_its_own_loudness_is_played_so(tmp_path):
-    score = _score(_project(tmp_path, "dyn violin/b1.1 p=40", "dyn violin/b2.1 sfz=100", "dyn violin/b3.1 fp=90",
+    score = score_in(_project(tmp_path, "dyn violin/b1.1 p=40", "dyn violin/b2.1 sfz=100", "dyn violin/b3.1 fp=90",
                             'dyn violin/b4.1 --text "full" --velocity 111'))
     _, tracks, _ = parse_smf(to_midi(score))
     assert [v for *_, v in sorted(tracks[1].notes)] == [40, 100, 90, 111]
@@ -177,27 +174,27 @@ def test_the_audio_view_counts_programs_from_one(tmp_path):
 
 def test_changing_the_instrument_keeps_volume_and_pan(tmp_path):
     path = _project(tmp_path, "sound violin program 49 volume 80 pan -30", "change instrument violin viola")
-    assert _score(path).part("violin").sounds == ((0, Sound(0, 80, -30)),)
+    assert score_in(path).part("violin").sounds == ((0, Sound(0, 80, -30)),)
 
 
 def test_a_change_of_instrument_inside_the_part_ends_the_sound(tmp_path):
     path = _project(tmp_path, "sound violin program 49", "change instrument violin/b3 clarinet-bb")
-    score = _score(path)
+    score = score_in(path)
     assert score.part("violin").sound_at(score.bars[2].start) == AUTOMATIC
 
 
 def test_sounds_follow_the_bars(tmp_path):
     path = _project(tmp_path, "sound violin/b3 program 46")
     ops.edit(path, ["insert bars 1 before b2"])
-    score = _score(path)
+    score = score_in(path)
     assert score.part("violin").sounds == ((score.bars[3].start, Sound(46)),)
     ops.edit(path, ["delete bars b4"])                         # the music after it is still played so
-    score = _score(path)
+    score = score_in(path)
     assert score.part("violin").sounds == ((score.bars[3].start, Sound(46)),) and not errors(validate(score))
 
 
 def test_excerpt_join_and_unfold_keep_the_sound(tmp_path):
-    score = _score(_project(tmp_path, "sound violin/b2 program 46", "repeat b1-b2"))
+    score = score_in(_project(tmp_path, "sound violin/b2 program 46", "repeat b1-b2"))
     part = excerpt(score, 2, 3).part("violin")
     assert part.sounds == ((0, Sound(46)),)
     played, _ = unfold(score)

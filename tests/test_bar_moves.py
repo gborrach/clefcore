@@ -8,19 +8,14 @@ import pytest
 from clefcore.editing.edit import EditError, apply_batch
 from clefcore.score.model import excerpt, new_score
 from clefcore.score.pitch import parse_key, parse_meter
-from clefcore.score.validate import errors, validate
 
-
-def run(score, *commands):
-    result = apply_batch(score, list(commands)).score
-    assert not errors(validate(result))
-    return result
+from helpers import edited, empty
 
 
 def score(*signs, change="b3", bars=6):
     """A violin that takes the clarinet at a bar, with the given measure-repeat signs."""
-    s = new_score(parse_meter("4/4"), parse_key("C"), bars, ("violin",))
-    s = run(s, f"change instrument violin/{change} clarinet-bb")
+    s = empty(bars=bars)
+    s = edited(s, f"change instrument violin/{change} clarinet-bb")
     return s.with_part(replace(s.parts[0], repeats=signs))
 
 
@@ -42,31 +37,31 @@ def changes(s):
     ("meter b1 2/4", 3, ((3, 2),)),                            # empty bars keep their numbers in a new meter
 ])
 def test_instrument_changes_and_measure_repeats_follow_their_bars(command, bar, signs):
-    s = run(score((3, 2)), command)
+    s = edited(score((3, 2)), command)
     assert changes(s) == [(bar, "clarinet-bb")]
     assert s.parts[0].repeats == signs
 
 
 def test_a_change_at_the_first_bar_covers_a_new_pickup():
-    assert changes(run(score(change="b1"), "add pickup 1/4")) == [(0, "clarinet-bb")]
+    assert changes(edited(score(change="b1"), "add pickup 1/4")) == [(0, "clarinet-bb")]
 
 
 def test_deleting_the_last_bars_drops_the_change_in_them():
-    assert changes(run(score(change="b5"), "delete bars b5-b6")) == []
+    assert changes(edited(score(change="b5"), "delete bars b5-b6")) == []
 
 
 def test_padded_bars_keep_the_change_on_its_bar():
-    assert changes(run(score((3, 2)), "meter b1 5/4 --pad-bars")) == [(3, "clarinet-bb")]
+    assert changes(edited(score((3, 2)), "meter b1 5/4 --pad-bars")) == [(3, "clarinet-bb")]
 
 
 def test_a_new_meter_lays_out_written_bars_with_their_change_and_signs():
-    s = run(score((3, 2)), "write b1 | 11: 1 C5 1", "meter b1 2/4")
+    s = edited(score((3, 2)), "write b1 | 11: 1 C5 1", "meter b1 2/4")
     assert changes(s) == [(5, "clarinet-bb")]
     assert s.parts[0].repeats == ((6, 4),)
 
 
 def test_a_new_meter_keeps_a_clef_change_on_its_bar():
-    s = run(score(), "clef b3 alto", "clef b4.4 bass", "meter b1 3/4")
+    s = edited(score(), "clef b3 alto", "clef b4.4 bass", "meter b1 3/4")
     assert [(s.bars[s.bar_of(at)].number, at, clef) for at, _, clef in s.parts[0].clefs[1:]] \
         == [(3, s.bars[2].start, "alto"), (5, s.bars[4].start, "bass")]
 
@@ -77,17 +72,17 @@ def test_a_new_meter_cannot_put_a_change_inside_a_bar():
 
 
 def test_a_sign_that_no_longer_covers_whole_bars_goes():
-    s = run(score((1, 1), (4, 2), change="b5"), "write b1 | 11: 1 C5 1", "meter b1 8/4")
+    s = edited(score((1, 1), (4, 2), change="b5"), "write b1 | 11: 1 C5 1", "meter b1 8/4")
     assert s.parts[0].repeats == ((2, 1),)
 
 
 def test_movements_follow_a_new_meter_before_them():
-    s = run(new_score(parse_meter("4/4"), parse_key("C"), 6, ("violin",)), "meter b4 3/4", 'movement b4 "Finale"')
-    s = run(s, "write b1 | 11: 1 C5 1", "meter b1 2/4")
+    s = edited(new_score(parse_meter("4/4"), parse_key("C"), 6, ("violin",)), "meter b4 3/4", 'movement b4 "Finale"')
+    s = edited(s, "write b1 | 11: 1 C5 1", "meter b1 2/4")
     assert [(s.bars[m.first].number, m.title) for m in s.movements] == [(7, "Finale")]
 
 
 def test_an_excerpt_starts_with_the_instrument_in_effect():
-    s = run(score(change="b2"), "change instrument violin/b5 violin")
+    s = edited(score(change="b2"), "change instrument violin/b5 violin")
     assert changes(excerpt(s, 3, 6)) == [(3, "clarinet-bb"), (5, "violin")]
     assert changes(excerpt(s, 1, 1)) == [] and changes(excerpt(s, 2, 4)) == [(2, "clarinet-bb")]

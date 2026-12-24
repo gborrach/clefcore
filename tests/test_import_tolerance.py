@@ -17,6 +17,8 @@ from clefcore.score.pitch import MusicError, parse_key, parse_meter
 from clefcore.editing.cleftext import show, show_marks
 from clefcore.score.validate import errors, validate
 
+from helpers import empty
+
 HEAD = """<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1">
 <part-name>Piano</part-name></score-part></part-list><part id="P1">"""
 TAIL = "</part></score-partwise>"
@@ -199,7 +201,7 @@ def test_a_quarter_inside_an_eighth_triplet_with_normal_type(tmp_path):
 
 
 def piano_bar():
-    s = new_score(parse_meter("4/4"), parse_key("C"), 2, ("piano",))
+    s = empty(bars=2, parts=("piano",))
     return apply_batch(s, ["write b1 | R1: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4 | R2: 1 G4 1 "
                            "| L1: 1 C3 1/4; 2 D3 1/4; 3 E3 1/4; 4 F3 1/4",
                            "write b2 | R1: 1 G5 1 | L1: 1 G3 1"]).score

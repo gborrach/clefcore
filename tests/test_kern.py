@@ -9,9 +9,11 @@ from clefcore.formats.kern import to_kern
 from clefcore.score.model import new_score
 from clefcore.score.pitch import parse_key, parse_meter
 
+from helpers import empty, score_of
+
 
 def piece():
-    s = new_score(parse_meter("4/4"), parse_key("G"), 4, ("piano", "violin"))
+    s = empty(key="G", parts=("piano", "violin"))
     return apply_batch(s, [
         "write b1 piano.R1: 1 G4 1/4; 2 A4 1/4; 3 B4 1/2 | piano.L1: 1 G2+D3 1",
         "write b2 piano.R1: 1 C5 1/8; 1+1/8 B4 1/8; 2 A4 1/4; 3 G4 1/2 | piano.L1: 1 C3 1/2; 3 D3 1/2",
@@ -209,7 +211,7 @@ def test_part_names_stay_on_one_line():
 
 def one(parts, *commands, key="C", bars=1, **options):
     from clefcore.score.model import excerpt
-    s = apply_batch(new_score(parse_meter("4/4"), parse_key(key), bars, (parts,)), list(commands)).score
+    s = score_of(*commands, key=key, bars=bars, parts=(parts,))
     text = to_kern(excerpt(s, *options["only"], ties=True) if options else s)
     return s, text, [x[0] for x in spines(text)]
 

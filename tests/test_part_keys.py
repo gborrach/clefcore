@@ -15,20 +15,14 @@ from clefcore.review.compare import compare
 from clefcore.review.describe import describe
 from clefcore.review.views import views
 from clefcore.score.join import join
-from clefcore.score.model import excerpt, new_score, from_dict, to_dict
-from clefcore.score.pitch import parse_key, parse_meter
+from clefcore.score.model import excerpt, from_dict, to_dict
 from clefcore.score.unfold import unfold
-from clefcore.score.validate import errors, validate
 
-
-def run(score, *commands):
-    result = apply_batch(score, list(commands)).score
-    assert not errors(validate(result))
-    return result
+from helpers import edited, empty
 
 
 def duo(*commands, bars=6, parts=("violin", "clarinet-bb")):
-    return run(new_score(parse_meter("4/4"), parse_key("C"), bars, parts), *commands)
+    return edited(empty(bars=bars, parts=parts), *commands)
 
 
 def keys(score, part=0):
@@ -43,9 +37,9 @@ def test_a_part_keeps_its_key_until_it_follows_the_others_again():
     s = duo("key violin/b2 F", "key b3 D", "key violin/b5 off")
     assert heard(s) == ["C", "F", "F", "F", "D", "D"] and heard(s, 1) == ["C", "C", "D", "D", "D", "D"]
     assert [(i, k.name) for i, k in s.keys_of(s.parts[0])] == [(0, "C"), (1, "F"), (4, "D")]
-    assert keys(run(s, "key violin/b2 off")) == []                 # nothing is left to end
-    assert keys(run(s, "key violin/b2 G")) == [(2, "G"), (5, "off")]
-    assert run(s, "key violin/b3 F") == s                          # the key it has there already
+    assert keys(edited(s, "key violin/b2 off")) == []                 # nothing is left to end
+    assert keys(edited(s, "key violin/b2 G")) == [(2, "G"), (5, "off")]
+    assert edited(s, "key violin/b3 F") == s                          # the key it has there already
 
 
 @pytest.mark.parametrize("command, message", [
@@ -99,13 +93,13 @@ def test_kern_writes_the_key_of_each_part():
 ])
 def test_it_follows_its_bars(command, expected):
     s = duo("write b1 | violin.11: 1 C5 1", "key violin/b3 F", "key violin/b5 off")
-    assert keys(run(s, command)) == expected
+    assert keys(edited(s, command)) == expected
 
 
 def test_the_first_key_covers_bars_added_before_it():
     s = duo("key violin/b1 F")
-    assert keys(run(s, "insert bars 1 before b1")) == [(1, "F")]
-    assert keys(run(s, "add pickup 1/4")) == [(0, "F")]
+    assert keys(edited(s, "insert bars 1 before b1")) == [(1, "F")]
+    assert keys(edited(s, "add pickup 1/4")) == [(0, "F")]
 
 
 def test_a_new_meter_cannot_put_it_inside_a_bar():
@@ -116,7 +110,7 @@ def test_a_new_meter_cannot_put_it_inside_a_bar():
 def test_excerpt_unfold_join_and_overlay():
     s = duo("key violin/b2 F", "key violin/b4 off")
     assert heard(excerpt(s, 3, 5)) == ["F", "C", "C"]
-    played, _ = unfold(run(s, "repeat b1-b2"))
+    played, _ = unfold(edited(s, "repeat b1-b2"))
     assert heard(played) == ["C", "F", "C", "F", "F", "C", "C", "C"]
     open_end = duo("key violin/b2 F", bars=2)
     joined = join(open_end, duo("key clarinet/b2 A", bars=2)).score
@@ -127,7 +121,7 @@ def test_excerpt_unfold_join_and_overlay():
 
 def test_versions_and_comparison():
     base = duo()
-    mine, theirs = run(base, "key violin/b2 F"), run(base, "key clarinet/b2 A")
+    mine, theirs = edited(base, "key violin/b2 F"), edited(base, "key clarinet/b2 A")
     merged = three_way(base, mine, theirs)
     assert not merged.conflicts and keys(merged.score) == [(2, "F")] and keys(merged.score, 1) == [(2, "A")]
     patch = diff(base, mine)

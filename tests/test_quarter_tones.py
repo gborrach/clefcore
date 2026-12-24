@@ -12,21 +12,16 @@ from clefcore.formats.textformat import from_document, to_document
 from clefcore.performance.perform import align, read_performance, written_notes
 from clefcore.review.describe import describe
 from clefcore.review.views import views
-from clefcore.score.model import from_dict, new_score, to_dict
-from clefcore.score.pitch import MusicError, Pitch, parse_key, parse_meter, parse_pitch
-from clefcore.score.validate import errors, validate
+from clefcore.score.model import from_dict, to_dict
+from clefcore.score.pitch import MusicError, Pitch, parse_key, parse_pitch
+
+from helpers import edited, empty
 
 BAR = "write b1 | 11: 1 Gqs4 1/4; 2 Gqf4 1/4; 3 Gtqs4 1/4; 4 Gtqf4 1/4"
 
 
-def run(score, *commands):
-    result = apply_batch(score, list(commands)).score
-    assert not errors(validate(result))
-    return result
-
-
 def solo(*commands, bars=2, parts=("violin",), key="C"):
-    return run(new_score(parse_meter("4/4"), parse_key(key), bars, parts), *commands)
+    return edited(empty(key=key, bars=bars, parts=parts), *commands)
 
 
 def names(score, part=0):
@@ -57,12 +52,12 @@ def test_edits_and_files_keep_them():
     s = solo(BAR)
     assert names(s) == ["Gqs4", "Gqf4", "Gtqs4", "Gtqf4"]
     assert from_dict(to_dict(s)) == s and from_document(to_document(s)) == s
-    assert names(run(s, "transpose b1 up M2")) == ["Aqs4", "Aqf4", "Atqs4", "Atqf4"]
-    assert names(run(s, "octave up b1"))[0] == "Gqs5"
-    assert names(run(s, "enharmonic b1.1"))[0] == "Atqf4"
-    assert names(run(s, "replace Gqs Gqf"))[:2] == ["Gqf4", "Gqf4"]
-    assert names(run(s, "pitch b1.1:Gqs4 Aqf4", "add note b1.1 G4"))[0] == "G4+Aqf4"
-    assert names(run(s, "pitch b1.2:Gqf4 Gqs4", "tie b1.1"))[1] == "Gqs4"
+    assert names(edited(s, "transpose b1 up M2")) == ["Aqs4", "Aqf4", "Atqs4", "Atqf4"]
+    assert names(edited(s, "octave up b1"))[0] == "Gqs5"
+    assert names(edited(s, "enharmonic b1.1"))[0] == "Atqf4"
+    assert names(edited(s, "replace Gqs Gqf"))[:2] == ["Gqf4", "Gqf4"]
+    assert names(edited(s, "pitch b1.1:Gqs4 Aqf4", "add note b1.1 G4"))[0] == "G4+Aqf4"
+    assert names(edited(s, "pitch b1.2:Gqf4 Gqs4", "tie b1.1"))[1] == "Gqs4"
     with pytest.raises(EditError, match="bad pitch"):
         apply_batch(s, ["add note b1.1 Gsq4"])
 

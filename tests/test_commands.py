@@ -12,17 +12,13 @@ from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.editing.cleftext import show, show_marks
 from clefcore.score.validate import errors, validate
 
-
-def run(score, *commands):
-    r = apply_batch(score, list(commands))
-    assert not errors(validate(r.score))
-    return r.score
+from helpers import edited, empty
 
 
 def melody(bars=4, parts=("violin",), key="C"):
-    s = new_score(parse_meter("4/4"), parse_key(key), bars, parts)
-    return run(s, "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2" if len(parts) == 1 else
-               f"write b1 | {parts[0]}.11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2")
+    s = empty(key=key, bars=bars, parts=parts)
+    return edited(s, "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2" if len(parts) == 1 else
+                  f"write b1 | {parts[0]}.11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2")
 
 
 # ---- clipboard ---------------------------------------------------------------------------------
@@ -49,7 +45,7 @@ def test_paste_needs_a_clipboard_and_equal_bars():
     s = melody()
     with pytest.raises(EditError, match="clipboard is empty"):
         apply_batch(s, ["paste b2"])
-    s2 = run(s, "meter b3 3/4")
+    s2 = edited(s, "meter b3 3/4")
     with pytest.raises(EditError, match="differ in length"):
         apply_batch(s2, ["copy b1", "paste b3"])
 
@@ -58,43 +54,43 @@ def test_paste_needs_a_clipboard_and_equal_bars():
 
 def test_add_note_set_length_voice_staff():
     s = melody()
-    s = run(s, "add note b1.1 E5 G5", "set length b1.2 1/2")
+    s = edited(s, "add note b1.1 E5 G5", "set length b1.2 1/2")
     assert show(s, 1, 1) == "b1 | 11: 1 C5+E5+G5 1/4; 2 D5 1/2; 4 r 1/4"
-    s = run(s, "set length b1.2 1/8")
+    s = edited(s, "set length b1.2 1/8")
     assert show(s, 1, 1) == "b1 | 11: 1 C5+E5+G5 1/4; 2 D5 1/8; 2+1/8 r 1/8; 3 r 1/2"
-    p = run(new_score(parse_meter("4/4"), parse_key("C"), 1, ("piano",)), "write b1 | R1: 1 C5 1/2; 3 D5 1/2 | L1: 1 C3 1/2; 3 r 1/2")
-    p = run(p, "set staff R1/b1.3 L")
+    p = edited(new_score(parse_meter("4/4"), parse_key("C"), 1, ("piano",)), "write b1 | R1: 1 C5 1/2; 3 D5 1/2 | L1: 1 C3 1/2; 3 r 1/2")
+    p = edited(p, "set staff R1/b1.3 L")
     assert show(p) == "b1 | R1: 1 C5 1/2; 3 r 1/2 | L1: 1 C3 1/2; 3 D5 1/2"
     with pytest.raises(EditError, match="has notes there"):
         apply_batch(p, ["set staff R1/b1.1 L"])
-    p = run(p, "set voice R1/b1.1 2")
+    p = edited(p, "set voice R1/b1.1 2")
     assert "R2: 1 C5 1/2" in show(p)
 
 
 def test_split_swap_join():
-    s = run(melody(), "add note b1.1 E5", "split chord b1.1")
+    s = edited(melody(), "add note b1.1 E5", "split chord b1.1")
     assert show(s, 1, 1).startswith("b1 | 11: 1 E5 1/4") and "12: 1 C5 1/4" in show(s, 1, 1)
-    s = run(s, "swap voices 11 12 in b1")
+    s = edited(s, "swap voices 11 12 in b1")
     assert show(s, 1, 1).startswith("b1 | 11: 1 C5 1/4")
-    t = run(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)),
-            "write b1 | 11: 1 E5 1/2; 3 F5 1/2 | 12: 1 C5 1/2; 3 D5 1/2")
-    t = run(t, "join voices 11 12")
+    t = edited(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)),
+               "write b1 | 11: 1 E5 1/2; 3 F5 1/2 | 12: 1 C5 1/2; 3 D5 1/2")
+    t = edited(t, "join voices 11 12")
     assert show(t) == "b1 | 11: 1 C5+E5 1/2; 3 D5+F5 1/2"
-    u = run(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)), "write b1 | 11: 1 E5 1 | 12: 1 C5 1/2; 3 D5 1/2")
+    u = edited(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)), "write b1 | 11: 1 E5 1 | 12: 1 C5 1/2; 3 D5 1/2")
     with pytest.raises(EditError, match="same rhythm"):
         apply_batch(u, ["join voices 11 12"])
 
 
 def test_enharmonic_octave_replace():
-    s = run(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)),
-            "write b1 | 11: 1 F#4~ 1/2; 3 F#4 1/4; 4 C#5 1/4", "write b2 | 11: 1 Bb4 1")
-    s = run(s, "enharmonic b1.1")
+    s = edited(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)),
+               "write b1 | 11: 1 F#4~ 1/2; 3 F#4 1/4; 4 C#5 1/4", "write b2 | 11: 1 Bb4 1")
+    s = edited(s, "enharmonic b1.1")
     assert show(s, 1, 1) == "b1 | 11: 1 Gb4~ 1/2; 3 Gb4 1/4; 4 C#5 1/4"    # the tied note follows
-    s = run(s, "enharmonic b1-b2 sharps")
+    s = edited(s, "enharmonic b1-b2 sharps")
     assert show(s) == "b1 | 11: 1 F#4~ 1/2; 3 F#4 1/4; 4 C#5 1/4\nb2 | 11: 1 A#4 1"
-    s = run(s, "octave up b2", "replace F#4 G4 in b1")
+    s = edited(s, "octave up b2", "replace F#4 G4 in b1")
     assert show(s) == "b1 | 11: 1 G4~ 1/2; 3 G4 1/4; 4 C#5 1/4\nb2 | 11: 1 A#5 1"
-    s = run(s, "replace A# Bb")
+    s = edited(s, "replace A# Bb")
     assert "Bb5" in show(s)
 
 
@@ -102,15 +98,15 @@ def test_enharmonic_octave_replace():
 
 def test_instrument_commands():
     s = melody(parts=("violin", "flute"))
-    s = run(s, "change instrument violin clarinet-bb")
+    s = edited(s, "change instrument violin clarinet-bb")
     assert show(s, 1, 1, part="violin") == "b1 | violin.11: 1 D5 1/4; 2 E5 1/4; 3 F#5 1/2"   # sounds the same
-    s = run(s, "move instrument flute before violin", 'duplicate instrument flute --name "Flute 2"',
-            'rename instrument violin "Clarinet in Bb"', "add instrument cello", "remove instrument cello")
+    s = edited(s, "move instrument flute before violin", 'duplicate instrument flute --name "Flute 2"',
+               'rename instrument violin "Clarinet in Bb"', "add instrument cello", "remove instrument cello")
     assert [p.id for p in s.parts][0] == "flute" and len(s.parts) == 3 and s.parts[1].name == "Flute 2"
 
 
 def test_add_pickup():
-    s = run(melody(), "tempo b1 100", "add pickup 1/4")
+    s = edited(melody(), "tempo b1 100", "add pickup 1/4")
     assert s.bars[0].number == 0 and s.bars[0].length == 1 and s.bars[1].number == 1
     assert show(s, 0, 1).splitlines() == ["b0 | 11: 4 R 1/4", "b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2"]
     assert s.tempos[0].at == 0
@@ -122,16 +118,16 @@ def test_add_pickup():
 
 def test_augment_diminish_invert_retrograde():
     s = melody()
-    a = run(s, "augment b1 to b2")
+    a = edited(s, "augment b1 to b2")
     assert show(a, 2, 3) == "b2 | 11: 1 C5 1/2; 3 D5 1/2\nb3 | 11: 1 E5 1"
-    d = run(s, "diminish b1")
+    d = edited(s, "diminish b1")
     assert show(d, 1, 1) == "b1 | 11: 1 C5 1/8; 1+1/8 D5 1/8; 2 E5 1/4; 3 r 1/2"
-    i = run(s, "invert b1 around D5")
+    i = edited(s, "invert b1 around D5")
     assert show(i, 1, 1) == "b1 | 11: 1 E5 1/4; 2 D5 1/4; 3 C5 1/2"
-    r = run(s, "retrograde b1")
+    r = edited(s, "retrograde b1")
     assert show(r, 1, 1) == "b1 | 11: 1 E5 1/2; 3 D5 1/4; 4 C5 1/4"
-    t = run(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)), "write b1 | 11: 1 C5~ 1/2; 3 C5 1/4; 4 D5 1/4")
-    t = run(t, "retrograde b1")
+    t = edited(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)), "write b1 | 11: 1 C5~ 1/2; 3 C5 1/4; 4 D5 1/4")
+    t = edited(t, "retrograde b1")
     assert show(t) == "b1 | 11: 1 D5 1/4; 2 C5~ 1/4; 3 C5 1/2"
 
 
@@ -170,66 +166,66 @@ def test_find_summary_undo_redo(tmp_path):
 # ---- regressions ---------------------------------------------------------------------------------
 
 def test_review_three_pitch_range_and_ties():
-    s = run(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)), "write b1 | 11: 1 C9 1/2; 3 G8 1/2")
+    s = edited(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)), "write b1 | 11: 1 C9 1/2; 3 G8 1/2")
     with pytest.raises(EditError, match="MIDI"):
         apply_batch(s, ["octave up b1"])
-    t = run(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)),
-            "write b1 | 11: 1 C5 1/2; 3 F#5~ 1/2", "write b2 | 11: 1 F#5 1/2; 3 A5 1/2")
+    t = edited(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)),
+               "write b1 | 11: 1 C5 1/2; 3 F#5~ 1/2", "write b2 | 11: 1 F#5 1/2; 3 A5 1/2")
     for command in ("octave up b1", "transpose b1 up M2", "replace F#5 G5 in b1", "invert b1 around C5",
                     "diminish b1", "enharmonic b1 flats"):
-        run(t, command)                                  # the tie across the edge is dropped, not refused
-    e = run(t, "enharmonic b2.1")
+        edited(t, command)                                  # the tie across the edge is dropped, not refused
+    e = edited(t, "enharmonic b2.1")
     assert show(e) == "b1 | 11: 1 C5 1/2; 3 Gb5~ 1/2\nb2 | 11: 1 Gb5 1/2; 3 A5 1/2"   # the chain follows backwards
     with pytest.raises(EditError, match="double accidental"):
         apply_batch(t, ["enharmonic b2.3"])
 
 
 def test_review_three_augment_keeps_marks_and_lyrics():
-    s = run(new_score(parse_meter("4/4"), parse_key("C"), 3, ("violin",)),
-            "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4", 'lyrics b1.1 "a b c d"',
-            "slur b1.1 b1.4", "cresc b1.1 b1.3", "dyn b1.3 f")
-    a = run(s, "augment b1")
+    s = edited(new_score(parse_meter("4/4"), parse_key("C"), 3, ("violin",)),
+               "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4", 'lyrics b1.1 "a b c d"',
+               "slur b1.1 b1.4", "cresc b1.1 b1.3", "dyn b1.3 f")
+    a = edited(s, "augment b1")
     marks = show_marks(a)
     assert 'lyrics 11/b1.1 "a b c d"' in marks and "slur 11/b1.1 b2.3" in marks
     assert "dyn b2.1 f" in marks and "cresc b1.1 b2.1" in marks
 
 
 def test_review_three_moves_inside_tuplets_and_long_notes():
-    s = run(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)),
-            "write b1 | 11: 1 D5 1/12; 1+1/12 E5+G5 1/12; 1+1/6 F5 1/12; 2 G5 1/4; 3 A5 1/2")
-    run(s, "set voice b1.1+1/12 2")
-    run(s, "split chord b1.1+1/12")
-    d = run(new_score(parse_meter("6/8"), parse_key("C"), 1, ("violin",)),
-            "write b1 | 11: 1 C5 3/16; 2+1/16 D5 3/16; 4 E5 3/8", "tuplet 2:3 b1.1 b1.2+1/16")
-    d = run(d, "set voice b1.2+1/16 2")
+    s = edited(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)),
+               "write b1 | 11: 1 D5 1/12; 1+1/12 E5+G5 1/12; 1+1/6 F5 1/12; 2 G5 1/4; 3 A5 1/2")
+    edited(s, "set voice b1.1+1/12 2")
+    edited(s, "split chord b1.1+1/12")
+    d = edited(new_score(parse_meter("6/8"), parse_key("C"), 1, ("violin",)),
+               "write b1 | 11: 1 C5 3/16; 2+1/16 D5 3/16; 4 E5 3/8", "tuplet 2:3 b1.1 b1.2+1/16")
+    d = edited(d, "set voice b1.2+1/16 2")
     assert {(t.voice, t.actual) for t in d.parts[0].tuplets} == {(1, 2), (2, 2)}
-    q = run(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)),
-            "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4", "write b2 | 11: 1 G5 1",
-            "slur b1.1 b1.3", "slur b1.2 b2.1")
-    q = run(q, "set length b1.1 1/2")
+    q = edited(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)),
+               "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4", "write b2 | 11: 1 G5 1",
+               "slur b1.1 b1.3", "slur b1.2 b2.1")
+    q = edited(q, "set length b1.1 1/2")
     assert show(q, 1, 1) == "b1 | 11: 1 C5 1/2; 3 E5 1/4; 4 F5 1/4"
 
 
 def test_review_three_groups_pickup_join_invert():
     s = new_score(parse_meter("4/4"), parse_key("C"), 1, ("flute", "violin", "cello", "piano"))
-    s = run(s, 'group violin cello bracket "S"')
-    m = run(s, "move instrument cello before violin")
+    s = edited(s, 'group violin cello bracket "S"')
+    m = edited(s, "move instrument cello before violin")
     assert (m.groups[0].first, m.groups[0].last) == ("cello", "violin")
     with pytest.raises(EditError, match="group"):
         apply_batch(s, ["move instrument flute after violin"])
-    r = run(s, "remove instrument violin")
+    r = edited(s, "remove instrument violin")
     assert (r.groups[0].first, r.groups[0].last) == ("cello", "cello")
-    p = run(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)), "add pickup 1/4", "delete bars b0")
+    p = edited(new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",)), "add pickup 1/4", "delete bars b0")
     assert p.bars[0].number == 1
-    run(p, "add pickup 1/4")
-    j = run(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)),
-            "write b1 | 11: 1 E5 1/2; 3 F5 1/2 | 12: 1 C5 1/2 stacc; 3 D5 1/2")
-    j = run(j, "join voices 11 12")
+    edited(p, "add pickup 1/4")
+    j = edited(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)),
+               "write b1 | 11: 1 E5 1/2; 3 F5 1/2 | 12: 1 C5 1/2 stacc; 3 D5 1/2")
+    j = edited(j, "join voices 11 12")
     assert show(j) == "b1 | 11: 1 C5+E5 1/2 stacc; 3 D5+F5 1/2"
-    i = run(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)), "write b1 | 11: 1 D4+Eb4 1")
-    i = run(i, "invert b1 around E4")
+    i = edited(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)), "write b1 | 11: 1 D4+Eb4 1")
+    i = edited(i, "invert b1 around E4")
     assert len(i.parts[0].events[0].heads) == 2
-    w = run(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)), "add note b1.1 C5")
+    w = edited(new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",)), "add note b1.1 C5")
     assert show(w) == "b1 | 11: 1 C5 1"
     with pytest.raises(EditError):
         apply_batch(w, ["copy b1 to"])
@@ -247,8 +243,8 @@ def test_range_with_an_unknown_part_is_refused():
 def test_retrograde_moves_a_syllable_to_the_first_note_of_the_reversed_tie():
     from clefcore.editing.edit import lyric_notes
     s = new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",))
-    s = run(s, "write b1 | 11: 1 C5~ 1/4; 2 C5 1/4; 3 D5 1/4; 4 E5 1/4", 'lyrics b1.1 "la li lo"')
-    t = run(s, "retrograde b1")
+    s = edited(s, "write b1 | 11: 1 C5~ 1/4; 2 C5 1/4; 3 D5 1/4; 4 E5 1/4", 'lyrics b1.1 "la li lo"')
+    t = edited(s, "retrograde b1")
     words = {e.onset: [x.text for x in e.lyrics] for e in t.part("violin").events if e.lyrics}
     assert words == {0: ["lo"], 1: ["li"], 2: ["la"]}           # the tied C5 pair now starts on beat 3
     assert [e.onset for e in lyric_notes(t.part("violin"), 1, 1)] == [0, 1, 2]
@@ -258,15 +254,15 @@ def test_retrograde_moves_a_syllable_to_the_first_note_of_the_reversed_tie():
 def test_lyrics_in_show_marks_read_back_to_the_same_score():
     from clefcore.editing.cleftext import show_marks
     s = new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",))
-    s = run(s, "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4", "write b2 | 11: 1 G5 1/4; 2 A5 1/4; 3 B5 1/4; 4 C6 1/4")
+    s = edited(s, "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/4; 4 F5 1/4", "write b2 | 11: 1 G5 1/4; 2 A5 1/4; 3 B5 1/4; 4 C6 1/4")
     cases = {"Sun- * light on": "Sun- * light on", "Sun- _ light on": "Sun- _ light on", "a- b * c": "a- b * c",
              "la _ _": "la _", "la * *": "la", "do _ * re": "do _ _ re"}
     for typed, shown in cases.items():
-        t = run(s, f'lyrics b1.1 "{typed}"')
+        t = edited(s, f'lyrics b1.1 "{typed}"')
         line = next(x for x in show_marks(t).splitlines() if x.startswith("lyrics"))
         assert line == f'lyrics 11/b1.1 "{shown}"'
-        again = run(run(s, line), f'lyrics b1.1 "{typed}"')
-        assert run(s, line).part("violin").events == t.part("violin").events == again.part("violin").events
+        again = edited(edited(s, line), f'lyrics b1.1 "{typed}"')
+        assert edited(s, line).part("violin").events == t.part("violin").events == again.part("violin").events
 
 
 def test_transpose_moves_chord_symbols_with_their_staff():
@@ -371,13 +367,13 @@ def test_grace_notes_are_added_and_removed_one_by_one(tmp_path):
 
 def test_grace_slurs_follow_the_preceding_group_and_end_lane():
     s = new_score(parse_meter("4/4"), parse_key("C"), 1, ("piano",))
-    s = run(s, "write b1 | R1: 1 C5 1 | L1: 1 C3 1/2; 3 gD3+F3 1/8; 3 E3 1/2",
-            "grace L1/b1.3 D3 after", "slur R1/b1.1 L1/b1.3 to-grace",
-            "slur L1/b1.3 L1/b1.3 from-grace")
-    s = run(s, "remove grace L1/b1.3:D3 after", "remove grace L1/b1.3:D3")
+    s = edited(s, "write b1 | R1: 1 C5 1 | L1: 1 C3 1/2; 3 gD3+F3 1/8; 3 E3 1/2",
+               "grace L1/b1.3 D3 after", "slur R1/b1.1 L1/b1.3 to-grace",
+               "slur L1/b1.3 L1/b1.3 from-grace")
+    s = edited(s, "remove grace L1/b1.3:D3 after", "remove grace L1/b1.3:D3")
     assert len(s.parts[0].spans) == 2
     assert "3 gF3 1/8" in show(s) and "aD3" not in show(s)
-    assert not run(s, "remove grace L1/b1.3").parts[0].spans
+    assert not edited(s, "remove grace L1/b1.3").parts[0].spans
 
 
 @pytest.mark.parametrize("command", [
@@ -385,14 +381,14 @@ def test_grace_slurs_follow_the_preceding_group_and_end_lane():
     "remove grace b1.1 typo", "remove grace b1.1 after", "remove grace b1.1:F5",
 ])
 def test_grace_refusals(command):
-    s = run(melody(), "grace b1.1 D5")
+    s = edited(melody(), "grace b1.1 D5")
     with pytest.raises(EditError):
         apply_batch(s, [command])
 
 
 def test_remove_lyric_preserves_other_verses():
-    s = run(melody(), 'lyrics b1.1 "one two"', 'lyrics b1.1 "three four" --verse 2',
-            "remove lyric b1.1 --verse 2")
+    s = edited(melody(), 'lyrics b1.1 "one two"', 'lyrics b1.1 "three four" --verse 2',
+               "remove lyric b1.1 --verse 2")
     first, second = s.parts[0].events[:2]
     assert [x.text for x in first.lyrics] == ["one"]
     assert [x.text for x in second.lyrics] == ["two", "four"]
@@ -402,15 +398,15 @@ def test_remove_lyric_preserves_other_verses():
 
 
 def test_untie_chain_clears_incoming_and_outgoing_ties():
-    s = run(melody(), "write b1 | 11: 1 C5~ 1/4; 2 C5~ 1/4; 3 C5 1/2",
-            "untie b1.2:C5 --chain")
+    s = edited(melody(), "write b1 | 11: 1 C5~ 1/4; 2 C5~ 1/4; 3 C5 1/2",
+               "untie b1.2:C5 --chain")
     assert "~" not in show(s, 1, 1)
 
 
 def test_delete_principal_removes_graces_and_cross_staff_slur():
     s = new_score(parse_meter("4/4"), parse_key("C"), 1, ("piano",))
-    s = run(s, "write b1 | R1: 1 C5 1 | L1: 1 C3 1/2; 3 gD3 1/8; 3 E3 1/2",
-            "slur R1/b1.1 L1/b1.3 to-grace", "delete L1/b1.3")
+    s = edited(s, "write b1 | R1: 1 C5 1 | L1: 1 C3 1/2; 3 gD3 1/8; 3 E3 1/2",
+               "slur R1/b1.1 L1/b1.3 to-grace", "delete L1/b1.3")
     assert not s.parts[0].spans and "gD3" not in show(s)
 
 
@@ -440,39 +436,39 @@ def test_concert_pitch_keeps_instrument_and_playback(tmp_path):
     from clefcore.formats.musicxml import to_musicxml
     from clefcore.formats.musicxml_reader import read_musicxml
 
-    s = run(melody(), "change instrument violin clarinet-bb", "chord symbol b1.1 D")
-    concert = run(s, "change instrument violin concert")
+    s = edited(melody(), "change instrument violin clarinet-bb", "chord symbol b1.1 D")
+    concert = edited(s, "change instrument violin concert")
     assert "C5" in show(concert, 1, 1)
     assert concert.parts[0].directions[0].value == "C"
     assert to_midi(s) == to_midi(concert)
-    assert run(concert, "change instrument violin concert") == concert
+    assert edited(concert, "change instrument violin concert") == concert
     path = tmp_path / "concert.musicxml"
     path.write_text(to_musicxml(concert), encoding="utf-8")
     assert "<transpose>" not in path.read_text(encoding="utf-8")
     restored, _ = read_musicxml(path)
     assert restored.parts[0].instrument == "clarinet-bb-concert"
-    assert run(concert, "change instrument violin clarinet-bb").parts == s.parts
+    assert edited(concert, "change instrument violin clarinet-bb").parts == s.parts
     with pytest.raises(EditError):
-        run(s, "change instrument violin concert extra")
+        edited(s, "change instrument violin concert extra")
 
 
 def test_meter_keep_bars_preserves_layout_and_boundaries():
-    s = run(melody(), "bar b2 page-break on", "barline b2 double", "meter b3 5/4")
-    changed = run(s, "meter b1 6/4 --keep-bars")
+    s = edited(melody(), "bar b2 page-break on", "barline b2 double", "meter b3 5/4")
+    changed = edited(s, "meter b1 6/4 --keep-bars")
     assert changed.bars == s.bars and changed.parts == s.parts
     assert [changed.meter_at(i).text for i in range(4)] == ["6/4", "6/4", "5/4", "5/4"]
     for bad in ("meter b1 3/4 --keep-bars", "meter b1 6/4 --unknown"):
         with pytest.raises(EditError):
-            run(s, bad)
+            edited(s, bad)
 
 
 def test_keep_bars_coalesces_only_the_edited_meter_boundaries(tmp_path):
     from clefcore.formats.musicxml import to_musicxml
     from clefcore.formats.musicxml_reader import read_musicxml
 
-    s = run(melody(), "meter b2 3/4", "meter b4 4/4")
+    s = edited(melody(), "meter b2 3/4", "meter b4 4/4")
     for start, expected in [(2, [0]), (3, [0, 1, 2])]:
-        changed = run(s, f"meter b{start} 4/4 --keep-bars")
+        changed = edited(s, f"meter b{start} 4/4 --keep-bars")
         assert [i for i, _ in changed.meters] == expected
         path = tmp_path / "meters.musicxml"
         path.write_text(to_musicxml(changed), encoding="utf-8")
@@ -483,59 +479,59 @@ def test_keep_bars_coalesces_only_the_edited_meter_boundaries(tmp_path):
 
 def test_append_preserves_adjacent_dotted_and_marked_rests():
     s = new_score(parse_meter("4/4"), parse_key("C"), 1, ("violin",))
-    s = run(s, "write b1 | 11: 1 A4 1/8; 1+1/8 r 1/16.; 1+7/32 r 1/32; 2 r 1/4; 3 r 1/2 ferm")
+    s = edited(s, "write b1 | 11: 1 A4 1/8; 1+1/8 r 1/16.; 1+7/32 r 1/32; 2 r 1/4; 3 r 1/2 ferm")
     before = s.parts[0].events
-    s = run(s, "append 11 from b1.1+7/32: A4 1/32", "append 11 from b1.2: D4 1/8")
+    s = edited(s, "append 11 from b1.1+7/32: A4 1/32", "append 11 from b1.2: D4 1/8")
     assert before[1] in s.parts[0].events and before[-1] in s.parts[0].events
     assert "r 1/16." in show(s, 1, 1)
     with pytest.raises(EditError, match="overwrite"):
-        run(s, "append 11 from b1.1: r 1/4")
+        edited(s, "append 11 from b1.1: r 1/4")
 
 
 def test_insert_shifts_note_anchors_but_not_exclusive_ends():
-    s = run(melody(), "write b2 | 11: 1 F5 1", "cresc b1.2 b2.1", "dim b2.1 b3.1",
-            "slur b1.2 b2.1")
-    changed = run(s, "insert bars 1 before b2")
+    s = edited(melody(), "write b2 | 11: 1 F5 1", "cresc b1.2 b2.1", "dim b2.1 b3.1",
+               "slur b1.2 b2.1")
+    changed = edited(s, "insert bars 1 before b2")
     spans = {x.kind: (x.start, x.end) for x in changed.parts[0].spans}
     assert spans["cresc"][1] == changed.bars[1].start
     assert spans["slur"][1] == changed.bars[2].start
     assert spans["dim"] == (changed.bars[2].start, changed.bars[3].start)
-    restored = run(changed, "delete bars b2")
+    restored = edited(changed, "delete bars b2")
     assert restored.parts[0].spans == s.parts[0].spans
-    crossing = run(melody(), "cresc b1.1 b3.1", "insert bars 1 before b2")
+    crossing = edited(melody(), "cresc b1.1 b3.1", "insert bars 1 before b2")
     assert crossing.parts[0].spans[0].end == crossing.bars[3].start
 
 
 def test_shortening_a_bar_still_moves_its_end():
     s = new_score(parse_meter("4/4"), parse_key("C"), 2, ("violin",))
-    s = run(s, "dim b1.1 b2.1", "bar b1 length 1/2")
+    s = edited(s, "dim b1.1 b2.1", "bar b1 length 1/2")
     assert s.parts[0].spans[0].end == s.bars[1].start
 
 
 def test_textual_dynamics_are_independent_and_replayable():
     base = melody()
-    score = run(base, 'dyn b1.1 --text "sempre "', 'dyn b1.1 p',
-                r'dyn b1.1 --text "con \"dolcezza\""', 'text b1.1 "arco"')
+    score = edited(base, 'dyn b1.1 --text "sempre "', 'dyn b1.1 p',
+                   r'dyn b1.1 --text "con \"dolcezza\""', 'text b1.1 "arco"')
     def marks(s):
         return [(d.kind, d.value) for d in s.parts[0].directions]
-    assert marks(run(base, *show_marks(score).splitlines())) == marks(score)
-    assert marks(run(score, "remove dyn b1.1 --text")) == [("dynamic", "p"), ("text", "arco")]
-    assert marks(run(score, "remove dyn b1.1")) == [("text", "arco")]
+    assert marks(edited(base, *show_marks(score).splitlines())) == marks(score)
+    assert marks(edited(score, "remove dyn b1.1 --text")) == [("dynamic", "p"), ("text", "arco")]
+    assert marks(edited(score, "remove dyn b1.1")) == [("text", "arco")]
     for invalid in ("dyn b1.1 --text", 'dyn b1.1 --text "  "', "remove dyn b1.1 --typo"):
         with pytest.raises(EditError):
-            run(score, invalid)
+            edited(score, invalid)
 
 
 # ---- instrument change within a part ----------------------------------------------------------------
 
 def _two_bars(parts=("violin",)):
-    s = new_score(parse_meter("4/4"), parse_key("C"), 2, parts)
-    return run(s, "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2",
-               "write b2 | 11: 1 F5 1/4; 2 E5 1/4; 3 D5 1/2")
+    s = empty(bars=2, parts=parts)
+    return edited(s, "write b1 | 11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2",
+                  "write b2 | 11: 1 F5 1/4; 2 E5 1/4; 3 D5 1/2")
 
 
 def test_change_instrument_within_a_part_keeps_the_written_notes():
-    s = run(_two_bars(), "change instrument violin/b2 clarinet-bb")
+    s = edited(_two_bars(), "change instrument violin/b2 clarinet-bb")
     p = s.part("violin")
     assert p.changes == ((4, "clarinet-bb"),)          # bar 2 starts at tick 4 (tpq 2)
     assert p.instrument == "violin"                    # the part's own instrument is unchanged
@@ -548,9 +544,9 @@ def test_change_instrument_within_a_part_keeps_the_written_notes():
 
 
 def test_change_instrument_within_a_part_replaces_and_sorts():
-    s = run(_two_bars(), "change instrument violin/b2 clarinet-bb", "change instrument violin/b2 oboe")
+    s = edited(_two_bars(), "change instrument violin/b2 clarinet-bb", "change instrument violin/b2 oboe")
     assert s.part("violin").changes == ((4, "oboe"),)          # a second change at the same bar replaces it
-    s = run(_two_bars(), "change instrument violin/b2 clarinet-bb", "change instrument violin/b1 flute")
+    s = edited(_two_bars(), "change instrument violin/b2 clarinet-bb", "change instrument violin/b1 flute")
     assert s.part("violin").changes == ((0, "flute"), (4, "clarinet-bb"))   # kept sorted by position
 
 
@@ -559,17 +555,16 @@ def test_change_instrument_within_a_part_refuses_bad_input():
     for bad in ("change instrument violin/x clarinet-bb", "change instrument violin/b9 clarinet-bb",
                 "change instrument violin/b2 nosuchinst", "change instrument violin/b2.1 clarinet-bb"):
         with pytest.raises(EditError):
-            run(s, bad)
+            edited(s, bad)
 
 
 def test_change_instrument_within_a_part_changes_the_sounding_pitch():
     from clefcore.performance.perform import written_notes
-    s = run(_two_bars(), "change instrument violin/b2 clarinet-bb")
+    s = edited(_two_bars(), "change instrument violin/b2 clarinet-bb")
     # violin sounds as written; clarinet-bb sounds a whole step below what is written
     sounding = {w.onset: w.pitch for w in written_notes(s)}
     assert sounding[Q(0)] == 72          # C5 written, violin: sounds C5
     assert sounding[Q(4)] == 75          # F5 written, clarinet-bb: sounds D5 (75)
-
 
 
 def test_undo_redo_skip_compacted_versions(tmp_path):

@@ -7,7 +7,6 @@ beats long and the pulse is still the beat unit.
 """
 from __future__ import annotations
 
-import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -21,11 +20,12 @@ from clefcore.review.describe import describe
 from clefcore.score.model import from_dict, new_score, to_dict
 from clefcore.score.pitch import MusicError, parse_key, parse_meter
 
+from helpers import score_of
+
 
 def _score(meter="3+2+3/8", commands=("write b1 | 11: 1 C4 1/8; 2 D4 1/8; 3 E4 1/8; 4 F4 1/8; "
                                       "5 G4 1/8; 6 A4 1/8; 7 B4 1/8; 8 C5 1/8",), bars=1):
-    return apply_batch(new_score(parse_meter(meter), parse_key("C"), bars, ("violin",)),
-                       list(commands)).score
+    return score_of(*commands, meter=meter, bars=bars)
 
 
 # ---- parsing -----------------------------------------------------------------------------------
