@@ -427,7 +427,7 @@ _ALL = (
     Command("unfold", "write repeats and jumps out as played", (("unfold", "the whole score, bars numbered from 1"),),
             ("unfold",)),
     Command("meta", "set a text of the score", (('meta FIELD ["TEXT"]', "without TEXT the field is removed"),),
-            ('meta title "Waltz"', "meta composer"), values=(("FIELD", _one_of(META_FIELDS)),)),
+            ('meta title "Waltz"', 'meta composer "A. Nonymous"', "meta composer"), values=(("FIELD", _one_of(META_FIELDS)),)),
     # ---- instruments ----
     Command("change", "change an instrument", (
         ("change instrument ID INSTRUMENT", "the whole part; the sound stays"),

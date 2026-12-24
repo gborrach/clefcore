@@ -32,6 +32,9 @@ WORDS = {
     "export": "save excerpt extract part midi musicxml", "repair": "fix problems errors", "check": "validate errors problems",
     "unfold": "repeats played out", "import": "load open musicxml midi",
 }
+# words that ask for the same thing, whatever entry speaks of it
+SAME = {**dict.fromkeys(("hide", "hidden", "invisible", "visible", "unprinted", "conceal"), ("hide", "hidden", "not printed", "printed as nothing")),
+        **dict.fromkeys(("scale", "scaling", "zoom"), ("size", "small"))}
 SMALL = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "with", "how", "do", "i", "my", "command", "syntax", "add", "write", "make",
          "set", "change", "note", "notes", "bar", "bars", "mark", "sign"}
 
@@ -50,9 +53,19 @@ class Match(NamedTuple):
 
 
 def _pattern(word: str) -> re.Pattern:
-    """The word, its plural and the longer words that start with it."""
+    """The word, its plural and the longer words that start with it, or the words that ask for the same."""
+    return re.compile("|".join(_stem(w) for w in SAME.get(word, (word,))))
+
+
+def _stem(word: str) -> str:
     stem = word[:-1] if len(word) > 4 and word.endswith("s") and not word.endswith("ss") else word
-    return re.compile(rf"(?<![a-z]){re.escape(stem)}" + ("" if len(stem) > 3 else r"s?(?![a-z])"))
+    return rf"(?<![a-z]){re.escape(stem)}" + ("" if len(stem) > 3 else r"s?(?![a-z])")
+
+
+def example(entry, word: str) -> str:
+    """The example of an entry that says most of the word: `bar b3 system-break on` for `line-break`."""
+    asked = [_pattern(w) for w in re.findall(r"[a-z0-9]+", word.lower())]
+    return max(entry.examples, key=lambda x: sum(bool(p.search(x.lower())) for p in asked))
 
 
 def search(query: str, entries: Iterable[Entry], most: int = 6) -> list[Match]:

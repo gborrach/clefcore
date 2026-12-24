@@ -493,13 +493,13 @@ def apply_command(score: Score, line: str) -> Score:
 def unknown_command(verb: str) -> str:
     """The message for a command that does not exist, with the closest names and what to ask next."""
     from difflib import get_close_matches
-    from .lookup import commands, meant, search
+    from .lookup import commands, example, meant, search
     from .reference import ENTRIES
     known = [*COMMANDS, "write", "append"]
     sure = [m.entry.name for m in search(meant(verb), commands()) if m.sure] if verb[:1].isalnum() else []
     close = [n for n in sure if n in known] or get_close_matches(verb.lower(), known, 3, 0.7)
     if close:
-        return (f"unknown command {verb!r}; did you mean {' or '.join(close)}, as in `{ENTRIES[close[0]].examples[0]}`? "
+        return (f"unknown command {verb!r}; did you mean {' or '.join(close)}, as in `{example(ENTRIES[close[0]], verb)}`? "
                 f"`clefcore guide {close[0]}` explains it")
     return f"unknown command {verb!r}; `clefcore guide WORD` finds the command for a word, and `clefcore guide --list` lists them all"
 
