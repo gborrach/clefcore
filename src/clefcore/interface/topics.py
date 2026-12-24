@@ -29,7 +29,7 @@ SYNONYMS = {**dict.fromkeys(("system-break", "page-break", "line-break", "break"
             **dict.fromkeys(("draw", "image", "engraving", "musescore", "verovio"), "proof"), "picture": "render",
             **dict.fromkeys(("cadenza", "unmetered", "senza-misura", "hidden-meter", "no-meter"), "free-meter"),
             **dict.fromkeys(("percussion", "drum", "drums", "unpitched", "sounds"), "kit")}
-KINDS = {"int": "integer", "bool": "boolean", "commands": "list of strings", "paths": "list of strings", "version": "integer or string"}
+KINDS = {"int": "integer", "number": "number", "bool": "boolean", "commands": "list of strings", "paths": "list of strings", "version": "integer or string"}
 
 
 def _chapter(name: str) -> dict:

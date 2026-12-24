@@ -49,7 +49,8 @@ id; `clefcore import song.cleft new.clef` reads it back identically.
 To look at what you wrote, `clefcore render song.clef bars.png --bars b1-b8` draws the bars (PNG, or
 SVG with `.svg`, where each note head carries its id `n000123` as in `show --ids`); `clefcore proof
 song.clef proof.pdf` draws the whole score as A4 pages (`.png` for one image a page). Both need the `[render]` extra.
-`--engine musescore` makes the proof with an installed MuseScore 4 instead (no extra needed).
+`--engine musescore` makes the proof with an installed MuseScore 4 instead (no extra needed). `--staff-size 5.5` (millimetres, usually
+about 7) puts more bars on a line, when the breaks of the score ask for more than fits.
 With Audiveris 5.4 or later installed, `clefcore import scan.pdf song.clef` starts from a PDF or image of printed
 music; check the result against the scan with `clefcore compare song.clef scan.pdf`.
 

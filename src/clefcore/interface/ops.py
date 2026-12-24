@@ -128,6 +128,14 @@ def _checked(name: str, kind: str, value):
             value = int(value)
         if not isinstance(value, int) or isinstance(value, bool):
             raise wrong("a whole number")
+    elif kind == "float | None":
+        try:
+            number = float("nan" if isinstance(value, bool) else value)
+        except (TypeError, ValueError):
+            number = float("nan")
+        if number != number:
+            raise wrong("a number")
+        value = number
     elif kind == "int | str" and (not isinstance(value, (int, str)) or isinstance(value, bool)):
         raise wrong("a version number or a tag")
     elif kind == "bool" and not isinstance(value, int):
@@ -750,7 +758,7 @@ def _engine(name: str) -> None:
         raise ClefcoreError(2, "the engine is verovio (default) or musescore")
 
 
-def _by_musescore(path: str, out: str, version: int | None, parts: str, kinds: tuple[str, ...], bars=None) -> dict:
+def _by_musescore(path: str, out: str, version: int | None, parts: str, kinds: tuple[str, ...], bars=None, size: float | None = None) -> dict:
     from ..adapters.extras import MissingComponent
     from ..review.render import MAX_BARS, bars_of, musescore_drawing
     if not out.endswith(kinds):
@@ -761,7 +769,7 @@ def _by_musescore(path: str, out: str, version: int | None, parts: str, kinds: t
         score = project.state(version) if version is not None else project.score
         if bars is not None:
             score = bars_of(score, *bars, limit=MAX_BARS)
-        files = musescore_drawing(score, out, [p for p in parts.split(",") if p] or None, trim=bars is not None, protect=_protect)
+        files = musescore_drawing(score, out, [p for p in parts.split(",") if p] or None, trim=bars is not None, protect=_protect, size=size)
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except (ProjectError, MusicError) as exc:
@@ -781,9 +789,10 @@ def _not_broken(result: dict, count: int) -> dict:
 
 @_operation
 def render(path: str, output: str, bars: str = "", parts: str = "", version: int | None = None,
-           engine: str = "verovio") -> dict:
+           engine: str = "verovio", staff_size: float | None = None) -> dict:
     """SVG or PNG of bars (at most 64 at a time): OUTPUT, or OUTPUT-1, OUTPUT-2... for several pages. With
-    Verovio, note heads keep their ids in SVG; engine musescore draws the system and page breaks."""
+    Verovio, note heads keep their ids in SVG; engine musescore draws the system and page breaks. `staff_size` is the
+    height of a staff in millimetres: a smaller one puts more bars on a line."""
     from ..review.render import breaks_in, render_svg
     _engine(engine)
     first = last = None
@@ -793,30 +802,32 @@ def render(path: str, output: str, bars: str = "", parts: str = "", version: int
         except MusicError as exc:
             raise ClefcoreError(2, str(exc)) from None
     if engine == "musescore":
-        return _by_musescore(path, output, version, parts, (".svg", ".png"), (first, last))
+        return _by_musescore(path, output, version, parts, (".svg", ".png"), (first, last), staff_size)
     count = 0
 
     def draw(score):
         nonlocal count
-        pages = render_svg(score, first, last, [p for p in parts.split(",") if p] or None)
+        pages = render_svg(score, first, last, [p for p in parts.split(",") if p] or None, staff_size)
         count = breaks_in(score, first, last)
         return pages
     return _not_broken(_drawing(path, output, version, draw), count)
 
 
 @_operation
-def proof(path: str, output: str, parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
-    """The whole score as A4 pages: one PDF, or one PNG or SVG a page, to read what was written.
+def proof(path: str, output: str, parts: str = "", version: int | None = None, engine: str = "verovio",
+          staff_size: float | None = None) -> dict:
+    """The whole score as A4 pages: one PDF, or one PNG or SVG a page, to read what was written. `staff_size` is the
+    height of a staff in millimetres: a smaller one puts more bars on a line and more lines on a page.
     engine musescore engraves it with an installed MuseScore instead of Verovio, with its system and page breaks."""
     from ..review.render import breaks_in, proof_svg
     _engine(engine)
     if engine == "musescore":
-        return _by_musescore(path, output, version, parts, (".pdf", ".png", ".svg"))
+        return _by_musescore(path, output, version, parts, (".pdf", ".png", ".svg"), size=staff_size)
     count = 0
 
     def draw(score):
         nonlocal count
-        pages = proof_svg(score, [p for p in parts.split(",") if p] or None)
+        pages = proof_svg(score, [p for p in parts.split(",") if p] or None, staff_size)
         count = breaks_in(score)
         return pages
     return _not_broken(_drawing(path, output, version, draw, pdf=True), count)

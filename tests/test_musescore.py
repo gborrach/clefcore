@@ -64,3 +64,56 @@ def test_musescore_draws_the_breaks(tmp_path):
     assert staves(ops.proof(path, str(tmp_path / "p.svg"), engine="musescore")["files"]) == [2, 1]
     with pytest.raises(ops.ClefcoreError):
         ops.render(path, str(tmp_path / "a.pdf"), engine="musescore")
+
+
+def _heights(file):
+    """The heights of the first staves of an SVG page, in millimetres on A4."""
+    import re
+    text = open(file, encoding="utf-8").read()
+    width = float(re.findall(r'viewBox="([^"]+)"', text)[-1].split()[2])
+    if 'class="StaffLines"' in text:
+        ys = [float(y) for y in re.findall(r'class="StaffLines"[^>]*points="[\d.]+,([\d.]+)', text)]
+    else:
+        ys = [float(y) for staff in text.split('class="staff"')[1:] for y in re.findall(r'd="M[\d.]+ ([\d.]+) L', staff)[:5]]
+    return {round((max(ys[k:k + 5]) - min(ys[k:k + 5])) / width * 210, 1) for k in range(0, len(ys), 5)}
+
+
+@pytest.mark.parametrize("engine, usual", [("verovio", 7.2), ("musescore", 7.0)])
+def test_the_staff_size_is_in_millimetres(tmp_path, engine, usual):
+    from clefcore.adapters.extras import MissingComponent
+    from clefcore.review.render import find_musescore
+    if engine == "verovio":
+        pytest.importorskip("verovio")
+    else:
+        try:
+            find_musescore()
+        except MissingComponent:
+            pytest.skip("MuseScore is not installed")
+    path = str(tmp_path / "s.clef")
+    ops.new(path, bars=3, parts="piano")
+    ops.write(path, "R1 b1: " + " | ".join(["C5/16 D5 E5 F5 G5 A5 B5 C6"] * 1 + ["C5/1"] * 2), fill=True)
+    for size, height in ((None, usual), (4, 4.0), (5.5, 5.5), ("9.5", 9.5)):
+        assert _heights(ops.proof(path, str(tmp_path / "p.svg"), engine=engine, staff_size=size)["files"][0]) == {height}
+
+
+def test_a_smaller_staff_puts_more_bars_on_a_line(tmp_path):
+    pytest.importorskip("verovio")
+    path = str(tmp_path / "s.clef")
+    ops.new(path, bars=12, parts="violin")
+    ops.write(path, "11 b1: " + " | ".join(["C5/16 D5 E5 F5 G5 A5 B5 C6 C5 D5 E5 F5 G5 A5 B5 C6"] * 12))
+
+    def lines(**given):
+        return sum(open(f, encoding="utf-8").read().count('class="system"') for f in ops.render(path, str(tmp_path / "a.svg"), **given)["files"])
+    assert lines(staff_size=4) < lines() == lines(staff_size=7.2) < lines(staff_size=9.5)
+
+
+@pytest.mark.parametrize("engine", ["verovio", "musescore"])
+@pytest.mark.parametrize("size, says", [(3, "from 4 to 9.5"), (float("inf"), "from 4 to 9.5"), (float("nan"), "must be a number"), ("big", "must be a number"),
+                                        (True, "must be a number"), (0, "from 4 to 9.5")])
+def test_a_staff_size_that_cannot_be(tmp_path, engine, size, says):
+    path = str(tmp_path / "s.clef")
+    ops.new(path, bars=1, parts="violin")
+    for draw in (ops.render, ops.proof):
+        with pytest.raises(ops.ClefcoreError, match=says) as said:
+            draw(path, str(tmp_path / "a.svg"), engine=engine, staff_size=size)
+        assert said.value.code == 2

@@ -201,6 +201,10 @@ clefcore view lines.clef graphics b5-b5
 
 Then `clefcore proof lines.clef lines.pdf --engine musescore` draws two lines of four bars.
 
+When a line has more music than fits, the program starts another line. `--staff-size 5.5` draws smaller staves, so that more bars fit: it is
+the height of a staff in millimetres, from 4 to 9.5, for `render` and `proof` with both programs. Without it a staff is about 7 mm high.
+It belongs to the drawing and not to the score: the exported MusicXML does not have it.
+
 ## Multiple movements in compressed MusicXML
 
 Export to `.mxl` to keep movement boundaries. A plain MusicXML file holds all the bars as one piece, without the titles of the movements. Each movement has its own file

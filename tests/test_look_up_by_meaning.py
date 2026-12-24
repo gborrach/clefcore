@@ -37,7 +37,7 @@ def test_a_word_of_several_entries_lists_them_with_the_line_that_has_it():
 
 
 @pytest.mark.parametrize("word, among", [
-    ("invisible", {"meter", "key", "tempo", "bracket", "tuplet-number"}), ("hide a key", {"key"}), ("zoom", {"size"}), ("scale", {"size"})])
+    ("invisible", {"meter", "key", "tempo", "bracket", "tuplet-number"}), ("hide a key", {"key"}), ("zoom", {"size", "proof"}), ("scale", {"size", "render"}), ("staff size", {"proof", "render"})])
 def test_a_word_that_asks_for_the_same_thing(word, among):
     assert among <= set(found(word))
     assert set(found("invisible")) == set(found("hide")) == set(found("hidden"))

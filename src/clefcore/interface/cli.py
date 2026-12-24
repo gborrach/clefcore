@@ -73,7 +73,7 @@ def _examples(op) -> str:
     return "\n".join(["examples:", *(f"  {x}" for x in op.examples)])
 
 
-TYPES = {"int": int}
+TYPES = {"int": int, "number": float}
 
 
 def _add_param(p: argparse.ArgumentParser, param) -> None:

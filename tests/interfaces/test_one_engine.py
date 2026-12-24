@@ -29,7 +29,7 @@ def _value(p):
         return True
     if p.kind in ("commands", "paths"):
         return ["dyn b1.1 p", "key b1 D"]
-    return 7 if p.kind == "int" else CHOICES.get(p.arg, "3")
+    return 7 if p.kind in ("int", "number") else CHOICES.get(p.arg, "3")
 
 
 def _engine_calls(op, monkeypatch, given):

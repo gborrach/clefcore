@@ -24,7 +24,7 @@ WORDS = {
     "chord": "symbol harmony", "color": "colour red blue green", "courtesy": "accidental natural parentheses", "enharmonic": "respell",
     "paste": "copy move another part", "cut": "move another part", "insert": "bars", "size": "small cue", "swap": "exchange voices",
     # operations
-    "proof": "pdf page images print", "render": "picture image drawing", "log": "history versions", "diff": "difference between two versions changed",
+    "proof": "pdf page images print staff size width", "render": "picture image drawing staff size width", "log": "history versions", "diff": "difference between two versions changed",
     "compare": "difference reference file", "restore": "earlier version go back", "revert": "go back version", "compact": "delete old versions history",
     "blame": "who changed", "tag": "name version", "merge": "combine two scores changes", "join": "combine two scores concatenate", "overlay":
     "combine two scores ensemble together", "align": "performance midi played", "fit": "performance midi wrong rhythm", "performance": "midi played",

@@ -19,7 +19,7 @@ from ..score.model import PRINTED_META
 class Param:
     """One argument of an operation. `arg` is its name everywhere: in Python, over MCP, on the command line and in ops.py."""
     arg: str
-    kind: str = "str"                 # str | int | bool | text (CLI: words or standard input) | commands | ranges (CLI: words) | paths
+    kind: str = "str"                 # str | int | number | bool | text (CLI: words or standard input) | commands | ranges (CLI: words) | paths
     help: str = ""
     default: Any = None
     required: bool = False
@@ -73,6 +73,7 @@ AT = Param("version", "int", "an earlier version (default: the current one)", cl
 PARTS = Param("parts", help="part ids separated by commas (default all)", default="")
 ENGINE = Param("engine", help="the program that draws; verovio needs the [render] extra; musescore needs an installed MuseScore 4, runs it without "
                "a window and draws the system and page breaks", default="verovio", values=("verovio", "musescore"))
+STAFF_SIZE = Param("staff_size", "number", "the height of a staff in millimetres, from 4 to 9.5; a smaller one puts more bars on a line (default: about 7)")
 PART = Param("part", help="one part id, as listed by info (default all)", default="")
 FILE_HELP = "the project (.clef)"
 AUTHOR_HELP = "who makes the change (default: $CLEFCORE_AUTHOR, or user)"
@@ -220,13 +221,13 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("output", help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
               required=True, positional=True),
         Param("bars", help="a range, e.g. b1-b8 (at most 64 bars; default all)", default=""),
-        PARTS, AT, ENGINE,
+        PARTS, AT, ENGINE, STAFF_SIZE,
     ), tool_summary="Draw bars as SVG or PNG, to look at what was written."),
     Operation("proof", "the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore", ops.proof, (
         Param("output", help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
               required=True, positional=True),
         PARTS, AT,
-        ENGINE,
+        ENGINE, STAFF_SIZE,
     ), tool_summary="Draw the whole score as A4 pages: PDF, PNG or SVG."),
     Operation("export", "export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei "
               "(by extension or --format)", ops.export, (
@@ -356,7 +357,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "check": ('clefcore check song.clef',),
     "repair": ('clefcore repair song.clef open-tie,overlap --dry-run',),
     "render": ('clefcore render song.clef bars.png --bars b1-b8',),
-    "proof": ('clefcore proof song.clef proof.pdf',),
+    "proof": ('clefcore proof song.clef proof.pdf', 'clefcore proof song.clef proof.pdf --staff-size 5.5'),
     "export": ('clefcore export song.clef song.musicxml', 'clefcore export song.clef song.mid --parts violin --as-written',),
     "log": ('clefcore log song.clef --limit 5',),
     "diff": ('clefcore diff song.clef 3 5',),

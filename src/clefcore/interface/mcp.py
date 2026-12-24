@@ -47,7 +47,7 @@ B = {"type": "boolean"}
 A = {"type": "array", "items": {"type": "string"}}
 
 
-SCHEMA_TYPES = {"str": S, "text": S, "ranges": S, "int": I, "bool": B, "commands": A, "paths": A, "version": {"type": ["integer", "string"]}}
+SCHEMA_TYPES = {"str": S, "text": S, "ranges": S, "int": I, "number": {"type": "number"}, "bool": B, "commands": A, "paths": A, "version": {"type": ["integer", "string"]}}
 
 
 def _brief(text: str) -> str:
@@ -84,7 +84,7 @@ RUN = {"name": "run",
            "tool": {"type": "string", "description": "the name of the tool, e.g. diff"},
            "arguments": {"type": "object", "description": 'its arguments, e.g. {"a": 1}'}}, "required": ["tool"], "additionalProperties": False}}
 SHOWN = [*(t for t in TOOLS if t["name"] in LISTED), RUN]         # the answer to tools/list
-_TYPES = {"string": str, "integer": int, "boolean": bool, "object": dict}
+_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict}
 
 
 def _type_errors(schema: dict, arguments: dict) -> list[str]:
@@ -104,7 +104,7 @@ def _type_errors(schema: dict, arguments: dict) -> list[str]:
         elif spec["type"] == "integer":
             if not isinstance(value, int) or isinstance(value, bool):
                 errors.append(f"{key} must be an integer")
-        elif not isinstance(value, _TYPES[spec["type"]]):
+        elif not isinstance(value, _TYPES[spec["type"]]) or spec["type"] == "number" and isinstance(value, bool):
             errors.append(f"{key} must be {'an' if spec['type'] == 'object' else 'a'} {spec['type']}")
     for key in schema["required"]:
         if key not in arguments:
