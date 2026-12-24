@@ -47,6 +47,7 @@ For a violin, use `11` for staff 1, voice 1. In a multi-part score use `violin.1
 | `C5^2`, `E5=100` | Fingering or MIDI velocity |
 | `kick+hihat` | Percussion sounds, in place of pitches |
 | `r`, `R` | Rest or whole-bar rest |
+| `s`, `S` | The same, not printed: a rest that only fills its voice |
 
 </div>
 
@@ -98,8 +99,8 @@ voice      = "1" | "2" | "3" | "4" ;
 item       = beat " " content " " duration { " " mark } ;
 appended   = content " " duration { " " mark } ;     (* append: no beat, items follow each other *)
 beat       = int [ "+" fraction ] ;                (* beats as printed *)
-content    = "r" | "R" | [ "g" | "G" | "a" ] head { "+" head } ;
-                                                   (* r rest, R whole-bar rest, g acciaccatura, G appoggiatura
+content    = "r" | "R" | "s" | "S" | [ "g" | "G" | "a" ] head { "+" head } ;
+                                                   (* r rest, R whole-bar rest, s and S the same but not printed, g acciaccatura, G appoggiatura
                                                       before the note at that beat, a grace note after it *)
 head       = ( step [ accidental ] octave | sound ) [ "?" | "??" | "!" ] [ "/" notehead ] [ "^" finger ] [ "=" velocity ]
              [ "~" [ staff voice ] ] ;
@@ -119,6 +120,7 @@ mark       = "stacc" | "staccatiss" | "ten" | "acc" | "marc" | "ferm" | "ferm-sh
 
 - A grace note takes no musical time. Its length controls the displayed value, an eighth when it has none: `gD5`, `gD5/16`.
 - A whole-bar rest is `R`, without a length.
+- `s` and `S` are rests that fill a voice and are not printed. `rest R2/b1-b8 hidden` hides the rests that are there, and `shown` prints them again.
 - A triplet eighth is `/12`: tuplets are inferred from consecutive lengths in a beat; other
   groupings use the `tuplet` command.
 - Dynamics, hairpins, slurs, lines and pedal are not in the bar text: `show --marks` lists them on

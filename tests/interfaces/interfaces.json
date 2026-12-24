@@ -2157,6 +2157,12 @@
   "replace": [
    "replace OLD NEW [in RANGE]"
   ],
+  "rest": [
+   "rest ADDRESS hidden",
+   "rest PASSAGE hidden",
+   "rest BAR hidden",
+   "rest ... shown"
+  ],
   "retrograde": [
    "retrograde RANGE"
   ],

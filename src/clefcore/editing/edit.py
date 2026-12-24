@@ -299,7 +299,7 @@ def _make_events(score: Score, staff: int, voice: int, specs: list[tuple[int, It
         if item.rest:
             score, (eid,) = score.new_ids("r")
             out.append(Event(eid, staff, voice, onset, d, marks=tuple(m for m in item.marks if m in REST_MARKS),
-                             whole_bar=item.whole_bar))
+                             whole_bar=item.whole_bar, hidden=item.hidden))
             continue
         score, (eid,) = score.new_ids("e")
         score, hids = score.new_ids("n", len(item.pitches))
@@ -1024,6 +1024,15 @@ def _whole_bar(text: str) -> str:
     """`b5` as the stretch b5-b5, for the commands where a bar alone stands for all its notes."""
     m = re.fullmatch(r"((?:[A-Za-z0-9.-]+/)?b(\d+))", text)
     return f"{text}-b{m[2]}" if m else text
+
+
+def cmd_rest(score: Score, args: list[str]) -> Score:
+    """rest ADDRESS|PASSAGE hidden|shown: whether rests are printed. The voice still fills its bar."""
+    usage = "rest ADDRESS|PASSAGE hidden|shown, e.g. rest R2/b3.2 hidden or rest R2/b1-b4 hidden (a bar alone, such as R2/b3, is all its rests)"
+    _need(args, 2, usage)
+    if len(args) > 2 or args[1] not in ("hidden", "shown"):
+        raise MusicError(usage)
+    return change_notes(score, _whole_bar(args[0]), lambda part, e, pitch: replace(e, hidden=args[1] == "hidden"), rests=True, notes=False)
 
 
 def cmd_cross_staff(score: Score, args: list[str]) -> Score:
@@ -2305,7 +2314,7 @@ COMMANDS = {
     "ornament": cmd_ornament,
     "arpeggio": cmd_arpeggio,
     "tremolo": cmd_tremolo,
-    "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
+    "stem": cmd_stem, "rest": cmd_rest, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
     **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point, "spelling": cmd_spelling, "size": cmd_size, "cross-staff": cmd_cross_staff,
     "beam": cmd_beam,
     "breath": _mark_alias("", {"": "breath", "comma": "breath", **{m.split("-")[1]: m for m in BREATHS[1:]}},

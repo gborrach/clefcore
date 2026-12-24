@@ -217,6 +217,10 @@ _ALL = (
         ("size PASSAGE small", "from a note to a note, rests too"),
         ("size ... auto", "the usual size")),
         ("size b1.1 small", "size b1-b2 small", "size b1.2-b2.1 small", "size b1-b2 auto"), values=(NOTE, RANGE, PASSAGE)),
+    Command("rest", "hide rests, or print them again", (
+        ("rest ADDRESS hidden", "one rest is not printed; it still fills its time"), ("rest PASSAGE hidden", "every rest there, such as those that only fill a voice"),
+        ("rest BAR hidden", "every rest of the bar"), ("rest ... shown", "printed again")),
+        ("rest R/b1.2 hidden", "rest b1-b2 hidden", "rest b1-b2 shown"), values=(("ADDRESS", "a rest, e.g. R2/b3.2"), PASSAGE, ("BAR", "e.g. R2/b3"))),
     Command("cross-staff", "draw notes on the other staff, in their voice", (
         ("cross-staff ADDRESS yes", "one note, chord or rest"), ("cross-staff RANGE yes", "all notes of a staff or voice, whose name the range has"),
         ("cross-staff PASSAGE yes", "from a note to a note of a staff or voice"),

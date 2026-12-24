@@ -44,6 +44,7 @@ SETUP = {
     **dict.fromkeys(("place slur b1.1 below", "line slur b1.1 dashed", "line slur b1.1 auto"), ["slur b1.1 b1.3"]),
     **dict.fromkeys(("font text b1.1 italic", "font text b1.1 auto", "frame text b1.1 rectangle", "frame text b1.1 auto"), ['text b1.1 "dolce"']),
     "line pedal b1.1 signs": ["pedal b1.1 b1.3"], "point b1.1 down": ["mark b1.1 marc"],
+    "rest R/b1.2 hidden": ["delete R/b1.2"], "rest b1-b2 hidden": ["delete b1.2"], "rest b1-b2 shown": ["delete b1.2", "rest b1-b2 hidden"],
     "position b1.2 +4": ["write b1 | 11: 1 C5 1/4; 2 r 1/4; 3 D5 1/2"],
 }
 EXAMPLES = [(name, example) for name, entry in ENTRIES.items() for example in entry.examples]

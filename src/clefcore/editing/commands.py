@@ -986,7 +986,7 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
         items = [Item(None, tuple((h.pitch, h.tie) for h in e.heads), e.is_rest, False, e.grace,
                       score.quarters(e.duration) * factor,
                       None if e.display is None else score.quarters(e.display), e.marks,
-                      tuple((h.courtesy, h.notehead, h.fingering, h.velocity) for h in e.heads)) for e in evs]
+                      tuple((h.courtesy, h.notehead, h.fingering, h.velocity) for h in e.heads), e.hidden) for e in evs]
         plans.append((p.id, s, v, items))
     scaled = lambda x: score.ticks(score.quarters(x) * factor)  # noqa: E731  (refused unless whole ticks)
     total = scaled(end - start)
