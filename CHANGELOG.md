@@ -33,6 +33,9 @@
 - A fraction that divides by zero, an address with an id that is not there and a `restore` that cannot be saved get a message in place of an
   internal error. The same octave line written twice is stored once, `remove grace` takes the address that `find` gives, and `diff` prints
   `place dyn`, which `edit` reads.
+- Humdrum export writes sounding pitches for transposing instruments, as Humdrum asks, with chord symbols at the same pitch. Before, the notes
+  were those that the player reads, and other programs played them at the wrong pitch. Slurs that overlap, a tie from before `--bars` and grace
+  notes without a slash are written too.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

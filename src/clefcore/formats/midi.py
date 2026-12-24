@@ -573,6 +573,18 @@ def _parse_smf(data: bytes) -> tuple[int, list[_Track], list[tuple[int, str, tup
     return division, tracks, metas
 
 
+def sounding_pitch(score: Score, part: Part, at: int, pitch: Pitch) -> Pitch:
+    """The pitch heard for a written one, spelled at the interval of the instrument, or by the key where that spelling would
+    need more than a double sharp or flat. A percussion sound stays as it is."""
+    steps, semitones = part.transposition_at(at)
+    if not steps and not semitones:
+        return pitch
+    try:
+        return pitch.transpose(steps, semitones)
+    except MusicError:
+        return spell(pitch.midi + semitones, score.key_of(part, score.bar_of(min(at, score.end - 1))))
+
+
 def spell(midi: int, key: Key) -> Pitch:
     """A spelling for a sounding pitch in a key: the key's own notes first, then sharps in sharp keys
     and flats in flat keys."""
