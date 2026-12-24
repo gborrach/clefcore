@@ -34,36 +34,66 @@ commands, and how a notation program shows it, if one does.
      imported only when used;
    - clefcore never uses the network at runtime: inputs are local files;
    - values are immutable and time is exact; keep the existing style of the module you touch.
-4. Tests: add or update tests in `tests/` for the behaviour you change, and run them:
+4. Tests: add those that the [type of the change](#tests) needs, and run them all:
 
    ```bash
    PYTHONPATH=src python -m pytest -q
    ```
 
-   Every error a command can return has a case in `tests/test_exit_codes.py`. Add one with each new
-   `ClefcoreError`: say what is wrong, where, and what to do instead.
-
-   The interfaces are recorded in `tests/interfaces/interfaces.json`: arguments, defaults, and the fields of every answer. When you change one on
-   purpose, run `python tests/interfaces/test_recorded.py` with every extra installed, and list in the changelog what went or changed.
-
-   What import does with each element, value and attribute of MusicXML is listed in
-   `tests/musicxml_coverage.tsv`. When you change it, change the row too: `tests/test_musicxml_coverage.py`
-   compares both with the schema, which `tools/fetch_musicxml_xsd.sh` downloads.
-
-   Tests check behaviour, not speed. If your change touches performance, run the optional
-   benchmarks too and give the numbers before and after:
-
-   ```bash
-   python benchmarks/run.py --check
-   ```
-
-   Some tests compare notes with music21 and skip without it. Others validate exports against the MusicXML 4.0
-   schema with xmllint.
-
 5. Documentation: put a table in `<div align="center">`, with `:---` or `---:` for each column. Update the notes in `docs/` (and `clefcore guide`, in
    `src/clefcore/interface/guide.md`) when what users see changes. Use relative Markdown links such as
    `[Bar text](docs/Bar-text.md)` so the same notes work on GitHub and in Obsidian.
 6. Fill in the pull request template.
+
+## Tests
+
+Tests check behaviour, not speed, and each one says in its name what holds. Every commit passes the whole suite by itself, with the
+extras and without them.
+
+<div align="center">
+
+| Change | Tests to add |
+|:---|:---|
+| any `fix:` | one that fails before the fix, and the cases next to it that could have the same defect |
+| `feat:` an edit command | what it does, and each refusal with its reason. If it is about notes, on a passage too. With an example in `reference.py`, `test_every_command.py` and `test_wrong_input.py` try it by themselves |
+| `feat:` an element of notation | the command, the bar text if it has one, MusicXML there and back, the views, `find`, `remove`, `describe`, how it sounds, and that it follows its bar when bars come and go |
+| `feat:` an operation or an argument | a call in `tests/interfaces/test_same_everywhere.py`, which makes it from Python, the command line and MCP, and the [record of the interfaces](#what-the-tests-record) |
+| import or export | a small file written by hand, what the report says of what is lost, the [table of MusicXML](#what-the-tests-record), and the schema for what is written |
+| drawing | a measure on the drawing, such as the lines on a page, with each program that draws, and what is said when the program is missing |
+| the project file | that projects of the published versions still open, the way there and back, and a damaged file |
+| `perf:` | the same result as the full computation. The numbers before and after go in the pull request |
+| `refactor:` | none changes. If the code has no test, add it first, in a commit of its own |
+| `docs:` | the examples run, and the tables are generated again |
+| `test:` | try it on code with the defect, to see it fail |
+| `build:`, `ci:` | the package installed and run without a network |
+
+</div>
+
+### Errors
+
+A new refusal says what is wrong, where, and what to do instead, and has a case in `tests/test_wrong_input.py`. A refused command changes
+nothing. `tests/test_exit_codes.py` has a failing case for each operation and for each place in `ops.py` that raises, with its exit code.
+
+### What the tests record
+
+The interfaces are recorded in `tests/interfaces/interfaces.json`: arguments, defaults, and the fields of every answer. When you change one on
+purpose, run `python tests/interfaces/test_recorded.py` with every extra installed, and list in the changelog what went or changed.
+
+What import does with each element, value and attribute of MusicXML is listed in
+`tests/musicxml_coverage.tsv`. When you change it, change the row too: `tests/test_musicxml_coverage.py`
+compares both with the schema, which `tools/fetch_musicxml_xsd.sh` downloads.
+
+### Performance and other scores
+
+If your change touches performance, run the optional benchmarks too:
+
+```bash
+python benchmarks/run.py --check
+```
+
+Some tests compare notes with music21 and skip without it. Others validate exports against the MusicXML 4.0
+schema with xmllint. Set `CLEFCORE_MUSICXML_CORPUS` to a directory of additional `.musicxml` files to validate
+them recursively with `tests/test_io.py`. Use only scores you are entitled to read.
 
 ## Checking documentation
 
@@ -146,10 +176,6 @@ author and committer identities, local paths, private references and credentials
 Compare the intended branches and tags with the remote and check repository visibility.
 Keep findings private and obtain explicit approval before rewriting history or changing
 visibility. Repeat this review whenever the publication scope changes.
-
-A clean checkout can run the standard tests independently. Set
-`CLEFCORE_MUSICXML_CORPUS` to a directory of additional `.musicxml` files to validate
-them recursively with `tests/test_io.py`. Use only scores you are entitled to read.
 
 ## Verify release archives
 
