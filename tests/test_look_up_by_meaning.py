@@ -36,6 +36,13 @@ def test_a_word_of_several_entries_lists_them_with_the_line_that_has_it():
     assert "clefcore guide" not in Server().call("guide", {"topic": "concert pitch"})["text"]
 
 
+@pytest.mark.parametrize("word, among", [
+    ("invisible", {"meter", "key", "tempo", "bracket", "tuplet-number"}), ("hide a key", {"key"}), ("zoom", {"size"}), ("scale", {"size"})])
+def test_a_word_that_asks_for_the_same_thing(word, among):
+    assert among <= set(found(word))
+    assert set(found("invisible")) == set(found("hide")) == set(found("hidden"))
+
+
 @pytest.mark.parametrize("words, names", [
     ("pdf", {"proof"}), ("page images", {"proof"}), ("combine two scores", {"merge", "join", "overlay"}), ("who changed", {"blame"}),
     ("midi performance", {"align", "fit", "performance"}), ("instrument names", {"instruments"}), ("excerpt", {"export"}),
@@ -71,7 +78,8 @@ def project(tmp_path):
 
 @pytest.mark.parametrize("command, says", [
     ("staccato violin/b1.1", "did you mean mark"), ("stacc violin/b1.1", "did you mean mark"), ("title Waltz", 'as in `meta title "Waltz"`'),
-    ("hairpin b1.1 b1.4", "did you mean cresc or dim"), ("zzz b1", "clefcore guide WORD"),
+    ("system-break b4", "as in `bar b3 system-break on`"), ("break b4", "as in `bar b3 system-break on`"), ("page-break b4", "as in `bar b5 page-break on`"),
+    ("final-barline b4", "as in `barline"), ("composer Bach", 'as in `meta composer "A. Nonymous"`'), ("hairpin b1.1 b1.4", "did you mean cresc or dim"), ("zzz b1", "clefcore guide WORD"),
     ("repeat b1 b4", "usage: repeat RANGE"), ("dyn p violin/b1.1", "usage: dyn ADDRESS VALUE"),
     ("transpose violin/b1.1 down P8", "one note is changed with `pitch"), ("remove slur violin/b1-b4", "a command for each place"), ("copy violin/b1 to viola/b2", "copy violin/b1, then paste viola/b2")])
 def test_a_wrong_command_is_answered_with_the_right_one(project, command, says):
