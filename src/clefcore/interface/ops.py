@@ -8,6 +8,7 @@ from __future__ import annotations
 import functools
 import inspect
 import os
+import re
 from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -19,7 +20,7 @@ from ..adapters.extras import MissingComponent
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
 from ..score.pitch import Key, MusicError, parse_key, parse_meter
-from ..history.project import Project, ProjectError, is_project
+from ..history.project import Changed, Project, ProjectError, is_project
 from ..editing.compact import bar_voices, expand, grouped, show_compact
 from ..editing.cleftext import _bare, address_text, format_whole, lane_text, parse_range, parse_ranges, parse_whole, show, show_marks, show_settings
 from ..score.validate import errors, validate
@@ -139,8 +140,11 @@ def _checked(name: str, kind: str, value):
     return value
 
 
+TRIES = 50
+
+
 def _operation(fn):
-    """An operation whose arguments are checked before it runs."""
+    """An operation whose arguments are checked before it runs. It runs again when another process changed the project meanwhile."""
     signature = inspect.signature(fn)
 
     @functools.wraps(fn)
@@ -155,7 +159,13 @@ def _operation(fn):
                 bound.arguments[name] = p.default           # None asks for the default
             else:
                 bound.arguments[name] = _checked(name, str(p.annotation), value)
-        answer = fn(*bound.args, **bound.kwargs)
+        for left in reversed(range(TRIES)):
+            try:
+                answer = fn(*bound.args, **bound.kwargs)
+                break
+            except Changed as exc:                          # the same operation, on the project as it is now
+                if not left:
+                    raise ClefcoreError(5, f"other programs keep changing {exc}; nothing was written, try again") from None
         return {**answer, "dry_run": True} if bound.arguments.get("dry_run") else answer
     return run
 
@@ -352,7 +362,9 @@ def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = Fal
 
 @_operation
 def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "user", message: str = "") -> dict:
-    commands = [c.strip() for c in commands if c.strip() and not c.strip().startswith("#")]
+    # a string of several lines holds a command on each, as a file does; a text in double quotes may have lines of its own
+    commands = [c.strip() for text in commands for c in re.findall(r'(?:"(?:\\.|[^"\\])*"|[^\r\n])+', text)]
+    commands = [c for c in commands if c and not c.startswith("#")]
     if not commands:
         raise ClefcoreError(2, "give at least one command, e.g. `dyn b1.1 p`")
     given, commands, owner = commands, [], []             # a command may hold several, for one voice
@@ -998,6 +1010,8 @@ def blame(path: str, bars: str = "") -> dict:
     if bars:
         try:
             _, _, _, first, last = parse_range(bars)
+            for number in {first, last} - {None}:
+                project.score.bar_index(number)              # a bar that is not there is an error
         except MusicError as exc:
             raise ClefcoreError(2, str(exc)) from None
     numbers = [b.number for b in project.score.bars

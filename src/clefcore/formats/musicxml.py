@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import tempfile
 import zipfile
 from bisect import bisect_right
 from collections import defaultdict
@@ -13,6 +12,7 @@ from math import gcd
 from pathlib import Path
 
 from .. import __version__
+from ..files import replacing
 from ..score.harmony import figured_bass_xml, harmony_xml
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_LINES, WORD_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
@@ -955,15 +955,8 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
 def write_musicxml(score: Score, path: str | Path) -> None:
     text = to_musicxml(score)
     path = Path(path)
-    fd, tmp = tempfile.mkstemp(dir=path.parent if str(path.parent) else ".", prefix=".clefcore-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+    with replacing(path) as new, open(new, "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def write_mxl(score: Score, path: str | Path) -> None:
@@ -1003,19 +996,11 @@ def write_mxl(score: Score, path: str | Path) -> None:
                                        'media-type="application/vnd.recordare.musicxml+xml"/>\n'
                                        '  </rootfiles>\n</container>\n').encode("utf-8")
     path = Path(path)
-    fd, tmp = tempfile.mkstemp(dir=path.parent if str(path.parent) else ".", prefix=".clefcore-", suffix=".tmp")
-    os.close(fd)
-    try:
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            info = zipfile.ZipInfo("mimetype", date_time=(2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_STORED
-            z.writestr(info, "application/vnd.recordare.musicxml")
-            for name in sorted(files):
-                info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(info, files[name])
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+    with replacing(path) as new, zipfile.ZipFile(new, "w", zipfile.ZIP_DEFLATED) as z:
+        info = zipfile.ZipInfo("mimetype", date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_STORED
+        z.writestr(info, "application/vnd.recordare.musicxml")
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, files[name])

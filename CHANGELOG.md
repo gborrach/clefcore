@@ -18,6 +18,14 @@
     a stored reference has `bar_count` and a stored performance `note_count`. `dry_run` is there after every dry run.
   - Exit code 3 is only a defect of Clefcore. A score that cannot be exported, such as one with jumps that lead nowhere, gives 2.
   - The edit commands `part add`, `part remove` and `part rename` are gone: `add instrument`, `remove instrument` and `rename instrument` do the same.
+- **Two programs that change a project at the same moment both keep their changes.** One of them was lost, without a word. An operation now starts
+  again when the file changed after it was read.
+- A read-only project or export is refused. It was replaced. Files keep their permissions, and new ones can be read as widely as those of other programs.
+- `edit` refuses commands given both as words and with `--file`: the words were ignored. `--file -` reads standard input, and the mark that some
+  editors put at the start of a file no longer breaks the first command.
+- In Python and over MCP, a string with several lines gives `edit` a command on each line, as on the command line. Only the first was applied.
+- The printed bar numbers start again at each movement, also in the graphics view and in a MusicXML file. `blame` says when a bar is not there.
+- `align --match` writes the notes of every part. A score with several parts gave an internal error, and so did a performance without notes.
 - **`show` prints a shorter bar text**, a line for each voice: `R1 b1: C5/4(stacc) D5/8 E5 | F5/1`. A length follows its note and holds until the
   next one in the bar, and beats are written only after a gap. `write`, `append` and `insert notes` read it, and go on reading the long form,
   which `show --long` prints. Programs that take the output of `show` apart need `--long`, or `long=True` in Python.

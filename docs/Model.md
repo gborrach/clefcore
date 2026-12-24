@@ -59,7 +59,7 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
   same ids. Files, `show --ids`, SVG and messages write them as a letter and at least six digits
   (`n000123`); the letter comes from the kind of object: `e` an event, `r` a rest, `n` a note
   head, `s` a span, `t` a tuplet, `d` a direction. An edit keeps the ids of the notes that
-  survive it.
+  survive it. `write` replaces a voice in a bar, so all its notes there are new.
 
 ## The values
 

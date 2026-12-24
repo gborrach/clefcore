@@ -175,7 +175,7 @@ def _answer(server: Server, line: str | bytes) -> dict | None:
     """The reply to one line; whatever the line holds, the server goes on with the next."""
     try:
         msg = json.loads(line.decode("utf-8") if isinstance(line, bytes) else line)
-        json.dumps(msg, ensure_ascii=False).encode("utf-8")      # half of a surrogate pair is not text
+        json.dumps(msg, ensure_ascii=False, allow_nan=False).encode("utf-8")      # half of a surrogate pair is not text, NaN is not JSON
     except (ValueError, RecursionError):
         return _error(None, -32700, "parse error: send one JSON object per line, in UTF-8")
     if not isinstance(msg, dict):
