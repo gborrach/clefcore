@@ -8,7 +8,7 @@ from functools import lru_cache
 
 from .harmony import parse_figures, parse_symbol
 from .instruments import TABLE as INSTRUMENTS
-from .model import (event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS,
+from .model import (LONGEST_MARK, mark_number, event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS,
                     NOTEHEADS, NOTE_SPAN_NAMES, SPAN_KINDS, SYLLABIC, Event,
                     Score, lane_rank, main_at, tie_target)
 from .notation import chain, explicit, lane_groups, nesting, notate_ticks, plain, tuplet_groups, unit
@@ -113,6 +113,8 @@ def validate(score: Score) -> list[Issue]:
     for t in score.tempos:
         if t.bpm <= 0 or not 0 <= t.at < score.end:
             err("tempo", "a tempo needs a positive value and a position inside the score")
+        if t.shown and (t.playback_only or t.shown != " ".join(t.shown.split()) or len(t.shown) > LONGEST_MARK or mark_number(t.shown) is None):
+            err("tempo", f"a mark that prints {t.shown!r}: it needs a number and at most {LONGEST_MARK} characters, and a tempo that is printed")
     return issues
 
 

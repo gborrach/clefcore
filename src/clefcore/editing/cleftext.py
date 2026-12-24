@@ -330,7 +330,7 @@ def show_settings(score: Score) -> str:
     lines += [f"rehearsal {bar(i)} {_quote(text)}" for i, text in score.rehearsal]
     for t in score.tempos:
         lines.append(f"tempo {_bare(address_text(score, score.parts[0].id, 1, t.at))} {t.bpm} {format_whole(t.unit)}"
-                     + (f" {_quote(t.text)}" if t.text else "") + ("  # played, not printed" if t.playback_only else ""))
+                     + (f" {_quote(t.text)}" if t.text else "") + (f" --shown {_quote(t.shown)}" if t.shown else "") + (" --hidden" if t.playback_only else ""))
     for p in score.parts:
         lines.append(f"# part {p.id} {_quote(p.name)} {_quote(p.abbreviation)} {p.instrument}, staves: {p.staves}")
         lines += [f"clef {address_text(score, p.id, staff, at)} {clef}" for at, staff, clef in p.clefs]

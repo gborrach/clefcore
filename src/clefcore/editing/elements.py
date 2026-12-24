@@ -124,14 +124,14 @@ def _of_score(score: Score) -> Iterator[Element]:
     if opened is not None:
         yield row("repeat", opened, "start")
     yield from (row("meter", i, m.text + (" hidden" if m.hidden else "")) for i, m in score.meters)
-    yield from (row("key", i, k.name) for i, k in score.keys)
+    yield from (row("key", i, k.name + (" hidden" if k.hidden else "")) for i, k in score.keys)
     yield from (row("rehearsal", i, text) for i, text in score.rehearsal)
     yield from (row("volta", v.first, f"{','.join(map(str, v.numbers))} {v.text}".rstrip(), v.last) for v in score.voltas)
     yield from (row("jump", j.bar, f"{j.kind} {j.name}".rstrip()) for j in score.jumps)
     yield from (row("movement", m.first, m.title) for m in score.movements)
     for t in score.tempos:
         yield Element("tempo", _bare(address_text(score, score.parts[0].id, 1, t.at)),
-                      f"{t.bpm} per {format_whole(t.unit)} {t.text}".rstrip(), at=t.at)
+                      f"{t.bpm} per {format_whole(t.unit)} {t.text}".rstrip() + (f", printed {t.shown}" if t.shown else ", not printed" if t.playback_only else ""), at=t.at)
 
 
 def _of_part(score: Score, p) -> Iterator[Element]:

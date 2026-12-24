@@ -69,9 +69,8 @@ def ornament(text):
     (direction('<pedal type="start"/>') + note("G") + direction('<pedal type="change"/>') + note("A")
      + direction('<pedal type="stop"/>'), ["pedal change"]),
     ("<attributes><key><fifths>0</fifths><mode>dorian</mode></key></attributes>" + note("G") + note("A"), ["mode dorian"]),
-    (tempo("<per-minute>90-100</per-minute>"), ["metronome 90-100"]),
+    (tempo("<per-minute>slow</per-minute>"), ["metronome slow", "metronome without a number"]),
     (tempo("<beat-unit>eighth</beat-unit>"), ["metronome with two note values"]),
-    (tempo("<per-minute>90</per-minute>", ' parentheses="yes"'), ["metronome in parentheses"]),
     (direction('<bracket type="start" number="1" line-end="down"/>') + note("G") + note("A")
      + direction('<bracket type="stop" number="1" line-end="down"/>'), ["bracket"]),
     (direction('<wedge type="crescendo" niente="yes" line-type="dashed"/>') + note("G") + note("A")
@@ -260,9 +259,7 @@ HIDDEN = '<{} print-object="no">'
 
 
 @pytest.mark.parametrize("content, lost", [
-    (tempo("<per-minute>90</per-minute>", ' print-object="no"'), "hidden tempo"),
     (chord("major", "").replace("<harmony>", HIDDEN.format("harmony")), "hidden chord symbol"),
-    ("<attributes>" + HIDDEN.format("key") + "<fifths>1</fifths></key></attributes>" + BAR, "hidden key signature"),
     ("<attributes>" + HIDDEN.format("clef") + "<sign>F</sign><line>4</line></clef></attributes>" + BAR, "hidden clef"),
     ('<sound damper-pedal="yes"/>' + BAR, "sound damper-pedal"), ('<sound elevation="20"/>' + BAR, "sound elevation"),
     (BAR.replace("<note>", '<note attack="2">', 1), "note attack"), (BAR.replace("<note>", '<note release="-2">', 1), "note release"),

@@ -30,7 +30,7 @@ from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornam
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, parse_symbol, read_symbol, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (AUTOMATIC, BARLINES, JUMP_TEXT, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (LONGEST_MARK, mark_number, AUTOMATIC, BARLINES, JUMP_TEXT, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
@@ -401,14 +401,14 @@ def _changes(rows) -> tuple:
 
 def _own_keys(sounding, concert, keys) -> tuple:
     """The keys a part has of its own, where they differ from the score's. Keys are compared as they
-    sound, in fifths from 0 to 11, so a transposing part differs only when the music does; a part
+    sound, in fifths from 0 to 11, and by whether they are printed, so a transposing part differs only when the music does; a part
     with no key written has none of its own."""
     if not sounding:
         return ()
     # the first key of a bar counts
     mine, written = dict(reversed(sounding)), dict(reversed(concert))
-    theirs = {i: k.fifths % 12 for i, k in reversed(keys)}
-    a, b, key, own = 0, 0, Key(0), []
+    theirs = {i: (k.fifths % 12, k.hidden) for i, k in reversed(keys)}
+    a, b, key, own = (0, False), (0, False), Key(0), []
     for i in sorted(mine.keys() | theirs.keys()):
         a, b, key = mine.get(i, a), theirs.get(i, b), written.get(i, replace(key, forced=False))
         before = own[-1][1] if own else None                # where a key of its own begins, it says something
@@ -1652,7 +1652,10 @@ class _Reader:
                     key = e.find("key")
                     if key is not None and key.find("fifths") is not None:
                         k = Key(max(-7, min(7, int(_text(key, "fifths")))),
-                                "minor" if _text(key, "mode") == "minor" else "major")
+                                "minor" if _text(key, "mode") == "minor" else "major",
+                                hidden=key.get("print-object") == "no" and (bool(keys) or _text(key, "fifths") != "0"))
+                        if k.hidden and keys and replace(keys[-1][1], hidden=True) == k:
+                            k = keys[-1][1]                    # in force already, and not printed again
                         place = index
                         if e in late:
                             place += 1
@@ -1944,7 +1947,7 @@ class _Reader:
         if self.keeping:
             part = one_piece(part, self.first_piece)
         part = _lines_on_notes(part, bars, self.report, self.moved_graces)
-        file_keys, sounding_keys = keys, [(index, key.fifths % 12) for index, key in keys]
+        file_keys, sounding_keys = keys, [(index, (key.fifths % 12, key.hidden)) for index, key in keys]
         if base_transposition != (0, 0) or changes_read:
             # Convert written keys with the transposition active at each change.
             concert, sounding_keys = [], []
@@ -1956,7 +1959,7 @@ class _Reader:
                     j += 1
                 concert.append((index, replace(written_key(key, (-tr[0], -tr[1])), forced=key.forced)))
                 if keys:
-                    sounding_keys.append((index, (key.fifths + 7 * tr[1]) % 12))
+                    sounding_keys.append((index, ((key.fifths + 7 * tr[1]) % 12, key.hidden)))
             keys = concert
         extra = {"breaks": breaks, "tempos": tempos, "rehearsal": rehearsal, "jumps": jumps, "voltas": sorted(voltas, key=lambda v: v.first),
                  "barflags": barflags, "keys": keys or [(0, Key(0))],
@@ -2512,16 +2515,18 @@ class _Reader:
                     self._shared("tempo", index, first)
                     unit = TYPES.get(_text(x, "beat-unit", "quarter"), Q(1))
                     unit = unit * (2 - Q(1, 2 ** len(x.findall("beat-unit-dot"))))
-                    try:
-                        bpm = _tempo(_text(x, "per-minute", "0"))
-                    except ValueError:
-                        continue
-                    if bpm > 0:
+                    bpm, shown, own_label = _mark(e, x, unit)
+                    if bpm is None and len(x.findall("beat-unit")) < 2 and x.find("metronome-note") is None:
+                        self.report.missing("metronome without a number", self.view.bars[index].number)
+                    if bpm is not None:
+                        label, silent = label if own_label is None else own_label, x.get("print-object") == "no"
+                        if silent:
+                            bpm, unit, shown = bpm * unit, Q(1), ""
                         before_it = [t.text for t in tempos if t.at == acts and t.text]
                         if label and before_it and before_it[-1] != label:
                             directions.append(("text", staff, acts, before_it[-1]))
                         tempos[:] = [t for t in tempos if t.at != acts]
-                        tempos.append(Tempo(acts, bpm, unit, label or "".join(before_it[-1:])))
+                        tempos.append(Tempo(acts, bpm, unit, label or "".join(before_it[-1:]), silent, shown))
                         used_words = True
                 elif x.tag == "rehearsal":
                     self._shared("rehearsal", index, first)
@@ -3599,6 +3604,43 @@ def _respell(step: str, alter: int, octave: int) -> tuple[str, int, int]:
         octave, k = divmod(position, 7)
         alter = sound - 12 * octave - BASE[STEPS[k]]
     return STEPS[position % 7], alter, octave
+
+
+def _mark(direction, x, unit: Q) -> tuple[Fraction | None, str, str | None]:
+    """A <metronome>: the tempo in its unit that is played, what the mark prints instead of that number, and the words of the direction
+    without those that belong to the mark (None when they all stay). Programs write "(q = c. 96)" as words, a mark without a number, and words."""
+    before, after, passed = [], [], False
+    for y in direction.iterfind("direction-type/*"):
+        if y is x:
+            passed = True
+        elif y.tag == "words" and (y.text or "").strip():
+            (after if passed else before).append(y.text.strip())
+    ahead, behind, value = " ".join(before), " ".join(after), " ".join(_text(x, "per-minute").split())
+    inside, label = x.get("parentheses") == "yes", None
+    if len(x.findall("beat-unit")) > 1 or mark_number(value or behind) is None:
+        return None, "", None
+    if ahead.endswith("(") and ")" in behind:
+        inner, _, rest = behind.partition(")")
+        inner = inner.strip(" =")
+        close = re.match(r"[.,]|[-\u2013]\S", inner)              # "72" and "-76" are one range
+        value, inside, label = (value + ("" if close else " ") + inner).strip(), True, " ".join(f"{ahead[:-1].strip()} {rest.strip()}".split())
+    elif not value:
+        value, label = behind.strip(" ="), ahead
+    number = mark_number(value)
+    if number is None:
+        return None, "", None
+    sound, bpm = direction.find("sound"), number
+    if sound is not None and sound.get("tempo"):
+        try:
+            played = Q(round(_tempo(sound.get("tempo")), 2))
+            if abs(played - number * unit) > max(Q(1, 100), played / 2000):          # files round the one or the other
+                bpm = played / unit
+        except ValueError:
+            pass
+    if bpm <= 0:
+        return None, "", None
+    plain_number = re.fullmatch(r"\d+(\.\d+)?", value) and number == bpm
+    return bpm, f"({value[:LONGEST_MARK - 2]})" if inside else "" if plain_number else value[:LONGEST_MARK].strip(), label
 
 
 def _tempo(text: str) -> Fraction:

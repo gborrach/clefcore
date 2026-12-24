@@ -13,6 +13,7 @@ serialisation uniform; docs/Model.md describes the model.
 """
 from __future__ import annotations
 
+import re
 import hashlib
 import json
 from bisect import bisect_left, bisect_right
@@ -424,6 +425,26 @@ class Tempo:
     unit: Q = Q(1)                   # beat unit of the metronome mark, in quarters
     text: str = ""
     playback_only: bool = False  # no printed metronome
+    shown: str = ""                  # what the mark prints instead of `bpm`, which is played: "c. 96", "60-72", "(92)"
+
+    @property
+    def printed(self) -> str:
+        """What stands after the note value of the mark."""
+        return self.shown or f"{float(self.bpm):g}"
+
+    @property
+    def plays_otherwise(self) -> bool:
+        """Whether the number of the mark is not the tempo that is played."""
+        return bool(self.shown) and mark_number(self.shown) != self.bpm
+
+
+LONGEST_MARK = 100                   # characters of `Tempo.shown`
+
+
+def mark_number(text: str) -> Fraction | None:
+    """The first number of a metronome mark in words: 96 in "c. 96"."""
+    found = re.search(r"\d+([.,]\d+)?", text)
+    return Fraction(found[0].replace(",", ".")) if found else None
 
 
 class BarIndex:
@@ -1036,7 +1057,7 @@ def _part_dict(p: Part, ev, tpq: int) -> dict:
                          "actual": t.actual, "normal": t.normal} for t in p.tuplets]} if p.tuplets else {}),
         **({"changes": [{"at": _t(a, tpq), "instrument": i} for a, i in p.changes]} if p.changes else {}),
         **({"repeats": [{"bar": i, "bars": n} for i, n in p.repeats]} if p.repeats else {}),
-        **({"keys": [{"bar": i, **({"fifths": k.fifths, "mode": k.mode, **({"forced": True} if k.forced else {})} if k else {})} for i, k in p.keys]} if p.keys else {}),
+        **({"keys": [{"bar": i, **({"fifths": k.fifths, "mode": k.mode, **({"forced": True} if k.forced else {}), **({"hidden": True} if k.hidden else {})} if k else {})} for i, k in p.keys]} if p.keys else {}),
         **({"transpositions": [{"at": _t(a, tpq), "steps": steps, "semitones": semis} for a, (steps, semis) in p.transpositions]}
            if p.transpositions else {}),
         **({"sounds": [{"at": _t(a, tpq), **sound_dict(x)} for a, x in p.sounds]} if p.sounds else {}),
@@ -1067,9 +1088,9 @@ def _score_dict(score: Score, part) -> dict:
         "meters": [{"bar": i, "meter": f"{m.numerator}/{m.denominator}", **({"symbol": m.symbol} if m.symbol else {}), **({"hidden": True} if m.hidden else {}), **({"forced": True} if m.forced else {}),
                     **({"groups": list(m.groups)} if len(m.groups) > 1 else {})}
                    for i, m in score.meters],
-        "keys": [{"bar": i, "fifths": k.fifths, "mode": k.mode, **({"forced": True} if k.forced else {})} for i, k in score.keys],
+        "keys": [{"bar": i, "fifths": k.fifths, "mode": k.mode, **({"forced": True} if k.forced else {}), **({"hidden": True} if k.hidden else {})} for i, k in score.keys],
         "tempos": [{"at": _t(t.at, tpq), "bpm": _q(t.bpm), "unit": _q(t.unit), **({"text": t.text} if t.text else {}),
-                    **({"playback_only": True} if t.playback_only else {})}
+                    **({"playback_only": True} if t.playback_only else {}), **({"shown": t.shown} if t.shown else {})}
                    for t in score.tempos],
         "rehearsal": [{"bar": i, "text": t} for i, t in score.rehearsal],
         **({"movements": [{"title": m.title, "first": m.first} for m in score.movements]}
@@ -1134,7 +1155,7 @@ def from_dict(d: dict) -> Score:
                                     t["normal"]) for t in p.get("tuplets", [])),
                         tuple((_f(c["at"]), c["instrument"]) for c in p.get("changes", [])),
                         tuple((r["bar"], r["bars"]) for r in p.get("repeats", [])),
-                       tuple((k["bar"], Key(k["fifths"], k["mode"], k.get("forced", False)) if "fifths" in k else None)
+                       tuple((k["bar"], Key(k["fifths"], k["mode"], k.get("forced", False), k.get("hidden", False)) if "fifths" in k else None)
                              for k in p.get("keys", [])),
                        tuple((_f(t["at"]), (t["steps"], t["semitones"])) for t in p.get("transpositions", [])),
                        tuple((_f(x["at"]), Sound(x.get("program", 0), x.get("volume"), x.get("pan"))) for x in p.get("sounds", [])),
@@ -1147,9 +1168,9 @@ def from_dict(d: dict) -> Score:
                   b.get("repeat_start", False), b.get("repeat_end", 0), b.get("counted", True),
                   b.get("system_break", False), b.get("page_break", False)) for b in d["bars"]),
         meters,
-        tuple((k["bar"], Key(k["fifths"], k["mode"], k.get("forced", False))) for k in d["keys"]),
+        tuple((k["bar"], Key(k["fifths"], k["mode"], k.get("forced", False), k.get("hidden", False))) for k in d["keys"]),
         tuple(Tempo(_f(t["at"]), _fraction(t["bpm"]), _fraction(t["unit"]), t.get("text", ""),
-                    t.get("playback_only", False)) for t in d["tempos"]),
+                    t.get("playback_only", False), t.get("shown", "")) for t in d["tempos"]),
         tuple((r["bar"], r["text"]) for r in d["rehearsal"]),
         d["next_id"],
         tuple(Group(g["first"], g["last"], g["symbol"], g.get("name", ""), g.get("barline", True), g.get("short", ""))

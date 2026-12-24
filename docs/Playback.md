@@ -42,6 +42,9 @@ starts to the first tempo mark after its start, which it reaches on that mark's 
 (`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`). A line with no tempo mark after it changes
 nothing. Tempo marks may also stand inside a bar (`tempo b2.3 100`).
 
+The number of the command is the one that is played. `tempo b1 96 --shown "c. 96"` prints other words after the note value, or another
+number, and `tempo b1 96 --hidden` prints no mark.
+
 ## Hairpins
 
 Hairpins also work between two dynamics: MIDI export spreads the change of loudness (velocity)

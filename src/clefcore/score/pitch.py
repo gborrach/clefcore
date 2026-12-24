@@ -154,6 +154,7 @@ class Key:
     fifths: int
     mode: str = "major"  # major | minor
     forced: bool = field(default=False, compare=False)  # printed also where it is in force already
+    hidden: bool = False                                # in force, and not printed
 
     @property
     def name(self) -> str:
@@ -163,7 +164,7 @@ class Key:
     @property
     def command(self) -> str:
         """The key as the command `key` takes it."""
-        return self.name + (" --force" if self.forced else "")
+        return self.name + (" --hidden" if self.hidden else "") + (" --force" if self.forced else "")
 
     def alter_of(self, step: str) -> int:
         if self.fifths > 0:
@@ -291,4 +292,4 @@ def written_key(key: Key, transposition: tuple[int, int], chosen: tuple[int, ...
     steps, semis = transposition
     fifths = key.fifths - 7 * semis + 12 * steps
     fifths = next((x for x in chosen if (x - fifths) % 12 == 0), (fifths + 7) % 12 - 7 if abs(fifths) > 7 else fifths)
-    return key if fifths == key.fifths else Key(fifths, key.mode)
+    return key if fifths == key.fifths else Key(fifths, key.mode, hidden=key.hidden)

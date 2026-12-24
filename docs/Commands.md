@@ -170,9 +170,9 @@ stops before the added rest. Later bars and tempo changes move with the music.
 | bars | `insert bars 2 after b8`, `insert bars 1 before b1`, `insert bars 4 at end`, `delete bars b5-b6`, `copy b1-b4 to b9` |
 | pickup | `add pickup 1/4` (a quarter-note upbeat before bar 1) |
 | meter | `meter b1 3/4` (rebar up to the next meter change), `meter b1 3/4 --keep-bars` (retain bar lengths), `meter b1 3/4 --pad-bars` (fill short bars with rests, preserve the pickup and break ties across the new silence). Both flags refuse longer bars. Use `C`, `C\|` or additive groups like `3+2/8`. `--hidden` keeps the meter in force without printing it. `meter b1 free` writes music without a meter: each bar becomes as long as its notes; `meter b1 X` prints a large X there. `--force` prints a meter that is in force already, which is left out otherwise. See `clefcore guide free-meter` |
-| key | `key b1 D`, `key b9 Bbm`, `key b1 -3`; `key b9 D --force` prints it also where it is in force already |
+| key | `key b1 D`, `key b9 Bbm`, `key b1 -3`; `key b9 D --force` prints it also where it is in force already, `key b9 D --hidden` keeps it in force without printing it |
 | clef | `clef L/b5 treble`, `clef b3.3 bass` (treble, bass, alto, tenor, treble8vb, ...) |
-| tempo | `tempo b1 96`, `tempo b1 60 1/4. "Andante"` |
+| tempo | `tempo b1 96`, `tempo b1 60 1/4. "Andante"`; `tempo b1 96 --shown "c. 96"` prints words with the number or another number than the one played, `--shown "(96)"` prints the mark in parentheses, and `--hidden` prints none |
 | rehearsal mark | `rehearsal b9 A` |
 | bar line | `barline b8 double`, `barline b16 final`, `barline b4 dashed` (also dotted, heavy, heavy-heavy, heavy-light, short, tick, none; `regular` for the plain line) |
 | short bar | `bar b8 length 3/4` (a short bar: a split bar, or before a repeat), `bar b8 length full`; `bar b8 count off` leaves the bar out of the printed bar numbers (addresses still count it), `bar b8 count on` |

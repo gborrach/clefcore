@@ -324,7 +324,7 @@ attributes	level			reported
 attributes	divisions			usual
 attributes	key			usual
 *	key	number		usual	the staff; a different key of one staff is reported
-*	key	print-object	no	reported
+*	key	print-object	no	usual	a key with sharps or flats is in force and not printed
 *	key	print-object	yes	usual
 attributes	time			text+graphics
 *	time	number		usual	the staff; a different meter of one staff is reported
@@ -538,10 +538,10 @@ direction-type	pedal			text+graphics+audio
 *	pedal	sign		usual	read with the attribute line
 *	pedal	type		reported
 direction-type	metronome			text+graphics+audio
-*	metronome	parentheses	yes	reported
+*	metronome	parentheses	yes	text+graphics
 *	metronome	parentheses	no	usual
 *	metronome	print-object	yes	usual
-*	metronome	print-object	no	reported
+*	metronome	print-object	no	text+graphics
 direction-type	octave-shift			graphics
 *	octave-shift	color		graphics
 *	octave-shift	size		reported

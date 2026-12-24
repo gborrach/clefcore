@@ -25,6 +25,11 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- `tempo b1 112 --shown 92` prints another number than the tempo played, `--shown "c. 96"` or `--shown "60-72"` prints words with it,
+  `--shown "(96)"` puts the mark in parentheses, and `--hidden` plays a tempo without a mark. MusicXML import keeps all of them. It
+  played the number of the mark where the file plays another, and joined *about 96* to the title of the tempo or dropped it.
+- `key b1 D --hidden` keeps a key in force without printing it, for the score or for one part. MusicXML import printed such keys. An
+  earlier version prints these marks and keys in the usual way.
 - `cross-staff L/b3.2 yes` draws a note on the other staff of a piano and leaves it in its voice, with its beam, tuplet and slurs; a range
   as `L/b3-b4` does it for a passage. MusicXML import keeps such voices whole. It cut them in two, with hidden rests in the gaps, lost
   the beams across the staves and rounded some tuplets. An earlier version reports a project with such notes as damaged; the file is intact.

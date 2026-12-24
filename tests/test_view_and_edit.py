@@ -206,7 +206,7 @@ OTHER = {
     model.Volta: dict(first=0, last=2, numbers=(3,), open_end=True, text="Last"),
     model.Jump: dict(bar=1, kind="dc", name="B"),
     model.Movement: dict(title="Aria", first=1),
-    model.Tempo: dict(at=3, bpm=Fraction(77), unit=Fraction(1, 2), text="Largo", playback_only=True),
+    model.Tempo: dict(at=3, bpm=Fraction(77), unit=Fraction(1, 2), text="Largo", playback_only=True, shown="c. 77"),
     model.Part: dict(id=None, name="Other", abbreviation="Oth.", instrument="organ", staves=None, clefs=((0, 1, "alto"), (0, 2, "bass")),
                      events=None, spans=None, directions=None, tuplets=None, changes=((0, "violin"),), repeats=((1, 1),), keys=((0, Key(3)),),
                      transpositions=((0, (2, 3)),),

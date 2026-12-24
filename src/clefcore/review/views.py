@@ -121,9 +121,9 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
         "bars": [{"bar": b.number, "start": _quarters(score, b.start), "length": _quarters(score, b.length),
                   **_given(repeat_start=b.repeat_start, repeat_end=b.repeat_end)} for b in bars[lo:hi + 1]],
         "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text, **_given(hidden=m.hidden)}),
-        **({} if written else {"keys": _in_force(score.keys, lo, hi, lambda i, k: {"bar": number(i), "key": k.name})}),
+        **({} if written else {"keys": _in_force(score.keys, lo, hi, lambda i, k: {"bar": number(i), "key": k.name, **_given(hidden=k.hidden)})}),
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
-                    "unit": format_whole(t.unit), **_given(text=t.text, not_printed=t.playback_only)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
+                    "unit": format_whole(t.unit), **_given(text=t.text, shown=t.shown, not_printed=t.playback_only)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
         "rehearsal": [{"bar": number(i), "text": text} for i, text in score.rehearsal if lo <= i <= hi],
         "voltas": [{"first": number(v.first), "last": number(v.last), "numbers": list(v.numbers), **_given(open=v.open_end, text=v.text)}
                    for v in score.voltas if v.first <= hi and v.last >= lo],
@@ -153,7 +153,7 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
                      transposition=[{"address": at(1, pos), "written": "C4", "sounding": sounding}
                                     for pos, sounding in transposition_rows(p)],
                      keys=_in_force(_printed_keys(score, p) if written else score.keys_of(p), lo, hi,
-                                    lambda i, k: {"bar": number(i), "key": k.name}) if written or p.keys else []),
+                                    lambda i, k: {"bar": number(i), "key": k.name, **_given(hidden=k.hidden)}) if written or p.keys else []),
             "notes": notes, "rests": rests,
             "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), **_given(velocity=d.velocity),
                             "value": d.value if written or d.kind != "chord" else
@@ -201,7 +201,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                            page_break=b.page_break)} for k, b in enumerate(bars[lo:hi + 1])],
         "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text, **_given(hidden=m.hidden)}),
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
-                    "unit": format_whole(t.unit), **_given(text=t.text)}
+                    "unit": format_whole(t.unit), **_given(text=t.text, shown=t.shown)}
                    for t in score.tempos if bars[lo].start <= t.at < bars[hi].end and not t.playback_only],
         "above": [{"bar": number(i), "rehearsal": text} for i, text in score.rehearsal if lo <= i <= hi]
         + [{"bar": number(j.bar), "sign": j.kind} for j in score.jumps if lo <= j.bar <= hi]
@@ -280,7 +280,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
 
 def _signature(key) -> dict:
     """The accidentals of a key signature, as drawn."""
-    return {"sharps" if key.fifths >= 0 else "flats": abs(key.fifths)}
+    return {"sharps" if key.fifths >= 0 else "flats": abs(key.fifths), **_given(hidden=key.hidden)}
 
 
 SHIFT = {"8va": -7, "8vb": 7, "15ma": -14, "15mb": 14}
