@@ -122,7 +122,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `flatten` | `file` `output` `--author` | write a new project with the current score as version 0, without the history |
 | `instruments` | — | list instrument names for --parts and `add instrument` |
 | `help` | `[topic]` | Show the options of a command, or the syntax of an edit command |
-| `mcp` | — | Start the [MCP server](MCP.md) over stdio |
+| `mcp` | `--all-tools` | Start the [MCP server](MCP.md) over stdio; with `--all-tools` it lists every tool from the start |
 
 </div>
 

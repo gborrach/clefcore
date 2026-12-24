@@ -269,7 +269,7 @@ _ALL = (
     # ---- copy and paste ----
     Command("copy", "copy bars", (
         ("copy RANGE", "to the project's clipboard"),
-        ("copy RANGE to bN", "over other bars")),
+        ("copy RANGE to bN", "over other bars of the same part and voice; for another part, `copy RANGE` and then `paste`")),
         ("copy b1-b2", "copy b1-b2 to b7"), values=(RANGE, BAR)),
     Command("cut", "move bars to the clipboard", (("cut RANGE", "leaves rests"),), ("cut b1-b2",), values=(RANGE,)),
     Command("paste", "paste the clipboard", (
