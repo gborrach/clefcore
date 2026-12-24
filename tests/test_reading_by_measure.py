@@ -63,6 +63,18 @@ def test_only_one_measure_is_held(tmp_path):
         assert len(seen) == 6
 
 
+@pytest.mark.parametrize("block", (1, 7, 100, 1 << 20))
+def test_a_file_reads_the_same_in_blocks_of_any_size(tmp_path, monkeypatch, block):
+    lyric = "<lyric><text>caffè</text></lyric>"
+    text = document([WHOLE, note("D", 4, extra=lyric), note("E", 4)], [WHOLE, note("F", 2) + note("G", 2), note("G", 4)])
+    expected = read(tmp_path, text)
+    monkeypatch.setattr(reader, "BLOCK", block)
+    score, report = read(tmp_path, text)
+    assert score == expected[0] and vars(report) == vars(expected[1])
+    with pytest.raises(MusicError, match="cannot read a.musicxml as MusicXML"):
+        read(tmp_path, text[:-30])
+
+
 def test_the_peak_of_memory_stays_near_the_size_of_the_score(tmp_path):
     score = new_score(parse_meter("4/4"), parse_key("C"), 1, ("piano",))
     path = tmp_path / "a.musicxml"

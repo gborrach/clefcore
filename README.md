@@ -174,7 +174,7 @@ Pure Python, standard library only, no compiled extension.
 - **Integer ticks.** Positions and lengths are `int`, on the coarsest grid that holds the score exactly: 1 tick to a quarter note for quarters, 2 with eighths, 3 with triplet eighths. No float positions, no rounding drift.
 - **Immutable score.** Frozen dataclasses. An edit rebuilds what it touches and shares the rest with the previous version.
 - **Memoised checks.** In a voice of plain notes, identical bars are checked once, through an LRU cache.
-- **Streaming import.** Partwise MusicXML goes through a pull parser, one measure at a time, without holding the whole tree.
+- **Streaming import.** Partwise MusicXML is read in blocks and one measure at a time, without holding the whole tree.
 - **Delta history.** A snapshot every 50 versions, RFC 6902 patches in between, a SHA-256 digest for each version. Opening a project leaves the patches unparsed.
 
 <!-- clefcore:performance:start -->
@@ -183,14 +183,14 @@ Pure Python, standard library only, no compiled extension.
 | Operation | Time | Peak Python memory |
 |:---|---:|---:|
 | Open a project | 55 ms | 19 MB |
-| Open, edit and save a new version | 137 ms | 22 MB |
-| Write 800 bars to an empty project | 455 ms | 26 MB |
+| Open, edit and save a new version | 134 ms | 22 MB |
+| Write 800 bars to an empty project | 458 ms | 26 MB |
 | Validate the score | 18 ms | 5 MB |
 | Transpose the whole score | 146 ms | 22 MB |
-| Merge two edited versions | 29 ms | 10 MB |
-| Read a MusicXML file | 291 ms | 15 MB |
-| Generate MusicXML | 51 ms | 9 MB |
-| Generate MIDI | 25 ms | 11 MB |
+| Merge two edited versions | 28 ms | 10 MB |
+| Read a MusicXML file | 238 ms | 15 MB |
+| Generate MusicXML | 46 ms | 9 MB |
+| Generate MIDI | 18 ms | 11 MB |
 
 </div>
 

@@ -16,6 +16,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from math import gcd, lcm
+from operator import itemgetter
 from pathlib import Path
 
 from ..files import replacing
@@ -46,7 +47,12 @@ QUARTER_UP = (10240 & 0x7F, 10240 >> 7)
 
 # ---- writing ---------------------------------------------------------------------------------
 
+ONE_BYTE = [bytes([n]) for n in range(128)]
+
+
 def _var(n: int) -> bytes:
+    if 0 <= n < 128:                     # most of the times between two events
+        return ONE_BYTE[n]
     if not 0 <= n < 1 << 28:             # a variable-length quantity holds 28 bits
         raise ValueError(f"MIDI time out of range: {n}")
     out = [n & 0x7F]
@@ -60,7 +66,7 @@ def _var(n: int) -> bytes:
 def _track(events: list[tuple[int, int, bytes]]) -> bytes:
     """events: (tick, order, bytes without delta time)."""
     chunks, last = [], 0
-    for tick, _, body in sorted(events, key=lambda x: (x[0], x[1])):
+    for tick, _, body in sorted(events, key=itemgetter(0, 1)):
         chunks += (_var(tick - last), body)
         last = tick
     chunks.append(_var(0) + b"\xff\x2f\x00")
@@ -205,11 +211,15 @@ def _velocity(loudness, level_at, e: Event, h: Head) -> int:
     levels, accents = loudness[e.staff]
     k = bisect_right(level_at[e.staff], e.onset)          # the last dynamic at or before the note
     velocity = accents.get(e.onset, levels[k - 1][1] if k else 80)
+    if not e.marks:
+        return min(127, velocity)
     return min(127, velocity + max((ARTICULATION_VELOCITY.get(m, 0) for m in e.marks), default=0))
 
 
 def _length(e: Event) -> Q | None:
     """The part of its written length a staccato or staccatissimo note sounds for."""
+    if not e.marks:
+        return None
     return min((ARTICULATION_LENGTH[m] for m in e.marks if m in ARTICULATION_LENGTH), default=None)
 
 
@@ -280,7 +290,7 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
     harmonics = has_harmonics(part)
     for e in played:
         semis = part.transposition_at(e.onset)[1] if part.changes or part.transpositions else base
-        pitches = [h.pitch.midi + (0 if h.pitch.drum else semis) for h in e.heads]
+        pitches = [h.pitch.midi + (0 if not semis or h.pitch.drum else semis) for h in e.heads]
         if harmonics:
             pitches = sounds(part.instrument_at(e.onset), e.marks, [(p, h.notehead == "diamond") for p, h in zip(pitches, e.heads)])
         for h, pitch in zip(e.heads, pitches):
@@ -361,7 +371,7 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
     channels = [c for c in range(16) if c != 9]
     # A quarter tone is the semitone below it on a second channel of its part, which a pitch bend
     # raises by 50 cents throughout: other notes of the part, held or released, stay in tune.
-    bent_parts = [p.id for p in score.parts if any(h.pitch.quarter_tone for e in p.events for h in e.heads)]
+    bent_parts = [p.id for p in score.parts if any(type(h.pitch.alter) is float for e in p.events for h in e.heads)]
     spare = channels[len(score.parts):] or channels[-1:] if bent_parts else []
     if bent_parts:
         channels = [c for c in channels if c not in spare]
@@ -392,7 +402,7 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
             ev += [(0, 2, bytes([0xB0 | up, control, value])) for control, value in BEND_RANGE]
             ev.append((0, 2, bytes([0xE0 | up, *QUARTER_UP])))
         for start, end, pitch, velocity, heads, _ in sounding(score, part, ornaments, tempo):
-            channel = DRUM_CHANNEL if heads[0].pitch.drum else ch
+            channel = DRUM_CHANNEL if type(heads[0].pitch) is Stroke else ch
             if type(pitch) is float:
                 pitch, channel = int(pitch), up
                 if crowded:
