@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An edit names every bar that a line, a repeat or an ending covers, and `blame` too: `slur b1.1 b3.1` changes bars 1-3, and no longer bar 1 alone. `show --marks`
+  with a range leaves out a hairpin or a tempo line that ends where the range starts.
 - **An edit command refuses what it has no use for**: a word too many (`copy b1 to b2 now`), an option it does not have (`delete b1 --shfit`), a part that
   is not there (`tempo tuba/b1 90`) and a range it cannot read (`replace C5 D5 on b2`, which changed the whole score). They were left aside without a word.
   Words without quotes are still one text, as in `text b1.1 dolce cantabile`.

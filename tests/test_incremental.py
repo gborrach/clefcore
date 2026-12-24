@@ -20,7 +20,8 @@ COMMANDS = ["dyn piano.R/b2.1 f", "transpose piano/b2 up M2", "copy piano/b1 to 
             "pitch piano.R1/b1.1:E5 F5", "octave up violin/b3", "retrograde piano/b2", "augment piano.R1/b1 to b3",
             "write b1 | violin.11: 1 R 1", "delete bars b4", "barline b2 double", "delete piano.R1/b1.1", "cresc violin/b1.1 b2.1",
             "remove dyn piano.R/b1.1", "add note piano.R1/b2.1 C6", "set length piano.R1/b1.1 1/2",
-            "remove slur violin/b2.1", "text violin/b3.1 \"dolce\"", "dyn piano.R/b1.1 p", "transpose b1-b4 up P8"]
+            "remove slur violin/b2.1", "text violin/b3.1 \"dolce\"", "dyn piano.R/b1.1 p", "transpose b1-b4 up P8",
+            "slur piano.R1/b1.1 b3.1", "volta b2-b4 1", "repeat b2-b4", "ottava violin/b1.1 b3.1 8va"]
 
 
 @pytest.mark.parametrize("command", COMMANDS)
@@ -30,6 +31,18 @@ def test_touched_bars_and_same_music_match_the_full_comparison(command):
     assert touched_bars(s, t) == _touched_all(s, t)
     assert same_music(s, t) == (_musical(s) == _musical(t))
     assert touched_bars(t, t) == [] and same_music(t, t)
+
+
+@pytest.mark.parametrize("line, bars", [
+    ("slur violin/b1.1 b3.1", [1, 2, 3]), ("cresc violin/b1.1 b2.3", [1, 2]), ("dim violin/b2.1 b3.end", [2, 3]), ("rit violin/b1.1 b3.1", [1, 2]),
+    ("ottava violin/b1.1 b2.1 8va", [1, 2]), ("trill violin/b1.1 b2.1", [1, 2]), ("volta b2-b4 1", [2, 3, 4]), ("repeat b1-b3", [1, 2, 3]), ("repeat b2-b4 3", [2, 3, 4]), ("slur violin/b1.1 b1.3", [1])])
+def test_a_line_changes_every_bar_that_it_covers(line, bars):
+    from clefcore.editing.cleftext import show_marks
+    s = apply_batch(duo(), ["remove slur violin/b2.1"]).score
+    drawn = apply_batch(s, [line])
+    assert drawn.bars == bars
+    assert [n for n in range(1, 5) if show_marks(s, first=n, last=n) != show_marks(drawn.score, first=n, last=n)] == bars
+    assert touched_bars(drawn.score, s) == bars                          # and so does taking it away
 
 
 def test_bar_index_is_exact_near_float_ties():
