@@ -125,6 +125,10 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 
 Grace notes that the file gives another voice than their note go to the voice of the note.
 
+A second staff in tablature is left out when it has the notes of the first, which is the same music drawn twice. When the file
+names neither a title nor an author, the largest text in the middle of the first page is taken as the title and the one at the right
+as the composer. The report names both choices.
+
 Where a file leaves a gap in a voice it prints nothing there, so the rest that fills it is hidden. An `<offset>` moves a tempo mark
 and not the tempo, as MusicXML says; in files of MuseScore it is the place of the tempo, since MuseScore writes a tempo that
 changes inside a long note this way.

@@ -206,9 +206,10 @@ def harmony_xml(text: str, staff: int, spelling: str = "", inverted: bool = True
 
 # --- figured bass -------------------------------------------------------------
 # A figured bass is a run of figures below the bass staff, each an optional accidental and a
-# number: the interval to play above the bass note. `6 #4` is a sixth and a sharpened fourth.
+# number: the interval to play above the bass note. `6 #4` is a sixth and a sharpened fourth. An accidental
+# alone is about the third, and its number is 0.
 
-_FIGURE = re.compile(r"(#|b|n)?(\d+)")
+_FIGURE = re.compile(r"(#|b|n)?(\d+)|(#|b|n)")
 _PREFIX = {"": "", "#": "sharp", "b": "flat", "n": "natural"}
 _PREFIX_OF = {"sharp": "#", "plus": "#", "flat": "b", "natural": "n"}
 
@@ -220,20 +221,20 @@ def parse_figures(text: str) -> tuple:
         m = _FIGURE.fullmatch(tok)
         if not m:
             raise MusicError(f"unknown figured bass {text!r}: space-separated numbers, each optionally "
-                             f"prefixed with #, b or n, e.g. 6 #4")
-        figures.append((m.group(1) or "", int(m.group(2))))
+                             f"prefixed with #, b or n, or one of these alone, e.g. 6 #4 or #")
+        figures.append((m.group(1) or m.group(3) or "", int(m.group(2) or 0)))
     if not figures:
         raise MusicError(f"empty figured bass {text!r}: at least one figure is needed")
     return tuple(figures)
 
 
 def figures_text(figures: tuple) -> str:
-    return " ".join((acc or "") + str(num) for acc, num in figures)
+    return " ".join((acc or "") + (str(num) if num or not acc else "") for acc, num in figures)
 
 
 def figured_bass_xml(text: str, staff: int) -> str:
     out = ""
     for acc, num in parse_figures(text):
         prefix = _PREFIX[acc]
-        out += "<figure>" + (f"<prefix>{prefix}</prefix>" if prefix else "") + f"<figure-number>{num}</figure-number></figure>"
+        out += "<figure>" + (f"<prefix>{prefix}</prefix>" if prefix else "") + (f"<figure-number>{num}</figure-number>" if num or not acc else "") + "</figure>"
     return f'<figured-bass placement="below">{out}<staff>{staff}</staff></figured-bass>'

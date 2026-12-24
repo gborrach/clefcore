@@ -91,7 +91,7 @@ def test_figures_round_trip(text):
     assert figures_text(parse_figures(text)) == text
 
 
-@pytest.mark.parametrize("text", ["", "x4", "6 #x4", "#"])
+@pytest.mark.parametrize("text", ["", "x4", "6 #x4"])
 def test_bad_figures_rejected(text):
     with pytest.raises(MusicError):
         parse_figures(text)

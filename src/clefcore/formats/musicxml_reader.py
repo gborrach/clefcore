@@ -19,7 +19,7 @@ from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from contextlib import contextmanager
 from functools import lru_cache
-from itertools import count
+from itertools import accumulate, count
 from math import gcd, lcm
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
@@ -28,7 +28,7 @@ from .coverage import SIMPLIFIED, element_class, represented
 from .musicxml import AccidentalState
 from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornament_accidentals
 from ..score.kept import KEPT, facts, items, one_piece
-from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, symbol_text
+from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, parse_symbol, read_symbol, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (AUTOMATIC, BARLINES, JUMP_TEXT, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
@@ -54,7 +54,7 @@ ORNAMENTS = {"trill-mark": "trill", "mordent": "mordent", "inverted-mordent": "u
 TEMPO_WORDS = {"rit.": "rit", "rit": "rit", "ritard.": "rit", "ritardando": "rit", "ritenuto": "rit", "riten.": "rit",
                "accel.": "accel", "accel": "accel", "accelerando": "accel", "rall.": "rall", "rall": "rall",
                "rallentando": "rall"}
-_WORD_LINES = ((re.compile(r"\bcresc"), "cresc"), (re.compile(r"\bdim(\.|in|$)|\bdecresc"), "dim"), (re.compile(r"\brall(\.|ent|$)"), "rall"),
+_WORD_LINES = ((re.compile(r"\bcresc"), "cresc"), (re.compile(r"\bdim(\.|in|$)|\bdecresc"), "dim"), (re.compile(r"\brall(\.|ent|$)|\ballarg"), "rall"),
                (re.compile(r"\brit(\.|ard|en|$)"), "rit"), (re.compile(r"\baccel"), "accel"))
 CREATORS = ("composer", "arranger", "lyricist", "poet", "translator")
 NOTEHEAD_NAMES = {"diamond", "cross", "x", "slash", "triangle", "circle-x", "none"}
@@ -300,6 +300,48 @@ def _inside_chords(measure: ET.Element) -> set[int]:
                 out.update(held)
             held.clear()
     return out
+
+
+def _verse_name(lyric: ET.Element) -> str:
+    return lyric.get("number") or lyric.get("name") or "1"
+
+
+def _verse_numbers(names) -> dict[str, int]:
+    """The verse for each number or name of a part: a name ending in a number, as part1verse2, has that one if it is free, and
+    another name, as chorus, the first one free."""
+    out = {x: int(x) for x in names if x.isdigit()}
+    for x in names:
+        if x not in out:
+            said, used = re.search(r"\d+$", x), set(out.values())
+            number = int(said[0]) if said else 0
+            out[x] = number if number and number not in used else next(n for n in count(1) if n not in used)
+    return out
+
+
+def _page_texts(root: ET.Element) -> tuple[str, str]:
+    """The title and the composer among the texts of the first page that the file does not name: the largest one in the middle
+    and the first one at the right."""
+    title, composer = (0.0, 0.0, ""), ""
+    for credit in root.findall("credit"):
+        words = credit.findall("credit-words")
+        if not words or credit.find("credit-type") is not None or credit.get("page", "1") != "1":
+            continue
+        text, first = " ".join(filter(None, (_line(w.text) for w in words))), words[0]
+        side = first.get("justify") or first.get("halign")
+        try:
+            place = float(first.get("font-size") or 0), float(first.get("default-y") or 0), text
+        except ValueError:
+            continue
+        if side == "center" and text and place[:2] > title[:2]:
+            title = place
+        elif side == "right" and text and not composer and not re.search(r"\u00a9|\(c\)|copyright|www\.|http|^\W*\d*\W*$", text, re.I):
+            composer = text
+    return title[2], composer if title[2] else ""
+
+
+def _steps(chromatic: int) -> int:
+    """The steps of a transposition by so many semitones, for a file that does not say them."""
+    return (abs(chromatic) * 7 + 6) // 12 * (1 if chromatic > 0 else -1)
 
 
 def _own_text(text: str, numbers: tuple[int, ...]) -> str:
@@ -979,6 +1021,7 @@ class _Scan:
 
     def __init__(self):
         self.ids: list[str] = []                      # of the parts
+        self.verses: list[dict[str, None]] = [{}]     # the numbers and names of the verses of each part, as they come
         self.counts: list[int] = []                   # measures of each part
         self.lengths: list[list | None] = [[]]        # _length of the notes of each part, in order
         self.reach: list[Q] = []
@@ -1000,6 +1043,7 @@ class _Scan:
         self.ids.append(xml_id)
         self.counts.append(self.index)
         self.lengths.append([])
+        self.verses.append({})
         self._start()
 
     def measure(self, measure: ET.Element) -> None:
@@ -1057,6 +1101,8 @@ class _Scan:
                 stroke = False
             elif tag == "unpitched":
                 stroke = True
+            elif tag == "lyric":
+                self.verses[-1][_verse_name(x)] = None
             elif lead and id(x) in lead or stroke and tag == "instrument":
                 continue
             kind = kinds.get(tag)
@@ -1270,6 +1316,7 @@ class _Reader:
             if scan.counts[k] != len(bars):
                 raise MusicError(f"part {name!r} has {scan.counts[k]} measures, the first part {len(bars)}")
             self._lengths, scan.lengths[k] = iter(scan.lengths[k]), None
+            self.verses = _verse_numbers(scan.verses[k])
             part, extra = self._part(measures, name, bars, k == 0, next_id, [p.id for p in parts], pid_xml, declared,
                                      sp.find("midi-instrument").get("id") if sp is not None and sp.find("midi-instrument") is not None else "")
             if sp is not None and _text(sp, "part-abbreviation"):
@@ -1394,6 +1441,12 @@ class _Reader:
                 lines = {_line(x) for w in credit.findall("credit-words") for x in (w.text or "").splitlines()} - {""}
                 if kind not in CREATORS or not lines <= set(meta.values()):     # not what the file says already of another author
                     meta[kind] = " ".join(words).strip()
+        if not left and not any(meta.get(x) for x in ("title", *CREATORS)):
+            meta["title"], meta["composer"] = _page_texts(root)
+            found = [f"the {x} {meta[x]!r}" for x in ("title", "composer") if meta[x]]
+            if found:
+                self.report.notes.append(f"{' and '.join(found)} {'are' if len(found) > 1 else 'is'} taken from the texts of the first page, "
+                                         "where the file does not say what they are")
         if not meta.get("subtitle"):
             meta["subtitle"] = next((_line(x.text) for x in root.iterfind("identification/miscellaneous/miscellaneous-field")
                                      if x.get("name") == "subtitle"), "")
@@ -1507,6 +1560,7 @@ class _Reader:
         self.details = False                          # whether a tie has a side or a rest a height
         lines_read: list[_LineEnd] = []               # the ends of pedals and of octave and dashed lines
         cuts: list[int] = []                          # how many notes stand before each measure
+        tablature = False                             # the second staff is one
         moved_key = -1                                # the bar whose key was written inside the bar before
         sounds: list[tuple[int, ET.Element | None]] = []      # (position, midi-instrument) of a change within the part
         instrument_id = ""                            # of the first note
@@ -1562,7 +1616,8 @@ class _Reader:
                         semitones = float(_text(tr, "chromatic", "0"))
                         if semitones != round(semitones):
                             report.missing("transposition by a part of a semitone", bar.number)
-                        new = (int(_text(tr, "diatonic", "0") or 0) + 7 * octave, round(semitones) + 12 * octave)
+                        steps = _text(tr, "diatonic")
+                        new = ((int(steps) if steps else _steps(round(semitones))) + 7 * octave, round(semitones) + 12 * octave)
                         if (index, t) == (0, 0):
                             first_transposition = new
                         elif new != transposition:
@@ -1591,6 +1646,7 @@ class _Reader:
                             keys.append((index, replace(k, forced=True)))
                     for c in e.findall("clef"):
                         number = int(c.get("number", "1"))
+                        tablature = tablature or number == 2 and _text(c, "sign") == "TAB"
                         sign, octaves = _text(c, "sign", "G"), int(_text(c, "clef-octave-change", "0") or 0)
                         line = int(_text(c, "line") or {"F": 4, "C": 3}.get(sign, 2))
                         clef = _clef_name(sign, line, octaves)
@@ -1630,6 +1686,9 @@ class _Reader:
                             raw = _whole(e, "duration", "0")
                             t = clock.advance(raw, raw * (grid // divisions))
                         continue
+                    if n.grace and n.lyrics:
+                        report.missing("lyric on a grace note", bar.number)
+                        n.lyrics = ()
                     if e.find("voice") is None:                # it goes where the notes before it leave room
                         if n.chord and notes:
                             n.xml_voice = notes[-1].xml_voice
@@ -1767,6 +1826,13 @@ class _Reader:
         if staves == 1 and any(n.staff == 2 for n in notes):
             staves = 2
             report.notes.append(f"part {name}: notes on a second staff that the file does not declare; read as two staves")
+        if staves == 2 and tablature and self._same_as_first_staff(notes):
+            before = [0, *accumulate(n.staff != 2 for n in notes)]
+            cuts, notes, staves = [before[c] for c in cuts], [n for n in notes if n.staff != 2], 1
+            above = {(d[0], *d[2:]) for d in directions if d[1] != 2}
+            directions = [d for d in directions if d[1] != 2 or d[0] != KEPT and (d[0], *d[2:]) not in above]
+            spans[:] = [x for x in spans if x[1] != 2]
+            report.notes.append(f"part {name}: the tablature has the notes of the staff above it, and is left out")
         # instrument
         first_clef = next((c for _, s, c in clefs if s == 1), "treble")
         base_transposition = first_transposition if changes_read else transposition
@@ -1899,6 +1965,9 @@ class _Reader:
         staff = int(_text(e, "staff", "1") or 1)
         voice = _text(e, "voice", "1")
         rest = e.find("rest")
+        if rest is not None and grace is not None:
+            report.missing("rest as a grace note", bar.number)
+            return None
         pitch = None
         if rest is None:
             p = e.find("pitch")
@@ -2007,10 +2076,8 @@ class _Reader:
                 report.missing("fingering other than one finger", bar.number)
         marks = list(ordered_marks(marks))
         lyrics = []
-        verses: dict[str, int] = {}
         for ly in e.findall("lyric"):
-            number = ly.get("number", "1")
-            verse = int(number) if number.isdigit() else verses.setdefault(number, len(verses) + 1)
+            verse = self.verses.get(_verse_name(ly), 1)
             texts = [x.text or "" for x in ly.findall("text")]
             if not any(texts):
                 continue
@@ -2154,6 +2221,15 @@ class _Reader:
     def _harmony(self, e, bar_number: int) -> tuple[str | None, str]:
         """The chord symbol of a <harmony> and its spelling, or None (reported) when clefcore cannot hold it."""
         kind = {"minor-major": "major-minor"}.get(_text(e, "kind"), _text(e, "kind"))
+        step, named, other = e.find("root/root-step"), e.find("kind"), ""
+        said = (named.get("text") or "").strip() if named is not None else ""
+        # a text that starts with a capital, as H7 or N.C., stands for the root too
+        if named is not None and step is not None and step.get("text") != "" and (not kind or kind == "none" and said and not said[0].isupper()):
+            try:                                             # a chord that the format has no kind for: its text may say it
+                kind = parse_symbol(read_symbol("C" + said)[0])[2]
+            except MusicError:
+                self.report.missing(f"harmony kind {said}", bar_number)
+                kind, other = "major", said
         if e.find("root") is None or kind not in KINDS and kind != "none":
             self.report.missing(f"harmony {kind or 'without a root'}", bar_number)
             return None, ""
@@ -2193,6 +2269,8 @@ class _Reader:
                 del degrees[0]
         root, root_alter = _text(e, "root/root-step", "C"), alter(_text(e, "root/root-alter"))
         symbol = symbol_text(root, root_alter, kind, bass, alter(_text(e, "bass/bass-alter")), tuple(degrees))
+        if other:
+            return symbol, other
         written = e.find("kind").get("text")
         if e.find("kind").get("use-symbols") == "yes" and not set(written or "") & set("-+°oø△Δ("):
             written = SYMBOLS.get(kind, written)               # the text is for programs without the symbols
@@ -2207,12 +2285,12 @@ class _Reader:
         from ..score.harmony import _PREFIX_OF
         figures = []
         for fig in e.findall("figure"):
-            number = _text(fig, "figure-number")
-            try:
-                num = int(number)
-            except (TypeError, ValueError):
-                self.report.missing("figured bass without a figure number", bar_number)
-                return None
+            number = _text(fig, "figure-number").strip()
+            if not number.isdigit() and (number or _text(fig, "prefix") not in _PREFIX_OF):
+                self.report.missing("figured bass line" if not number and fig.find("extend") is not None
+                                    else "figured bass without a figure number", bar_number)
+                continue
+            num = int(number or 0)                           # an accidental alone is about the third
             if _text(fig, "suffix"):
                 self.report.missing("figured bass overstrike", bar_number)
             if fig.find("extend") is not None:
@@ -2269,6 +2347,18 @@ class _Reader:
     def _hidden_repeat(self, sound, index: int, first: bool, barflags) -> None:
         if first and sound.get("forward-repeat") == "yes" and not barflags.get(index, {}).get("repeat_start"):
             self.report.missing("sound forward-repeat without a sign", self.view.bars[index].number)
+
+    def _verses_of_chord(self, own, more, bars, at) -> tuple[Lyric, ...]:
+        """The verses of a chord: its notes can each have some."""
+        if not more or not own:
+            return own or more
+        for x in more:
+            same = next((y for y in own if y.verse == x.verse), None)
+            if same is None:
+                own = (*own, x)
+            elif same.text != x.text:
+                self.report.missing("lyric with a repeated verse number", _bar_number(bars, at))
+        return tuple(sorted(own, key=lambda x: x.verse))
 
     def _hairpins(self, ends, spans) -> None:
         """Pair the ends of the hairpins in time: a file can write a later end first. At one place a hairpin ends before the
@@ -2505,6 +2595,13 @@ class _Reader:
         result.extend(pending)
         return result
 
+    @staticmethod
+    def _same_as_first_staff(notes: list[_Note]) -> bool:
+        """Whether the second staff has the notes of the first, at the same times."""
+        rows = [Counter((n.onset, n.duration, n.pitch.midi) for n in notes if n.pitch is not None and not n.grace and (n.staff == 2) == second)
+                for second in (False, True)]
+        return bool(rows[1]) and rows[0] == rows[1]
+
     def _reuse_voices(self, notes: list[_Note], cuts: list[int], staves: int, name: str) -> None:
         """A staff holds four voices. When a file has more on it, though not in one bar, a voice beyond the four takes, bar by
         bar, the place of one that is silent. `cuts` are the notes before each measure."""
@@ -2630,7 +2727,7 @@ class _Reader:
                     if n.tie_stop:
                         incoming_ties.add(head.id)
                     updated = replace(current, heads=tuple(sorted(current.heads + (head,), key=lambda h: h.pitch.midi)),
-                                      lyrics=current.lyrics or n.lyrics,
+                                      lyrics=self._verses_of_chord(current.lyrics, n.lyrics, bars, n.onset),
                                       marks=ordered_marks(current.marks + n.marks))
                     if "cue" in updated.marks and chosen(updated.look, "size"):           # a cue is small, and not played
                         updated = replace(updated, look=choose(updated.look, "size", ""))

@@ -306,7 +306,7 @@ forward	level			reported
 forward	voice			usual
 forward	staff			usual
 direction	direction-type			text+graphics
-direction	offset			usual
+direction	offset			usual	moves the sign; a tempo only with sound="yes" or in files of MuseScore
 *	offset	sound		usual
 direction	footnote			reported
 direction	level			reported
@@ -351,7 +351,7 @@ attributes	staff-details			usual
 *	staff-details	print-spacing		layout
 *	staff-details	show-frets		layout
 attributes	transpose			text+graphics+audio
-*	transpose	number		usual	the staff
+*	transpose	number		usual	the staff; staves that differ are reported
 attributes	for-part			reported
 attributes	directive			reported
 attributes	measure-style			usual
@@ -583,7 +583,7 @@ staff-details	staff-tuning			kept
 staff-details	capo			kept
 staff-details	staff-size			layout
 *	staff-size	scaling		layout
-transpose	diatonic			text+graphics
+transpose	diatonic			usual	without it the steps follow from the semitones
 transpose	chromatic			text+graphics+audio
 transpose	octave-change			text+audio
 transpose	double			reported

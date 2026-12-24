@@ -114,7 +114,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('spelling of a chord symbol', ('spelling',), '`spelling chord b1.1 "mi7"` prints Dmi7 for a Dm7, `spelling chord b1.1 auto` Dm7 again'),
         ('figured bass', ('figured-bass',),
          '`figured-bass b1.1 6 #4` (figures below the staff: each number is the interval above the bass '
-         'note, optionally prefixed with #, b or n)'),
+         'note, optionally prefixed with #, b or n; one of these alone is about the third)'),
         ('pedal', ('pedal',),
          '`pedal L/b1.1 b1.4`'),
         ('text', ('text',),
