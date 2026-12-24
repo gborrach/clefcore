@@ -650,9 +650,12 @@ class Score:
 
     def printed_numbers(self) -> list[int | None]:
         """The number printed over each bar: bars not counted print none, and the count goes on
-        after them."""
+        after them. Each movement after the first bar counts from 1."""
         out, n = [], self.bars[0].number if self.bars else 1
-        for b in self.bars:
+        firsts = {m.first for m in self.movements if m.first}
+        for i, b in enumerate(self.bars):
+            if i in firsts:
+                n = 1
             out.append(n if b.counted else None)
             n += b.counted
         return out

@@ -182,6 +182,8 @@ def split_items(text: str) -> list[str]:
 def parse_line(text: str) -> tuple[int, list[tuple[Lane, list[tuple[tuple[int, Q] | None, Item]]]]]:
     """One bar line: 'b5 | R1: ... | L1: ...' (the bars after the first may also omit '|')."""
     m = re.match(r"^\s*b(\d+)\s*(.*)$", text)
+    if not m and (voice := re.match(r"\s*(\S+)\s+b\d+\s*:", text)):
+        raise MusicError(f"{voice[1]!r} is not a voice; name the staff and the voice, such as R1, L2 or 11, after the part if there are several: violin.11")
     if not m:
         raise MusicError(f"a bar line starts with its number, e.g. `b5 | R1: 1 C5 1/4; ...`: {text[:40]!r}")
     blocks = []

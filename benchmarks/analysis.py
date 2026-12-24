@@ -134,6 +134,8 @@ def prepare_phase(name, path, xml_path, lines, baseline):
     if name == "open":
         operation()  # First read after rewriting can wait on the filesystem.
         return operation, lambda: None
+    if name == "save":
+        return operation, lambda: None         # a loaded project is not saved over a file that changed after it was read
     return operation, lambda: path.write_bytes(baseline)
 
 

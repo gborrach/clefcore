@@ -82,6 +82,8 @@ CASES = [
     ("edit a.clef 'write violin/b1 abc: \"C2\"' @without music21", MISSING, "clefcore[import]"),
     ("edit a.clef 'copy violin/b1' @disk full", FILE, "No space left"),
     ("edit a.clef --file none.txt", FILE, "no file none.txt"),
+    ("edit a.clef 'dyn violin/b1.1 p' --file none.txt", INPUT, "as words or in a --file, not both"),
+    ("edit a.clef 'dyn violin/b1.1 p' @file keeps changing", CONFLICT, "other programs keep changing a.clef"),
     ("unfold none.clef", FILE, "no project file"),
     ("unfold jumps.clef", INVALID, "no segno to go back to"),
     ("unfold repeats.clef @disk full", FILE, "No space left"),
@@ -171,7 +173,7 @@ CASES = [
     ("find a.clef", INPUT, "give a pattern"),
     ("find a.clef --pitch Q", INPUT, "bad pitch 'Q'"),
     ("summary a.clef viola", INPUT, "no part 'viola'"),
-    ("tag a.clef 12", INPUT, "a tag is a word"),
+    ("tag a.clef 12", INPUT, "a tag is one word"),
     ("blame a.clef x", INPUT, "bad bar range 'x'"),
     ("compact a.clef --keep-last -1", INPUT, "keep"),
     ("compact long.clef --keep-last 1 @disk full", FILE, "No space left"),
@@ -263,6 +265,8 @@ def prepare(what, monkeypatch):
             monkeypatch.setitem(sys.modules, name, None)
     elif what == "disk full":
         monkeypatch.setattr(os, "replace", _full)
+    elif what == "file keeps changing":
+        monkeypatch.setattr("clefcore.history.project.Project.is_current", lambda self: False)
     elif what == "upgrade fails":
         monkeypatch.setattr("clefcore.history.project.Project.upgrade", _full)
     elif what in ("import invalid", "result invalid"):

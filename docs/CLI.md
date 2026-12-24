@@ -32,14 +32,22 @@ Write using written pitch.
 ## Editing and output
 
 `write` replaces the specified voices in each bar. Supply lines as arguments,
-through standard input, or with `-`. Piped text and redirected output are UTF-8 on every system. `--fill` fills gaps with rests.
-`edit` accepts one command per line, including via `--file`. A batch is applied
+through standard input, or with `-`. A bar after the last one is added, with the bars before it. Piped text and redirected output are UTF-8 on every system. `--fill` fills gaps with rests.
+`edit` accepts one command per line, also from a file with `--file` (`-` is standard input), in place of the commands given as words. A batch is applied
 atomically. Use `--dry-run` to preview supported edits and `--message` to
 annotate a version. Set `--author` on editing commands or use
 `CLEFCORE_AUTHOR` (default `user`).
 
 Add `--json` to a project command for a JSON response with `schema` and `ok`.
-Successful responses contain operation-specific fields. Failures contain
+Successful responses contain the fields of the operation. These mean the same in all of them:
+
+- `changed`: whether the score changed; `reason` says why it did not. `bars` lists the bars that changed.
+- `left_out`: signs that were not written, because they repeat what is in force already, such as a second `4/4`. `dropped`: what went from the
+  elements that Clefcore keeps from a MusicXML file without understanding them.
+- `warnings`: problems in the score after the change. `notes`: what else is good to know.
+- `dry_run`: nothing was written. `preview` is the bar text that the real run would give. `valid` is false when the real run would be refused.
+
+Failures contain
 `error` and `exit_code`. A failed batch adds `command_index` and `command`, the command that failed
 or that made the result invalid, and `suggestion` or `errors` when they help. When the command line
 itself is not valid, standard error explains it and the exit code is 2.

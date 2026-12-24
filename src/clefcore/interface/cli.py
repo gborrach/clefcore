@@ -18,7 +18,7 @@ def _read_input(values: list[str]) -> str:
     if values and values != ["-"]:
         return "\n".join(values)
     if values == ["-"] or not sys.stdin.isatty():
-        return sys.stdin.read()
+        return sys.stdin.read().removeprefix("\ufeff")        # the mark that some editors put first
     return ""
 
 
@@ -111,9 +111,12 @@ def run(args) -> dict:
 
 
 def _read_commands(args, words: list[str]) -> list[str]:
-    if getattr(args, "command_file", ""):
+    given = getattr(args, "command_file", "")
+    if given and words:
+        raise ops.ClefcoreError(2, "give the commands as words or in a --file, not both")
+    if given and given != "-":
         try:
-            with open(args.command_file, encoding="utf-8") as f:
+            with open(given, encoding="utf-8-sig") as f:
                 text = f.read()
         except OSError as exc:
             raise ops.ClefcoreError(6, ops._file_error(exc)) from None

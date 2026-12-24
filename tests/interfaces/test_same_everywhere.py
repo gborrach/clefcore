@@ -110,3 +110,33 @@ def test_the_command_line_shows_the_names_of_the_table(op):
     renamed = {p.cli.lstrip("-"): p.arg for p in op.params if p.cli and p.cli.lstrip("-").replace("-", "_") != p.arg}
     assert renamed.items() <= {"file": "path", "at": "version", "from": "start", "in": "bar" if op.name == "append" else "range"}.items()
     assert argv(op.name, "a.clef", {})[0] == op.name and BY_NAME[op.name] is op
+
+
+def test_commands_from_a_file(tmp_path, capsys, monkeypatch):
+    import io
+
+    from clefcore.interface import cli
+    monkeypatch.chdir(tmp_path)
+    Project.new("a.clef", bars=1, parts="violin").write("11 b1: C5/1")
+    Path("c.txt").write_bytes(b"\xef\xbb\xbfdyn b1.1 p\r\n")            # as some editors save it
+    assert cli.main(["edit", "a.clef", "--file", "c.txt"]) == 0
+    monkeypatch.setattr(sys, "stdin", io.StringIO("\ufeffdyn b1.1 f\n"))
+    assert cli.main(["edit", "a.clef", "--file", "-"]) == 0
+    assert [x["event"] for x in Project("a.clef").find(kind="dyn")["found"]] == ["f"]
+
+
+def test_a_string_of_several_lines_is_several_commands(tmp_path):
+    three = Three(tmp_path)
+    three.call("new", path="a.clef", bars=1, parts="violin")
+    three.call("write", text="11 b1: C5/2 D5")
+    three.call("edit", commands=["# signs\ndyn b1.1 f\r\ndyn b1.2 p\n", "slur b1.1 b1.3"])
+    assert [x["event"] for x in three.call("find", kind="dyn")["found"]] == ["f", "p"]
+    error = three.call("edit", commands=["dyn b1.1 mf\ndyn b1.2 loud"])
+    assert not error["ok"] and error["command_index"] == 2
+
+
+def test_a_text_in_quotes_keeps_its_lines(tmp_path):
+    song = Project.new(tmp_path / "a.clef", bars=1, parts="violin")
+    song.write("11 b1: C5/2 D5")
+    song.edit(['text b1.1 "one\ntwo"\ndyn b1.1 p'])
+    assert {x["event"] for x in song.find(kind="all")["found"]} >= {"one\ntwo", "p"}

@@ -19,7 +19,6 @@ import hashlib
 import json
 import os
 import re
-import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -30,6 +29,7 @@ from .jsonpatch import PatchError, apply_patches, make_patch
 from ..score.model import Score, canonical_bytes, document, from_dict, in_order, score_hash, to_dict
 from ..score.pitch import MusicError
 from ..score.validate import errors, validate
+from ..files import alone, replacing
 from ..formats.textformat import FORMAT as FORMAT2, from_document, to_document
 
 CHUNK = 50
@@ -41,6 +41,10 @@ ENTRIES = {"manifest.json", "score.json", "history/index.json", "history/tags.js
 
 class ProjectError(Exception):
     """A project file is missing, damaged or too large."""
+
+
+class Changed(Exception):
+    """Another process changed the project after it was read here, so saving it would lose that change. Nothing is written."""
 
 
 def _too_new(path: Path, writer: str) -> ProjectError:
@@ -161,8 +165,7 @@ class Project:
                 raise _too_new(path, writer) from None
             raise ProjectError(f"{path} is damaged: {exc}") from None
         # what a later version wrote and this one does not know would go with the next save
-        if is_later(writer) and (unknown or index and hashlib.sha256(raw).hexdigest() == index[-1]["hash"] != score_hash(score)
-                                 or errors(validate(score))):
+        if is_later(writer) and (unknown or raw != canonical_bytes(score) or errors(validate(score))):
             raise _too_new(path, writer)
         # the file holds the canonical document, so its bytes give the hash without building the
         # document again; a file written otherwise falls back to the document of the score read
@@ -203,23 +206,20 @@ class Project:
             if found is None or found[0] != key or found[1] is not chunk:
                 found = cache[k] = (key, chunk, _dumps(chunk))
             files[f"history/chunk-{k:04d}.json"] = found[2]
-        directory = self.path.parent if str(self.path.parent) else Path(".")
-        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".clefcore-", suffix=".tmp")
-        os.close(fd)
-        try:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        if self.stamp and not self.is_current():
+            raise Changed(self.path)
+        with alone(self.path), replacing(self.path) as new:
+            with zipfile.ZipFile(new, "w", zipfile.ZIP_DEFLATED) as z:
                 for name in sorted(files):
                     info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
                     info.compress_type = zipfile.ZIP_DEFLATED
                     z.writestr(info, files[name])
-            if os.path.getsize(tmp) > MAX_BYTES:
+            if os.path.getsize(new) > MAX_BYTES:
                 raise ProjectError("the project would exceed 64 MB; export a clean copy with `clefcore export`")
-            stamp = _stamp(os.stat(tmp))
-            os.replace(tmp, self.path)
-            self.stamp = stamp
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+            if self.stamp and not self.is_current():            # another process saved it before this one had its turn
+                raise Changed(self.path)
+            stamp = _stamp(os.stat(new))
+        self.stamp = stamp
 
     # ---- reference ----
     def set_reference(self, score: Score | None, name: str = "", sha256: str = "", spelled: bool = True) -> None:
@@ -303,7 +303,7 @@ class Project:
 
     def tag(self, name: str, n: int | None = None) -> int:
         if not name or name.isdigit() or len(name) > 64 or any(c.isspace() for c in name):
-            raise ProjectError("a tag is a word of 1-64 characters, not a number")
+            raise ProjectError("a tag is one word of 1 to 64 characters, without spaces, and not a number")
         n = self.version if n is None else n
         self.state(n)
         self.tags = {**(self.tags or {}), name: n}

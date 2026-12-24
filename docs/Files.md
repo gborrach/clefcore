@@ -8,7 +8,8 @@
 
 The project is a ZIP archive written atomically. A batch that changes the score creates one
 version. Copying to the clipboard can save the project without creating a version. A dry run
-leaves the file untouched. See `src/clefcore/history/project.py`.
+leaves the file untouched. Programs that change the same project at the same moment do not lose each other's changes: an operation that
+finds the file changed since it read it starts again from the new state. On Windows a very small interval remains in which this is not seen. A read-only file is refused. See `src/clefcore/history/project.py`.
 
 ```text
 song.clef
@@ -96,7 +97,7 @@ elements of notes, rests and chord symbols by id, and `places` those between the
 
 ## Compatibility
 
-These rules apply to the alpha and beta series. Back up projects before upgrading.
+Back up projects before upgrading.
 
 **Supported files.** Each version reads the projects and `.cleft` files written by every version
 published on PyPI since 0.1.0a1, with the same notes, ids, history and tags. Files from
@@ -114,9 +115,8 @@ and keeps earlier history as it was. `clefcore upgrade` rewrites older history c
 checks every version against its hash, keeps ids and tags, and changes nothing when repeated.
 A change that needs any other migration gets a new format number and an explicit command.
 
-**Deprecation.** Commands, options and Python or MCP names may change before 1.0. The changelog
-lists each removal or rename with its replacement. Where both can coexist, the old name keeps
-working for at least one published version.
+**Deprecation.** Commands, options and Python or MCP names may change. The changelog
+lists each removal or rename with its replacement.
 
 Related: [Model](Model.md), [Bar text](Bar-text.md).
 

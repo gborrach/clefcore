@@ -10,9 +10,7 @@ performance (onsets off the notated grids) is quantised first, by quantize.py.
 """
 from __future__ import annotations
 
-import os
 import struct
-import tempfile
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, replace
@@ -20,6 +18,7 @@ from fractions import Fraction
 from math import gcd, lcm
 from pathlib import Path
 
+from ..files import replacing
 from .ornaments import Ornaments, has_ornaments
 from ..score.harmonics import has_harmonics, sounds
 from ..score.instruments import TABLE as INSTRUMENTS
@@ -415,15 +414,8 @@ def write_midi(score: Score, path: str | Path, unfold: bool = True, ornaments: b
                fermatas: bool = True) -> None:
     data = to_midi(score, unfold, ornaments, fermatas)
     path = Path(path)
-    fd, tmp = tempfile.mkstemp(dir=path.parent if str(path.parent) else ".", prefix=".clefcore-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+    with replacing(path) as new, open(new, "wb") as f:
+        f.write(data)
 
 
 # ---- reading ---------------------------------------------------------------------------------
