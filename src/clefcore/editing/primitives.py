@@ -60,7 +60,7 @@ def bar_range(score: Score, text: str) -> tuple[str | None, int | None, int | No
 
 def select(score: Score, text: str | None) -> Selection:
     """A range as a Selection; None selects the whole score."""
-    if text:
+    if text is not None:
         pid, staff, voice, i, j = bar_range(score, text)
     else:
         pid, staff, voice, i, j = None, None, None, 0, len(score.bars) - 1

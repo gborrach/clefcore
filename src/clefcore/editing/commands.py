@@ -9,7 +9,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from . import edit as _edit
-from .edit import (cmd_ottava as _ottava, NotHere, change_notes, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
+from .edit import (cmd_ottava as _ottava, NotHere, _bar_number, change_notes, _events_at, _lane, _need, _options, _replace_event, _set_events, _shift_all,
                    append, change_parts, cmd_transpose, extend_bars, fill_rests, move_part_bars, say)
 from ..score.text import format_beat
 from ..score.kept import home
@@ -116,6 +116,7 @@ def cmd_paste(score: Score, args: list[str]) -> Score:
         if octave is None:
             raise MusicError("--octave takes up or down")
         args = args[:k] + args[k + 2:]
+        _need(args, 1, "paste bN [--octave up|down], e.g. paste flute/b9")
     return paste(score, from_dict(clip["score"]), clip, parse_address(args[0]), octave)
 
 
@@ -488,9 +489,9 @@ def _two_lanes(score: Score, args: list[str], usage: str):
     part, staff, _ = _lane(score, a)
     first, last = (0, len(score.bars) - 1)
     if len(args) > 3:
-        words = args[3:]
-        if words[0] == "in":
-            words = words[1:]
+        words = args[4:] if args[3] == "in" else args[3:]
+        if len(words) != 1:
+            raise MusicError(f"usage: {usage}")
         _, _, _, first, last = _range(score, words[0])
     return part, staff, a.voice, b.voice, first, last
 
@@ -592,6 +593,8 @@ def cmd_enharmonic(score: Score, args: list[str]) -> Score:
         score, _ = map_pitches(score, select(score, args[0]),
                                lambda p, key: respell(p, prefer) if p.alter or p.step in tuple("EBCF") else None)
         return score
+    if len(args) > 1:
+        raise MusicError("usage: enharmonic ADDRESS[:PITCH] or enharmonic RANGE flats|sharps")
     a = parse_address(args[0])
     part, e = _one(score, args[0])
     targets = [h for h in e.heads if a.pitch is None or h.pitch == a.pitch]
@@ -631,7 +634,10 @@ def cmd_octave(score: Score, args: list[str]) -> Score:
 def cmd_replace(score: Score, args: list[str]) -> Score:
     _need(args, 2, "replace PITCH PITCH [in RANGE], e.g. replace B4 Bb4 in b1-b8, or replace B Bb (every octave)")
     old, new = args[0], args[1]
-    rng = args[3] if len(args) > 3 and args[2] == "in" else args[2] if len(args) == 3 else None
+    where = args[3:] if args[2:3] == ["in"] else args[2:]
+    if len(where) > 1 or len(args) > 2 and not where:         # not the whole score, when the range cannot be read
+        raise MusicError("usage: replace PITCH PITCH [in RANGE], e.g. replace B4 Bb4 in b1-b8")
+    rng = where[0] if where else None
     octave_free = re.fullmatch(rf"[A-G]({ACC_PATTERN})?", old) is not None
     if octave_free != (re.fullmatch(rf"[A-G]({ACC_PATTERN})?", new) is not None):
         raise MusicError("give both pitches with an octave (B4 Bb4) or both without (B Bb)")
@@ -974,7 +980,7 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
     if len(args) > 1 and (len(args) != 3 or args[1] != "to"):
         raise MusicError(f"{name} RANGE, or {name} RANGE to bN")
     if len(args) == 3:
-        number = parse_address(args[2]).bar
+        number = _bar_number(args[2])
         if number > score.bars[-1].number:
             score = extend_bars(score, number - score.bars[-1].number)
         target = score.bar_index(number)
@@ -1083,7 +1089,9 @@ def _diatonic(p: Pitch) -> int:
 
 def cmd_invert(score: Score, args: list[str]) -> Score:
     _need(args, 1, "invert RANGE [around PITCH], e.g. invert b1-b4 around E4 (diatonic, in the key)")
-    axis = parse_pitch(args[2]) if len(args) >= 3 and args[1] == "around" else None
+    if len(args) > 1 and (args[1] != "around" or len(args) != 3):
+        raise MusicError("usage: invert RANGE [around PITCH], e.g. invert b1-b4 around E4")
+    axis = parse_pitch(args[2]) if len(args) > 1 else None
     sel = select(score, args[0])
     if axis is None:     # one axis for every voice: the first note of the range (top part first)
         firsts = [min((e for e in score.part(pid_).events if (e.staff, e.voice) == (s_, v) and sel.start <= e.onset

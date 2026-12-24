@@ -5,7 +5,8 @@
 <!-- /nav -->
 
 Pass each edit as one quoted argument to `clefcore edit`. Commands in a batch run in order.
-Clefcore validates the result before saving one new version.
+Clefcore validates the result before saving one new version. A command that cannot be read, or that has a word or an option it
+has no use for, is refused with the reason, and then none of the batch is saved.
 
 ```bash
 clefcore new phrase.clef --parts violin --bars 2

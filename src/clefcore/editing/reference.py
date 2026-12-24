@@ -6,7 +6,9 @@ option in the code, and run every example.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from functools import cache
 
 from ..score.drums import DRUMS
 from ..score.model import (BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS, META_FIELDS, NOTEHEADS,
@@ -29,6 +31,52 @@ class Command:
     examples: tuple[str, ...]
     options: Pairs = ()
     values: Pairs = ()
+
+
+@dataclass(frozen=True)
+class Takes:
+    """What the forms of a command have room for."""
+    words: int | None                    # at most so many, without the options; None: any number
+    options: dict[str, bool]             # the options, and whether a value follows
+
+
+_OPTION = re.compile(r'(--[a-z][a-z-]*)( (?:"[^"]*"|[A-Z]+))?')
+
+
+_OPTIONAL = re.compile(r"\[--[^\]]*\]")
+
+
+def takes(name: str, first: str = "") -> Takes:
+    """Read from the forms, so that what the guide shows and what a command accepts are the same. `first` is the first word
+    after the command: `delete bars` has forms of its own. Without one that is known: what any form takes."""
+    kinds = _takes(name)
+    if first and (room := kinds.get(first) or kinds.get("")):
+        return room
+    most = [k.words for k in kinds.values()]
+    return Takes(None if None in most else max(most), {f: v for k in kinds.values() for f, v in k.options.items()})
+
+
+@cache
+def _takes(name: str) -> dict[str, Takes]:
+    kinds: dict[str, list[str]] = {}
+    for form, _ in ENTRIES[name].forms:
+        word = (form.split() + [""])[1]
+        kinds.setdefault(word if re.fullmatch("[a-z]+", word) else "", []).append(form)
+    return {word: _room(forms) for word, forms in kinds.items()}
+
+
+def _room(forms: list[str]) -> Takes:
+    most, options = 0, {}
+    for form in forms:
+        for m in _OPTION.finditer(form):
+            options[m[1]] = bool(m[2])
+        words = re.sub(r"\[[:/-][^\]]*\]|\[[^\]\s]*/\]", "", _OPTION.sub("", form))       # ADDRESS[:PITCH] and [ID/]bN are one word
+        words = re.findall(r'"[^"]*"|[^\s\[\]]+', words)[1:]
+        if any(w.endswith("...") for w in words[1:]) or '"' in _OPTIONAL.sub("", form):      # words without quotes are one text
+            most = None
+        elif most is not None:
+            most = max(most, sum(w != "|" for w in words))
+    return Takes(most, options)
 
 
 ADDRESS = ("ADDRESS", "a beat, e.g. b3.1, b3.2+1/16, R/b3.1 or violin/b3.1; add :PITCH for one note of a chord")
@@ -297,7 +345,7 @@ _ALL = (
     Command("dyn", "add a dynamic", (
         ("dyn ADDRESS VALUE", "replaces the dynamic there, on that staff"),
         ("dyn ADDRESS VALUE=N", "played at velocity N, 1 to 127, instead of the usual one"),
-        ("dyn ADDRESS --text WORDS [--velocity N]", "a dynamic in words; it changes playback only with a velocity")),
+        ('dyn ADDRESS --text "WORDS" [--velocity N]', "a dynamic in words; it changes playback only with a velocity")),
         ("dyn b1.1 p", "dyn b1.1 p=40", "dyn piano.L/b3.1 sfz", 'dyn b1.1 --text "sotto voce"'),
         options=(("--text WORDS", "words instead of a dynamic sign"),
                  ("--velocity N", "how loud the words are played, 1 to 127")),
@@ -342,6 +390,9 @@ _ALL = (
         ("remove dyn ADDRESS [--text]", "a dynamic"),
         ("remove KIND ADDRESS", "any element: a sign on a note, a line that starts there, a colour, a bar line and the others"),
         ("remove KIND ID", "the same, by the id in `clefcore view`"),
+        ("remove line|color|place|font|frame KIND ADDRESS", "the look of a line, a dynamic or words, e.g. remove line slur b1.1"),
+        ("remove kit PART SOUND", "the place of a percussion sound on the staff"),
+        ("remove spelling chord ADDRESS", "the printed text of a chord symbol"),
         ("remove chord symbol ADDRESS", "a chord symbol"),
         ("remove kept ADDRESS", "what an import kept there without understanding it"),
         ("remove grace ADDRESS[:PITCH] [after]", "grace notes before the note, or after it"),
@@ -402,9 +453,9 @@ _ALL = (
             ("tempo b1 96", 'tempo b1 60 1/4. "Andante"', "tempo b2.3 100", 'tempo b1 96 --shown "c. 96"', "tempo b1 112 --shown 92"),
             options=(("--shown", 'what the mark prints instead of BPM: "c. 96", "60-72", 92, or "(92)" for a mark in parentheses; auto for BPM itself'),
                      ("--hidden", "played, and not printed")),
-            values=(("ADDRESS", "a bar or beat, e.g. b1 or b2.3"), ("BPM", "beats a minute"),
+            values=(("ADDRESS", "a bar or beat, e.g. b1 or b2.3"), ("BPM", "beats a minute, from 1 to 10000"),
                     ("UNIT", "the note value that beats, in whole notes (default 1/4)"))),
-    Command("rehearsal", "add a rehearsal mark", (("rehearsal bN TEXT", "at the start of the bar"),),
+    Command("rehearsal", "add a rehearsal mark", (('rehearsal bN "TEXT"', "at the start of the bar"),),
             ("rehearsal b3 A",), values=(BAR,)),
     Command("barline", "set the line at the end of a bar", (("barline bN STYLE", ""),),
             ("barline b2 double", "barline b8 final", "barline b3 dashed"), values=(BAR, ("STYLE", _one_of(BARLINES)))),
