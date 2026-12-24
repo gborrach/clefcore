@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 
 from math import lcm
 from ..score.kept import home, open_ends, settle
-from ..score.model import Score, rescale
+from ..score.model import Score, rescale, sorted_events
 from ..score.signs import describe, leave_out, repeated
 from ..score.validate import errors, validate
 from .edit import _ev_music
@@ -152,6 +152,7 @@ def _assemble(score, sections):
         for i, name in enumerate(("events", "spans", "directions", "tuplets", "clefs", "changes", "repeats", "keys", "transpositions", "sounds")):
             values = (v for items in data for v in items[i])
             attrs[name] = tuple(map(event if i == 0 else unique, values)) if i < 4 else tuple(values)
+        attrs["events"] = sorted_events(attrs["events"])        # voice by voice, as everywhere, and no longer bar by bar
         parts.append(replace(part, **attrs))
     global_fields = {name: tuple(v for k in indices for v in sections[k, "", name])
                      for name in ("bars", "meters", "keys", "tempos", "rehearsal", "movements", "voltas", "jumps")}

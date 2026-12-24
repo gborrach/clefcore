@@ -26,7 +26,7 @@ from pathlib import Path
 
 from .. import __version__
 from .jsonpatch import PatchError, apply_patches, make_patch
-from ..score.model import Score, canonical_bytes, document, from_dict, score_hash, to_dict
+from ..score.model import Score, canonical_bytes, document, from_dict, in_order, score_hash, to_dict
 from ..score.pitch import MusicError
 from ..formats.textformat import FORMAT as FORMAT2, from_document, to_document
 
@@ -114,7 +114,7 @@ class Project:
                 if manifest.get("format") != FORMAT:
                     raise ProjectError(f"{path} is not a clefcore project ({manifest.get('format')!r})")
                 raw = z.read("score.json")
-                score = from_dict(json.loads(raw))
+                score = in_order(from_dict(json.loads(raw)))
                 index = json.loads(z.read("history/index.json"))
                 names = sorted(n for n in z.namelist() if n.startswith("history/chunk-"))
                 chunks = [z.read(n) for n in names]           # parsed when needed (_chunk)
@@ -373,9 +373,12 @@ class Project:
             score = from_document(doc) if chunk.get("format") == FORMAT2 else from_dict(doc)
         except (PatchError, MusicError, KeyError, TypeError, ValueError) as exc:
             raise ProjectError(f"version {n} cannot be rebuilt; the history is damaged ({exc})") from None
-        if score_hash(score) != self.index[k]["hash"]:
-            raise ProjectError(f"version {n} does not match its recorded hash; the history is damaged")
-        return score
+        wanted = self.index[k]["hash"]
+        if score_hash(score) != wanted:                 # after `invert` or `merge` of 0.3.0a1 the events were in another order
+            stored = from_document(doc, as_written=True) if chunk.get("format") == FORMAT2 else in_order(score)
+            if score_hash(stored) != wanted:
+                raise ProjectError(f"version {n} does not match its recorded hash; the history is damaged")
+        return in_order(score)
 
 
 def _new_chunk(n: int, score: Score) -> dict:
