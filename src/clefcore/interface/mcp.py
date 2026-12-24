@@ -108,7 +108,7 @@ def _type_errors(schema: dict, arguments: dict) -> list[str]:
             errors.append(f"{key} must be {'an' if spec['type'] == 'object' else 'a'} {spec['type']}")
     for key in schema["required"]:
         if key not in arguments:
-            errors.append(f"{key} is required")
+            errors.append(f"{key} is required: {_brief(schema['properties'][key]['description'])}")
     return errors
 
 

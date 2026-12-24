@@ -155,7 +155,7 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
     quarter tones `Gqs4` (sharp), `Gqf4` (flat), `Gtqs4` and `Gtqf4` (three quarters); a chord
     `C4+E4+G4`; `r` a rest; `R` a whole-bar rest. A `~` after a pitch ties it to the same pitch
     in the next chord of the voice: `C5~`; `C5~R2` (or `~12`) ties it into the chord that starts
-    there in another voice or staff. `F#5?` shows an accidental the key or the bar already
+    there in another voice or staff. Write a tie into the next bar with both bars in one call, or add it later with `tie`. `F#5?` shows an accidental the key or the bar already
     gives (a courtesy accidental, in parentheses); `F#5??` an editorial one (in brackets);
     `F#5!` shows it plain.
     `E5^2` has the fingering 2 (0 to 5).

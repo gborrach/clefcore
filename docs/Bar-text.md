@@ -50,6 +50,9 @@ For a violin, use `11` for staff 1, voice 1. In a multi-part score use `violin.1
 
 </div>
 
+A tie into the next bar needs its second note: write both bars in one call, `write R1 b1: C5/2 D5~ | D5/2 r`, or leave out `~` and add
+`tie R1/b1.3:D5` when the note is there.
+
 ## Percussion
 
 A stroke is written by the name of its sound, not by its place on the staff:
