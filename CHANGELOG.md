@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `join` and `merge` leave out a meter, key, tempo or clef that repeats the one in force, and list it under `left_out`.
+  `--keep-signs` keeps it. `repair repeated-sign` takes such signs out of a score, only when it is named.
+- `remove meter b9`, `remove key b9`, `remove key violin/b9`, `remove clef L/b5`, `remove tempo b9` and
+  `remove instrument violin/b3` remove a change of these signs. Before, no command could.
+- `key`, `clef`, `tempo`, `change instrument`, `meter` and `delete bars` no longer leave a sign that says what is in force
+  already: going back to the earlier key takes the change away. The answer lists such signs under `left_out`. They go at
+  the end of the batch, so the order of its commands does not matter.
 - A folder given in place of a file is named as such. `import`, `compare` and `apply-structure` reported an internal
   error, also for a file that cannot be read, project commands said that there was no project file, and `export` that it
   could not write in the folder.

@@ -157,10 +157,10 @@ def human(command: str, r: dict) -> str:
         return f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bars']} bars\n{r['show']}"
     if command in ("write", "append", "edit"):
         if not r["changed"]:
-            return "nothing changed: " + r.get("note", "")
+            return "\n".join(["nothing changed: " + r.get("note", "")] + [f"left out {x}: already in force" for x in r["left_out"]])
         where = f"bars {_ranges(r['bars'])}" if r["bars"] else "marks"
         head = f"would change {where}:\n{r['preview']}" if r.get("dry_run") else f"version {r['version']}: changed {where}"
-        return "\n".join([head] + [f"dropped {x}" for x in r["dropped"]] + r["warnings"])
+        return "\n".join([head] + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r["warnings"])
     if command == "compare":
         lines = list(r["structure"])
         for b in r["bars"]:
@@ -282,6 +282,7 @@ def _combined(command: str, r: dict) -> str:
         lines.append(f"the second score starts at b{r['join_bar']}")
         lines += [f"part {x['part']}: " + (f"continues {x['joins']}" if x["joins"] else "new") for x in r["mapping"]]
     lines += [f"part {x['id']}: {x['instrument']}, from the {x['source']} score" for x in r.get("instrumentation", ())]
+    lines += [f"left out {x}: already in force" for x in r.get("left_out", ())]
     lines += [f"dropped {x}" for x in r.get("dropped", ())] + [str(x) for x in r.get("notes", ())]
     return "\n".join([*lines, *r.get("preview", "").splitlines()])
 

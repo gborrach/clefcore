@@ -82,8 +82,8 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `new(path, author='user', **options)` | create a project file (.clef) with empty bars |
 | `open(path, author='user')` | open an existing project |
 | `import_file(source, path, author='user', strict=False, quantize='auto')` | create a project by importing a score |
-| `merge(base, a, b, output='', dry_run=False, strict=False, author='user', message='')` | merge two descendants of one score bar by bar, reporting conflicts |
-| `join(a, b, output='', dry_run=False, author='user', message='')` | join two independent scores end to end, the second following the first |
+| `merge(base, a, b, output='', dry_run=False, strict=False, author='user', message='', keep_signs=False)` | merge two descendants of one score bar by bar, reporting conflicts |
+| `join(a, b, output='', dry_run=False, author='user', message='', keep_signs=False)` | join two independent scores end to end, the second following the first |
 | `overlay(a, b, output='', dry_run=False, align='downbeat', author='user', message='')` | overlay two independent scores as separate parts on one shared timeline |
 | `guide(topic='', topics=False)` | workflow and syntax for agents, or one command or topic |
 | `instruments()` | list instrument names for --parts and `add instrument` |

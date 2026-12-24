@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from .model import (Event, Part, Score, main_at, same_grid, sorted_events, span_order, tidy_keys, tidy_part, tie_target)
+from .signs import INSTRUMENT, KEY, METER, TEMPO, describe, leave_out, repeated
 
 
 class JoinError(Exception):
@@ -32,6 +33,7 @@ class JoinResult:
     join_bar: int                    # the bar number the second score starts at
     changes: tuple[dict, ...]        # key, meter and tempo changes at the boundary
     conflicts: tuple[Conflict, ...] = ()
+    left_out: tuple[str, ...] = ()   # signs of the second score that the first has in force already
 
     @property
     def valid(self) -> bool:
@@ -93,17 +95,6 @@ def _shift_part(part: Part, offset: int, index_shift: int, id_shift: int) -> Par
     )
 
 
-def _dedupe_clefs(clefs):
-    """Clef changes in order, dropping one that repeats the clef already in effect for its staff, so
-    a part joined to one with the same clef does not carry a redundant change at the boundary."""
-    out = []
-    for pos, staff, clef in sorted(clefs):
-        before = [c for p, s, c in out if s == staff]
-        if not before or before[-1] != clef:
-            out.append((pos, staff, clef))
-    return tuple(out)
-
-
 def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: int,
                  mapping: dict[str, str | None]) -> tuple[Part, ...]:
     parts = []
@@ -131,7 +122,7 @@ def _merge_parts(a: Score, b: Score, offset: int, index_shift: int, id_shift: in
         parts.append(tidy_part(replace(first, transpositions=tuple(transpositions), sounds=tuple(sounds), events=sorted_events(events), spans=tuple(sorted(spans, key=span_order)),
                               directions=tuple(sorted(directions, key=lambda d: (d.at, d.staff, d.id))),
                               tuplets=tuple(sorted(tuplets, key=lambda t: (t.start, t.staff, t.voice))),
-                              clefs=_dedupe_clefs(clefs), changes=tuple(sorted(changes)),
+                              clefs=tuple(sorted(clefs)), changes=tuple(sorted(changes)),
                               repeats=tuple(sorted(repeats)), keys=tidy_keys(keys))))
     for second in b.parts:                            # parts new in the second score, added at the join
         if mapping.get(second.id) is None:
@@ -171,7 +162,7 @@ def _boundary_conflicts(a: Score, b: Score) -> list[Conflict]:
     return conflicts
 
 
-def _boundary_changes(a: Score, b: Score, join_bar: int) -> tuple[dict, ...]:
+def _boundary_changes(a: Score, b: Score, join_bar: int, left_out) -> tuple[dict, ...]:
     changes: list[dict] = []
     meter_a, meter_b = a.meter_at(len(a.bars) - 1), b.meter_at(0)
     if meter_a != meter_b:
@@ -180,7 +171,7 @@ def _boundary_changes(a: Score, b: Score, join_bar: int) -> tuple[dict, ...]:
     if key_a != key_b:
         changes.append({"kind": "key", "bar": join_bar, "from": key_a.name, "to": key_b.name})
     for t in b.tempos:
-        if t.at == 0:
+        if t.at == 0 and not any(s.kind == TEMPO for s in left_out):
             changes.append({"kind": "tempo", "bar": join_bar, "bpm": float(t.bpm), "text": t.text})
             break
     return tuple(changes)
@@ -188,9 +179,10 @@ def _boundary_changes(a: Score, b: Score, join_bar: int) -> tuple[dict, ...]:
 
 # ---- the join ---------------------------------------------------------------------------------
 
-def join(a: Score, b: Score) -> JoinResult:
+def join(a: Score, b: Score, keep_signs: bool = False) -> JoinResult:
     """Join two scores end to end: the second follows the first. The result carries the joined score
-    when the join is valid, or None with the conflicts that block it."""
+    when the join is valid, or None with the conflicts that block it. A meter, key, tempo or clef that opens
+    the second score and is in force already is left out, unless `keep_signs`."""
     if not a.bars or not b.bars:
         raise JoinError("both scores need at least one bar")
     a, b = same_grid(a, b)
@@ -217,8 +209,11 @@ def join(a: Score, b: Score) -> JoinResult:
         jumps=a.jumps + tuple(replace(j, bar=j.bar + index_shift) for j in b.jumps),
         next_id=a.next_id + b.next_id,
     )
-    score, problems = complete(score)
-    return JoinResult(score, tuple(mapping.items()), join_bar, _boundary_changes(a, b, join_bar), problems)
+    left_out = () if keep_signs else tuple(s for s in repeated(score) if s.at == (
+        index_shift if s.kind in (METER, KEY) else offset) and s.kind != INSTRUMENT)
+    said = tuple(describe(score, s) for s in left_out)
+    score, problems = complete(leave_out(score, left_out))
+    return JoinResult(score, tuple(mapping.items()), join_bar, _boundary_changes(a, b, join_bar, left_out), problems, said)
 
 
 def complete(score: Score) -> tuple[Score | None, tuple[Conflict, ...]]:

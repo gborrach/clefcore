@@ -40,12 +40,13 @@ class Project:
 
     @staticmethod
     def merge(base, a, b, output: str = "", dry_run: bool = False, strict: bool = False, author: str = "user",
-              message: str = "") -> dict:
-        return ops.merge(_path(base), _path(a), _path(b), str(output), dry_run, strict, author, message)
+              message: str = "", keep_signs: bool = False) -> dict:
+        return ops.merge(_path(base), _path(a), _path(b), str(output), dry_run, strict, author, message, keep_signs)
 
     @staticmethod
-    def join(a, b, output: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
-        return ops.join(_path(a), _path(b), str(output), dry_run, author, message)
+    def join(a, b, output: str = "", dry_run: bool = False, author: str = "user", message: str = "",
+             keep_signs: bool = False) -> dict:
+        return ops.join(_path(a), _path(b), str(output), dry_run, author, message, keep_signs)
 
     @staticmethod
     def overlay(a, b, output: str = "", dry_run: bool = False, align: str = "downbeat", author: str = "user",

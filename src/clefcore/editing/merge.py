@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 from math import lcm
 from ..score.kept import home, open_ends, settle
 from ..score.model import Score, rescale
+from ..score.signs import describe, leave_out, repeated
 from ..score.validate import errors, validate
 from .edit import _ev_music
 
@@ -38,6 +39,7 @@ class MergeResult:
     conflicts: tuple[Conflict, ...] = ()
     changed: tuple[int, ...] = ()
     dropped: tuple[str, ...] = ()    # kept elements that no longer make sense together
+    left_out: tuple[str, ...] = ()   # signs that the merge made repeat the one in force
 
     @property
     def clean(self) -> bool:
@@ -56,12 +58,21 @@ def _grid(score):
     return (tuple((b.number, b.start, b.end) for b in score.bars), tuple(p.id for p in score.parts))
 
 
+def _first_difference(a, b) -> str:
+    """Where the bars of two scores begin to differ, with the reason when it is a meter."""
+    if len(a.bars) != len(b.bars):
+        return f": {min(len(a.bars), len(b.bars))} and {max(len(a.bars), len(b.bars))}"
+    k = next(k for k, (x, y) in enumerate(zip(a.bars, b.bars)) if (x.number, x.start, x.end) != (y.number, y.start, y.end))
+    one, other = b.meter_at(k).text, a.meter_at(k).text
+    return f", from b{b.bars[k].number}" + (f": {one} and {other}. Make the same change of meter in each first" if one != other else "")
+
+
 def _common(*scores):
     tpq = lcm(*(s.tpq for s in scores))
     result = [rescale(s, tpq // s.tpq) for s in scores]
     for s in result[1:]:
         if s.bars != result[0].bars and _grid(s)[0] != _grid(result[0])[0]:
-            raise MergeError("the scores have different bars")
+            raise MergeError("the scores have different bars" + _first_difference(s, result[0]))
         if _grid(s)[1] != _grid(result[0])[1]:
             raise MergeError("the scores have different parts")
     return result
@@ -152,8 +163,9 @@ def _assemble(score, sections):
     return result
 
 
-def three_way(base: Score, a: Score, b: Score) -> MergeResult:
-    """Conflicting sections stay at the base. Other parts in that bar still merge."""
+def three_way(base: Score, a: Score, b: Score, keep_signs: bool = False) -> MergeResult:
+    """Conflicting sections stay at the base. Other parts in that bar still merge. A sign of one side that says what
+    a sign of the other has put in force is left out, unless `keep_signs`."""
     base, a, b = _common(base, a, b)
     result, left, right = map(_sections, (base, a, b))
     conflicts = {}
@@ -170,9 +182,13 @@ def three_way(base: Score, a: Score, b: Score) -> MergeResult:
         if not _equal(key, original, result[key]):
             changed.add(base.bars[key[0]].number)
     score, dropped = settle(base, _assemble(base, result), removed=False, alone=open_ends(a, b))
+    known = {s for x in (base, a, b) for s in repeated(x)} if not keep_signs else ()
+    left_out = () if keep_signs else tuple(s for s in repeated(score) if s not in known)
+    said = tuple(describe(score, s) for s in left_out)
+    score = leave_out(score, left_out)
     return MergeResult(score, tuple(
         Conflict(base.bars[k].number, tuple(sorted(conflicts[k])), "both sides changed this section differently")
-        for k in sorted(conflicts)), tuple(sorted(changed)), tuple(dropped))
+        for k in sorted(conflicts)), tuple(sorted(changed)), tuple(dropped), said)
 
 
 def diff(a: Score, b: Score) -> Patch:

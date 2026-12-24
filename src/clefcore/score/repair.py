@@ -8,6 +8,9 @@ These diagnostics are named and repairable:
   where the repeat goes back to, so that every program plays the same bars.
 - overlap: an event that runs past the next one; the repair trims it to end where the next begins.
 
+- repeated-sign: a meter, key, tempo, clef or instrument change equal to the one in force; the repair
+  takes the sign out. An edition may print one on purpose, so it is made only when it is asked for.
+
 Repairs are optional and previewable: `find` lists each with the affected note and the proposed
 change, and `apply` makes the selected ones and nothing else.
 """
@@ -19,6 +22,7 @@ from dataclasses import dataclass, replace
 from .change import broken_ties, change_events, fill_rests, untie
 from .model import Score, event_id, span_order
 from .notation import notate
+from . import signs
 from .pitch import MusicError
 from .unfold import missing_starts
 from .validate import lane_name
@@ -29,7 +33,9 @@ EMPTY_VOICE = "empty-voice"
 OVERLAP = "overlap"
 MARK = "overlapping-mark"
 REPEAT = "repeat-start"
-CODES = (OPEN_TIE, EMPTY_VOICE, OVERLAP, MARK, REPEAT)
+SIGN = "repeated-sign"
+CODES = (OPEN_TIE, EMPTY_VOICE, OVERLAP, MARK, REPEAT, SIGN)
+ON_REQUEST = (SIGN,)                 # not a mistake: found and repaired only when named
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,14 +61,14 @@ class _Plan:
     span_index: int = 0
 
 
-def find(score: Score) -> list[Repair]:
-    """The named diagnostics that have a proposed repair, in score order."""
-    return [p.repair for p in _plans(score)]
+def find(score: Score, codes: tuple[str, ...] = ()) -> list[Repair]:
+    """The named diagnostics that have a proposed repair, in score order. Without `codes`, those that are mistakes."""
+    return [p.repair for p in _plans(score) if (p.repair.code in codes if codes else p.repair.code not in ON_REQUEST)]
 
 
 def apply(score: Score, codes: tuple[str, ...] | None = None) -> Score:
-    """Repair the selected diagnostics (None: all of them) and return the new score."""
-    plans = [p for p in _plans(score) if codes is None or p.repair.code in codes]
+    """Repair the selected diagnostics (None: all that are mistakes) and return the new score."""
+    plans = [p for p in _plans(score) if (p.repair.code in codes if codes else p.repair.code not in ON_REQUEST)]
     if not plans:
         return score
     # open ties: drop every tie that does not reach, once per part
@@ -94,6 +100,8 @@ def apply(score: Score, codes: tuple[str, ...] | None = None) -> Score:
         spans = tuple(replace(span, end=changes[i]) if i in changes else span
                       for i, span in enumerate(part.spans))
         score = score.with_part(replace(part, spans=tuple(sorted(spans, key=span_order))))
+    if any(p.repair.code == SIGN for p in plans):
+        score = signs.leave_out(score, signs.repeated(score))
     starts = {p.first for p in plans if p.repair.code == REPEAT}
     if starts:
         score = score.derive(bars=tuple(replace(b, repeat_start=True) if i in starts else b
@@ -108,6 +116,17 @@ def _plans(score: Score) -> list[_Plan]:
     out.extend(_overlap_plans(score))
     out.extend(_mark_plans(score))
     out.extend(_repeat_plans(score))
+    out.extend(_sign_plans(score))
+    return out
+
+
+def _sign_plans(score: Score) -> list[_Plan]:
+    out = []
+    for sign in signs.repeated(score):
+        kind = "instrument change" if sign.kind == signs.INSTRUMENT else sign.kind
+        bar = score.bars[sign.at if sign.kind in (signs.METER, signs.KEY) else score.bar_of(sign.at)]
+        out.append(_Plan(Repair(SIGN, f"{sign.part + ' ' if sign.part else ''}b{bar.number}",
+                                f"the {kind} says what is in force already", f"remove `{signs.describe(score, sign)}`")))
     return out
 
 
