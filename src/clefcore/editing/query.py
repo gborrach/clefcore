@@ -96,7 +96,7 @@ def _of_kind(score: Score, names: str, value: str, pid: str | None, staff: int |
     """The elements of the kinds named, with the names and addresses that `remove` takes."""
     wanted = None if names.strip() == "all" else dict(kind_of(x.strip()) for x in names.split(",") if x.strip())
     value, hits = value.strip().casefold(), []
-    for x in elements(score):
+    for x in elements(score, pid or "", None if everywhere else (start, end)):
         if wanted is not None and (x.kind not in wanted or wanted[x.kind] and x.value != wanted[x.kind]):
             continue
         if not everywhere and (x.at is None or not (start <= x.at < end or x.at == end == score.end)):
