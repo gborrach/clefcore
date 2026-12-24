@@ -25,6 +25,12 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- Chord symbols keep their spelling. `chord symbol b1.1 Cmi7`, `CM7`, `C+`, `C7sus`, `C7(b9)` and other common ones are read, held
+  as one chord (`Cm7`) and printed as written; `spelling chord b1.1 "mi7"` changes only the print. MusicXML import dropped these
+  spellings, and turned a text such as *H7* on an empty chord into N.C. New: `C(b5)`, and `Cno3` for a missing note.
+- The view `text` and `describe` name the inversion of a chord symbol, C/E being the first, and MusicXML has it. An altered note
+  that the chord does not have, as in `C7b9`, is exported as an added one, as MusicXML asks. An earlier version reports a project
+  with a spelling, `(b5)` or `no3` as damaged; the file is intact.
 - `slide b1.1 b1.2` draws a straight line between two notes, and `glissando` a wavy one. MIDI and `audio` play both as a chromatic
   run in the last third of the first note. Both can have words along the line, as in `glissando b1.1 b1.2 "gliss."`. MusicXML
   import reads slides from note to note, which it only kept, and the words, which it dropped from glissandos. An earlier version

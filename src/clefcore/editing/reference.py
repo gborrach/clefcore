@@ -293,7 +293,11 @@ _ALL = (
         ("slur R1/b1.1 b2.1", "slur R1/b1.1 L1/b2.1"),
         options=(("from-grace", "start on the grace notes before START"),
                  ("to-grace", "end on the grace notes before END")), values=(START_END,)),
-    Command("chord", "add a chord symbol", (("chord symbol ADDRESS SYMBOL", "above the staff"),),
+    Command("spelling", "choose how a chord symbol is spelled", (
+        ('spelling chord ADDRESS TEXT', "what is printed after the root; `""` prints nothing there"),
+        ("spelling chord ADDRESS auto", "the usual spelling again")),
+            ('spelling chord b1.1 "mi7"',), values=(ADDRESS, ("TEXT", "e.g. mi7, M7 or +"))),
+    Command("chord", "add a chord symbol", (("chord symbol ADDRESS SYMBOL", "above the staff; `Cmi7`, `CM7`, `C7sus` and other spellings are kept as you write them"),),
             ("chord symbol b1.1 Dm7", "chord symbol b2.3 Bb7/D", "chord symbol b3.1 N.C."),
             values=(ADDRESS, ("SYMBOL", "ROOT[KIND][DEGREES][/BASS] or N.C.; KIND: m, 7, maj7, m7, dim, dim7, m7b5, "
                               "aug, aug7, mMaj7, 6, m6, 9, maj9, m9, 11, maj11, m11, 13, maj13, m13, sus2, sus4, 5; "

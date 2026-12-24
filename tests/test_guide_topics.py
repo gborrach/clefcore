@@ -27,6 +27,7 @@ SETUP = {
     "append R1: E5 1/4; D5 1/4": ["delete b5-b8"],
     "append R1 from b5.3: E5 1/4; D5 1/4": ["delete b5-b8"], "append R1 in b5: E5 1/4; D5 1/4": ["delete b5-b8"],
     "insert notes before b1.1: E5 1/8; D5 1/8": ["delete b1.2 --shift"],
+    'spelling chord b1.1 "mi7"': ["chord symbol b1.1 Dm7"],
     "arpeggio b1.1 across": ["write --fill b1 | 12: 1 C4 1/2"],
     "untie b1.4:C5": ["tie b1.4:C5"], "untie b1.4:C5 --chain": ["tie b1.4:C5"],
     "tie R1/b1.4:C5 to R2": ["write b2 | R1: 1 r 1 | R2: 1 C5 1"],

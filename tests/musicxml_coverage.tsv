@@ -360,7 +360,7 @@ harmony	kind		Neapolitan|Tristan|Italian|other|French|German|pedal	reported
 *	kind	bracket-degrees		layout
 *	kind	parentheses-degrees		layout
 *	kind	stack-degrees		layout
-*	kind	text		reported
+*	kind	text		text+graphics
 *	kind	use-symbols		layout
 harmony	inversion			kept
 harmony	bass			text+graphics
@@ -607,7 +607,7 @@ degree	degree-value			text+graphics
 degree	degree-alter			text+graphics
 *	degree-alter	plus-minus		layout
 degree	degree-type			text+graphics
-degree	degree-type		subtract	reported
+degree	degree-type		subtract	text+graphics
 *	degree-type	text		layout
 figure	prefix			text+graphics
 figure	figure-number			text+graphics

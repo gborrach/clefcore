@@ -344,12 +344,6 @@ def show_settings(score: Score) -> str:
         lines += [f"kit {p.id} {drum_name(key)} {place} {head or 'normal'}" for key, place, head in p.kit]
         lines += [f"staff-lines {p.id} {p.lines}"] if p.lines else []
         for e in p.events:
-            for mark in e.marks:              # the accidentals of an ornament: above, below, or one of them with its side
-                given = [(side, value) for side, names in ORNAMENT_ACCIDENTALS.items() if (value := chosen(e.look, side))
-                         and mark == next((m for m in e.marks if m in names), "")] if e.look else []
-                if given:
-                    tail = " ".join(v for _, v in given) + (f" {given[0][0][11:]}" if len(given) == 1 and "turn" in mark else "")
-                    lines.append(f"ornament {address_text(score, p.id, e.staff, e.onset, e.voice)} {mark} {tail}")
             for name, value in e.look:
                 if name in ORNAMENT_ACCIDENTALS:
                     continue
@@ -359,7 +353,7 @@ def show_settings(score: Score) -> str:
                 at = address_text(score, p.id, e.staff, e.onset, e.voice, h.pitch.name) if h.look else ""
                 lines += [f"place {at} {name} {value}" if is_side(name) else f"{name} {at} {value}" for name, value in h.look]
         for x, at, kind in [*((d, d.at, d.kind) for d in p.directions), *((s, s.start, s.kind) for s in p.spans)]:
-            lines += [f"{'place' if name == 'placement' else name} {kind} {address_text(score, p.id, x.staff, at)} {value}" for name, value in x.look]
+            lines += [f"{'place' if name == 'placement' else name} {kind} {address_text(score, p.id, x.staff, at)} {_quote(value.strip()) if name == 'spelling' else value}" for name, value in x.look]
     return "\n".join(lines)
 
 
@@ -437,6 +431,13 @@ def show_marks(score: Score, part: str | None = None) -> str:
             if d.velocity:
                 value += f" --velocity {d.velocity}" if d.kind == "other-dynamics" else f"={d.velocity}"
             lines.append(f"{verb} {address_text(score, p.id, d.staff, d.at)} {value}")
+        for e in p.events if any(e.look for e in p.events) else ():
+            for mark in e.marks:              # the accidentals of an ornament: above, below, or one of them with its side
+                given = [(side, value) for side, names in ORNAMENT_ACCIDENTALS.items() if (value := chosen(e.look, side))
+                         and mark == next((m for m in e.marks if m in names), "")] if e.look else []
+                if given:
+                    tail = " ".join(v for _, v in given) + (f" {given[0][0][11:]}" if len(given) == 1 and "turn" in mark else "")
+                    lines.append(f"ornament {address_text(score, p.id, e.staff, e.onset, e.voice)} {mark} {tail}")
         for s in sorted(p.spans, key=lambda x: (x.start, x.staff, x.kind, x.end)):
             voice = s.voice if s.kind in ("slur", "gliss", "slide", "trill", "tremolo", "beam") else None
             end = address_text(score, p.id, s.end_lane[0], s.end, s.end_lane[1]) if s.end_staff or s.end_voice \

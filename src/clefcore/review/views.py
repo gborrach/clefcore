@@ -18,7 +18,7 @@ from fractions import Fraction
 from ..editing.cleftext import _bare, address_text, kept_address, tie_text
 from ..formats.midi import sounding, spell, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, AccidentalState, _beam_groups
-from ..score.harmony import transpose_symbol
+from ..score.harmony import transpose_symbol, inversion
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.look import ORNAMENT_ACCIDENTALS, chosen, head_look, is_side
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Event, Score, event_id, id_text, lane_rank, sound_dict
@@ -157,7 +157,8 @@ def _text(score: Score, parts: list[Part], lo: int, hi: int, written: bool) -> d
             "notes": notes, "rests": rests,
             "directions": [{"id": id_text("d", d.id), "kind": d.kind, "address": at(d.staff, d.at), **_given(velocity=d.velocity),
                             "value": d.value if written or d.kind != "chord" else
-                            transpose_symbol(d.value, *p.transposition_at(d.at))}
+                            transpose_symbol(d.value, *p.transposition_at(d.at)),
+                            **(_given(spelling=chosen(d.look, "spelling"), inversion=inversion(d.value)) if d.kind == "chord" else {})}
                            for d in p.directions if d.kind != KEPT and inside(d.at, d.at + 1)],
             "spans": [{"id": id_text("s", s.id), "kind": s.kind,
                        "from": at(s.staff, s.start, s.voice if s.kind in NOTE_SPANS else None),

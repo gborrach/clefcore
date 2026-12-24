@@ -15,7 +15,7 @@ from functools import partial
 
 from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_tuplets, rest_pieces,
                             set_events as _set_events, splice_lane)
-from ..score.harmony import parse_figures, parse_symbol
+from ..score.harmony import parse_figures, read_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import WRITTEN_ON, BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
@@ -609,8 +609,8 @@ def cmd_chord(score: Score, args: list[str]) -> Score:
     _need(args, 3, usage)
     if args[0] != "symbol":
         raise MusicError(usage)
-    parse_symbol(args[2])
-    return _direction(score, parse_address(args[1]), "chord", args[2])
+    value, spelling = read_symbol(args[2])
+    return _direction(score, parse_address(args[1]), "chord", value, look=choose((), "spelling", spelling))
 
 
 def cmd_figured_bass(score: Score, args: list[str]) -> Score:
@@ -621,14 +621,14 @@ def cmd_figured_bass(score: Score, args: list[str]) -> Score:
     return _direction(score, parse_address(args[0]), "figured-bass", text)
 
 
-def _direction(score: Score, a: Address, kind: str, value: str, velocity: int = 0) -> Score:
+def _direction(score: Score, a: Address, kind: str, value: str, velocity: int = 0, look=()) -> Score:
     part, staff, _ = _lane(score, a.lane or Lane(a.part, 1, None))
     at = position(score, a)
     score, (did,) = score.new_ids("d")
     part = score.part(part.id)
     directions = [d for d in part.directions if not (kind in ("dynamic", "chord", "figured-bass") and d.kind == kind
                                                      and d.at == at and d.staff == staff)]
-    directions.append(Direction(did, kind, staff, at, value, velocity))
+    directions.append(Direction(did, kind, staff, at, value, velocity, look))
     directions.sort(key=lambda d: (d.at, d.staff, d.id))
     return score.with_part(replace(part, directions=tuple(directions)))
 
@@ -888,6 +888,16 @@ def cmd_words(score: Score, args: list[str], name: str) -> Score:
     if target[2].kind not in WORDED or target[2].kind in ("cresc", "dim") and not target[2].text:
         raise MusicError(f"{named} ({target[2].kind}) has no words; these have: {', '.join(WORDED)}")
     return _with_look(score, target, name, _choice(args[0], values, usage))
+
+
+def cmd_spelling(score: Score, args: list[str]) -> Score:
+    """spelling chord ADDRESS TEXT|auto: what is printed after the root of a chord symbol."""
+    usage = 'spelling chord ADDRESS TEXT|auto, e.g. spelling chord b1.1 "mi7" (after the root; "" prints nothing there)'
+    _need(args, 2, usage)
+    target, args = _look_target(score, args)
+    if not target or len(args) != 1 or target[2].kind != "chord":
+        raise MusicError(usage)
+    return _with_look(score, target, "spelling", "" if args[0] == "auto" else args[0] or " ")
 
 
 def cmd_point(score: Score, args: list[str]) -> Score:
@@ -2154,7 +2164,7 @@ COMMANDS = {
     "arpeggio": cmd_arpeggio,
     "tremolo": cmd_tremolo,
     "stem": cmd_stem, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
-    **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point, "size": cmd_size,
+    **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point, "spelling": cmd_spelling, "size": cmd_size,
     "beam": cmd_beam,
     "breath": _mark_alias("", {"": "breath", "comma": "breath", **{m.split("-")[1]: m for m in BREATHS[1:]}},
                           "breath ADDRESS [comma|tick|upbow|salzedo], e.g. breath b4.4 (after that note or rest)"),
