@@ -17,6 +17,8 @@
   hairpins go with a voice where it is the only one of its staff. `swap voices`, `join voices`, `set voice` and `set staff` treat glissandos,
   slides, trill lines, tremolos and beams as they treat slurs, and name the lines that go. Emptying a bar keeps a line that passes over it. A
   meter change keeps a fermata on a rest, or says that it is gone.
+- After D.C. al Fine the later movements are played, and stay in the score with `unfold`. A D.C. goes back to its own movement, or from a trio to
+  the minuet that has the Fine. `unfold` keeps the headings of the movements, the kit and staff lines of percussion and the written keys.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

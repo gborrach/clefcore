@@ -8,20 +8,22 @@ Conventions:
   this open (missing_starts names these places);
 - on pass n of a section, the volta that holds n is played and the others are skipped; a bar line
   that closes a volta repeats while a later volta of the group is still to come;
-- D.C. goes back to the first bar and D.S. to the segno, once; after that jump repeats are not
+- D.C. goes back to the first bar of its movement and D.S. to the segno, once; after that jump repeats are not
   taken again and only the last volta of each group is played;
 - a D.S. or To Coda with a name goes to the segno or coda of that name, else to the nearest one: the segno
   before it, the coda after it;
 - a bar after the jump is played as if there had been none: its repeats are taken, and so is a later jump;
-- "al Fine" stops at the bar marked Fine, and plain D.C. and D.S. do too when there is a Fine;
+- a D.C. in a movement without a Fine, as a trio, goes back to the movement before it that has one, as the minuet;
+- "al Fine" stops at the bar marked Fine, where the next movement follows if there is one, and plain D.C. and D.S. do too when there is a Fine;
   "al Coda" goes from the bar marked To Coda to the coda, and so do plain D.C. and D.S. when there is a To
   Coda and no Fine. Fine and To Coda count only after the jump.
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import replace
 
-from .model import NOTE_SPANS, Bar, Event, Head, Part, Score, Span, Volta, sorted_events, span_order, tidy_keys, tidy_part
+from .model import NOTE_SPANS, Bar, Event, Head, Part, Score, Volta, sorted_events, span_order, tidy_keys, tidy_part
 from .pitch import MusicError
 
 
@@ -66,7 +68,6 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
         if j.kind not in ("segno", "coda"):
             ends.setdefault(j.bar, {})[j.kind] = j.name
     to_coda = all(any(j.kind == k for j in score.jumps) for k in ("tocoda", "coda"))
-    has_fine = any("fine" in k for k in ends.values())
     order: list[int] = []
     passes_out: list[int] = []
     i, start, passes, jumped, mode = 0, 0, 1, False, ""
@@ -84,6 +85,17 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
     enclosing = []
     active = False
     openings = {0, *(m.first for m in score.movements)}
+    begins = sorted(openings)
+
+    def movement(at: int) -> int:
+        """The first bar of the movement of a bar."""
+        return begins[bisect_right(begins, at) - 1]
+
+    def da_capo(at: int, sign: str) -> int:
+        """Where a D.C. at the end of a bar goes: to its movement, or to the last one before it that has the sign."""
+        marked = {movement(k) for k, kinds in ends.items() if sign in kinds}
+        own = movement(at)
+        return own if own in marked else max((b for b in marked if b < own), default=own)
 
     def section_ends(v: Volta, index: int, done: int) -> bool:
         """Whether the run of voltas that v closes ends its section on pass `done`, because an end repeat
@@ -107,8 +119,9 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
         if i in openings and start < i:               # a movement begins: nothing goes back before it
             start, passes, active = i, 1, False
             enclosing.clear()
-        if jumped and not mode and i > max(jumps_taken):       # past the jump
-            jumped, start, passes, active = False, i, 1, False
+        if jumped and (not mode or i in openings) and i > max(jumps_taken):       # past the jump
+            jumped, mode = False, ""
+            start, passes, active = i, 1, False
         v = volta_at.get(i)
         if v is not None and i == v.first:
             wanted = (not later[v.first]) if jumped else passes in v.numbers
@@ -125,7 +138,11 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
         passes_out.append(passes)
         kinds = ends.get(i, {})
         if jumped and "fine" in kinds and mode == "fine":
-            break
+            following = next((b for b in begins if b > max(jumps_taken)), None)
+            if following is None:
+                break
+            i = following
+            continue
         if jumped and "tocoda" in kinds and mode == "coda":
             to = jump_target(score, "coda", kinds["tocoda"], i)
             if to is None:
@@ -152,14 +169,15 @@ def _playing_order(score: Score, unmarked: dict[int, int] | None = None) -> tupl
         if jump and not jumped and i not in jumps_taken:
             jumped = True
             jumps_taken.add(i)
-            mode = "coda" if jump.endswith("coda") else "fine" if jump.endswith("fine") or has_fine else "coda" if to_coda else ""
+            fine = any("fine" in k and movement(b) <= movement(i) for b, k in ends.items())
+            mode = "coda" if jump.endswith("coda") else "fine" if jump.endswith("fine") or fine else "coda" if to_coda else ""
             if jump.startswith("ds"):
                 to = jump_target(score, "segno", kinds[jump], i)
                 if to is None:
                     raise MusicError(f"D.S. at bar {bars[i].number} has no segno to go back to")
                 i = to
             else:
-                i = 0
+                i = da_capo(i, "tocoda" if mode == "coda" else "fine")
             start, passes, active = i, 1, False
             enclosing.clear()
             continue
@@ -292,14 +310,14 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
             for x in p.tuplets:
                 if lo <= x.start < hi and x.end <= hi:
                     tuplets.append(replace(x, id=new_id(), start=x.start + d, end=x.end + d))
-        parts.append(tidy_part(Part(p.id, p.name, p.abbreviation, p.instrument, p.staves, tuple(clefs), sorted_events(events),
-                          tuple(sorted(spans, key=span_order)),
-                          tuple(sorted(directions, key=lambda x: (x.at, x.staff, x.id))),
-                          tuple(sorted(tuplets, key=lambda x: (x.start, x.staff, x.voice))), changes=tuple(changes),
+        parts.append(tidy_part(replace(p, clefs=tuple(clefs), events=sorted_events(events), repeats=(),
+                          spans=tuple(sorted(spans, key=span_order)),
+                          directions=tuple(sorted(directions, key=lambda x: (x.at, x.staff, x.id))),
+                          tuplets=tuple(sorted(tuplets, key=lambda x: (x.start, x.staff, x.voice))), changes=tuple(changes),
                           keys=tidy_keys(own_keys), transpositions=tuple(transpositions), sounds=tuple(sounds))))
     out = Score(score.meta, tuple(parts), tuple(bars), tuple(meters), tuple(keys),
                 tuple(sorted(tempos, key=lambda x: x.at)), tuple(rehearsal), counter[0], score.groups, (), (),
-                score.tpq)
+                score.tpq, movements=tuple(replace(m, first=order.index(m.first)) for m in score.movements if m.first in order))
     return settle(score, fix_ties(out), pieces=False)[0], order
 
 
