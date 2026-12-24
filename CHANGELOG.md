@@ -25,6 +25,8 @@
 - `arpeggio b1.1 across` writes one sign over both staves and rolls their notes as one chord; `bracket` says not to roll. MusicXML
   import keeps both. Export now gives separate arpeggios at one place different numbers, so that programs do not join them. An
   earlier version reports a project with these signs as damaged; the file is intact.
+- A slur, hairpin or other line written again on the same notes takes the place of the first one: `slide b1.1 b1.2 "gliss."` adds the
+  words to the slide that is there. It used to add a second line on top of it. A `gliss` and a `slide` replace each other.
 - The key signature of a transposing part no longer stays at concert pitch when the transposed key would have more than seven
   sharps or flats: in F# major a clarinet in B flat reads A flat, not F#. MusicXML import read such keys wrongly too.
 - Chord symbols keep their spelling. `chord symbol b1.1 Cmi7`, `CM7`, `C+`, `C7sus`, `C7(b9)` and other common ones are read, held
