@@ -23,7 +23,7 @@ class OverlayError(Exception):
 class OverlayResult:
     score: Score | None              # the ensemble score, or None when the overlay is not valid
     notes: tuple[str, ...]           # how pickups and unequal lengths affect the alignment
-    instrumentation: tuple[dict, ...]  # one entry per resulting part: id, instrument, staves, source
+    instrumentation: tuple[dict, ...]  # one entry per resulting part: part (its id), instrument, staves, source
     bars: int                        # bars in the ensemble
     conflicts: tuple[Conflict, ...] = ()
 
@@ -189,14 +189,14 @@ def overlay(a: Score, b: Score, align: str = "downbeat") -> OverlayResult:
     id_shift = a.next_id
     for part in a.parts:
         parts.append(_shift_part(part, shift_a, prepended, 0))
-        instrumentation.append({"id": part.id, "instrument": part.instrument, "staves": part.staves,
+        instrumentation.append({"part": part.id, "instrument": part.instrument, "staves": part.staves,
                                 "source": "first"})
     for part in b.parts:
         new_id = _unique_id(part.id, taken)
         taken.add(new_id)
         renamed[part.id] = new_id
         parts.append(_shift_part(replace(part, id=new_id), shift_b, before_b, id_shift))
-        instrumentation.append({"id": new_id, "instrument": part.instrument, "staves": part.staves,
+        instrumentation.append({"part": new_id, "instrument": part.instrument, "staves": part.staves,
                                 "source": "second"})
 
     # a key that opens a score is also the key of the bars added before it, as for the score's own

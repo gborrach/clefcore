@@ -25,16 +25,16 @@ def _files(tmp_path):
 def test_a_stored_reference_serves_compare_and_apply_structure(tmp_path):
     project, ref = _files(tmp_path)
     assert ops.reference(project)["reference"] is None
-    version = ops.log(project)["versions"][0]["n"]
+    version = ops.log(project)["versions"][0]["version"]
     r = ops.reference(project, ref)
-    assert r["reference"]["name"] == "ref.musicxml" and r["reference"]["bars"] == 2
-    assert ops.log(project)["versions"][0]["n"] == version          # not a version
+    assert r["reference"]["name"] == "ref.musicxml" and r["reference"]["bar_count"] == 2
+    assert ops.log(project)["versions"][0]["version"] == version          # not a version
     by_file, stored = ops.compare(project, ref), ops.compare(project)
-    assert stored["reference"] == "ref.musicxml"
+    assert stored["reference_name"] == "ref.musicxml"
     assert {k: v for k, v in stored.items() if k != "reference"} == {k: v for k, v in by_file.items() if k != "reference"}
     assert not stored["same"] and stored["matched"] == 2
     changed = ops.apply_structure(project)
-    assert "keys" in changed["changed"] and "rehearsal marks" in changed["changed"]
+    assert "keys" in changed["changes"] and "rehearsal marks" in changed["changes"]
     assert ops.log(project)["versions"][0]["message"] == "apply structure from ref.musicxml"
     # the stored copy does not follow the file
     (tmp_path / "ref.musicxml").write_text("not music", encoding="utf-8")

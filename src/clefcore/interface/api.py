@@ -1,9 +1,9 @@
 """Python facade: the same operations as the `clefcore` command and the MCP server,
-returning the same JSON-ready dicts (schema clefcore/1). Failures raise ops.ClefcoreError.
+returning the same JSON-ready dicts (schema clefcore-answer/1). Failures raise ops.ClefcoreError.
 
     from clefcore import Project
     song = Project.new("song.clef", meter="3/4", key="G", bars=8, parts="piano")
-    song.write("b1 | R1: 1 G4 1/4; 2 B4 1/4; 3 D5 1/4 | L1: 1 G2 1/2.")
+    song.write("R1 b1: G4/4 B4 D5\nL1 b1: G2/2.")
     song.edit(["dyn b1.1 p"])
     print(song.show()["text"])
     song.export("song.musicxml")
@@ -19,43 +19,49 @@ def _path(score) -> str:
 
 
 class Project:
+    """A project file. What a method works on can be given by position, every option by its name."""
+
     def __init__(self, path: str, author: str = "user"):
         self.path, self.author = str(path), author
 
     @classmethod
-    def new(cls, path: str, author: str = "user", **options) -> "Project":
-        ops.new(str(path), author=author, **options)
+    def new(cls, path: str, *, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str = "piano", pickup: str = "",
+            tempo: str = "", title: str = "", subtitle: str = "", composer: str = "", arranger: str = "", lyricist: str = "",
+            poet: str = "", translator: str = "", copyright: str = "", author: str = "user") -> "Project":
+        ops.new(path, meter=meter, key=key, bars=bars, parts=parts, pickup=pickup, tempo=tempo, title=title, subtitle=subtitle,
+                composer=composer, arranger=arranger, lyricist=lyricist, poet=poet, translator=translator, copyright=copyright,
+                author=author)
         return cls(path, author)
 
     @classmethod
-    def open(cls, path: str, author: str = "user") -> "Project":
-        ops.info(str(path))
+    def open(cls, path: str, *, author: str = "user") -> "Project":
+        ops.info(path)
         return cls(path, author)
 
     @classmethod
-    def import_file(cls, source: str, path: str, author: str = "user", strict: bool = False,
-                    quantize: str = "auto") -> "Project":
-        ops.import_file(str(source), str(path), strict, author, quantize)
+    def import_file(cls, source: str, path: str, *, strict: bool = False, quantize: str = "auto", author: str = "user") -> "Project":
+        ops.import_file(source, path, strict=strict, quantize=quantize, author=author)
         return cls(path, author)
 
     @staticmethod
-    def merge(base, a, b, output: str = "", dry_run: bool = False, strict: bool = False, author: str = "user",
-              message: str = "", keep_signs: bool = False) -> dict:
-        return ops.merge(_path(base), _path(a), _path(b), str(output), dry_run, strict, author, message, keep_signs)
+    def merge(base, a, b, *, output: str = "", dry_run: bool = False, strict: bool = False, keep_signs: bool = False,
+              message: str = "", author: str = "user") -> dict:
+        return ops.merge(_path(base), _path(a), _path(b), output=output, dry_run=dry_run, strict=strict, keep_signs=keep_signs,
+                         message=message, author=author)
 
     @staticmethod
-    def join(a, b, output: str = "", dry_run: bool = False, author: str = "user", message: str = "",
-             keep_signs: bool = False) -> dict:
-        return ops.join(_path(a), _path(b), str(output), dry_run, author, message, keep_signs)
+    def join(a, b, *, output: str = "", dry_run: bool = False, keep_signs: bool = False, message: str = "",
+             author: str = "user") -> dict:
+        return ops.join(_path(a), _path(b), output=output, dry_run=dry_run, keep_signs=keep_signs, message=message, author=author)
 
     @staticmethod
-    def overlay(a, b, output: str = "", dry_run: bool = False, align: str = "downbeat", author: str = "user",
-                message: str = "") -> dict:
-        return ops.overlay(_path(a), _path(b), str(output), dry_run, align, author, message)
+    def overlay(a, b, *, output: str = "", align: str = "downbeat", dry_run: bool = False, message: str = "",
+                author: str = "user") -> dict:
+        return ops.overlay(_path(a), _path(b), output=output, align=align, dry_run=dry_run, message=message, author=author)
 
     @staticmethod
-    def guide(topic: str = "", topics: bool = False) -> dict:
-        return ops.guide(topic, topics)
+    def guide(topic: str = "", *, list: bool = False) -> dict:
+        return ops.guide(topic, list=list)
 
     @staticmethod
     def instruments() -> dict:
@@ -64,85 +70,92 @@ class Project:
     def info(self) -> dict:
         return ops.info(self.path)
 
-    def show(self, bars: str = "", **options) -> dict:
-        return ops.show_text(self.path, bars, **options)
+    def show(self, bars: str = "", *, part: str = "", ids: bool = False, marks: bool = False, version: int | None = None,
+             concert: bool = False, long: bool = False) -> dict:
+        return ops.show_text(self.path, bars, part=part, ids=ids, marks=marks, version=version, concert=concert, long=long)
 
     def summary(self, part: str = "") -> dict:
         return ops.summary(self.path, part)
 
-    def find(self, pattern: str = "", **options) -> dict:
-        return ops.find(self.path, pattern, **options)
+    def find(self, pattern: str = "", *, kind: str = "", value: str = "", pitch: str = "", mark: str = "", lyrics: str = "",
+             out_of_range: bool = False, text: str = "", bpm: str | int | float = "", tempo: str = "", range: str = "") -> dict:
+        return ops.find(self.path, pattern, kind=kind, value=value, pitch=pitch, mark=mark, lyrics=lyrics, out_of_range=out_of_range,
+                        text=text, bpm=bpm, tempo=tempo, range=range)
 
-    def describe(self, bars: str = "", **options) -> dict:
-        return ops.describe(self.path, bars, **options)
+    def describe(self, bars: str = "", *, part: str = "", version: int | None = None, concert: bool = False) -> dict:
+        return ops.describe(self.path, bars, part=part, version=version, concert=concert)
 
-    def view(self, kinds: str, bars: str = "", **options) -> dict:
-        return ops.view(self.path, kinds, bars, **options)
+    def view(self, kind: str, bars: str = "", *, part: str = "", version: int | None = None, as_written: bool = False,
+             without_ornaments: bool = False, without_fermatas: bool = False, written_pitch: bool = False) -> dict:
+        return ops.view(self.path, kind, bars, part=part, version=version, as_written=as_written, without_ornaments=without_ornaments,
+                        without_fermatas=without_fermatas, written_pitch=written_pitch)
 
-    def write(self, text: str, fill: bool = False, dry_run: bool = False, message: str = "") -> dict:
-        return ops.write(self.path, text, fill, dry_run, self.author, message)
+    def write(self, text: str, *, fill: bool = False, dry_run: bool = False, message: str = "") -> dict:
+        return ops.write(self.path, text, fill=fill, dry_run=dry_run, message=message, author=self.author)
 
-    def append(self, lane: str, text: str, start: str = "", dry_run: bool = False, message: str = "", bar: str = "") -> dict:
-        return ops.append(self.path, lane, text, start, dry_run, self.author, message, bar)
+    def append(self, lane: str, text: str, *, start: str = "", bar: str = "", dry_run: bool = False, message: str = "") -> dict:
+        return ops.append(self.path, lane, text, start=start, bar=bar, dry_run=dry_run, message=message, author=self.author)
 
-    def edit(self, commands: list[str], dry_run: bool = False, message: str = "") -> dict:
-        return ops.edit(self.path, commands, dry_run, self.author, message)
+    def edit(self, commands: list[str], *, dry_run: bool = False, message: str = "") -> dict:
+        return ops.edit(self.path, commands, dry_run=dry_run, message=message, author=self.author)
 
-    def unfold(self, dry_run: bool = False, message: str = "") -> dict:
-        return ops.unfold(self.path, dry_run, self.author, message)
+    def unfold(self, *, dry_run: bool = False, message: str = "") -> dict:
+        return ops.unfold(self.path, dry_run=dry_run, message=message, author=self.author)
 
     def check(self) -> dict:
         return ops.check(self.path)
 
-    def repair(self, codes: str = "", dry_run: bool = False, message: str = "") -> dict:
-        return ops.repair(self.path, codes, dry_run, self.author, message)
+    def repair(self, codes: str = "", *, dry_run: bool = False, message: str = "") -> dict:
+        return ops.repair(self.path, codes, dry_run=dry_run, message=message, author=self.author)
 
-    def align(self, performance: str = "", parts: str = "", version: int | None = None, match: str = "",
+    def align(self, performance: str = "", *, parts: str = "", version: int | None = None, match: str = "",
               unfold: bool = False) -> dict:
-        return ops.align(self.path, performance, parts, version, match, unfold)
+        return ops.align(self.path, performance, parts=parts, version=version, match=match, unfold=unfold)
 
-    def fit(self, performance: str = "", parts: str = "", version: int | None = None, unfold: bool = False) -> dict:
-        return ops.fit(self.path, performance, parts, version, unfold)
+    def fit(self, performance: str = "", *, parts: str = "", version: int | None = None, unfold: bool = False) -> dict:
+        return ops.fit(self.path, performance, parts=parts, version=version, unfold=unfold)
 
-    def performance(self, source: str = "", clear: bool = False) -> dict:
-        return ops.performance(self.path, source, clear)
+    def performance(self, source: str = "", *, clear: bool = False) -> dict:
+        return ops.performance(self.path, source, clear=clear)
 
-    def reference(self, source: str = "", clear: bool = False) -> dict:
-        return ops.reference(self.path, source, clear)
+    def reference(self, source: str = "", *, clear: bool = False) -> dict:
+        return ops.reference(self.path, source, clear=clear)
 
-    def compare(self, reference: str = "", version: int | None = None) -> dict:
-        return ops.compare(self.path, reference, version)
+    def compare(self, reference: str = "", *, version: int | None = None) -> dict:
+        return ops.compare(self.path, reference, version=version)
 
-    def apply_structure(self, reference: str = "", dry_run: bool = False) -> dict:
-        return ops.apply_structure(self.path, reference, dry_run, self.author)
+    def apply_structure(self, reference: str = "", *, dry_run: bool = False) -> dict:
+        return ops.apply_structure(self.path, reference, dry_run=dry_run, author=self.author)
 
-    def export(self, out: str, fmt: str = "", **options) -> dict:
-        return ops.export(self.path, out, fmt, **options)
+    def export(self, output: str, *, format: str = "", parts: str = "", each: bool = False, unfold: bool = False,
+               as_written: bool = False, without_ornaments: bool = False, without_fermatas: bool = False, bars: str = "",
+               ties: bool = False) -> dict:
+        return ops.export(self.path, output, format=format, parts=parts, each=each, unfold=unfold, as_written=as_written,
+                          without_ornaments=without_ornaments, without_fermatas=without_fermatas, bars=bars, ties=ties)
 
-    def render(self, out: str, bars: str = "", parts: str = "", version: int | None = None,
-               engine: str = "verovio") -> dict:
-        return ops.render(self.path, out, bars, parts, version, engine)
+    def render(self, output: str, *, bars: str = "", parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
+        return ops.render(self.path, output, bars=bars, parts=parts, version=version, engine=engine)
 
-    def proof(self, out: str, parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
-        return ops.proof(self.path, out, parts, version, engine)
+    def proof(self, output: str, *, parts: str = "", version: int | None = None, engine: str = "verovio") -> dict:
+        return ops.proof(self.path, output, parts=parts, version=version, engine=engine)
 
-    def log(self, limit: int = 20) -> dict:
-        return ops.log(self.path, limit)
+    def log(self, *, limit: int = 20) -> dict:
+        return ops.log(self.path, limit=limit)
 
     def diff(self, a: int, b: int | None = None) -> dict:
         return ops.diff(self.path, a, b)
 
     def restore(self, version: int | str) -> dict:
-        return ops.restore(self.path, version, self.author)
+        return ops.restore(self.path, version, author=self.author)
 
     def undo(self) -> dict:
-        return ops.undo(self.path, self.author)
+        return ops.undo(self.path, author=self.author)
 
     def redo(self) -> dict:
-        return ops.redo(self.path, self.author)
+        return ops.redo(self.path, author=self.author)
 
-    def invert(self, to: int, output: str = "", dry_run: bool = False, message: str = "") -> dict:
-        return ops.invert(self.path, to, str(output), dry_run, self.author, message)
+    def invert(self, version: int, *, output: str = "", dry_run: bool = False, message: str = "") -> dict:
+        return ops.invert(self.path, version, output=output, dry_run=dry_run, message=message, author=self.author)
 
     def tag(self, name: str, version: int | None = None) -> dict:
         return ops.tag(self.path, name, version)
@@ -150,11 +163,11 @@ class Project:
     def blame(self, bars: str = "") -> dict:
         return ops.blame(self.path, bars)
 
-    def compact(self, keep_last: int = 20) -> dict:
-        return ops.compact(self.path, keep_last)
+    def compact(self, *, keep_last: int = 20) -> dict:
+        return ops.compact(self.path, keep_last=keep_last)
 
     def upgrade(self) -> dict:
         return ops.upgrade(self.path)
 
-    def flatten(self, out: str) -> dict:
-        return ops.flatten(self.path, str(out), self.author)
+    def flatten(self, output: str) -> dict:
+        return ops.flatten(self.path, output, author=self.author)

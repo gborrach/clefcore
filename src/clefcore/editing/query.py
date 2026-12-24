@@ -58,7 +58,7 @@ def _notation(score: Score, pid: str | None, staff: int | None, start: int, end:
     def add(at, kind, value, why, part="", st=1, name=""):
         address = address_text(score, part or score.parts[0].id, st, at)
         hits.append({"address": address if part else _bare(address), "bar": score.bars[score.bar_of(at)].number,
-                     "part": part, "event": value, "kind": kind, "found": why, **({"id": name} if name else {})})
+                     "part": part, "event": value, "kind": kind, "matched_by": why, **({"id": name} if name else {})})
 
     if text:
         for part in score.parts:
@@ -107,7 +107,7 @@ def _of_kind(score: Score, names: str, value: str, pid: str | None, staff: int |
         if value and value != said and value not in re.split(r"[\s=]+", said):
             continue
         hits.append({"address": x.address, **({} if x.at is None else {"bar": score.bars[score.bar_of(x.at)].number}),
-                     "part": x.part, "event": x.value, "kind": x.kind, "found": ["kind"], **({"id": x.id} if x.id else {}),
+                     "part": x.part, "event": x.value, "kind": x.kind, "matched_by": ["kind"], **({"id": x.id} if x.id else {}),
                      **({"verse": x.verse} if x.verse else {})})
     return hits
 
@@ -172,7 +172,7 @@ def find(score: Score, pattern: str = "", pitch: str = "", mark: str = "", lyric
                     names = "+".join(h.pitch.name for h in e.heads) or "r"
                     hits.append({"address": address_text(score, part.id, s, e.onset, v), "bar": bar,
                                  "part": part.id, "event": f"{names} {format_whole(score.quarters(e.duration))}",
-                                 "kind": "note" if e.heads else "rest", "found": why, "id": event_id(e),
+                                 "kind": "note" if e.heads else "rest", "matched_by": why, "id": event_id(e),
                                  **({"notes": [id_text("n", h.id) for h in e.heads]} if e.heads else {})})
     return hits
 
@@ -192,10 +192,10 @@ def summary(score: Score, pid: str = "") -> list[dict]:
         def sound(found) -> str:
             return found[1].pitch.transpose(*part.transposition_at(found[0].onset)).name
         out.append({
-            "part": part.id, "instrument": part.instrument,
-            "notes": sum(1 for e in part.events if e.heads and not e.grace),
-            "grace_notes": sum(1 for e in part.events if e.grace),
-            "rests": sum(1 for e in part.events if e.is_rest),
+            "id": part.id, "instrument": part.instrument,
+            "note_count": sum(1 for e in part.events if e.heads and not e.grace),
+            "grace_note_count": sum(1 for e in part.events if e.grace),
+            "rest_count": sum(1 for e in part.events if e.is_rest),
             "lowest": low[1].pitch.name if low else None, "highest": high[1].pitch.name if high else None,
             "lowest_sounding": sound(min(pitched, key=heard)) if low else None,
             "highest_sounding": sound(max(pitched, key=heard)) if high else None,

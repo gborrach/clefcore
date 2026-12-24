@@ -209,7 +209,7 @@ def test_invert_reverts_a_batch_in_place(tmp_path):
     ops.edit(path, ["dyn b2 f"])
     assert bar_contents(ops._open(path).score)[2] != base[2]
     r = ops.invert(path, 1)
-    assert r["to"] == 1 and r["bars"] == [2]
+    assert r["state_of"] == 1 and r["bars"] == [2]
     assert bar_contents(ops._open(path).score)[2] == base[2]
 
 
@@ -230,7 +230,7 @@ def test_invert_writes_a_fresh_copy_and_keeps_the_original(tmp_path):
     edited = bar_contents(ops._open(path).score)
     fresh = str(tmp_path / "fresh.clef")
     r = ops.invert(path, 0, output=fresh)
-    assert r["file"] == fresh and r["to"] == 0
+    assert r["file"] == fresh and r["state_of"] == 0
     assert bar_contents(ops._open(fresh).score)[2] != edited[2]      # the fresh copy is reverted
     assert bar_contents(ops._open(path).score) == edited             # the original is untouched
 

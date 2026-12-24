@@ -53,7 +53,7 @@ itself is not valid, standard error explains it and the exit code is 2.
 | 0 | Success |
 | 1 | Invalid score |
 | 2 | Bad input |
-| 3 | The output cannot be built, or an internal error |
+| 3 | A defect of Clefcore: please report it |
 | 4 | Missing optional component |
 | 5 | Conflict |
 | 6 | File error |
@@ -84,33 +84,33 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `append` | `file` `lane` `text...` `--from` `--in` `--dry-run` `--message` `-m` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
 | `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--file` `--author` | apply edit commands as one atomic batch |
 | `unfold` | `file` `--dry-run` `--message` `-m` `--author` | write the repeats, voltas and jumps out in the order they are played |
-| `performance` | `file` `[performance]` `--clear` | store a performance (MIDI) in the project, show it, or remove it with --clear |
+| `performance` | `file` `[source]` `--clear` | store a performance (MIDI) in the project, show it, or remove it with --clear |
 | `align` | `file` `[performance]` `--parts` `--at` `--match` `--unfold` | align a performance (MIDI; default: the stored one) with the score: notes paired, missing and extra, bar by bar, with tempo (the [align] extra) |
 | `fit` | `file` `[performance]` `--parts` `--at` `--unfold` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
-| `reference` | `file` `[reference]` `--clear` | store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), show it, or remove it with --clear |
+| `reference` | `file` `[source]` `--clear` | store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), show it, or remove it with --clear |
 | `compare` | `file` `[reference]` `--at` | differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
 | `apply-structure` | `file` `[reference]` `--dry-run` `--author` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
 | `check` | `file` | validate the score |
 | `repair` | `file` `[codes]` `--dry-run` `--message` `-m` `--author` | preview or apply targeted repairs for score diagnostics |
-| `render` | `file` `out` `--bars` `--parts` `--at` `--engine` | draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore |
-| `proof` | `file` `out` `--parts` `--at` `--engine` | the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore |
-| `export` | `file` `out` `--format` `--parts` `--each` `--unfold` `--as-written` `--without-ornaments` `--without-fermatas` `--bars` `--ties` | export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei (by extension or --format) |
+| `render` | `file` `output` `--bars` `--parts` `--at` `--engine` | draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore |
+| `proof` | `file` `output` `--parts` `--at` `--engine` | the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore |
+| `export` | `file` `output` `--format` `--parts` `--each` `--unfold` `--as-written` `--without-ornaments` `--without-fermatas` `--bars` `--ties` | export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei (by extension or --format) |
 | `log` | `file` `--limit` | list versions, newest first |
 | `diff` | `file` `a` `[b]` | bars and marks that differ between versions a and b (default: current) |
-| `restore` | `file` `n` `--author` | make an earlier version current (as a new version) |
+| `restore` | `file` `version` `--author` | make an earlier version current (as a new version) |
 | `undo` | `file` `--author` | go back one step (as a new version); repeat to go further back |
 | `redo` | `file` `--author` | go forward again after undo |
 | `merge` | `base` `a` `b` `--output` `--dry-run` `--strict` `--keep-signs` `--message` `-m` `--author` | merge two descendants of one score bar by bar, reporting conflicts |
-| `invert` | `file` `to` `--output` `--dry-run` `--message` `-m` `--author` | undo a batch from the scores: apply the inverse of the changes since a version |
+| `invert` | `file` `version` `--output` `--dry-run` `--message` `-m` `--author` | undo a batch from the scores: apply the inverse of the changes since a version |
 | `join` | `a` `b` `--output` `--dry-run` `--keep-signs` `--message` `-m` `--author` | join two independent scores end to end, the second following the first |
 | `overlay` | `a` `b` `--output` `--align` `--dry-run` `--message` `-m` `--author` | overlay two independent scores as separate parts on one shared timeline |
 | `find` | `file` `[pattern]` `--kind` `--value` `--pitch` `--mark` `--lyrics` `--out-of-range` `--text` `--bpm` `--tempo` `--in` | find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `summary` | `file` `[part]` | range, note counts, empty bars and dynamics per part |
-| `tag` | `file` `name` `[n]` | name a version (default: the current one) |
+| `tag` | `file` `name` `[version]` | name a version (default: the current one) |
 | `blame` | `file` `[bars]` | the last version that changed each bar |
 | `compact` | `file` `--keep-last` | merge old versions; keeps version 0, tagged versions and the last N |
 | `upgrade` | `file` | rewrite the history of an older project in clefcore/2, keeping every version |
-| `flatten` | `file` `out` `--author` | write a new project with the current score as version 0, without the history |
+| `flatten` | `file` `output` `--author` | write a new project with the current score as version 0, without the history |
 | `instruments` | — | list instrument names for --parts and `add instrument` |
 | `help` | `[topic]` | Show the options of a command, or the syntax of an edit command |
 | `mcp` | — | Start the [MCP server](MCP.md) over stdio |

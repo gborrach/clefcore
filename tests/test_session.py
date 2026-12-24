@@ -91,12 +91,12 @@ def test_a_file_written_in_place_or_replaced_is_seen(server, tmp_path):
     server.call("show", {})
     with open(server.project, "wb") as f:
         f.write(other.read_bytes())
-    assert server.call("info", {})["bars"]["count"] == 1
+    assert server.call("info", {})["bar_count"] == 1
     os.unlink(server.project)
     with pytest.raises(ops.ClefcoreError, match="no project file"):
         server.call("show", {})
     shutil.copy(other, server.project)
-    assert server.call("info", {})["bars"]["count"] == 1
+    assert server.call("info", {})["bar_count"] == 1
 
 
 def test_a_damaged_file_is_not_hidden(server):

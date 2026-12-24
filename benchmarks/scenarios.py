@@ -233,7 +233,7 @@ class Bench:
             ("Write 8 bars again", "write", {"text": self.part}),
             ("Write the whole score", "write", {"text": self.all}),
             ("Transpose the whole score", "edit", {"commands": [f"transpose b1-b{self.bars} up M2"]}),
-            ("Compare two versions", "diff", {"a": ops.log(d + "/mine.clef")["versions"][0]["n"] - 1}),
+            ("Compare two versions", "diff", {"a": ops.log(d + "/mine.clef")["versions"][0]["version"] - 1}),
             ("Merge two edited versions", "merge", {"base": str(self.path), "a": d + "/mine.clef", "b": d + "/yours.clef",
                                                     "output": d + "/merged.clef"}),
             ("Read a MusicXML file", "import", {"source": str(self.xml), "path": d + "/imported.clef"}),

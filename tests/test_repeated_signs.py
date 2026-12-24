@@ -26,7 +26,7 @@ def signs(score):
 
 def test_join_leaves_out_what_is_in_force(tmp_path):
     a, b = new(tmp_path / "a.clef", 2), new(tmp_path / "b.clef", 2)
-    said = Project.join(a, b, tmp_path / "ab.clef")
+    said = Project.join(a, b, output=tmp_path / "ab.clef")
     assert said["left_out"] == ["meter b3 3/4", "key b3 D", "tempo b3 120", "clef violin/b3 treble"]
     joined = Project.open(str(tmp_path / "ab.clef"))
     assert signs(joined) == (["b1 3/4"], ["b1 D"], ["b1.1 120 per 1/4"])
@@ -37,20 +37,20 @@ def test_join_leaves_out_what_is_in_force(tmp_path):
 
 def test_join_keeps_signs_on_request_and_those_that_change_something(tmp_path):
     a, b = new(tmp_path / "a.clef", 2), new(tmp_path / "b.clef", 2, key="G")
-    said = Project.join(a, b, tmp_path / "ab.clef")
+    said = Project.join(a, b, output=tmp_path / "ab.clef")
     assert "key b3 G" not in " ".join(said["left_out"]) and signs(Project.open(str(tmp_path / "ab.clef")))[1] == ["b1 D", "b3 G"]
-    said = Project.join(a, a, tmp_path / "aa.clef", keep_signs=True)
+    said = Project.join(a, a, output=tmp_path / "aa.clef", keep_signs=True)
     assert said["left_out"] == [] and signs(Project.open(str(tmp_path / "aa.clef")))[0] == ["b1 3/4", "b3 3/4"]
 
 
 def test_join_keeps_the_signs_of_a_new_movement(tmp_path):
     a, b = new(tmp_path / "a.clef", 2), new(tmp_path / "b.clef", 2, 'movement b1 "Adagio"')
-    assert Project.join(a, b, tmp_path / "ab.clef")["left_out"] == []
+    assert Project.join(a, b, output=tmp_path / "ab.clef")["left_out"] == []
 
 
 def test_a_tempo_after_a_slowing_down_is_no_repetition(tmp_path):
     a, b = new(tmp_path / "a.clef", 2, 'text b2.1 "poco rit."'), new(tmp_path / "b.clef", 2)
-    assert "tempo b3 120" not in Project.join(a, b, tmp_path / "ab.clef")["left_out"]
+    assert "tempo b3 120" not in Project.join(a, b, output=tmp_path / "ab.clef")["left_out"]
 
 
 def test_a_tempo_that_a_repeat_comes_back_to_is_no_repetition(tmp_path):
@@ -65,10 +65,10 @@ def test_merge_leaves_out_what_the_two_sides_repeat(tmp_path):
     a, b = (Project.open(str(tmp_path / f"{n}.clef")) for n in "ab")
     a.edit(["key b3 G", "tempo b3 90", "clef b3 bass"])
     b.edit(["key b1 G", "tempo b1 90", "clef b1 bass"])
-    said = Project.merge(base, a, b, tmp_path / "ab.clef")
+    said = Project.merge(base, a, b, output=tmp_path / "ab.clef")
     assert said["left_out"] == ["key b3 G", "tempo b3 90", "clef violin/b3 bass"]
     assert signs(Project.open(str(tmp_path / "ab.clef")))[1:] == (["b1 G"], ["b1.1 90 per 1/4"])
-    assert Project.merge(base, a, b, tmp_path / "all.clef", keep_signs=True)["left_out"] == []
+    assert Project.merge(base, a, b, output=tmp_path / "all.clef", keep_signs=True)["left_out"] == []
 
 
 @pytest.mark.parametrize("there, back", [
@@ -112,16 +112,16 @@ def test_the_next_sign_goes_when_an_edit_makes_it_repeat(tmp_path):
 
 def test_signs_repeated_before_stay_until_repair_is_asked_for(tmp_path):
     a = new(tmp_path / "a.clef", 2)
-    Project.join(a, a, tmp_path / "aa.clef", keep_signs=True)
+    Project.join(a, a, output=tmp_path / "aa.clef", keep_signs=True)
     score = Project.open(str(tmp_path / "aa.clef"))
     score.edit(["key b2 G", "insert bars 1 after b1", "delete bars b1"])
     assert "b3 3/4" in signs(score)[0]
     said = score.repair()
-    assert said["changed"] is False and "repeated-sign" in said["note"]
+    assert said["changed"] is False and "repeated-sign" in said["reason"]
     assert {r["code"] for r in score.repair("repeated-sign", dry_run=True)["repairs"]} == {"repeated-sign"}
     score.repair("repeated-sign")
     assert repeated(music(score)) == () and score.check()["valid"]
-    assert "repeated-sign" not in score.repair()["note"]
+    assert "repeated-sign" not in score.repair()["reason"]
 
 
 @pytest.mark.parametrize("command, words", [
@@ -148,9 +148,9 @@ def test_merge_says_where_the_meters_differ(tmp_path):
     ops.flatten(base.path, str(tmp_path / "b.clef"))
     Project.open(str(tmp_path / "b.clef")).edit(["insert bars 1 at end"])
     with pytest.raises(Exception, match="different bars"):
-        Project.merge(base, tmp_path / "a.clef", base, tmp_path / "x.clef")
+        Project.merge(base, tmp_path / "a.clef", base, output=tmp_path / "x.clef")
     with pytest.raises(Exception, match="different bars: 4 and 5"):
-        Project.merge(base, base, tmp_path / "b.clef", tmp_path / "x.clef")
+        Project.merge(base, base, tmp_path / "b.clef", output=tmp_path / "x.clef")
 
 
 def test_merge_names_the_meter_that_differs(tmp_path):
@@ -158,7 +158,7 @@ def test_merge_names_the_meter_that_differs(tmp_path):
     ops.flatten(base.path, str(tmp_path / "a.clef"))
     Project.open(str(tmp_path / "a.clef")).edit(["meter b3 4/4 --pad-bars"])
     with pytest.raises(Exception, match="from b3: 3/4 and 4/4. Make the same change"):
-        Project.merge(base, tmp_path / "a.clef", base, tmp_path / "x.clef")
+        Project.merge(base, tmp_path / "a.clef", base, output=tmp_path / "x.clef")
 
 
 def in_force(score):
@@ -218,5 +218,5 @@ def test_random_batches_keep_what_is_in_force(tmp_path, monkeypatch):
 
 def test_join_does_not_report_a_tempo_that_it_left_out(tmp_path):
     a = new(tmp_path / "a.clef", 2, 'tempo b1 96 1/4. "Andante"')
-    said = Project.join(a, a, tmp_path / "aa.clef")
+    said = Project.join(a, a, output=tmp_path / "aa.clef")
     assert 'tempo b3 96 1/4. "Andante"' in said["left_out"] and not [x for x in said["changes"] if x["kind"] == "tempo"]

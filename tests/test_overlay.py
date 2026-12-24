@@ -68,7 +68,7 @@ def test_identical_part_ids_stay_distinct():
 
 def test_a_part_matched_id_is_kept_and_a_new_one_renamed():
     a = _score(bars=4, parts=("piano",))
-    b = apply_command(_score(bars=4, parts=("piano",)), "part add violin")
+    b = apply_command(_score(bars=4, parts=("piano",)), "add instrument violin")
     r = overlay(a, b)
     assert r.valid and [p.id for p in r.score.parts] == ["piano", "piano2", "violin"]
 
@@ -153,8 +153,8 @@ def test_overlay_writes_a_project_and_leaves_both_inputs(tmp_path):
     before = (open(a, "rb").read(), open(b, "rb").read())
     out = str(tmp_path / "duo.clef")
     r = ops.overlay(a, b, output=out)
-    assert r["valid"] and r["bars"] == 8
-    assert ops.info(out)["bars"]["count"] == 8
+    assert r["valid"] and r["bar_count"] == 8
+    assert ops.info(out)["bar_count"] == 8
     assert (open(a, "rb").read(), open(b, "rb").read()) == before   # both originals preserved
 
 
@@ -162,8 +162,8 @@ def test_overlay_dry_run_writes_nothing(tmp_path):
     a = _project(tmp_path, "piano", _score("4/4", bars=8, parts=("piano",)))
     b = _project(tmp_path, "violin", _score("4/4", bars=8, parts=("violin",)))
     r = ops.overlay(a, b, dry_run=True)
-    assert r["dry_run"] and r["valid"] and r["bars"] == 8
-    assert [i["id"] for i in r["instrumentation"]] == ["piano", "violin"]
+    assert r["dry_run"] and r["valid"] and r["bar_count"] == 8
+    assert [i["part"] for i in r["instrumentation"]] == ["piano", "violin"]
     assert not (tmp_path / "duo.clef").exists()
 
 
@@ -210,14 +210,14 @@ def test_the_ensemble_exports_to_musicxml_and_back(tmp_path):
     out = str(tmp_path / "duo.clef")
     ops.overlay(a, b, output=out)
     mx = str(tmp_path / "duo.musicxml")
-    ops.export(out, mx, fmt="musicxml")
+    ops.export(out, mx, format="musicxml")
     xml = open(mx, encoding="utf-8").read()
     assert "<step>C</step>" in xml and "<step>E</step>" in xml and "<step>G</step>" in xml
     back = str(tmp_path / "round.clef")
     ops.import_file(mx, back)
     info = ops.info(back)
     assert [(p["id"], p["staves"]) for p in info["parts"]] == [("piano", 2), ("violin", 1)]
-    assert info["bars"]["count"] == 4
+    assert info["bar_count"] == 4
 
 def test_overlay_validates_shorter_part_and_coalesces_tempo(tmp_path):
     from clefcore.score.validate import errors, validate

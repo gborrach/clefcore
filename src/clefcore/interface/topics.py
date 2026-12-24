@@ -58,7 +58,7 @@ def _arguments(op: Operation) -> list[dict]:
         add("file", None, "string", FILE_HELP, True)
     for p in op.params:
         flag = p.cli or (p.arg if p.positional else "--" + p.arg.replace("_", "-"))
-        add(flag + (f", {p.short}" if p.short else ""), None if p.mcp == "-" else p.mcp or p.arg,
+        add(flag + (f", {p.short}" if p.short else ""), p.arg,
             KINDS.get(p.kind, "string"), p.help, p.required, p.default, p.values)
     if op.extra.get("command_file"):
         add("--file", None, "string", COMMAND_FILE_HELP)

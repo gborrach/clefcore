@@ -1840,8 +1840,9 @@ def cmd_meta(score: Score, args: list[str]) -> Score:
     return replace(score, meta=tuple(sorted(meta.items())))
 
 
-def cmd_part(score: Score, args: list[str]) -> Score:
-    _need(args, 2, 'part add INSTRUMENT [--id ID] [--name "NAME"] | part remove ID | part rename ID "NAME"')
+def change_parts(score: Score, args: list[str]) -> Score:
+    """add INSTRUMENT, remove ID or rename ID "NAME": what `add instrument` and the others do to the list of parts."""
+    _need(args, 2, 'add instrument INSTRUMENT [--id ID] [--name "NAME"] | remove instrument ID | rename instrument ID "NAME"')
     if args[0] == "add":
         opts = _options(args[2:], ("--id", "--name"))
         part = make_part(score.parts, args[1], opts.get("--name", ""), opts.get("--id", ""))
@@ -1854,14 +1855,12 @@ def cmd_part(score: Score, args: list[str]) -> Score:
         if len(score.parts) == 1:
             raise MusicError("a score needs at least one part")
         return replace(score, parts=tuple(p for p in score.parts if p.id != part.id))
-    if args[0] == "rename":
-        _need(args, 3, 'part rename ID "NAME"')
-        part = score.part(args[1])
-        name = " ".join(args[2:]).strip()
-        if not name:
-            raise MusicError("give a name")
-        return score.with_part(replace(part, name=name))
-    raise MusicError("part add, part remove or part rename")
+    _need(args, 3, 'rename instrument ID "NAME"')
+    part = score.part(args[1])
+    name = " ".join(args[2:]).strip()
+    if not name:
+        raise MusicError("give a name")
+    return score.with_part(replace(part, name=name))
 
 
 def _options(args: list[str], names: tuple[str, ...]) -> dict[str, str]:
@@ -2251,7 +2250,7 @@ COMMANDS = {
     "let-ring": _mark_alias("lv", usage="let-ring ADDRESS, e.g. let-ring b2.1 (a tie into nothing)"),
     "meter": cmd_meter, "key": cmd_key, "clef": cmd_clef, "tempo": cmd_tempo, "rehearsal": cmd_rehearsal,
     "movement": cmd_movement,
-    "barline": cmd_barline, "bar": cmd_bar, "meta": cmd_meta, "part": cmd_part, "transpose": cmd_transpose,
+    "barline": cmd_barline, "bar": cmd_bar, "meta": cmd_meta, "transpose": cmd_transpose,
     "insert": cmd_insert, "copy": cmd_copy, "remove": cmd_remove,
     "lyrics": lambda s, a: cmd_lyrics(s, a), "group": lambda s, a: cmd_group(s, a),
     "repeat": lambda s, a: cmd_repeat(s, a), "volta": lambda s, a: cmd_volta(s, a),

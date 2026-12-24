@@ -1,6 +1,6 @@
 """`clefcore` command. Every command accepts --json and shares ops.py with the MCP server.
 
-Exit codes: 0 ok, 1 invalid score, 2 bad input, 3 build failed, 4 missing component, 5 conflict, 6 file error.
+Exit codes: 0 ok, 1 invalid score, 2 bad input, 3 a defect of clefcore, 4 missing component, 5 conflict, 6 file error.
 """
 from __future__ import annotations
 
@@ -139,16 +139,15 @@ def human(command: str, r: dict) -> str:
                   f"{'staves' if p['staves'] > 1 else 'staff'}; {', '.join(p['clefs'])}{'; its own keys: ' + ', '.join(p['keys']) if p.get('keys') else ''}"
                   f"{'; transposition: ' + ', '.join(p['transposition']) if p.get('transposition') else ''}"
                   f"{'; sound: ' + ', '.join(_sound_text(x) for x in p['sound']) if p.get('sound') else ''})" for p in r["parts"]]
-        b = r["bars"]
-        lines.append(f"bars b{b['first']}-b{b['last']} ({b['count']}{', with a pickup' if b['pickup'] else ''})"
-                     + (f"; not counted: {', '.join(b['not_counted'])}" if b["not_counted"] else ""))
+        lines.append(f"bars b{r['first_bar']}-b{r['last_bar']} ({r['bar_count']}{', with a pickup' if r['pickup'] else ''})"
+                     + (f"; not counted: {', '.join(f'b{n}' for n in r['not_counted'])}" if r["not_counted"] else ""))
         lines += ["meters: " + ", ".join(r["meters"]), "keys: " + ", ".join(r["keys"])]
         if r["tempos"]:
             lines.append("tempos: " + ", ".join(r["tempos"]))
         return "\n".join(lines)
     if command == "import":
         rep = r["report"]
-        lines = [f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bars']} bars"]
+        lines = [f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bar_count']} bars"]
         for key, title in (("not_represented", "not represented"), ("kept", "kept without being understood, and written back")):
             if rep[key]:
                 lines.append(f"{title}: " + "; ".join(f"{k} (bars {', '.join(map(str, v[:8]))}{'…' if len(v) > 8 else ''})"
@@ -156,10 +155,10 @@ def human(command: str, r: dict) -> str:
         lines += rep["notes"]
         return "\n".join(lines)
     if command == "new":
-        return f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bars']} bars\n{r['show']}"
+        return f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bar_count']} bars\n{r['show']}"
     if command in ("write", "append", "edit"):
         if not r["changed"]:
-            return "\n".join(["nothing changed: " + r.get("note", "")] + [f"left out {x}: already in force" for x in r["left_out"]] + r.get("notes", []))
+            return "\n".join(["nothing changed: " + r.get("reason", "")] + [f"left out {x}: already in force" for x in r["left_out"]] + r.get("notes", []))
         where = f"bars {_ranges(r['bars'])}" if r["bars"] else "marks"
         head = f"would change {where}:\n{r['preview']}" if r.get("dry_run") else f"version {r['version']}: changed {where}"
         return "\n".join([head] + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r.get("notes", []) + r["warnings"])
@@ -191,7 +190,7 @@ def human(command: str, r: dict) -> str:
         if r.get("match"):
             lines.append(f"wrote {r['match']}")
         lines.append(f"{r['paired']} of {r['written_notes']} written notes paired with {r['played_notes']} played; "
-                     f"{r['missing']} missing, {r['extra']} extra (recall {r['recall']}, precision {r['precision']})")
+                     f"{r['missing_count']} missing, {r['extra_count']} extra (recall {r['recall']}, precision {r['precision']})")
         return "\n".join(lines)
     if command == "fit":
         rows = [b for b in r["bars"] if "fit" in b]
@@ -202,30 +201,30 @@ def human(command: str, r: dict) -> str:
         return "\n".join(lines)
     if command == "performance":
         p = r["performance"]
-        return "no performance stored" if not p else f"performance {p['name']}: {p['notes']} notes, {p['seconds']} s"
+        return "no performance stored" if not p else f"performance {p['name']}: {p['note_count']} notes, {p['seconds']} s"
     if command == "reference":
         ref = r["reference"]
         if not ref:
             return "no reference stored"
-        head = f"reference {ref['name']}: {ref['bars']} bars, parts {', '.join(ref['parts'])} (sha256 {ref['sha256'][:12]})"
+        head = f"reference {ref['name']}: {ref['bar_count']} bars, parts {', '.join(ref['parts'])} (sha256 {ref['sha256'][:12]})"
         return "\n".join([head, *r.get("notes", [])])
     if command == "apply-structure":
-        what = ", ".join(r["changed"]) or "nothing"
+        what = ", ".join(r["changes"]) or "nothing"
         return "\n".join([f"would copy {what}" if r.get("dry_run") else f"version {r['version']}: copied {what}", *r.get("notes", [])])
     if command == "check":
         return "valid" + "".join("\n" + w for w in r["warnings"])
     if command == "repair":
         if not r["changed"]:
-            return r.get("note", "nothing to repair")
+            return r["reason"]
         head = "would repair" if r.get("dry_run") else f"version {r['version']}: repaired"
         return head + ":\n" + "\n".join(
             f"  [{x['code']}] {x['where']}: {x['problem']} -> {x['fix']}" for x in r["repairs"])
     if command in ("render", "proof"):
         return "\n".join(["wrote " + ", ".join(r["files"]), *r.get("warnings", ())])
     if command == "export":
-        return "wrote " + (", ".join(r["files"]) if "files" in r else r["file"])
+        return "wrote " + ", ".join(r["files"])
     if command == "log":
-        return "\n".join(f"{v['n']:>4}  {v['time']}  {v['author']:<12} {v['message']}" for v in r["versions"])
+        return "\n".join(f"{v['version']:>4}  {v['time']}  {v['author']:<12} {v['message']}" for v in r["versions"])
     if command == "diff":
         out = []
         for b in r["bars"]:
@@ -237,8 +236,8 @@ def human(command: str, r: dict) -> str:
     if command in ("undo", "redo"):
         return f"version {r['version']}: back to the state of version {r['state_of']}"
     if command == "find":
-        rows = [("  ".join(x for x in (h["kind"], h["address"], h["event"], h.get("id", "")) if x) if h["found"] == ["kind"] else
-                 f"{h['address']}  {h['event']}  ({', '.join(h['found'])})") for h in r["found"]]
+        rows = [("  ".join(x for x in (h["kind"], h["address"], h["event"], h.get("id", "")) if x) if h["matched_by"] == ["kind"] else
+                 f"{h['address']}  {h['event']}  ({', '.join(h['matched_by'])})") for h in r["found"]]
         return "\n".join(rows + [f"{r['count']} found"])
     if command == "summary":
         lines = []
@@ -247,7 +246,7 @@ def human(command: str, r: dict) -> str:
             if p["lowest_sounding"] and p["lowest_sounding"] != p["lowest"]:
                 rng += f" (sounding {p['lowest_sounding']}-{p['highest_sounding']})"
             empty = ", ".join(map(str, p["empty_bars"][:20])) or "none"
-            lines.append(f"{p['part']}: {p['notes']} notes, {p['rests']} rests, range {rng}, "
+            lines.append(f"{p['id']}: {p['note_count']} notes, {p['rest_count']} rests, range {rng}, "
                          f"{p['out_of_range']} out of range; empty bars: {empty}; "
                          f"dynamics: {' '.join(p['dynamics']) or 'none'}")
         return "\n".join(lines)
@@ -256,12 +255,12 @@ def human(command: str, r: dict) -> str:
     if command == "tag":
         return f"tagged version {r['tagged']} as {r['tag']}"
     if command == "blame":
-        return "\n".join(f"b{b['bar']:<4} v{b['n']:<4} {b.get('author', ''):<12} {b['message']}" for b in r["bars"])
+        return "\n".join(f"b{b['bar']:<4} v{b['version']:<4} {b.get('author', ''):<12} {b['message']}" for b in r["bars"])
     if command == "upgrade":
         n = r["upgraded_chunks"]
         return f"rewrote {n} history chunk{'s' if n != 1 else ''} in clefcore/2" if n else "already clefcore/2"
     if command == "compact":
-        return f"merged {r['merged']} versions; {len(r['versions'])} kept"
+        return f"merged {r['merged']} versions; {len(r['kept_versions'])} kept"
     if command == "flatten":
         return f"wrote {r['file']} from version {r['from_version']}"
     if command == "instruments":
@@ -272,21 +271,22 @@ def human(command: str, r: dict) -> str:
 def _combined(command: str, r: dict) -> str:
     """What merge, invert, join, overlay and unfold did, in the words that write and edit use."""
     bars = r.get("bars")
-    where = "" if not isinstance(bars, list) else f": changed bars {_ranges(bars)}" if bars else ": no bar changed"
+    where = "" if bars is None else f": changed bars {_ranges(bars)}" if bars else ": no bar changed"
+    count = f": {r['bar_count']} bars" if "bar_count" in r else ""
     if r.get("changed") is False:
-        lines = ["nothing changed: " + r.get("note", "")]
+        lines = ["nothing changed: " + r.get("reason", "")]
     elif r.get("dry_run"):
-        lines = [f"would {command}" + (where or f": {bars} bars" if bars else "")]
+        lines = [f"would {command}" + (where or count)]
     elif "file" in r:
-        lines = [f"wrote {r['file']} (version {r['version']})" + (where or f": {bars} bars")]
+        lines = [f"wrote {r['file']} (version {r['version']})" + (where or count)]
     else:
-        lines = [f"version {r['version']}" + (where or f": {bars} bars")]
+        lines = [f"version {r['version']}" + (where or count)]
     lines += [f"conflict at bar {c['bar']}, left as it was: {c['detail']}" if "bar" in c else f"conflict: {c['detail']}"
               for c in r.get("conflicts", ())]
     if "join_bar" in r:
         lines.append(f"the second score starts at b{r['join_bar']}")
         lines += [f"part {x['part']}: " + (f"continues {x['joins']}" if x["joins"] else "new") for x in r["mapping"]]
-    lines += [f"part {x['id']}: {x['instrument']}, from the {x['source']} score" for x in r.get("instrumentation", ())]
+    lines += [f"part {x['part']}: {x['instrument']}, from the {x['source']} score" for x in r.get("instrumentation", ())]
     lines += [f"left out {x}: already in force" for x in r.get("left_out", ())]
     lines += [f"dropped {x}" for x in r.get("dropped", ())] + [str(x) for x in r.get("notes", ())]
     return "\n".join([*lines, *r.get("preview", "").splitlines()])

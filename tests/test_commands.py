@@ -32,7 +32,7 @@ def test_copy_paste_cut_and_delete_range(tmp_path):
     ops.new(path, bars=4, parts="violin,clarinet-bb")
     ops.write(path, "b1 | violin.11: 1 C5 1/4; 2 D5 1/4; 3 E5 1/2")
     r = ops.edit(path, ["copy violin/b1"])
-    assert r["note"] == "copied to the clipboard"
+    assert r["reason"] == "copied to the clipboard"
     ops.edit(path, ["paste clarinet/b2 --octave down"])          # the clipboard survives between calls
     text = ops.show_text(path, "b2", "clarinet", long=True)["text"]
     assert text == "b2 | clarinet.11: 1 D4 1/4; 2 E4 1/4; 3 F#4 1/2"   # written a tone higher, an octave down
@@ -145,9 +145,9 @@ def test_find_summary_undo_redo(tmp_path):
     assert [h["address"] for h in ops.find(path, "C; D")["found"]] == ["11/b1.1", "11/b2.1"]
     assert ops.find(path, mark="stacc")["count"] == 1 and ops.find(path, pitch="E5")["count"] == 1
     assert ops.find(path, out_of_range=True)["count"] == 0
-    assert ops.find(path, pitch="C", where="b2")["found"][0]["address"] == "11/b2.1"
+    assert ops.find(path, pitch="C", range="b2")["found"][0]["address"] == "11/b2.1"
     s = ops.summary(path)["parts"][0]
-    assert (s["notes"], s["lowest"], s["highest"], s["empty_bars"]) == (6, "G3", "D6", [3])
+    assert (s["note_count"], s["lowest"], s["highest"], s["empty_bars"]) == (6, "G3", "D6", [3])
     with pytest.raises(ops.ClefcoreError):
         ops.find(path)
     ops.edit(path, ["dyn b1.1 p"])
@@ -578,12 +578,12 @@ def test_undo_redo_skip_compacted_versions(tmp_path):
     for title in ("One", "Two", "Three", "Four"):
         ops.edit(path, [f"meta title {title}"])
     ops.tag(path, "middle", 2)
-    assert ops.compact(path, keep_last=0)["versions"] == [0, 2, 4]
+    assert ops.compact(path, keep_last=0)["kept_versions"] == [0, 2, 4]
     assert ops.undo(path)["state_of"] == 2
     assert ops.undo(path)["state_of"] == 0
     assert ops.redo(path)["state_of"] == 2
     # Compaction while undo is active retains the current target and redo endpoint.
-    kept = ops.compact(path, keep_last=0)["versions"]
+    kept = ops.compact(path, keep_last=0)["kept_versions"]
     assert 2 in kept and 4 in kept
     assert ops.redo(path)["state_of"] == 4
     assert ops.info(path)["meta"]["title"] == "Four"

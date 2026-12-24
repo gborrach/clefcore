@@ -44,7 +44,7 @@ def test_every_interface_refuses(song, capsys):
     with pytest.raises(ops.ClefcoreError):
         server.call("export", {"output": "song.clef", "format": "midi"})
     with pytest.raises(ops.ClefcoreError):
-        Project.open("song.clef").export("song.clef", fmt="musicxml")
+        Project.open("song.clef").export("song.clef", format="musicxml")
     _intact(song)
 
 

@@ -54,4 +54,4 @@ def test_align_leaves_strokes_out_and_hears_harmonics(tmp_path):
     ops.edit(path, ["write b1 | violin.11: 1 A4+D5 1/2; 3 C5 1/2 | drums.11: 1 snare 1/2; 3 kick 1/2", "notehead violin.11/b1.1:D5 diamond"])
     ops.export(path, midi)
     found = ops.align(path, midi)
-    assert (found["written_notes"], found["paired"], found["missing"], found["extra"]) == (2, 2, 0, 0)
+    assert (found["written_notes"], found["paired"], found["missing_count"], found["extra_count"]) == (2, 2, 0, 0)

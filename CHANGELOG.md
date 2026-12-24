@@ -6,6 +6,18 @@
   names. `graphics` stays, and its older name `image` is gone. The old names are refused with a message that gives the new one.
 - A project from a later version of clefcore is refused when it holds something that this version does not know, and the message says which
   version to install. It opened, and the next save left out what was not known. Projects of all earlier versions open as before.
+- **One name for each thing** in Python, over MCP, on the command line and in the answers. Old names are gone:
+  - Python: `export(format=)` for `fmt`, `output` for `out` in `export`, `render`, `proof` and `flatten`, `guide(list=)` for `topics`,
+    `view(kind)` for `kinds`, `invert(version)` for `to`, `find(range=)` for `where`. Options are given by name, as in `write(text, fill=True)`:
+    only what a method works on can be given by position.
+  - Answers: `schema` is `clefcore-answer/1`. `bar_count` says how many bars there are, and `bars` lists them. `info` has `first_bar`, `last_bar`,
+    `pickup` and `not_counted` beside it. The versions of `log` and `blame` have `version` for `n`. `export` always gives `files`. A text that says why nothing
+    changed is `reason`, for `note`. `apply-structure` has `changed`, true or false, and `changes`. `summary` has `id`, `note_count`,
+    `rest_count` and `grace_note_count`; `align` has `missing_count` and `extra_count`; `find` has `matched_by` for the inner `found`; `compare` has
+    `reference_name`; `invert` has `state_of` for `to`; `compact` has `kept_versions`; `overlay` names a `part`; `guide` gives the version of the program as `clefcore`;
+    a stored reference has `bar_count` and a stored performance `note_count`. `dry_run` is there after every dry run.
+  - Exit code 3 is only a defect of Clefcore. A score that cannot be exported, such as one with jumps that lead nowhere, gives 2.
+  - The edit commands `part add`, `part remove` and `part rename` are gone: `add instrument`, `remove instrument` and `rename instrument` do the same.
 - **`show` prints a shorter bar text**, a line for each voice: `R1 b1: C5/4(stacc) D5/8 E5 | F5/1`. A length follows its note and holds until the
   next one in the bar, and beats are written only after a gap. `write`, `append` and `insert notes` read it, and go on reading the long form,
   which `show --long` prints. Programs that take the output of `show` apart need `--long`, or `long=True` in Python.

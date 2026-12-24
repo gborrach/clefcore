@@ -161,5 +161,5 @@ def test_it_is_told_and_listed(tmp_path):
     assert parts[0]["keys"] == ["b2 F", "b4 off"] and "keys" not in parts[1]
     other = str(tmp_path / "b.clef")
     ops.new(other, bars=4, parts="violin,viola")
-    assert ops.apply_structure(other, path)["changed"] == ["keys"]
+    assert ops.apply_structure(other, path)["changes"] == ["keys"]
     assert ops.info(other)["parts"][0]["keys"] == ["b2 F", "b4 off"]

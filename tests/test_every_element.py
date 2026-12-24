@@ -33,7 +33,7 @@ ADDS = {
     "staff-lines": "staff-lines piano 3", "written-key": "written-key piano Db", "kit": "", "position": "",
     **{k: f'meta {k} "Anon"' for k in model.META_FIELDS},
 }
-DRUMS = ["part add drums", "write b1 | drums.11: 1 snare+hihat 1"]
+DRUMS = ["add instrument drums", "write b1 | drums.11: 1 snare+hihat 1"]
 # those that need something more than one command on a piano
 MORE = {
     "place": (["mark R1/b1.1 stacc"], "place R1/b1.1 stacc below"), "line": (["slur R1/b1.1 b1.4"], "line slur R1/b1.1 dashed"),
@@ -44,7 +44,7 @@ MORE = {
     "ornament-accidental": (["ornament R1/b1.1 trill"], "ornament R1/b1.1 trill flat"),
     "point": (["mark R1/b1.1 marc"], "point R1/b1.1 down"), "size": ([], "size R1/b1.1 small"), "cross-staff": ([], "cross-staff R1/b1.1 yes"),
     "kit": (DRUMS, "kit drums snare E5 x"), "position": (DRUMS, "position drums/b1.1:snare E5"),
-    "group": (["part add violin"], "group piano violin bracket"), "tuplet": ([], "tuplet"),
+    "group": (["add instrument violin"], "group piano violin bracket"), "tuplet": ([], "tuplet"),
 }
 
 
@@ -108,7 +108,7 @@ def test_every_kind_can_be_found(kind):
 
 
 def test_find_by_kind_keeps_to_a_range_and_a_part():
-    score = piece("part add violin", "dyn piano.R/b1.1 p", "dyn piano.L/b2.1 p=40", "dyn violin/b2.1 f", "key b2 D", 'meta title "Etude"')
+    score = piece("add instrument violin", "dyn piano.R/b1.1 p", "dyn piano.L/b2.1 p=40", "dyn violin/b2.1 f", "key b2 D", 'meta title "Etude"')
     places = lambda **q: [x["address"] for x in find(score, **q)]  # noqa: E731
     assert places(kind="dyn", value="p") == ["piano.R/b1.1", "piano.L/b2.1"]
     assert places(kind="dyn", where="piano.L/b1-b2") == ["piano.L/b2.1"] and places(kind="key", where="b2") == ["b2"]

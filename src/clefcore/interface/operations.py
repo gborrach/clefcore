@@ -17,7 +17,7 @@ from ..score.model import PRINTED_META
 
 @dataclass(frozen=True)
 class Param:
-    """One argument of an operation. `arg` is the keyword of the ops function."""
+    """One argument of an operation. `arg` is its name everywhere: in Python, over MCP, on the command line and in ops.py."""
     arg: str
     kind: str = "str"                 # str | int | bool | text (CLI: words or standard input) | commands | ranges (CLI: words)
     help: str = ""
@@ -25,8 +25,7 @@ class Param:
     required: bool = False
     positional: bool = False          # a positional argument of the `clefcore` subcommand
     optional_positional: bool = False  # positional that may be left out
-    cli: str = ""                     # the CLI flag or positional name, if not derived from arg
-    mcp: str = ""                     # the MCP argument name, if not arg; "-" for CLI only
+    cli: str = ""                     # the flag or the name of the positional argument on the command line, where another one reads better
     short: str = ""                   # e.g. -m
     values: tuple[str, ...] = ()      # the accepted values, when they are a fixed list
     mcp_help: str = ""                # the help over MCP, where it differs
@@ -78,13 +77,13 @@ PART = Param("part", help="one part id, as listed by info (default all)", defaul
 FILE_HELP = "the project (.clef)"
 AUTHOR_HELP = "who makes the change (default: $CLEFCORE_AUTHOR, or user)"
 COMMAND_FILE_HELP = "read commands from a file, one per line"
-JSON_HELP = "print the result as JSON (schema clefcore/1)"
+JSON_HELP = "print the result as JSON (schema clefcore-answer/1)"
 
 OPERATIONS: tuple[Operation, ...] = (
     Operation("guide", "workflow and syntax for agents, or one command or topic", ops.guide, (
         Param("topic", help="a command, an edit command or a topic, e.g. export, slur or bar-text (default: the whole "
                             "guide)", default="", positional=True, optional_positional=True),
-        Param("topics", "bool", "list every topic and command, one line each", False, cli="--list", mcp="list"),
+        Param("list", "bool", "list every topic and command, one line each", False),
     ), project=False, examples=("clefcore guide --list", "clefcore guide slur", "clefcore guide export --json"),
         tool_summary="Workflow and syntax. With list, every tool, edit command and topic in one line each; with "
                      "topic, the arguments, options, accepted values and examples of one of them; with neither, the "
@@ -132,8 +131,8 @@ OPERATIONS: tuple[Operation, ...] = (
     ), tool_summary="The score in full sentences (notes, values, beats, dynamics, slurs, lyrics, repeats), for "
                     "screen readers and spoken review."),
     Operation("view", "the score's information by kind, as JSON: notation (what is written), graphics (what is seen), playback (what is heard)", ops.view, (
-        Param("kinds", help="notation, graphics or playback, or several joined by commas; note ids are the same in each",
-              required=True, positional=True, cli="kind", mcp="kind"),
+        Param("kind", help="notation, graphics or playback, or several joined by commas; note ids are the same in each",
+              required=True, positional=True),
         Param("bars", help="e.g. b5 or b5-b8", default="", positional=True, optional_positional=True),
         PART, AT,
         Param("as_written", "bool", "playback: the music once, as written, without playing the repeats", False),
@@ -172,7 +171,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("performance", "store a performance (MIDI) in the project, show it, or remove it with --clear",
               ops.performance, (
                   Param("source", help="the MIDI or match file; leave out to show the stored one", default="",
-                        positional=True, optional_positional=True, cli="performance"),
+                        positional=True, optional_positional=True),
                   Param("clear", "bool", "remove the stored performance", False),
               ), tool_summary="Store a performance (MIDI) in the project for align and fit, show it (no file) or "
                               "remove it (clear)."),
@@ -196,7 +195,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("reference", "store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), "
               "show it, or remove it with --clear", ops.reference, (
                   Param("source", help="the reference file; leave out to show the stored one", default="",
-                        positional=True, optional_positional=True, cli="reference"),
+                        positional=True, optional_positional=True),
                   Param("clear", "bool", "remove the stored reference", False),
               ), tool_summary="Store a reference file in the project for compare and apply_structure, show it "
                               "(no file) or remove it (clear)."),
@@ -225,26 +224,26 @@ OPERATIONS: tuple[Operation, ...] = (
                      "selected ones are made."),
     Operation("render", "draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore",
               ops.render, (
-        Param("out", help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
-              required=True, positional=True, mcp="output"),
+        Param("output", help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
+              required=True, positional=True),
         Param("bars", help="a range, e.g. b1-b8 (at most 64 bars; default all)", default=""),
         PARTS, AT, ENGINE,
     ), tool_summary="Draw bars as SVG or PNG to look at what was written; in Verovio's SVG note heads keep their ids, "
                     "engine musescore draws the system and page breaks."),
     Operation("proof", "the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore", ops.proof, (
-        Param("out", help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
-              required=True, positional=True, mcp="output"),
+        Param("output", help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
+              required=True, positional=True),
         PARTS, AT,
         ENGINE,
     ), tool_summary="The whole score as A4 pages (PDF, or PNG or SVG pages), to read what was written; "
                     "engine musescore uses an installed MuseScore and draws the system and page breaks."),
     Operation("export", "export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei "
               "(by extension or --format)", ops.export, (
-        Param("out", help="output path, e.g. score.musicxml", required=True, positional=True, mcp="output"),
-        Param("fmt", help="the format, when the extension does not name it", default="", cli="--format", mcp="format",
+        Param("output", help="output path, e.g. score.musicxml", required=True, positional=True),
+        Param("format", help="the format, when the extension does not name it", default="",
               values=("musicxml", "mxl", "midi", "kern", "cleft", "mei")),
         Param("parts", help="part ids separated by commas: export only these parts (default all)", default=""),
-        Param("each", "bool", "one file a part (the named ones, or all), named OUT-PARTID.EXT", False),
+        Param("each", "bool", "one file a part (the named ones, or all), named OUTPUT-PARTID.EXT", False),
         Param("unfold", "bool", "write the repeats, voltas and jumps out as they are played (MIDI does by default)",
               False),
         Param("as_written", "bool", "MIDI: the music once, as written, without playing the repeats", False),
@@ -263,7 +262,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("b", "int", "the later version (default: the current one)", positional=True, optional_positional=True),
     )),
     Operation("restore", "make an earlier version current (as a new version)", ops.restore, (
-        Param("n", "version", "a version number or a tag", required=True, positional=True, mcp="version"),
+        Param("version", "version", "a version number or a tag", required=True, positional=True),
     ), author=True),
     Operation("undo", "go back one step (as a new version); repeat to go further back", ops.undo, author=True),
     Operation("redo", "go forward again after undo", ops.redo, author=True),
@@ -271,8 +270,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("base", help="the common ancestor project (.clef)", required=True, positional=True),
         Param("a", help="the first descendant (.clef)", required=True, positional=True),
         Param("b", help="the second descendant (.clef)", required=True, positional=True),
-        Param("output", help="write the merged score to a new project (.clef)", default="", cli="--output",
-              mcp="output"),
+        Param("output", help="write the merged score to a new project (.clef)", default=""),
         DRY_RUN,
         Param("strict", "bool", "refuse to write when any bar conflicts", False),
         KEEP_SIGNS, MESSAGE,
@@ -281,17 +279,16 @@ OPERATIONS: tuple[Operation, ...] = (
                      "takes that side, a bar both changed differently is a conflict left at the base."),
     Operation("invert", "undo a batch from the scores: apply the inverse of the changes since a version",
               ops.invert, (
-        Param("to", "int", help="the version to revert to", required=True, positional=True, mcp="version"),
+        Param("version", "int", help="the version to revert to", required=True, positional=True),
         Param("output", help="write the reverted score to a fresh project (.clef) instead of this one",
-              default="", cli="--output", mcp="output"),
+              default=""),
         DRY_RUN, MESSAGE,
     ), author=True, tool_summary="Undo a batch from the scores alone: apply the inverse of the changes since "
                                  "a version, as a new version or to a fresh project."),
     Operation("join", "join two independent scores end to end, the second following the first", ops.join, (
         Param("a", help="the first score (.clef)", required=True, positional=True),
         Param("b", help="the second score (.clef), following the first", required=True, positional=True),
-        Param("output", help="write the joined score to a new project (.clef)", default="", cli="--output",
-              mcp="output"),
+        Param("output", help="write the joined score to a new project (.clef)", default=""),
         DRY_RUN, KEEP_SIGNS, MESSAGE,
     ), project=False, author=True,
         tool_summary="Join two independent scores end to end: the second follows the first as one piece. "
@@ -301,8 +298,7 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("a", help="the first score (.clef)", required=True, positional=True),
         Param("b", help="the second score (.clef), played together with the first", required=True,
               positional=True),
-        Param("output", help="write the ensemble to a new project (.clef)", default="", cli="--output",
-              mcp="output"),
+        Param("output", help="write the ensemble to a new project (.clef)", default=""),
         Param("align", help="line up the first downbeats, or the first bars", default="downbeat",
               values=("downbeat", "bar")),
         DRY_RUN, MESSAGE,
@@ -325,7 +321,7 @@ OPERATIONS: tuple[Operation, ...] = (
                   Param("text", help="words, textual dynamics, rehearsal marks or tempo labels", default=""),
                   Param("bpm", help="exact written metronome value, e.g. 96 or 72.5", default=""),
                   Param("tempo", help="words in a tempo label, e.g. Allegro con brio", default=""),
-                  Param("where", help="a range, e.g. violin/b1-b8", default="", cli="--in", mcp="range"),
+                  Param("range", help="a range, e.g. violin/b1-b8", default="", cli="--in"),
               )),
     Operation("summary", "range, note counts, empty bars and dynamics per part", ops.summary, (
         Param("part", help="one part id (default all)", default="", positional=True, optional_positional=True),
@@ -333,7 +329,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("tag", "name a version (default: the current one)", ops.tag, (
         Param("name", help="the name, usable wherever a version is", required=True, positional=True),
         Param("version", "int", "the version to name (default: the current one)", positional=True,
-              optional_positional=True, cli="n"),
+              optional_positional=True),
     )),
     Operation("blame", "the last version that changed each bar", ops.blame, (
         Param("bars", help="e.g. b5 or b5-b8 (default all)", default="", positional=True, optional_positional=True),
@@ -344,7 +340,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("upgrade", "rewrite the history of an older project in clefcore/2, keeping every version", ops.upgrade,
               tool=None),
     Operation("flatten", "write a new project with the current score as version 0, without the history",
-              ops.flatten, (Param("out", help="the project to create (.clef)", required=True, positional=True),),
+              ops.flatten, (Param("output", help="the project to create (.clef)", required=True, positional=True),),
               author=True, tool=None),
     Operation("instruments", "list instrument names for --parts and `add instrument`", ops.instruments,
               project=False, tool_summary="Instrument names for parts."),

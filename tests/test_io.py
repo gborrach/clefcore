@@ -23,7 +23,7 @@ PIECE = [
     "write b2 | R1: 1 A4 1/12; 1+1/12 B4 1/12; 1+1/6 C5 1/12; 2 gC5 1/8; 2 B4 1/2. | R2: 1 F4 1/2; 3 E4 1/2"
     " | L1: 1 R 1",
     "dyn b1.1 p", "slur R1/b1.1 b1.3", "cresc b1.1 b2.1", "pedal L/b1.1 b1.4", 'tempo b1 96 "Andante"',
-    'text b2.1 "dolce"', "rehearsal b2 A", "barline b2 final", "part add clarinet-bb --id cl",
+    'text b2.1 "dolce"', "rehearsal b2 A", "barline b2 final", "add instrument clarinet-bb --id cl",
     "write b1 | cl.11: 1 E5 1", "write b2 | cl.11: 1 F#5 1/2; 3 r 1/2",
 ]
 
@@ -47,7 +47,7 @@ def test_history_versions_diff_and_restore(tmp_path):
     assert d["marks_added"] == ["dyn b1.1 f"]
     ops.restore(path, 1)
     assert ops.show_text(path, long=True)["text"] == ops.show_text(path, version=1, long=True)["text"]
-    assert [v["n"] for v in ops.log(path)["versions"]] == [4, 3, 2, 1, 0]
+    assert [v["version"] for v in ops.log(path)["versions"]] == [4, 3, 2, 1, 0]
 
 
 def test_failed_edit_leaves_the_file_untouched(tmp_path):
@@ -203,7 +203,7 @@ def test_bars_extend_on_write(tmp_path):
     path = str(tmp_path / "a.clef")
     ops.new(path, bars=1, parts="flute")
     ops.write(path, "b3 | 11: 1 C5 1")
-    assert ops.info(path)["bars"]["count"] == 3
+    assert ops.info(path)["bar_count"] == 3
 
 
 def test_bad_versions_bars_and_parts_are_clean_errors(tmp_path, capsys):
@@ -408,13 +408,13 @@ def test_tags_blame_and_flatten(tmp_path):
     ops.write(path, "b1 | 11: 1 C5 1")
     ops.tag(path, "draft")
     ops.write(path, "b2 | 11: 1 D5 1")
-    assert [b["n"] for b in ops.blame(path)["bars"]] == [1, 2]
+    assert [b["version"] for b in ops.blame(path)["bars"]] == [1, 2]
     assert ops.restore(path, "draft")["restored"] == 1
     assert "D5" not in ops.show_text(path, long=True)["text"]
     with pytest.raises(ops.ClefcoreError):
         ops.tag(path, "12")
     ops.flatten(path, str(tmp_path / "clean.clef"))
-    assert ops.log(str(tmp_path / "clean.clef"))["versions"][0]["n"] == 0
+    assert ops.log(str(tmp_path / "clean.clef"))["versions"][0]["version"] == 0
     assert ops.show_text(str(tmp_path / "clean.clef"), long=True)["text"] == ops.show_text(path, long=True)["text"]
 
 
@@ -442,7 +442,7 @@ def test_python_facade_concert_view_and_apply_structure(tmp_path):
     ref.write_text(to_musicxml(piece()), encoding="utf-8")
     other = Facade.new(str(tmp_path / "b.clef"), meter="4/4", key="C", bars=2, parts="piano,clarinet-bb")
     r = other.apply_structure(str(ref))
-    assert {"keys", "tempo marks", "rehearsal marks", "bar lines and repeats"} <= set(r["changed"])
+    assert {"keys", "tempo marks", "rehearsal marks", "bar lines and repeats"} <= set(r["changes"])
     assert other.info()["keys"] == ["b1 G"]
     with pytest.raises(ops.ClefcoreError):
         Facade.new(str(tmp_path / "c.clef"), bars=3).apply_structure(str(ref))
@@ -519,14 +519,14 @@ def test_compact_keeps_tags_and_recent_versions(tmp_path, monkeypatch):
             ops.tag(path, "early")
     text = ops.show_text(path, long=True)["text"]
     r = ops.compact(path, keep_last=3)
-    assert r["versions"] == [0, 3, 9, 10, 11] and r["merged"] == 7
+    assert r["kept_versions"] == [0, 3, 9, 10, 11] and r["merged"] == 7
     assert ops.show_text(path, long=True)["text"] == text
     assert "C5" in ops.show_text(path, version=3, long=True)["text"] and "b5 | 11: 1 C5" not in ops.show_text(path, version=3, long=True)["text"]
     with pytest.raises(ops.ClefcoreError, match="merged"):
         ops.show_text(path, version=5, long=True)
-    assert [b["n"] for b in ops.blame(path, "b4-b5")["bars"]] == [9, 9]
+    assert [b["version"] for b in ops.blame(path, "b4-b5")["bars"]] == [9, 9]
     ops.write(path, "b12 | 11: 1 D5 1")
-    assert ops.log(path)["versions"][0]["n"] == 12 and "D5" in ops.show_text(path, version=12, long=True)["text"]
+    assert ops.log(path)["versions"][0]["version"] == 12 and "D5" in ops.show_text(path, version=12, long=True)["text"]
     ops.restore(path, "early")
     assert ops.show_text(path, long=True)["text"] == ops.show_text(path, version=3, long=True)["text"]
 
