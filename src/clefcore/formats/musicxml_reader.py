@@ -267,6 +267,11 @@ def _clef_name(sign: str, line: int, octave: int) -> str | None:
     return None
 
 
+def _changes(rows) -> tuple:
+    """The rows that change something."""
+    return tuple(row for k, row in enumerate(rows) if not k or rows[k - 1][1] != row[1])
+
+
 def _own_keys(sounding, concert, keys) -> tuple:
     """The keys a part has of its own, where they differ from the score's. Keys are compared as they
     sound, in fifths from 0 to 11, so a transposing part differs only when the music does; a part
@@ -278,8 +283,9 @@ def _own_keys(sounding, concert, keys) -> tuple:
     theirs = {i: k.fifths % 12 for i, k in reversed(keys)}
     a, b, key, own = 0, 0, Key(0), []
     for i in sorted(mine.keys() | theirs.keys()):
-        a, b, key = mine.get(i, a), theirs.get(i, b), written.get(i, key)
-        own.append((i, key if a != b else None))
+        a, b, key = mine.get(i, a), theirs.get(i, b), written.get(i, replace(key, forced=False))
+        before = own[-1][1] if own else None                # where a key of its own begins, it says something
+        own.append((i, replace(key, forced=key.forced and before == key) if a != b else None))
     return tidy_keys(own)
 
 
@@ -1127,18 +1133,19 @@ class _Reader:
             concert_keys = first_keys
             report.notes.append("every part transposes; keys are read from the first part")
         # where the parts differ, the score has the keys that most of them share
-        shared = Counter(tuple(sounding) for sounding, _ in part_keys if sounding)
-        chosen = next((tuple(sounding) for sounding, keys in part_keys if keys is concert_keys), ())
+        shared = Counter(_changes(sounding) for sounding, _ in part_keys if sounding)
+        chosen = next((_changes(sounding) for sounding, keys in part_keys if keys is concert_keys), ())
         if shared and shared[chosen] < max(shared.values()):
-            concert_keys = next(keys for sounding, keys in part_keys if shared[tuple(sounding)] == max(shared.values()))
+            concert_keys = next(keys for sounding, keys in part_keys if shared[_changes(sounding)] == max(shared.values()))
         one_a_bar = []
         for i in sorted({i for _, own in part_keys for (i, _), (j, _) in zip(own, own[1:]) if i == j}):
             report.alter(f"a key change inside bar {bars[i].number} is dropped")
         for i, k in concert_keys:               # one key a bar: the one at its start
             if one_a_bar and one_a_bar[-1][0] == i:
                 continue
-            if not one_a_bar or one_a_bar[-1][1] != k:
-                one_a_bar.append((i, k))
+            again = bool(one_a_bar) and one_a_bar[-1][1] == k
+            if not again or k.forced:
+                one_a_bar.append((i, replace(k, forced=again)))
         concert_keys = one_a_bar
         parts = [replace(p, keys=own) if (own := _own_keys(*keys, concert_keys)) else p
                  for p, keys in zip(parts, part_keys)]
@@ -1248,6 +1255,8 @@ class _Reader:
                         printed.add(index)
                     if not meters or meters[-1][1] != meter:
                         meters.append((index, meter))
+                    elif not meter.hidden and meters[-1][0] != index:           # in force already, and printed again
+                        meters.append((index, replace(meter, forced=True)))
             length = reach[index] or meter.length                                # the part that reaches furthest
             if not meters:
                 meters.append((0, meter))
@@ -1299,8 +1308,9 @@ class _Reader:
         meters_out.sort(key=lambda m: m[0])
         merged = []
         for i, m in meters_out:
-            if not merged or merged[-1][1] != m:
-                merged.append((i, m))
+            again = bool(merged) and merged[-1][1] == m
+            if not again or m.forced:
+                merged.append((i, replace(m, forced=again)))
         meters_out = merged
         return out, meters_out
 
@@ -1388,6 +1398,9 @@ class _Reader:
                                 "minor" if _text(key, "mode") == "minor" else "major")
                         if not keys or keys[-1][1] != k:
                             keys.append((index, k))
+                        elif keys[-1][0] != index and key.get("print-object") != "no" and not (
+                                changes_read and changes_read[-1][0] >= bar.start):           # in force already, and printed again
+                            keys.append((index, replace(k, forced=True)))
                     for c in e.findall("clef"):
                         number = int(c.get("number", "1"))
                         sign, octaves = _text(c, "sign", "G"), int(_text(c, "clef-octave-change", "0") or 0)
@@ -1648,7 +1661,7 @@ class _Reader:
                 while j < len(changes_read) and changes_read[j][0] <= bars[index].start:
                     tr = changes_read[j][1]
                     j += 1
-                concert.append((index, written_key(key, (-tr[0], -tr[1]))))
+                concert.append((index, replace(written_key(key, (-tr[0], -tr[1])), forced=key.forced)))
                 if keys:
                     sounding_keys.append((index, (key.fifths + 7 * tr[1]) % 12))
             keys = concert

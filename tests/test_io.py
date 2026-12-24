@@ -467,7 +467,8 @@ def test_review_two_findings(tmp_path):
         "<attributes><time><beats>2</beats><beat-type>4</beat-type></time></attributes>", "")
     (tmp_path / "i.musicxml").write_text(xml, encoding="utf-8")
     again = read_musicxml(tmp_path / "i.musicxml")[0]
-    assert [(i, m.text) for i, m in again.meters] == [(0, "4/4")] and [b.length for b in again.bars] == [4, 2, 2, 4]
+    assert [(i, m.text) for i, m in again.meters] == [(0, "4/4"), (3, "4/4")] and [b.length for b in again.bars] == [4, 2, 2, 4]
+    assert again.meters[1][1].forced                       # the file prints it, although it is in force
     # 3. elision keeps the syllabic of its last part
     s = apply_batch(new_score(parse_meter("4/4"), parse_key("C"), 1, ("voice",)),
                     ["write b1 | 11: 1 C5 1/2; 3 D5 1/2", 'lyrics b1.1 "Sun‿a- men"']).score

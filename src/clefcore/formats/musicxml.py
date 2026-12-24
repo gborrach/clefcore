@@ -437,7 +437,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         wk = written_key(score.key_of(part, index), transposition)
         m = score.meter_at(index)
         short = bar.length < score.full_bar(index)
-        if index == 0 or index in key_changes or moved:
+        if index == 0 or index in key_changes or transposition != before:
             attrs.append(f"<key><fifths>{wk.fifths}</fifths><mode>{wk.mode}</mode></key>")
         if index == 0 or index in meter_changes:
             symbol = f' symbol="{m.symbol}"' if m.symbol and not m.free else ""

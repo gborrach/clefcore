@@ -3,6 +3,7 @@
 A sign is repeated when it says what is in force already. It changes nothing, but it is printed. A join, a merge
 and an edit can leave such signs behind, so they take out the ones they made (`leave_out`, `Tidy`). Those that were there
 before stay, because an edition may print them on purpose, and `repair repeated-sign` takes them out on request.
+A meter or a key with `forced` is printed on purpose, and never counts as repeated.
 
 A sign where a movement begins is never a repeated one. Nor is a tempo mark after words or a line that change the
 pace, or in a score with repeats or jumps and several tempos, where the music can come to it from another place.
@@ -36,7 +37,7 @@ def repeated(score: Score) -> tuple[Sign, ...]:
     out = []
     for kind, rows in ((METER, score.meters), (KEY, score.keys)):
         out += [Sign(kind, k, value) for (_, before), (k, value) in zip(rows, rows[1:])
-                if value == before and k not in begins]
+                if value == before and not value.forced and k not in begins]
     out += [Sign(TEMPO, t.at, t) for t in _tempos(score) if t.at not in starts]
     for p in score.parts:
         now: dict[int, str] = {}
@@ -124,7 +125,7 @@ def _place(s: Sign) -> Place:
 
 def _rows(score: Score) -> dict[tuple[str, str, int], list[tuple[int, object]]]:
     """(kind, part, staff) -> the places and values of its signs."""
-    out: dict = {(METER, "", 0): list(score.meters), (KEY, "", 0): list(score.keys),
+    out: dict = {(METER, "", 0): [(k, (m, m.forced)) for k, m in score.meters], (KEY, "", 0): [(k, (x, x.forced)) for k, x in score.keys],
                  (TEMPO, "", 0): [(t.at, (t.bpm, t.unit, t.text, t.playback_only)) for t in score.tempos]}
     for p in score.parts:
         out[INSTRUMENT, p.id, 0] = list(p.changes)

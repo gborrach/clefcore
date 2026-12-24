@@ -4,8 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-Four jobs from start to end: [correct a score](#correct-a-score), [review a scan](#review-a-scan),
-[write a cadenza](#write-a-cadenza) and [edit many files](#edit-many-files). Run the steps of a job in order, in an empty directory.
+Five jobs from start to end: [correct a score](#correct-a-score), [review a scan](#review-a-scan),
+[write a cadenza](#write-a-cadenza), [print a meter or a key again](#print-a-meter-or-a-key-again) and [edit many files](#edit-many-files). Run the steps of a job in order, in an empty directory.
 
 ## Correct a score
 
@@ -196,6 +196,23 @@ print(concerto.show("b2")["text"])
 
 `meter b2 X` prints a large X instead of nothing. MusicXML holds it, but MuseScore and Verovio do not draw it. To print no
 meter and still count in one, use `meter b2 7/4 --hidden`.
+
+## Print a meter or a key again
+
+A sign that says what is in force already is left out, and the answer says so. `--force` prints it. It stays in its place
+when the signs before it change.
+
+```python
+from clefcore import Project
+
+score = Project.new("again.clef", parts="violin", bars=20)
+score.edit(["meter b10 4/4 --force", "key b10 C --force"])
+score.edit(["meter b5 5/4", "key b5 G"])      # bars 5 to 9; b10 goes back to 4/4 and C
+print(score.info()["meters"], score.info()["keys"])
+```
+
+With notes in bars 5 to 9 the music keeps its place: five bars of 4/4 become four of 5/4, and the forced 4/4 stands at bar 9. MusicXML holds both signs.
+Verovio draws both; MuseScore draws the meter, but not a key that is in force already.
 
 ## Edit many files
 

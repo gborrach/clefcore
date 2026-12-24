@@ -157,7 +157,7 @@ def human(command: str, r: dict) -> str:
         return f"created {r['file']} (version 0): parts {', '.join(r['parts'])}, {r['bars']} bars\n{r['show']}"
     if command in ("write", "append", "edit"):
         if not r["changed"]:
-            return "\n".join(["nothing changed: " + r.get("note", "")] + [f"left out {x}: already in force" for x in r["left_out"]])
+            return "\n".join(["nothing changed: " + r.get("note", "")] + [f"left out {x}: already in force" for x in r["left_out"]] + r.get("notes", []))
         where = f"bars {_ranges(r['bars'])}" if r["bars"] else "marks"
         head = f"would change {where}:\n{r['preview']}" if r.get("dry_run") else f"version {r['version']}: changed {where}"
         return "\n".join([head] + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r.get("notes", []) + r["warnings"])
