@@ -82,7 +82,8 @@ Event marks: `staccato`, `staccatissimo`, `tenuto`, `accent`, `marcato`, `fermat
 angled sign, and `-long`, the square one), `cue` (small, not played), `trill`, `mordent`, `upper-mordent`, `turn`, `inverted-turn`, `breath` (a comma; also `-tick`, `-upbow`, `-salzedo`),
 `caesura` (also `-thick`, `-short`, `-curved`, `-single`),
 `arpeggio` (also `-up`, `-down`, and `-bracket`, which says not to roll; with `-across` one sign joins the voices of a part
-that have it at one place, as in `arpeggio-across-up` and `arpeggio-bracket-across`), `tremolo1` to `tremolo4`, `lv`. A rest takes only a fermata,
+that have it at one place, as in `arpeggio-across-up` and `arpeggio-bracket-across`), `tremolo1` to `tremolo4`, `lv`, `harmonic`,
+`up-bow`, `down-bow`, `open-string`, `stopped`, `snap-pizzicato`, `soft-accent`, `spiccato`, `stress`, `unstress`. A rest takes only a fermata,
 a breath mark and a caesura. Marks are kept in one fixed order.
 
 A `cresc` or `dim` span without `text` is a hairpin; with it, the words and a dashed line.

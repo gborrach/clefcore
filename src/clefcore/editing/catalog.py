@@ -103,7 +103,8 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          'dynamic where the hairpin starts to the first dynamic at or after its end (`dyn b1.1 p`, '
          '`cresc b1.1 b1.3`, `dyn b2.1 f`); without a dynamic after it, nothing changes'),
         ('articulation', ('mark', 'unmark'),
-         '`mark b3.1:E5 stacc acc`, `unmark b3.1 stacc`, `mark b4.3 ferm` (`ferm-short` is the angled sign, `ferm-long` the square one), `mark b2.1 cue` (a small note that is not played)'),
+         '`mark b3.1:E5 stacc acc`, `unmark b3.1 stacc`, `mark b4.3 ferm` (`ferm-short` is the angled sign, `ferm-long` the square one), `mark b2.1 cue` (a small note that is not played). Also `softacc`, `spicc`, `stress` and `unstress`'),
+        ('playing technique', (), '`mark b1.1 upbow` or `downbow` (one takes the place of the other), `open` (open string, a small o), `stopped` (a cross +: stopped horn, or left-hand pizzicato), `snap` (snap pizzicato)'),
         ('slur', ('slur',),
          '`slur R1/b1.1 b2.3` (first and last note of one voice); `slur R1/b4.1 L1/b4.3` ends in another staff or voice. Use `from-grace` or `to-grace` for a preceding grace group'),
         ('chord symbol', ('chord',),

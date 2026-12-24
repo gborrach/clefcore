@@ -53,7 +53,8 @@ Dynamics, hairpins and text belong to a staff: `dyn violin/b1.1 pp`, `dyn piano.
 `text piano.R/b1.1 "dolce"`. In MIDI each staff plays its own dynamics and hairpins; a staff with
 none follows the part's other staves (a dynamic written for the right hand then sets both hands).
 `sf`, `sfz`, `sffz`, `fz`, `rf` and `rfz` accent the notes where they stand, and the dynamic goes
-on after them; `fp`, `sfp` and `sfpp` play their notes loud and set the soft dynamic that follows.
+on after them; `fp`, `sfp`, `sfzp` and `sfpp` play their notes loud and set the soft dynamic that follows, and `pf` the reverse.
+`n` (niente) is as good as silent.
 
 A dynamic can have a loudness of its own: `dyn b1.1 p=40` plays that *p* at velocity 40, where the usual
 one is 49. For `fp` and the accents it is the loudness of the notes under the sign. A dynamic in words is
@@ -143,8 +144,8 @@ Percussion sounds play on channel 10, at the key of their name. A trill or a rol
 ## Velocity and articulations
 
 A note's own velocity (`velocity b3.1:E5 100`, `E5=100` in a bar, 1 to 127) overrides all of
-these. Without one, an `accent` adds 16 to the velocity of the dynamic and a `marcato` 24; a
-`staccato` note sounds for half its written length and a `staccatissimo` for a quarter. In a tie
+these. Without one, an `accent` adds 16 to the velocity of the dynamic, a `marcato` 24, a `soft-accent` or a `stress` 8; a
+`staccato` or `spiccato` note sounds for half its written length and a `staccatissimo` for a quarter. In a tie
 chain the first note sets the velocity and the last the length. MusicXML keeps a note's velocity
 in the note's `dynamics` attribute (a percentage of forte, velocity 90).
 

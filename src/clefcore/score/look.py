@@ -25,8 +25,9 @@ TUPLET_NOTES = ("actual", "both")                      # the note value beside t
 FONTS = ("bold", "italic", "bold-italic")
 FRAMES = ("rectangle", "square", "circle", "oval", "bracket", "inverted-bracket", "triangle", "diamond", "pentagon", "hexagon",
           "heptagon", "octagon", "nonagon", "decagon")
-_OVER = ("trill", "mordent", "upper-mordent", "turn", "inverted-turn", "fermata", "fermata-short", "fermata-long", "harmonic")
-_AT_HEAD = ("staccato", "staccatissimo", "tenuto", "accent", "marcato")
+_OVER = ("trill", "mordent", "upper-mordent", "turn", "inverted-turn", "fermata", "fermata-short", "fermata-long", "harmonic",
+         "up-bow", "down-bow", "open-string", "stopped", "snap-pizzicato")
+_AT_HEAD = ("staccato", "staccatissimo", "tenuto", "accent", "marcato", "soft-accent", "spiccato", "stress", "unstress")
 SIDED_MARKS = (*_AT_HEAD, *_OVER)                      # marks that can be told which side to take
 SIDED_SPANS = ("slur", "cresc", "dim", "pedal", "rit", "accel", "rall", "dashes")
 LINED_SPANS = {"slur": "solid", "cresc": "solid", "dim": "solid", "gliss": "wavy", "pedal": "line"}      # and the usual line

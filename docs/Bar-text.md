@@ -83,7 +83,8 @@ mark       = "stacc" | "staccatiss" | "ten" | "acc" | "marc" | "ferm" | "ferm-sh
            | "turn" | "invturn" | "breath" | "breath-tick" | "breath-upbow" | "breath-salzedo"
            | "caes" | "caes-thick" | "caes-short" | "caes-curved" | "caes-single" | "arp" | "arp-up" | "arp-down"
            | "arp-bracket" | "arp-across" | "arp-across-up" | "arp-across-down" | "arp-bracket-across"
-           | "trem1" | "trem2" | "trem3" | "trem4" | "lv" ;
+           | "trem1" | "trem2" | "trem3" | "trem4" | "lv" | "harm"
+           | "upbow" | "downbow" | "open" | "stopped" | "snap" | "softacc" | "spicc" | "stress" | "unstress" ;
 ```
 
 - A grace note takes no musical time. Its length controls the displayed value. Both

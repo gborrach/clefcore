@@ -25,16 +25,16 @@ _put("read", """accent accidental actual-notes alter arpeggiate non-arpeggiate b
  repeat rest rf rfz rights source movement-number work-number root root-alter root-step score-instrument score-part score-partwise segno stem sf sffz sfp
  midi-unpitched sfpp sfz sign slur sound@dacapo sound@dalsegno sound@fine sound@segno staccatissimo staccato staff staves
  senza-misura step strong-accent suffix syllabic tenuto text tie tied time time-modification transpose tremolo trill-mark tuplet
- turn type harmonic natural artificial base-pitch touching-pitch sounding-pitch unpitched display-step display-octave voice wavy-line wedge words work work-title""")
+ turn type up-bow down-bow open-string stopped snap-pizzicato soft-accent spiccato stress unstress n pf sfzp harmonic natural artificial base-pitch touching-pitch sounding-pitch unpitched display-step display-octave voice wavy-line wedge words work work-title""")
 _put("other", """accidental-mark accord accordion-high accordion-low accordion-middle accordion-registration
  bend bend-alter bracket damp damp-all delayed-turn
- doit double-tongue down-bow falloff fingernails
+ doit double-tongue falloff fingernails
  first-fret frame frame-frets frame-note frame-strings fret group grouping hammer-on harp-pedals heel
- instrument inversion key-alter key-octave key-step open-string
+ instrument inversion key-alter key-octave key-step
  other-articulation other-direction pedal-alter pedal-step pedal-tuning plop pluck pre-bend
- pull-off release schleifer scoop scordatura shake slash slide snap-pizzicato
- spiccato staff-lines staff-tuning stopped stress string tap thumb-position toe
- triple-tongue tuning-alter tuning-octave tuning-step unstress up-bow with-bar""")
+ pull-off release schleifer scoop scordatura shake slash slide
+ staff-lines staff-tuning string tap thumb-position toe
+ triple-tongue tuning-alter tuning-octave tuning-step with-bar""")
 _put("layout", """appearance bottom-margin cancel credit credit-type credit-words defaults display-text distance
  eyeglasses glyph group-barline left-margin line-width lyric-font lyric-language measure-numbering millimeters
  multiple-rest music-font normal-dot note-size page-height page-layout page-margins page-width

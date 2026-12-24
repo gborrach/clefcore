@@ -37,8 +37,8 @@ PROGRAM_INSTRUMENT = {0: "piano", 1: "piano", 2: "piano", 3: "piano", 4: "piano"
                       66: "tenor-sax", 67: "baritone-sax", 68: "oboe", 69: "english-horn", 70: "bassoon",
                       71: "clarinet-bb", 72: "piccolo", 73: "flute", 74: "recorder"}
 # articulations as played: added velocity, and the part of the written length that sounds
-ARTICULATION_VELOCITY = {"accent": 16, "marcato": 24}
-ARTICULATION_LENGTH = {"staccato": Q(1, 2), "staccatissimo": Q(1, 4)}
+ARTICULATION_VELOCITY = {"accent": 16, "marcato": 24, "soft-accent": 8, "stress": 8}
+ARTICULATION_LENGTH = {"staccato": Q(1, 2), "staccatissimo": Q(1, 4), "spiccato": Q(1, 2)}
 MAX_TPQ = 32767
 # a pitch bend of 50 cents up: the range set to 2 semitones (RPN 0, then none), and a quarter of it
 BEND_RANGE = ((101, 0), (100, 0), (6, 2), (38, 0), (101, 127), (100, 127))
