@@ -124,6 +124,9 @@ def parse_compact(score: Score, text: str) -> list[tuple[int, Lane, list[tuple[t
         if cell.strip() == "-":
             continue
         try:
+            again = re.match(r"((?:[\w-]+\.)?(?:[RL]\d|\d\d)) +b\d+:", cell.strip()) if number > int(m[2]) else None
+            if again:
+                raise MusicError(f"after `|` the next bar of the same voice begins, without `{again[0]}`; another voice, or a bar further on, starts a new line")
             if not cell.strip():
                 raise MusicError("the bar is empty; write `R` for a rest, or `-` to leave it as it is")
             known = number <= score.bars[-1].number

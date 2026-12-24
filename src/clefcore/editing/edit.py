@@ -504,6 +504,7 @@ def _apply_command(score: Score, line: str) -> Score:
     handler = COMMANDS.get(verb)
     if handler is None:
         raise MusicError(unknown_command(verb))
+    from .reference import ENTRIES
     args = _ids_to_addresses(score, verb, args)
     try:
         return handler(score, args)
@@ -514,6 +515,8 @@ def _apply_command(score: Score, line: str) -> Score:
             raise
         if str(exc).startswith("bad address") and re.search(r"b\d+(\.\S+)?-b?\d", " ".join(args)):
             exc = MusicError(f"{exc}; a range is not accepted here, so give a command for each place")
+        if str(exc).startswith("bad bar range") and verb == "transpose":
+            exc = MusicError(f"{exc}; whole bars are transposed, and one note is changed with `{ENTRIES['pitch'].examples[0]}`")
         raise MusicError(f"{exc}; {_usage(verb)}" if isinstance(exc, MusicError) else _usage(verb)) from None
 
 

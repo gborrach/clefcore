@@ -32,7 +32,15 @@ The tool list is short, and an agent asks for the rest when it needs it. `guide`
 an edit command or a chapter, such as `export`, `slur` or `bar-text`, and returns its syntax, options, accepted values, defaults
 and examples. It also takes a word for what is wanted, such as `staccato` or `first ending`: it returns the entry for that word, or
 the few that speak of it. With `list` set to true it names every tool, edit command and chapter in one line each.
-Without arguments it returns the whole guide. The guide and the errors name tools and
+Without arguments it returns the whole guide.
+
+`tools/list` has only the common tools: `guide`, `new`, `open`, `import`, `info`, `show`, `find`, `write`, `append`, `edit`, `check`,
+`render`, `export` and `undo`, and `run`, which calls any other. `guide` finds the others by a name or a word, such as `pdf` or
+`combine two scores`, and shows the call: `run` with `tool`: `diff` and `arguments`: `{"a": 3}`. A client that knows the name of
+a tool can also call it directly. The table below has them all. `clefcore mcp --all-tools` puts every tool in the list from the start:
+the client then reads about twice as much as it connects. `guide` with `list` names them all in both cases.
+
+The guide and the errors name tools and
 arguments, not command-line options.
 `new`, `open` or `import` selects the project for the session. Paths refer
 to the server's filesystem. Subsequent project tools use that selection.
@@ -60,7 +68,7 @@ MESSAGES
 
 Each tool declares what it does through the standard annotations, which a client may use when it
 asks for permission. `readOnlyHint` marks tools that write nothing. `destructiveHint` marks tools
-that can replace a file or stored data: `render`, `proof`, `export` and `align` (with `match`),
+that can replace a file or stored data: `run`, which can call the others, `render`, `proof`, `export` and `align` (with `match`),
 `reference`, `performance`, `tag` and `compact`. Edits are not marked because every edit is a new version that `undo`
 and `restore` can take back. Every tool works on local files only. Arguments with fixed values
 list them as `enum` in the schema.

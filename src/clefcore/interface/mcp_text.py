@@ -10,8 +10,9 @@ import shlex
 from .. import __version__
 from . import ops
 from . import topics as _topics             # the name `topics` reads better in the code below
-from .operations import BY_NAME, OPERATIONS, Operation
+from .operations import BY_NAME, LISTED, OPERATIONS, Operation
 
+THROUGH = " (through `run`)"      # after the name of a tool that is not in the tool list
 LIMIT = 50_000              # characters of a result, about as much as clients accept in one reply
 NOTE = """Examples in this guide show the command line. Over MCP, `clefcore NAME FILE ...` is the tool NAME (`_`
 for `-`) without FILE, because the session's project is used. An option such as `--fill` is the
@@ -27,7 +28,9 @@ def for_mcp(text: str, op: Operation | None = None) -> str:
         if words[0] == "guide" and len(words) > 1:
             return "`guide` with `list`: true" if words[1] == "--list" else f"`guide` with `topic`: {words[1]}"
         found = BY_NAME.get(words[0])
-        return f"the `{found.tool_name}` tool" if found and found.tool_name else m[0]
+        if not found or not found.tool_name:
+            return m[0]
+        return f"the `{found.tool_name}` tool" + ("" if found.tool_name in LISTED else THROUGH)
     text = re.sub(r"`clefcore ([^`]+)`", command, text)
     for p in op.params if op else ():
         flag = p.cli if p.cli.startswith("--") else "" if p.positional else "--" + p.arg.replace("_", "-")
@@ -154,30 +157,33 @@ def shorten(data: dict, op: Operation) -> dict:
 
 # ---- the guide -------------------------------------------------------------------------------
 
-def guide(topic: str = "", list: bool = False) -> dict:
+def guide(topic: str = "", list: bool = False, all_tools: bool = False) -> dict:
     """The guide as text alone: the whole of it, the list of topics, or one of them."""
     if list:
-        text = _listing()
+        text = _listing(all_tools)
     elif topic:
         found = _topics.explain(topic)
-        text = "\n\n".join(map(_entry, found["entries"])) or for_mcp(found["text"])
+        text = "\n\n".join(_entry(e, all_tools) for e in found["entries"]) or for_mcp(found["text"])
     else:
         head, _, rest = ops.guide()["text"].partition("\n\n")
         text = f"{head}\n\n{NOTE}\n\n{rest}"
     return {"schema": ops.SCHEMA, "ok": True, "clefcore": __version__, "text": text}
 
 
-def _listing() -> str:
+def _listing(all_tools: bool = False) -> str:
     def rows(items):
         return [f"- {name}: {summary}" for name, summary in items]
     lines = ["`guide` with `topic` explains one of these.", "", "Chapters"]
     lines += rows((n, s) for n, (_, s) in _topics.CHAPTERS.items())
-    lines += ["", "Tools"] + rows((op.tool_name, for_mcp(op.summary, op)) for op in OPERATIONS if op.tool_name)
+    tools = [op for op in OPERATIONS if op.tool_name]
+    lines += ["", "Tools"] + rows((op.tool_name, for_mcp(op.summary, op)) for op in tools if all_tools or op.tool_name in LISTED)
+    if not all_tools:
+        lines += ["", "More tools, called with `run`"] + rows((op.tool_name, for_mcp(op.summary, op)) for op in tools if op.tool_name not in LISTED)
     lines += ["", "Edit commands (items of `commands` in `edit`)"]
     return "\n".join(lines + rows((c.name, c.summary) for c in _topics.ENTRIES.values()))
 
 
-def _entry(e: dict) -> str:
+def _entry(e: dict, all_tools: bool = False) -> str:
     if e["kind"] == "chapter":
         return f"{NOTE}\n\n{e['text']}" if "clefcore " in e["text"] else e["text"]
     if e["kind"] == "edit command":
@@ -190,7 +196,8 @@ def _entry(e: dict) -> str:
         return f"{op.name}: {op.summary}\nThere is no tool for it: run `{e['usage']}` on the command line."
     from .mcp import TOOLS
     schema = next(t for t in TOOLS if t["name"] == op.tool_name)
-    lines = [f"{op.tool_name} (tool): {schema['description']}"]
+    listed = all_tools or op.tool_name in LISTED
+    lines = [f"{op.tool_name} (tool{'' if listed else ', called with `run`'}): {schema['description']}"]
     fields = schema["inputSchema"]
     if fields["properties"]:
         lines.append("arguments:")
@@ -200,7 +207,8 @@ def _entry(e: dict) -> str:
         lines.append(f"  {p.arg} ({kind}{', required' if p.required else ''}): {for_mcp(p.describe(p.mcp_help or p.help), op)}")
     calls = [x for x in (_as_call(op, line) for line in op.examples) if x is not None]
     if calls:
-        lines += ["examples:"] + [f"  {op.tool_name} {json.dumps(x, ensure_ascii=False)}" for x in calls]
+        lines += ["examples:"] + [f"  {op.tool_name} {json.dumps(x, ensure_ascii=False)}" if listed else f"  run {json.dumps({'tool': op.tool_name, 'arguments': x}, ensure_ascii=False)}"
+                                    for x in calls]
     return "\n".join(lines)
 
 

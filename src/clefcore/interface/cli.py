@@ -64,7 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--author", default="", help=AUTHOR_HELP)
     sub.add_parser("help", help="show the options of a command, or the syntax of an edit command").add_argument(
         "topic", nargs="?", default="", help="a command, e.g. export or slur (default: this overview)")
-    sub.add_parser("mcp", help="run the MCP server on standard input and output")
+    server = sub.add_parser("mcp", help="run the MCP server on standard input and output")
+    server.add_argument("--all-tools", action="store_true", help="list every tool from the start, not only the common ones")
     return parser
 
 
@@ -350,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "mcp":
         from .mcp import serve
-        return serve()
+        return serve(all_tools=args.all_tools)
     try:
         result = run(args)
     except ops.ClefcoreError as exc:

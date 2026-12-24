@@ -12,6 +12,7 @@ from clefcore.interface import ops
 from clefcore.interface.cli import main
 from clefcore.editing.edit import apply_batch
 from clefcore.interface.mcp import TOOLS, Server, serve
+from clefcore.interface.operations import LISTED
 from clefcore.score.model import event_id, id_text, new_score
 from clefcore.formats.musicxml import to_musicxml
 from clefcore.score.pitch import parse_key, parse_meter
@@ -190,7 +191,7 @@ def test_mcp_matches_cli(tmp_path):
     serve(io.StringIO("\n".join(lines) + "\n"), out)
     replies = [json.loads(x) for x in out.getvalue().splitlines()]
     assert [r["id"] for r in replies] == [1, 2, 3, 4, 5, 6, 7]
-    assert {t["name"] for t in replies[1]["result"]["tools"]} == {t["name"] for t in TOOLS}
+    assert {t["name"] for t in replies[1]["result"]["tools"]} == {*LISTED, "run"}
     body = lambda r: json.loads(r["result"]["content"][0]["text"])  # noqa: E731
     assert body(replies[3])["version"] == 1
     assert replies[4]["result"]["isError"] and body(replies[4])["exit_code"] == 2
