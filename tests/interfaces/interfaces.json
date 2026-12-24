@@ -1965,7 +1965,7 @@
   "dyn": [
    "dyn ADDRESS VALUE",
    "dyn ADDRESS VALUE=N",
-   "dyn ADDRESS --text WORDS [--velocity N]"
+   "dyn ADDRESS --text \"WORDS\" [--velocity N]"
   ],
   "enharmonic": [
    "enharmonic ADDRESS[:PITCH]",
@@ -2119,12 +2119,15 @@
    "regroup RANGE"
   ],
   "rehearsal": [
-   "rehearsal bN TEXT"
+   "rehearsal bN \"TEXT\""
   ],
   "remove": [
    "remove dyn ADDRESS [--text]",
    "remove KIND ADDRESS",
    "remove KIND ID",
+   "remove line|color|place|font|frame KIND ADDRESS",
+   "remove kit PART SOUND",
+   "remove spelling chord ADDRESS",
    "remove chord symbol ADDRESS",
    "remove kept ADDRESS",
    "remove grace ADDRESS[:PITCH] [after]",

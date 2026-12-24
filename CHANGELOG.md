@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **An edit command refuses what it has no use for**: a word too many (`copy b1 to b2 now`), an option it does not have (`delete b1 --shfit`), a part that
+  is not there (`tempo tuba/b1 90`) and a range it cannot read (`replace C5 D5 on b2`, which changed the whole score). They were left aside without a word.
+  Words without quotes are still one text, as in `text b1.1 dolce cantabile`.
+- `insert bars` stops at 10000 bars, as the other commands do, the numbers of a `volta` go from 1 to 99, and `tempo` from 1 to 10000. A tempo slower
+  than MIDI can write is exported as the slowest one; the export failed.
+- A project with a damaged score is always called damaged (exit code 6). Some damages gave an internal error.
 - **Rests can be hidden and shown**: `rest R2/b3.2 hidden` for one, `rest R2/b1-b8 hidden` for those of a passage, `shown` to print them again. In bar
   text `s` and `S` are a rest and a whole-bar rest that are not printed. `show` printed them as `r` and `R`, so a bar written back printed them.
 - `render` and `proof` take `--staff-size`, the height of a staff in millimetres, with Verovio and with MuseScore. A smaller staff puts more bars on

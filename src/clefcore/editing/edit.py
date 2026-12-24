@@ -33,6 +33,8 @@ from ..score.validate import Issue, errors, validate
 
 Q = Fraction
 MAX_BARS = 10000
+MAX_ENDINGS = 99                   # the highest number of a volta
+TEMPOS = (1, 10000)                # beats a minute
 SAID: ContextVar = ContextVar("said", default=None)        # what the commands of a batch have to say, by subject
 MOVED: ContextVar = ContextVar("moved", default=None)      # where the command that runs took the signs, when it says so
 
@@ -97,6 +99,8 @@ def cmd_tuplet(score: Score, args: list[str]) -> Score:
             raise MusicError(f"bad ratio {rest[0]!r}: {usage}")
         groups.append((int(m.group(1)), int(m.group(2)), rest[1], rest[2]))
         rest = rest[3:]
+    if not groups:
+        raise MusicError(f"usage: {usage}")
     lane, made = None, []
     for k, (actual, normal, first_text, last_text) in enumerate(groups):
         a, b = parse_address(first_text), parse_address(last_text)
@@ -549,9 +553,12 @@ def _apply_command(score: Score, line: str) -> Score:
     if handler is None:
         raise MusicError(unknown_command(verb))
     from .reference import ENTRIES
-    args = _ids_to_addresses(score, verb, args)
+    _known_options(verb, args)
+    given, args = args, _ids_to_addresses(score, verb, args)
     try:
-        return handler(score, args)
+        changed = handler(score, args)
+        _all_used(score, verb, given)
+        return changed
     except Resolution:
         raise
     except ValueError as exc:
@@ -562,6 +569,42 @@ def _apply_command(score: Score, line: str) -> Score:
         if str(exc).startswith("bad bar range") and verb == "transpose":
             exc = MusicError(f"{exc}; whole bars are transposed, and one note is changed with `{ENTRIES['pitch'].examples[0]}`")
         raise MusicError(f"{exc}; {_usage(verb)}" if isinstance(exc, MusicError) else _usage(verb)) from None
+
+
+_PLACE_OF = re.compile(r"^([a-z][a-z0-9-]*)(?:\.(?:[RL]|[1-9])[1-4]?)?/b\d+")
+
+
+def _known_options(verb: str, args: list[str]) -> None:
+    from .reference import takes
+    options = takes(verb).options
+    for word in args:
+        if re.match(r"--[a-z]", word) and word not in options:
+            raise MusicError(f"unknown option {word!r}: {verb} {'takes ' + ', '.join(options) if options else 'has no options'}; {_usage(verb)}")
+
+
+def _all_used(score: Score, verb: str, args: list[str]) -> None:
+    """Refuse a word that the command left aside, and a part that is not there. It comes after the command, whose own messages
+    say more."""
+    from .reference import takes
+    room, words, i = takes(verb, *args[:1]), [], 0
+    while i < len(args):
+        if args[i] in room.options:
+            i += 1 + room.options[args[i]]
+            continue
+        words.append(args[i])
+        i += 1
+    if room.words is not None and len(words) > room.words:
+        raise MusicError(f"unexpected {words[room.words]!r} after `{' '.join([verb, *words[:room.words]])}`; {_usage(verb)}")
+    place = _PLACE_OF.match(words[0]) if words else None
+    if place and place[1] not in {p.id for p in score.parts}:
+        score.part(place[1])                                  # which says the parts that there are
+
+
+def _bar_number(text: str) -> int:
+    """The bar of `after b2` or `to b9`, where a beat or a part would have no meaning."""
+    if not re.fullmatch(r"b\d+", text):
+        raise MusicError(f"{text!r} is not a bar: use e.g. b9")
+    return int(text[1:])
 
 
 def _usage(verb: str) -> str:
@@ -660,6 +703,8 @@ def cmd_dyn(score: Score, args: list[str]) -> Score:
         if not value.strip():
             raise MusicError("a textual dynamic needs words")
         return _direction(score, a, "other-dynamics", value, velocity)
+    if len(args) > 2:
+        raise MusicError(f"unexpected {args[2]!r} after `dyn {args[0]} {args[1]}`; a dynamic in words is `dyn {args[0]} --text \"sotto voce\"`")
     value, velocity = _loudness(args[1])
     if value not in DYNAMICS:
         raise MusicError(f"unknown dynamic {value!r}: {', '.join(DYNAMICS)}")
@@ -1718,6 +1763,8 @@ def cmd_tempo(score: Score, args: list[str]) -> Score:
     except ValueError:
         raise MusicError(f"bad tempo {args[1]!r}: give the beats a minute, then a beat and a text if you want them, "
                          'e.g. tempo b1 96 or tempo b1 96 1/4. "Andante"') from None
+    if not TEMPOS[0] <= bpm <= TEMPOS[1]:
+        raise MusicError(f"bad tempo {args[1]!r}: the beats a minute are from {TEMPOS[0]} to {TEMPOS[1]}")
     unit, text = Q(1), ""
     rest = args[2:]
     if rest and re.fullmatch(r"\d+(/\d+)?\.{0,2}", rest[0]):
@@ -2062,7 +2109,9 @@ def cmd_insert(score: Score, args: list[str]) -> Score:
     count = int(args[1])
     if count < 1:
         raise MusicError("insert at least one bar")
-    index = score.bar_index(parse_address(args[3]).bar) + (1 if args[2] == "after" else 0)
+    if len(score.bars) + count > MAX_BARS:
+        raise MusicError(f"a score has at most {MAX_BARS} bars")
+    index = score.bar_index(_bar_number(args[3])) + (1 if args[2] == "after" else 0)
     if index == 0 and score.has_pickup:
         raise MusicError("bars cannot go before a pickup")
     meter = score.meter_at(max(0, index - 1))
@@ -2169,6 +2218,8 @@ def cmd_copy(score: Score, args: list[str]) -> Score:
     to = parse_address(args[2])
     if (to.part or pid) != pid or to.lane and (to.lane.staff, to.lane.voice or voice) != (staff, voice):
         raise MusicError(f"`copy` stays in the same part and voice; to copy into another one: copy {args[0]}, then paste {args[2]}")
+    if to.beat is not None or to.pitch is not None:
+        raise MusicError(f"{args[2]!r} is not a bar: use e.g. b{to.bar}")
     target = to.bar
     i, j = score.bar_index(a), score.bar_index(b)
     count = j - i + 1
@@ -2550,11 +2601,14 @@ def cmd_volta(score: Score, args: list[str]) -> Score:
     _need(args, 2, usage)
     open_end = "--open" in args
     args = [x for x in args if x != "--open"]
+    _need(args, 2, usage)
     i, j = _bar_range(score, args[0])
     try:
         numbers = tuple(int(x) for x in args[1].split(","))
     except ValueError:
         raise MusicError("volta numbers are like 1 or 1,2") from None
+    if not all(1 <= n <= MAX_ENDINGS for n in numbers):
+        raise MusicError(f"volta numbers are like 1 or 1,2, from 1 to {MAX_ENDINGS}")
     voltas = tuple(v for v in score.voltas if not (v.first <= j and i <= v.last)) + (Volta(i, j, numbers, open_end, text),)
     return replace(score, voltas=tuple(sorted(voltas, key=lambda v: v.first)))
 

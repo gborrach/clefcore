@@ -160,7 +160,7 @@ class Project:
                 if reference is not None:
                     from_dict(reference["score"])            # a damaged reference is found on open
                 unknown = set(z.namelist()) - ENTRIES - set(names) if is_later(writer) else ()
-        except (zipfile.BadZipFile, KeyError, TypeError, json.JSONDecodeError, ValueError) as exc:
+        except (zipfile.BadZipFile, KeyError, TypeError, ValueError, ArithmeticError, IndexError, AttributeError) as exc:
             if is_later(writer):
                 raise _too_new(path, writer) from None
             raise ProjectError(f"{path} is damaged: {exc}") from None
@@ -407,7 +407,7 @@ class Project:
         try:
             doc = apply_patches(chunk["state"], patches)
             score = from_document(doc) if chunk.get("format") == FORMAT2 else from_dict(doc)
-        except (PatchError, MusicError, KeyError, TypeError, ValueError) as exc:
+        except (PatchError, KeyError, TypeError, ValueError, ArithmeticError, IndexError, AttributeError) as exc:
             raise ProjectError(f"version {n} cannot be rebuilt; the history is damaged ({exc})") from None
         wanted = self.index[k]["hash"]
         if score_hash(score) != wanted:                 # after `invert` or `merge` of 0.3.0a1 the events were in another order

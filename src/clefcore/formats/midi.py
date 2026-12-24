@@ -27,6 +27,7 @@ from ..score.model import Bar, Direction, Event, Head, Key, Lyric, Meter, Part, 
 from ..score.pitch import BASE, MusicError, Pitch, Stroke, whole
 from ..score.sound import ACCENT, ATTACK, USUAL_CONTROL, VELOCITY, own_sound, pan_control, sounds_of, volume_control
 
+SLOWEST = 0xFFFFFF                    # microseconds a quarter that three bytes can say: about 3.6 quarters a minute
 Q = Fraction
 PROGRAM_INSTRUMENT = {0: "piano", 1: "piano", 2: "piano", 3: "piano", 4: "piano", 5: "piano", 6: "harpsichord",
                       8: "celesta", 9: "glockenspiel", 11: "vibraphone", 12: "marimba", 13: "xylophone",
@@ -366,7 +367,7 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
         conductor.append((tick(score.bars[i].start), 2, _meta(0x59, struct.pack(">bB", k.fifths, k.mode == "minor"))))
     tempo = tempo_points(score, fermatas)
     for at, per_quarter in tempo:
-        conductor.append((tick(at), 3, _meta(0x51, int(round(60_000_000 / per_quarter)).to_bytes(3, "big"))))
+        conductor.append((tick(at), 3, _meta(0x51, min(SLOWEST, max(1, round(60_000_000 / per_quarter))).to_bytes(3, "big"))))
     tracks = [_track(conductor)]
     channels = [c for c in range(16) if c != 9]
     # A quarter tone is the semitone below it on a second channel of its part, which a pitch bend
