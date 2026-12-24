@@ -153,7 +153,7 @@ def test_it_is_told_and_listed(tmp_path):
     s = duo("key violin/b2 F", "key violin/b4 off")
     text = describe(s)
     assert "Violin, its own key F major, one flat" in text and "Violin in the key of the other parts again" in text
-    assert "Clarinet in B♭, its own key at concert pitch F major, one flat" in describe(duo("key clarinet/b1 F"))
+    assert "Clarinet in B♭, its own key G major, one sharp" in describe(duo("key clarinet/b1 F"))
     path = str(tmp_path / "a.clef")
     ops.new(path, bars=4, parts="violin,viola")
     ops.edit(path, ["key violin/b2 F", "key violin/b4 off"])

@@ -42,6 +42,9 @@
 - `render`, `proof` and MEI export. Each staff has its own key signature where keys change: Verovio put the one of the first part on all of
   them, wrong for transposing instruments and for parts with a key of their own. A percussion staff has no key signature, and movement titles
   are drawn. With MuseScore, file names may have accents and brackets, and a range has no title or earlier tempo.
+- `describe` says the key that each part reads, or with `--concert` the chord symbols as they sound, the beat of a tempo inside a bar, the
+  written values of tuplets with a ratio of their own, the end of a line that ends with the score, and what belongs to a staff whose first
+  voice is hidden.
 - The MCP server keeps the project of its session in memory and reads the file again only when it changed, so that reading a few bars of a
   large score takes a few milliseconds. `find` with a range looks only at those bars. The command line and the server pause Python's garbage
   collector during an operation.

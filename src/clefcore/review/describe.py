@@ -8,7 +8,7 @@ with what is at the bar end (bar line, end of repeat, jumps).
 
 Words, not symbols: "F sharp 5", "dotted quarter", "triplet eighth", "beat 2 and a half" ("during
 beat 2" for a mark placed off any written grid; marks a hair off a note go with the note). Pitch
-is written pitch, as a player reads it; concert=True gives sounding pitch. A voice that rests for
+and key are as a player reads them; concert=True gives them as they sound. A voice that rests for
 the whole bar is said in one sentence; a hidden rest is not read.
 """
 from __future__ import annotations
@@ -16,13 +16,15 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import replace
 from fractions import Fraction
+from math import prod
 
 from ..editing.cleftext import bar_shift
 from ..score.kept import KEPT, home, names as kept_names
-from ..score.harmony import NO_CHORD, inversion
+from ..formats.midi import sounding_pitch
+from ..score.harmony import NO_CHORD, inversion, transpose_symbol
 from ..score.look import ORNAMENT_ACCIDENTALS, chosen
 from ..score.model import BREATHS, CAESURAS, Event, Score
-from ..score.notation import notate
+from ..score.notation import explicit, lane_groups, notate
 from ..score.pitch import Pitch
 
 Q = Fraction
@@ -98,9 +100,12 @@ def pitch_words(p: Pitch) -> str:
     return f"{p.step}{ALTER[p.alter]} {p.octave}"
 
 
-def value_words(d: Q, rest: bool = False) -> str:
-    """'dotted quarter note', 'triplet eighth note', 'half rest'; a value that needs ties: in quarters."""
-    n = notate(d)
+def value_words(d: Q, rest: bool = False, tuplets: tuple[tuple[int, int], ...] = ()) -> str:
+    """'dotted quarter note', 'triplet eighth note', 'half rest'; a value that needs ties: in quarters. `tuplets` are the ratios
+    of those that the note is in, the outer first: 'triplet sixteenth note inside a triplet'."""
+    n = explicit(d, prod(a for a, _ in tuplets), prod(b for _, b in tuplets)) if tuplets else None
+    outer = "".join(f" inside a {TUPLET.get(x, f'tuplet of {x[0]} in the time of {x[1]}')}" for x in reversed(tuplets[:-1])) if n else ""
+    n = replace(n, actual=tuplets[-1][0], normal=tuplets[-1][1]) if n else notate(d)
     if n is None:
         return f"{d} quarters" + (" of rest" if rest else "")
     name = (REST if rest else VALUE)[n.type]
@@ -108,7 +113,7 @@ def value_words(d: Q, rest: bool = False) -> str:
     tuplet = ""
     if n.tuplet:
         tuplet = TUPLET.get((n.actual, n.normal), f"{n.actual} in the time of {n.normal}") + " "
-    return tuplet + dots + name
+    return tuplet + dots + name + outer
 
 
 def beat_words(score: Score, index: int, offset: int) -> str:
@@ -149,10 +154,10 @@ def _lane_names(p, staff: int, voice: int, voices: int) -> str:
     return where
 
 
-def _event_words(e: Event, tpq: int) -> str:
+def _event_words(e: Event, tpq: int, tuplets: tuple[tuple[int, int], ...] = ()) -> str:
     after = [m for m in e.marks if m in (*BREATHS, *CAESURAS)]     # said last: they come after the note
     if e.is_rest:
-        words = "rest for the whole bar" if e.whole_bar else value_words(Q(e.duration, tpq), rest=True)
+        words = "rest for the whole bar" if e.whole_bar else value_words(Q(e.duration, tpq), rest=True, tuplets=tuplets)
         return words + "".join(f", {MARKS.get(m, m)}" for m in e.marks if m not in after) \
             + "".join(f", {MARKS[m]}" for m in after)
     heads = []
@@ -174,7 +179,7 @@ def _event_words(e: Event, tpq: int) -> str:
         kind = {"acciaccatura": "acciaccatura", "after": "grace note after it,"}.get(e.grace, "appoggiatura")
         words = f"{kind} {notes}, {value_words(Q(e.display, tpq) if e.display else Q(1, 2)).replace(' note', '')}"
     else:
-        words = f"{notes}, {value_words(Q(e.duration, tpq))}"
+        words = f"{notes}, {value_words(Q(e.duration, tpq), tuplets=tuplets)}"
     given = [f"a {value.replace('-', ' ')} {name[11:]}" for name, value in e.look if name in ORNAMENT_ACCIDENTALS]
     words += "".join(f", {MARKS.get(m, m)}" + (" with " + " and ".join(given) if given and m in ORNAMENTS else "")
                      for m in e.marks if m not in after)
@@ -191,9 +196,44 @@ def _event_words(e: Event, tpq: int) -> str:
     return words + "".join(f", {MARKS[m]}" for m in after)
 
 
+def _ratios(e: Event, tuplets, groups) -> tuple[tuple[int, int], ...]:
+    """The ratios of the tuplets that a note is in, the outer first: those written, or the one that its length implies."""
+    if e.grace or e.whole_bar or e.id not in groups:
+        return ()
+    around = sorted((t for t in tuplets if t.start <= e.onset < t.end), key=lambda t: (t.start, -t.end))
+    return tuple((t.actual, t.normal) for t in around) or (groups[e.id][:2],)
+
+
 def _sentence(text: str) -> str:
     text = text.strip()
     return text[:1].upper() + text[1:] + ("" if text.endswith(".") else ".")
+
+
+def _key_sentences(score: Score, parts, index: int, opening: bool, concert: bool) -> list[str]:
+    """The key signature of a bar where one is printed or the text begins: once when the parts share it, otherwise the key at
+    concert pitch and that of each part that reads another one, or has one of its own."""
+    def key_for(p, i):
+        return score.key_of(p, i) if concert else score.written_key(p, i)
+    pitched = [p for p in parts if not p.unpitched]
+    now, changed = score.key_at(index), index in dict(score.keys)
+    read = {(k.fifths, k.mode, k.hidden) for k in (key_for(p, index) for p in pitched)}
+    shared = len(read) == 1 and not any(p.own_key(index) for p in pitched)
+    if shared:
+        now = key_for(pitched[0], index)
+        changed |= bool(index) and key_for(pitched[0], index - 1).fifths != now.fifths
+    out = [("key signature " if changed else "key ") + key_words(now)] if changed or opening else []
+    for p in pitched:
+        name, key = p.name or p.instrument, key_for(p, index)
+        here = index in dict(p.keys)
+        if p.own_key(index):
+            if here or opening or key.fifths != key_for(p, index - 1).fifths:
+                out.append(f"{name}, its own key {key_words(key)}")
+            continue
+        if here and not opening:
+            out.append(f"{name} in the key of the other parts again")
+        if not shared and key.fifths != now.fifths and (here or changed or opening or key.fifths != key_for(p, index - 1).fifths):
+            out.append(f"{name}, written in {key_words(key)}")
+    return out
 
 
 def describe(score: Score, first: int | None = None, last: int | None = None, part: str | None = None,
@@ -220,7 +260,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
     volta_at = {v.first: v for v in score.voltas}
     volta_end = {v.last: v for v in score.voltas}
     movement_at = {m.first: (n, m) for n, m in enumerate(score.movements, 1)}
-    keys, meters = dict(score.keys), dict(score.meters)
+    meters = dict(score.meters)
     rehearsal = dict(score.rehearsal)
     clefs_said: dict[tuple[str, int], str] = {}
     for index in range(i0, i1 + 1):
@@ -231,14 +271,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
         s: list[str] = [f"Bar {bar.number}" + (" (pickup)" if index == 0 and score.has_pickup else "")]
         if index in rehearsal:
             s.append(f"rehearsal mark {rehearsal[index]}")
-        if index in keys or index == i0:
-            s.append(("key signature " if index in keys else "key ") + key_words(score.key_at(index)))
-        for p in parts:                       # a part with a key of its own, and where it follows the others again
-            if p.own_key(index) and (index in dict(p.keys) or index == i0):
-                sounds = " at concert pitch" if p.transposition_at(score.bars[index].start) != (0, 0) else ""
-                s.append(f"{p.name or p.instrument}, its own key{sounds} {key_words(p.own_key(index))}")
-            elif index in dict(p.keys) and index != i0:
-                s.append(f"{p.name or p.instrument} in the key of the other parts again")
+        s += _key_sentences(score, parts, index, index == i0, concert)
         if index in meters or index == i0:
             m = score.meter_at(index)
             name = {"common": "common time", "cut": "cut time", "free": "no meter", "x": "no meter, a large X"}.get(m.symbol)
@@ -248,9 +281,10 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
         for t in score.tempos:
             if bar.start <= t.at < bar.end:
                 words = t.text + ", " if t.text else ""
-                s.append(f"tempo {words}{value_words(t.unit).replace(' note', '')} equals {t.printed}"
+                where = f", from {beat_words(score, index, t.at - bar.start)}" if t.at > bar.start else ""
+                s.append((f"tempo {words}{value_words(t.unit).replace(' note', '')} equals {t.printed}"
                          + (f", played at {float(t.bpm):g}" if t.plays_otherwise else ", not printed" if t.playback_only else "")
-                         if t.bpm else f"tempo {t.text}")
+                         if t.bpm else f"tempo {t.text}") + where)
         if bar.repeat_start:
             s.append("repeat begins")
         if index in volta_at:
@@ -262,7 +296,6 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
         out_bar = [" ".join(_sentence(x) for x in s)]
         closing: list[str] = []                   # what is kept from a file at the end of the bar
         for p in parts:
-            steps, semis = p.transposition_at(bar.start) if concert else (0, 0)
             evs = score.bar_events(p.id)[index]
             lanes: dict[tuple[int, int], list[Event]] = defaultdict(list)
             for e in evs:
@@ -271,14 +304,19 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
             for staff, voice in lanes:
                 voices[staff] += 1
             said_part = False
+            seen = {lane: any(not (e.is_rest and e.hidden) for e in rows) for lane, rows in lanes.items()}
+            speaks = {}                               # staff -> the voice that says what belongs to the staff
+            for staff, voice in sorted(lanes, key=lambda lane: (not seen[lane], lane)):
+                speaks.setdefault(staff, voice)
             for (staff, voice), lane in sorted(lanes.items()):
-                if all(e.is_rest and e.hidden for e in lane):
+                first_lane = speaks[staff] == voice
+                if not seen[staff, voice] and not first_lane:
                     continue
-                if (steps, semis) != (0, 0):
-                    lane = [replace(e, heads=tuple(replace(h, pitch=h.pitch.transpose(steps, semis)) for h in e.heads))
-                            for e in lane]
+                tuplets = [t for t in p.tuplets if (t.staff, t.voice) == (staff, voice) and bar.start <= t.start < bar.end]
+                groups, _ = lane_groups(lane, tuplets, score.tpq)
+                if concert:
+                    lane = [replace(e, heads=tuple(replace(h, pitch=sounding_pitch(score, p, e.onset, h.pitch)) for h in e.heads)) for e in lane]
                 moments: dict[Q, list[str]] = defaultdict(list)
-                first_lane = voice == min(v for st, v in lanes if st == staff)
                 clef = p.clef_at(staff, bar.start)
                 opening = ""                      # a clef is said once, and again when it changes
                 if clefs_said.get((p.id, staff)) != clef and first_lane:
@@ -298,7 +336,8 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                             elif d.kind == "chord":
                                 spelled = chosen(d.look, "spelling")
                                 place = ("first", "second", "third", "fourth", "fifth", "sixth")[inversion(d.value) - 1] if inversion(d.value) else ""
-                                moments[d.at].append(f"chord symbol {d.value}" + (f", {place} inversion" if place else "")
+                                symbol = transpose_symbol(d.value, *p.transposition_at(d.at)) if concert else d.value
+                                moments[d.at].append(f"chord symbol {symbol}" + (f", {place} inversion" if place else "")
                                                      + (f', written "{spelled.strip()}"' if spelled and d.value == NO_CHORD else ""))
                             elif d.kind == "figured-bass":
                                 moments[d.at].append(f"figured bass {d.value}")
@@ -312,8 +351,13 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                     if mine and bar.start <= x.start < bar.end:
                         moments[x.start].append(f'"{x.text}" with a line begins' if x.kind == "dashes" else SPANS.get(x.kind, (x.kind + " begins",))[0])
                     end_lane = x.end_lane if x.voice else (x.staff, voice if first_lane else -1)
-                    if end_lane == (staff, voice) and bar.start <= x.end < bar.end and x.end != x.start:
-                        moments[x.end].append(f'"{x.text}" ends' if x.kind == "dashes" else SPANS.get(x.kind, ("", x.kind + " ends"))[1])
+                    if end_lane == (staff, voice) and bar.start <= x.end and x.end != x.start and (x.end < bar.end or x.end == score.end):
+                        ends = f'"{x.text}" ends' if x.kind == "dashes" else SPANS.get(x.kind, ("", x.kind + " ends"))[1]
+                        if x.end < bar.end:
+                            moments[x.end].append(ends)
+                        else:                     # with the last bar: no other one says it
+                            where = [p.name or p.instrument] * (len(parts) > 1) + [_lane_names(p, staff, voice, 1)] * (p.staves > 1)
+                            closing.append(" ".join([", ".join(where) + ":"] * bool(where) + [ends]))
                 onsets = sorted({e.onset for e in lane if not (e.is_rest and e.hidden)})
                 for at in [t for t in moments if t not in onsets and onsets]:
                     near = min(onsets, key=lambda o: abs(o - at))
@@ -323,7 +367,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                 for e in lane:
                     if e.is_rest and e.hidden:
                         continue
-                    notes[e.onset].append(_event_words(e, score.tpq))
+                    notes[e.onset].append(_event_words(e, score.tpq, _ratios(e, tuplets, groups)))
                     if own := [n for x in (e, *e.heads) if x.kept for n in kept_names(x)]:
                         notes[e.onset].append(NOT_UNDERSTOOD + ", ".join(own))
                 phrases = []
@@ -333,7 +377,7 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
                         phrases.append(words[0])
                     else:
                         phrases.append(f"{beat_words(score, index, at - bar.start)}: " + "; ".join(words))
-                if not phrases:
+                if not phrases and not opening:
                     continue
                 who = _lane_names(p, staff, voice, voices[staff])
                 name = p.name or p.instrument
