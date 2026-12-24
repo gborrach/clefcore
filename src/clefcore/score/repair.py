@@ -10,7 +10,7 @@ These diagnostics are named and repairable:
 - loose-mark: a line without a note at one of its ends, or a sign or a line outside the score or its staves; the
   repair removes it.
 - double-note: a chord that holds one pitch twice; the repair keeps one, with the ties and signs of both.
-- repeated-sign: a meter, key, tempo, clef or instrument change equal to the one in force; the repair
+- repeated-sign: a meter, key, tempo, clef or instrument change equal to the one in force, printed or not; the repair
   takes the sign out. An edition may print one on purpose, so it is made only when it is asked for.
 
 What else `check` reports has no repair, because more than one correction is possible: a length that cannot be

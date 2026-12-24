@@ -156,6 +156,10 @@ class Key:
     forced: bool = field(default=False, compare=False)  # printed also where it is in force already
     hidden: bool = False                                # in force, and not printed
 
+    def same_as(self, other: "Key") -> bool:
+        """The same key, printed or not."""
+        return (self.fifths, self.mode) == (other.fifths, other.mode)
+
     @property
     def name(self) -> str:
         table = MAJOR_KEYS if self.mode == "major" else MINOR_KEYS
@@ -205,6 +209,10 @@ class Meter:
     def free(self) -> bool:
         """Whether there is no meter. The numbers, 4/4, are then the beat of the addresses and the length of a new bar."""
         return self.symbol in ("free", "x")
+
+    def same_as(self, other: "Meter") -> bool:
+        """The same bars and beats, whatever is printed: C and 4/4, or a meter that is not printed."""
+        return (self.numerator, self.denominator, self.groups, self.free) == (other.numerator, other.denominator, other.groups, other.free)
 
     @property
     def length(self) -> Fraction:  # in quarters

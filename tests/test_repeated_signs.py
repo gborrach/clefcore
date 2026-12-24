@@ -1,10 +1,12 @@
 """Meters, keys, tempos, clefs and instrument changes: removing them, and those that say what is in force already."""
 import re
+from dataclasses import replace
 
 import pytest
 
 from clefcore import Project
 from clefcore.interface import ops
+from clefcore.score.pitch import parse_meter
 from clefcore.score.signs import repeated
 
 
@@ -220,3 +222,30 @@ def test_join_does_not_report_a_tempo_that_it_left_out(tmp_path):
     a = new(tmp_path / "a.clef", 2, 'tempo b1 96 1/4. "Andante"')
     said = Project.join(a, a, output=tmp_path / "aa.clef")
     assert 'tempo b3 96 1/4. "Andante"' in said["left_out"] and not [x for x in said["changes"] if x["kind"] == "tempo"]
+
+
+# ---- signs that are in force and not printed ---------------------------------------------------
+
+@pytest.mark.parametrize("first, second, left", [
+    ("", "meter b1 3/4 --hidden", ["meter b3 3/4", "key b3 D"]),
+    ("", "key b1 D --hidden", ["meter b3 3/4", "key b3 D"]),
+    ("meter b1 3/4 --hidden", "meter b1 3/4 --hidden", ["meter b3 3/4", "key b3 D"]),
+    ("meter b1 3/4 --hidden", "", ["key b3 D"]),                          # b3 prints it for the first time
+    ("", "meter b1 6/8 --hidden", ["key b3 D"]),                          # as long as 3/4, with other beats
+    ("", "key b1 Bm --hidden", ["meter b3 3/4"]),
+])
+def test_join_leaves_out_a_sign_in_force_that_is_not_printed(tmp_path, first, second, left):
+    a = new(tmp_path / "a.clef", 2, *filter(None, [first]))
+    b = new(tmp_path / "b.clef", 2, *filter(None, [second]))
+    said = Project.join(a, b, output=tmp_path / "ab.clef")
+    assert [x for x in said["left_out"] if x.startswith(("meter", "key"))] == left
+    changed = [x["kind"] for x in said["changes"] if x["kind"] != "tempo"]
+    assert changed == {"meter b1 6/8 --hidden": ["meter"], "key b1 Bm --hidden": ["key"]}.get(second, ["meter"] if first and not second else [])
+
+
+def test_an_unprinted_4_4_says_what_common_time_says():
+    from clefcore.score.signs import in_force as says
+    c, plain, hidden = parse_meter("C"), parse_meter("4/4"), replace(parse_meter("4/4"), hidden=True)
+    assert says(hidden, c) and says(hidden, plain) and says(plain, plain)
+    assert not says(c, hidden) and not says(plain, c) and not says(hidden, parse_meter("free"))
+    assert not says(replace(parse_meter("8/8"), hidden=True), parse_meter("3+3+2/8"))

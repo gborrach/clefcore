@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `join` and `merge` leave out a meter or a key that is not printed when it is in force already, as they do with printed ones. A scan or a file without a
+  printed meter left it in the middle of the joined score. `repair repeated-sign` takes out those of older projects.
 - **`guide` finds a command by what it does**: `clefcore guide staccato` explains `mark`, `clefcore guide "first ending"` explains `volta`, and a word that
   several entries speak of, such as `hairpin`, lists them with the line that has it (`matches` in the answer). Names work as before.
 - An unknown edit command is answered with the command for that word and an example. An argument that cannot be read is answered with the forms of the

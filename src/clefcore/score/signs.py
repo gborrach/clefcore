@@ -3,7 +3,8 @@
 A sign is repeated when it says what is in force already. It changes nothing, but it is printed. A join, a merge
 and an edit can leave such signs behind, so they take out the ones they made (`leave_out`, `Tidy`). Those that were there
 before stay, because an edition may print them on purpose, and `repair repeated-sign` takes them out on request.
-A meter or a key with `forced` is printed on purpose, and never counts as repeated.
+A meter or a key with `forced` is printed on purpose, and never counts as repeated. One that is not printed counts when
+it is in force already, printed or not.
 
 A sign where a movement begins is never a repeated one. Nor is a tempo mark after words or a line that change the
 pace, or in a score with repeats or jumps and several tempos, where the music can come to it from another place.
@@ -37,7 +38,7 @@ def repeated(score: Score) -> tuple[Sign, ...]:
     out = []
     for kind, rows in ((METER, score.meters), (KEY, score.keys)):
         out += [Sign(kind, k, value) for (_, before), (k, value) in zip(rows, rows[1:])
-                if value == before and not value.forced and k not in begins]
+                if in_force(value, before) and not value.forced and k not in begins]
     out += [Sign(TEMPO, t.at, t) for t in _tempos(score) if t.at not in starts]
     for p in score.parts:
         now: dict[int, str] = {}
@@ -51,6 +52,12 @@ def repeated(score: Score) -> tuple[Sign, ...]:
                     and p.transposition_at(at) == p.transposition_at(at - 1) and p.sound_at(at) == p.sound_at(at - 1):
                 out.append(Sign(INSTRUMENT, at, name, p.id))
     return tuple(out)
+
+
+def in_force(sign, before) -> bool:
+    """Whether a meter or a key says what the one before it says. One that is not printed says it whatever is printed
+    before it, such as C before an unprinted 4/4. One that is printed after an unprinted one is there to be read."""
+    return sign == before or sign.hidden and sign.same_as(before)
 
 
 def _tempos(score: Score):
@@ -166,4 +173,4 @@ def describe(score: Score, sign: Sign) -> str:
     return f"{sign.kind} {place} {value}"
 
 
-__all__ = ["KINDS", "Sign", "repeated", "Tidy", "leave_out", "describe"]
+__all__ = ["KINDS", "Sign", "repeated", "in_force", "Tidy", "leave_out", "describe"]
