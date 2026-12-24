@@ -12,6 +12,7 @@ python benchmarks/run.py
 python benchmarks/run.py --check
 python benchmarks/run.py --analysis
 python benchmarks/readme_table.py
+python benchmarks/scenarios.py --scores piano --bars 150
 ```
 
 The default scenarios are piano scores of 200 and 800 bars and an orchestra of
