@@ -7,8 +7,8 @@ and the tempo. Times are in ticks, exact.
 - Grace notes last their written value. One appoggiatura, or grace notes after a note, take at most half
   of it (two thirds of a note longer than an eighth in a compound meter); an acciaccatura or several
   notes before take at most a 64th each. Those before start on the beat and delay the note.
-- A trill starts on the written note and alternates with the note above. Mordents and turns play their
-  notes, then hold the written one. All are faster in ticks at slow tempos.
+- A trill starts on the written note and alternates with the note above, in 32nds, or 16ths at a very fast tempo. A fermata
+  does not slow it. Mordents and turns play their notes, faster in ticks at slow tempos, then hold the written one.
 - A note with a glissando or a slide holds two thirds of its value; a chromatic run to the next note takes the rest.
 - A tremolo repeats the note, or alternates two; an arpeggio starts the notes of a chord one by one.
 """
@@ -40,11 +40,11 @@ def has_ornaments(part: Part) -> bool:
 
 
 class Ornaments:
-    """The ornaments of one part. `tempo` is the list of (position, quarters a minute) as played."""
+    """The ornaments of one part. `tempo` is the list of (position, quarters a minute) as played, and `steady` the same
+    without the fermatas."""
 
-    def __init__(self, score: Score, part: Part, tempo):
-        self.score, self.part, self.tempo, self.tpq = score, part, tempo, score.tpq
-        self.tempo_at = [at for at, _ in tempo]
+    def __init__(self, score: Score, part: Part, tempo, steady):
+        self.score, self.part, self.tempo, self.steady, self.tpq = score, part, tempo, steady, score.tpq
         before, after, mains = defaultdict(list), defaultdict(list), {}
         for e in part.events:
             key = e.staff, e.voice, e.onset
@@ -150,14 +150,14 @@ class Ornaments:
             count = max(1, round(whole / self._stroke(first.duration, strokes)))
             return "tremolo", self._row(start, whole / count, (0,) * count, length)
         if "trill" in signs or (first.staff, first.voice, first.onset) in self.trilled:
-            pairs = int(whole / self._speed(first.onset, Q(self.tpq, 20)) / 2)
+            pairs = int(whole / self._trill(first.onset) / 2)
             if pairs:
                 up = self._neighbour(first, head, 1)
                 return "trill", self._row(start, whole / (2 * pairs), (0, up) * pairs, length)
         turn = next((m for m in signs if m in TURNS), "")
         if turn and whole > Q(self.tpq, 16):
             steps = TURNS[turn]
-            step = min(self._speed(first.onset, Q(self.tpq, 16)), whole / (len(steps) + 1))
+            step = min(self._speed(first.onset), whole / (len(steps) + 1))
             played = self._row(start, step, [self._neighbour(first, head, x) if x else 0 for x in steps], length)
             held = start + len(steps) * step
             return turn, [*played, (held, held + (end - held) * length, 0)]
@@ -176,14 +176,21 @@ class Ornaments:
     def _row(start, step, offsets, length) -> list[tuple]:
         return [(start + k * step, start + (k + length) * step, x) for k, x in enumerate(offsets)]
 
-    def _tempo(self, at) -> Q:
-        k = bisect_right(self.tempo_at, at)
-        return self.tempo[k - 1][1] if k else Q(120)         # before the first mark, as MIDI players do
+    def _tempo(self, at, points=None) -> Q:
+        points = self.tempo if points is None else points
+        k = bisect_right(points, at, key=lambda point: point[0])
+        return points[k - 1][1] if k else Q(120)             # before the first mark, as MIDI players do
 
-    def _speed(self, at, slow: Q) -> Q:
-        """How long each note of an ornament lasts: `slow`, a 32nd or a 16th as the tempo grows."""
+    def _speed(self, at) -> Q:
+        """How long each note of a mordent or a turn lasts: a 64th, a 32nd or a 16th as the tempo grows."""
         tempo = self._tempo(at)
-        return slow if tempo < MODERATO else Q(self.tpq, 8) if tempo < PRESTISSIMO else Q(self.tpq, 4)
+        return Q(self.tpq, 16 if tempo < MODERATO else 8 if tempo < PRESTISSIMO else 4)
+
+    def _trill(self, at) -> Q:
+        """How long each note of a trill lasts: a 32nd, or a 16th in a very fast tempo. Under a fermata the notes keep their speed, so
+        there are more of them."""
+        steady = self._tempo(at, self.steady)
+        return Q(self.tpq, 8 if steady < PRESTISSIMO else 4) * self._tempo(at) / steady
 
     def _stroke(self, duration: int, strokes: int) -> Q:
         """How long one stroke of a tremolo lasts, from the flags or beams of the written note."""
