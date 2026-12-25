@@ -1,0 +1,250 @@
+{
+ "0.4.0b1-beta.clef": {
+  "0": [
+   "violin 11 1 0 4 r",
+   "violin 11 2 4 4 r",
+   "violin 11 3 8 4 r",
+   "violin 11 4 12 4 r",
+   "violin 11 5 16 4 r",
+   "violin 11 6 20 4 r",
+   "piano 11 7 0 4 r",
+   "piano 11 8 4 4 r",
+   "piano 11 9 8 4 r",
+   "piano 11 10 12 4 r",
+   "piano 11 11 16 4 r",
+   "piano 11 12 20 4 r",
+   "piano 21 13 0 4 r",
+   "piano 21 14 4 4 r",
+   "piano 21 15 8 4 r",
+   "piano 21 16 12 4 r",
+   "piano 21 17 16 4 r",
+   "piano 21 18 20 4 r",
+   "drums 11 19 0 4 r",
+   "drums 11 20 4 4 r",
+   "drums 11 21 8 4 r",
+   "drums 11 22 12 4 r",
+   "drums 11 23 16 4 r",
+   "drums 11 24 20 4 r"
+  ],
+  "1": [
+   "violin 11 25 0 1 C5@26",
+   "violin 11 27 1 1 D5@28",
+   "violin 11 29 2 1 E5@30",
+   "violin 11 31 3 1 F5@32",
+   "violin 11 33 4 2 G5@34",
+   "violin 11 35 6 2 A5@36~",
+   "violin 11 37 8 1 A5@38",
+   "violin 11 39 9 1 B5@40",
+   "violin 11 41 10 2 C6@42",
+   "violin 11 4 12 4 r",
+   "violin 11 5 16 4 r",
+   "violin 11 6 20 4 r",
+   "piano 11 43 0 4 C5@44+E5@45",
+   "piano 11 46 4 4 D5@47",
+   "piano 11 9 8 4 r",
+   "piano 11 10 12 4 r",
+   "piano 11 11 16 4 r",
+   "piano 11 12 20 4 r",
+   "piano 12 59 4 2 r",
+   "piano 12 60 6 2 G4@61",
+   "piano 21 48 0 4 C3@49+E3@50",
+   "piano 21 51 4 1 C3@52",
+   "piano 21 53 5 1 E4@54",
+   "piano 21 55 6 1 G4@56",
+   "piano 21 57 7 1 C3@58",
+   "piano 21 15 8 4 r",
+   "piano 21 16 12 4 r",
+   "piano 21 17 16 4 r",
+   "piano 21 18 20 4 r",
+   "drums 11 62 0 1/2 kick@63+hihat@64",
+   "drums 11 65 1/2 1/2 hihat@66",
+   "drums 11 67 1 1 snare@68",
+   "drums 11 69 2 2 kick@70+open-hihat@71",
+   "drums 11 20 4 4 r",
+   "drums 11 21 8 4 r",
+   "drums 11 22 12 4 r",
+   "drums 11 23 16 4 r",
+   "drums 11 24 20 4 r"
+  ],
+  "2": [
+   "violin 11 25 0 1 C5@26",
+   "violin 11 27 1 1 D5@28",
+   "violin 11 29 2 1 E5@30",
+   "violin 11 31 3 1 F5@32",
+   "violin 11 33 4 2 G5@34",
+   "violin 11 35 6 2 A5@36~",
+   "violin 11 37 8 1 A5@38",
+   "violin 11 39 9 1 B5@40",
+   "violin 11 41 10 2 C6@42",
+   "violin 11 72 12 1/2 G5@73",
+   "violin 11 74 25/2 1/2 A5@75",
+   "violin 11 76 13 1/2 B5@77",
+   "violin 11 78 27/2 1/2 C6@79",
+   "violin 11 80 14 2 D6@81",
+   "violin 11 82 16 1 E6@83",
+   "violin 11 84 17 3 r",
+   "violin 11 85 20 3 r",
+   "piano 11 43 0 4 C5@44+E5@45",
+   "piano 11 46 4 4 D5@47",
+   "piano 11 9 8 4 r",
+   "piano 11 10 12 5 r",
+   "piano 11 86 17 3 r",
+   "piano 11 87 20 3 r",
+   "piano 12 59 4 2 r",
+   "piano 12 60 6 2 G4@61",
+   "piano 21 48 0 4 C3@49+E3@50",
+   "piano 21 51 4 1 C3@52",
+   "piano 21 53 5 1 E4@54",
+   "piano 21 55 6 1 G4@56",
+   "piano 21 57 7 1 C3@58",
+   "piano 21 15 8 4 r",
+   "piano 21 16 12 5 r",
+   "piano 21 88 17 3 r",
+   "piano 21 89 20 3 r",
+   "drums 11 62 0 1/2 kick@63+hihat@64",
+   "drums 11 65 1/2 1/2 hihat@66",
+   "drums 11 67 1 1 snare@68",
+   "drums 11 69 2 2 kick@70+open-hihat@71",
+   "drums 11 20 4 4 r",
+   "drums 11 21 8 4 r",
+   "drums 11 22 12 5 r",
+   "drums 11 90 17 3 r",
+   "drums 11 91 20 3 r"
+  ]
+ },
+ "0.4.0b1-compacted.clef": {
+  "0": [
+   "violin 11 1 0 4 r"
+  ],
+  "2": [
+   "violin 11 4 0 4 D5@5"
+  ],
+  "5": [
+   "violin 11 10 0 4 G5@11"
+  ],
+  "6": [
+   "violin 11 12 0 4 A5@13"
+  ]
+ },
+ "0.4.0b1-excerpt.clef": {
+  "0": [
+   "violin 11 2 0 4 C5@1~"
+  ]
+ },
+ "0.4.0b1-history.clef": {
+  "0": [
+   "piano 11 1 0 3 r",
+   "piano 11 2 3 3 r",
+   "piano 11 3 6 3 r",
+   "piano 11 4 9 3 r",
+   "piano 21 5 0 3 r",
+   "piano 21 6 3 3 r",
+   "piano 21 7 6 3 r",
+   "piano 21 8 9 3 r"
+  ],
+  "1": [
+   "piano 11 9 0 1 F#5@10",
+   "piano 11 11 1 2 A5@12~",
+   "piano 11 16 3 1 A5@17",
+   "piano 11 18 4 2/3 G5@19",
+   "piano 11 20 14/3 1/3 F#5@21",
+   "piano 11 22 5 1 E5@23",
+   "piano 11 3 6 3 r",
+   "piano 11 4 9 3 r",
+   "piano 21 13 0 3 D3@14+A3@15",
+   "piano 21 24 3 3 A2@25",
+   "piano 21 7 6 3 r",
+   "piano 21 8 9 3 r"
+  ],
+  "2": [
+   "piano 11 9 0 1 F#5@10",
+   "piano 11 11 1 2 A5@12~",
+   "piano 11 16 3 1 A5@17",
+   "piano 11 18 4 2/3 G5@19",
+   "piano 11 20 14/3 1/3 F#5@21",
+   "piano 11 22 5 1 E5@23",
+   "piano 11 3 6 3 r",
+   "piano 11 4 9 3 r",
+   "piano 21 13 0 3 D3@14+A3@15",
+   "piano 21 24 3 3 A2@25",
+   "piano 21 7 6 3 r",
+   "piano 21 8 9 3 r"
+  ],
+  "3": [
+   "piano 11 9 0 1 F#5@10",
+   "piano 11 11 1 2 A5@12~",
+   "piano 11 16 3 1 A5@17",
+   "piano 11 18 4 2/3 G5@19",
+   "piano 11 20 14/3 1/3 F#5@21",
+   "piano 11 22 5 1 E5@23",
+   "piano 11 29 6 1 F#5@30",
+   "piano 11 31 7 2 A5@32~",
+   "piano 11 33 9 1 A5@34",
+   "piano 11 35 10 2/3 G5@36",
+   "piano 11 37 32/3 1/3 F#5@38",
+   "piano 11 39 11 1 E5@40",
+   "piano 21 13 0 3 D3@14+A3@15",
+   "piano 21 24 3 3 A2@25",
+   "piano 21 41 6 3 D3@42+A3@43",
+   "piano 21 44 9 3 A2@45"
+  ],
+  "4": [
+   "piano 11 9 0 1 F#5@10",
+   "piano 11 11 1 2 A5@12~",
+   "piano 11 16 3 1 A5@17",
+   "piano 11 18 4 2/3 G5@19",
+   "piano 11 20 14/3 1/3 F#5@21",
+   "piano 11 22 5 1 E5@23",
+   "piano 11 3 6 3 r",
+   "piano 11 4 9 3 r",
+   "piano 21 13 0 3 D3@14+A3@15",
+   "piano 21 24 3 3 A2@25",
+   "piano 21 7 6 3 r",
+   "piano 21 8 9 3 r"
+  ]
+ },
+ "0.4.0b1-kept.clef": {
+  "0": [
+   "violin 11 2 0 1 G4@1",
+   "violin 11 4 1 1 A4@3",
+   "violin 11 6 2 2 B4@5",
+   "violin 11 8 4 2 C5@7",
+   "violin 11 10 6 2 D5@9",
+   "violin 11 11 8 4 r",
+   "violin 11 12 12 4 r"
+  ],
+  "1": [
+   "violin 11 2 0 1 G4@1",
+   "violin 11 4 1 1 A4@3",
+   "violin 11 6 2 2 B4@5",
+   "violin 11 8 4 2 C5@7",
+   "violin 11 10 6 2 D5@9",
+   "violin 11 11 8 4 r",
+   "violin 11 12 12 4 r"
+  ]
+ },
+ "0.4.0b1-notation.clef": {
+  "0": [
+   "trumpet 11 1 0 4 r",
+   "trumpet 11 2 4 4 r",
+   "trumpet 11 3 8 4 r",
+   "trumpet 11 4 12 4 r",
+   "violin 11 5 0 4 r",
+   "violin 11 6 4 4 r",
+   "violin 11 7 8 4 r",
+   "violin 11 8 12 4 r"
+  ],
+  "1": [
+   "trumpet 11 9 0 4 B4@10",
+   "trumpet 11 2 4 4 r",
+   "trumpet 11 3 8 4 r",
+   "trumpet 11 4 12 4 r",
+   "violin 11 11 0 1 Gqs4@12",
+   "violin 11 13 1 1 Atqf4@14",
+   "violin 11 15 2 2 D5@16",
+   "violin 11 6 4 4 r",
+   "violin 11 7 8 4 r",
+   "violin 11 8 12 4 r"
+  ]
+ }
+}
