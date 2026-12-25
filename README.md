@@ -1,4 +1,4 @@
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/clefcore-logo-dark.png"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/clefcore-logo.png" alt="clefcore" width="480"></picture></h1>
+<h1 align="center"><img src="docs/assets/figures/logo-card.png" alt="clefcore" width="480"></h1>
 
 <p align="center"><strong>Write, edit and verify music scores from code.</strong><br>
 A lightweight music notation engine with version history for agents and programs.</p>
@@ -6,7 +6,7 @@ A lightweight music notation engine with version history for agents and programs
 <p align="center">
   <a href="https://pypi.org/project/clefcore/"><img src="https://img.shields.io/pypi/v/clefcore" alt="PyPI version"></a>
   <a href="https://github.com/gborrach/clefcore/actions/workflows/ci.yml"><img src="https://github.com/gborrach/clefcore/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/gborrach/clefcore/blob/main/LICENSE"><img src="https://img.shields.io/pypi/l/clefcore" alt="MIT licence"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/pypi/l/clefcore" alt="MIT licence"></a>
   <a href="https://pypi.org/project/clefcore/"><img src="https://img.shields.io/pypi/pyversions/clefcore" alt="Python versions"></a>
 </p>
 
@@ -26,7 +26,7 @@ A lightweight music notation engine with version history for agents and programs
 - **Atomic edits.** Clefcore validates each batch. If a command fails, the score stays unchanged.
 - **Version history.** Inspect changes by bar, tag versions and undo edits in one `.clef` file.
 
-<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/demo.gif" alt="Demo without sound, in five requests to an agent that runs clefcore. It writes the opening theme of Haydn's Trumpet Concerto, adds the string parts on a piano, then dynamics, slurs and staccato, and changes the trumpet in C into a trumpet in E flat. Each command prints the version it made, and the score below changes. At the end clefcore exports a MusicXML and a MIDI file, which other applications draw and play." width="700"></p>
+<p align="center"><img src="docs/assets/figures/demo.gif" alt="Demo without sound, in five requests to an agent that runs clefcore. It writes the opening theme of Haydn's Trumpet Concerto, adds the string parts on a piano, then dynamics, slurs and staccato, and changes the trumpet in C into a trumpet in E flat. Each command prints the version it made, and the score below changes. At the end clefcore exports a MusicXML and a MIDI file, which other applications draw and play." width="700"></p>
 
 ## Install
 
@@ -64,7 +64,7 @@ score.write("11 b1: G4/4 A4 B4/2")
 score.edit(["copy b1 to b2", "transpose b2 up P4"])
 ```
 
-<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/violin.png" alt="Two violin bars in 4/4. G4, A4, B4 followed by C5, D5, E5. Each bar has two quarter notes and a half note." width="700"></p>
+<p align="center"><img src="docs/assets/figures/violin.png" alt="Two violin bars in 4/4. G4, A4, B4 followed by C5, D5, E5. Each bar has two quarter notes and a half note." width="700"></p>
 
 The violin has one staff, so its first voice is `11`: staff 1, voice 1.
 
@@ -79,7 +79,7 @@ clefcore write waltz.clef 'R1 b1: F#5/4 A5 D6' 'L1 b1: D3/4 A3+D4+F#4/2'
 
 A line is a voice from a bar on. A length follows its note, `/4` for a quarter, and holds until the next one in the bar.
 
-<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/bar-text.png" alt="Bar 1 of the waltz, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note." width="700"></p>
+<p align="center"><img src="docs/assets/figures/bar-text.png" alt="Bar 1 of the waltz, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note." width="700"></p>
 
 Continue both hands of the waltz. `append` finds the bar lines, and splits and ties the notes that cross them.
 
@@ -118,7 +118,7 @@ version 5: changed bars 2
 + dyn R/b2.1 mf
 ```
 
-<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/score-diff.png" alt="Bar 2 of the waltz before and after the edit. Before, the right hand has G5, in orange. After, it has E5 and the dynamic mf, in teal." width="700"></p>
+<p align="center"><img src="docs/assets/figures/score-diff.png" alt="Bar 2 of the waltz before and after the edit. Before, the right hand has G5, in orange. After, it has E5 and the dynamic mf, in teal." width="700"></p>
 
 ```bash
 clefcore undo waltz.clef
@@ -215,10 +215,10 @@ Measured on an Apple M5 with 16 GB of RAM, macOS 27.3.1 and Python 3.15.3. Repro
 
 | Job | With Clefcore |
 |:---|:---|
-| Give an agent a score to edit | [MCP](https://github.com/gborrach/clefcore/blob/main/docs/MCP.md) or the CLI with `--json`. An error names the command that failed, so the agent can correct it and retry |
-| [Correct a score](https://github.com/gborrach/clefcore/blob/main/docs/Workflows.md#correct-a-score) | Import MusicXML, find the place, preview the edit, read the diff, export |
-| [Review a scan](https://github.com/gborrach/clefcore/blob/main/docs/Workflows.md#review-a-scan) | Import what Audiveris read, compare it with a second source, fix it and keep the diff |
-| [Edit many files](https://github.com/gborrach/clefcore/blob/main/docs/Workflows.md#edit-many-files) | Run one batch over a folder. A file that rejects it is reported and the loop goes on |
+| Give an agent a score to edit | [MCP](docs/MCP.md) or the CLI with `--json`. An error names the command that failed, so the agent can correct it and retry |
+| [Correct a score](docs/Workflows.md#correct-a-score) | Import MusicXML, find the place, preview the edit, read the diff, export |
+| [Review a scan](docs/Workflows.md#review-a-scan) | Import what Audiveris read, compare it with a second source, fix it and keep the diff |
+| [Edit many files](docs/Workflows.md#edit-many-files) | Run one batch over a folder. A file that rejects it is reported and the loop goes on |
 
 </div>
 
@@ -261,7 +261,7 @@ The names in brackets are [optional extras](#optional-extras). Clefcore does not
 
 MusicXML has more than a score in Clefcore can hold. Import keeps many elements that Clefcore does not understand, such as
 bowings, and MusicXML export writes them back. Its report names the notes and signs that it changed or left out, and `--strict`
-refuses a file that loses any of them. Fonts and page positions are left out without a mention. [Import and export](https://github.com/gborrach/clefcore/blob/main/docs/Import-export.md) has the details.
+refuses a file that loses any of them. Fonts and page positions are left out without a mention. [Import and export](docs/Import-export.md) has the details.
 
 ## Documentation
 
@@ -269,19 +269,19 @@ refuses a file that loses any of them. Fonts and page positions are left out wit
 
 | For | Pages |
 |:---|:---|
-| Learning | [Getting started](https://github.com/gborrach/clefcore/blob/main/docs/Getting-started.md) · [Bar text](https://github.com/gborrach/clefcore/blob/main/docs/Bar-text.md) · [Illustrated examples](https://github.com/gborrach/clefcore/blob/main/docs/Examples.md) · [Workflows](https://github.com/gborrach/clefcore/blob/main/docs/Workflows.md) |
-| Looking things up | [Commands](https://github.com/gborrach/clefcore/blob/main/docs/Commands.md) · [Invariants](https://github.com/gborrach/clefcore/blob/main/docs/Invariants.md) · [Playback](https://github.com/gborrach/clefcore/blob/main/docs/Playback.md) · [History](https://github.com/gborrach/clefcore/blob/main/docs/History.md) · [Views](https://github.com/gborrach/clefcore/blob/main/docs/Views.md) |
-| Interfaces | [CLI](https://github.com/gborrach/clefcore/blob/main/docs/CLI.md) · [Python API](https://github.com/gborrach/clefcore/blob/main/docs/Python-API.md) · [MCP](https://github.com/gborrach/clefcore/blob/main/docs/MCP.md) |
-| Exchanging scores | [Import and export](https://github.com/gborrach/clefcore/blob/main/docs/Import-export.md) · [music21, Verovio and partitura](https://github.com/gborrach/clefcore/blob/main/docs/Other-libraries.md) |
-| Internals | [Model](https://github.com/gborrach/clefcore/blob/main/docs/Model.md) · [Files](https://github.com/gborrach/clefcore/blob/main/docs/Files.md) · [Performance](https://github.com/gborrach/clefcore/blob/main/docs/Performance.md) |
+| Learning | [Getting started](docs/Getting-started.md) · [Bar text](docs/Bar-text.md) · [Illustrated examples](docs/Examples.md) · [Workflows](docs/Workflows.md) |
+| Looking things up | [Commands](docs/Commands.md) · [Invariants](docs/Invariants.md) · [Playback](docs/Playback.md) · [History](docs/History.md) · [Views](docs/Views.md) |
+| Interfaces | [CLI](docs/CLI.md) · [Python API](docs/Python-API.md) · [MCP](docs/MCP.md) |
+| Exchanging scores | [Import and export](docs/Import-export.md) · [music21, Verovio and partitura](docs/Other-libraries.md) |
+| Internals | [Model](docs/Model.md) · [Files](docs/Files.md) · [Performance](docs/Performance.md) |
 
 </div>
 
-The [documentation home](https://github.com/gborrach/clefcore/blob/main/docs/Home.md) says what each page is for. `docs/` also opens as an Obsidian vault.
+The [documentation home](docs/Home.md) says what each page is for. `docs/` also opens as an Obsidian vault.
 
 ## Contributing
 
-Issues and pull requests are welcome, from people and from agents. [Contributing](https://github.com/gborrach/clefcore/blob/main/CONTRIBUTING.md) covers the package layout, the
+Issues and pull requests are welcome, from people and from agents. [Contributing](CONTRIBUTING.md) covers the package layout, the
 tests and the benchmarks.
 
 ```bash
@@ -291,5 +291,5 @@ python -m pytest -q
 
 ## Licence
 
-MIT. See [LICENSE](https://github.com/gborrach/clefcore/blob/main/LICENSE), the [distribution notices](https://github.com/gborrach/clefcore/blob/main/NOTICE.md) and
-[security and private reporting](https://github.com/gborrach/clefcore/blob/main/SECURITY.md).
+MIT. See [LICENSE](LICENSE), the [distribution notices](NOTICE.md) and
+[security and private reporting](SECURITY.md).

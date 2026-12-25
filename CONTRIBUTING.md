@@ -108,6 +108,10 @@ Use `python tools/generate_commands.py --check` to detect stale tables without c
 The images in `docs/assets` are drawn by the maintainer. They show music, not commands or output. When you change an
 example that has an image, say so in the pull request, so that the image is drawn again.
 
+The README names its images and pages by their path in the repository, so they can be read without a network, also from
+the source archive, which has `docs/`. PyPI does not have these files: `setup.py` puts the full address before each path
+when the package is built.
+
 Run `python -m pytest -q tests/test_docs.py tests/test_docs_api.py tests/test_wiki_sync.py`
 after updating examples, navigation or the wiki mirror. The tests execute the documented
 workflows in temporary directories.
