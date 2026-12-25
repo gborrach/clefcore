@@ -105,7 +105,7 @@ in `src/clefcore/interface/`. Keep explanatory text outside the reference marker
 Run `python tools/generate_commands.py` to refresh the edit, CLI, Python and MCP tables.
 Use `python tools/generate_commands.py --check` to detect stale tables without changing them.
 
-The images in `docs/assets` are drawn by the maintainer. They show music, not commands or output. When you change an
+The images in `docs/assets` are drawn by the maintainer. They show music, not commands or output, except the demo of the README. When you change an
 example that has an image, say so in the pull request, so that the image is drawn again.
 
 The README names its images and pages by their path in the repository, so they can be read without a network, also from

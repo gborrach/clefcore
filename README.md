@@ -161,12 +161,12 @@ data.
 | Area | Capabilities |
 |:---|:---|
 | Notation | Multiple parts, up to four voices per staff, chords, tuplets, grace notes, ties and slurs |
-| Expression | Dynamics, hairpins, ornaments, articulations, pedal, fingering and lyrics |
-| Look | Sides of signs, stems, lines, colours, bold, italic and framed words, tuplet numbers, title-page texts |
+| Expression | Dynamics, hairpins, ornaments, articulations, bowings, pedal, fingering, chord symbols, figured bass and lyrics |
+| Look | Sides of signs, stems, lines, colours, small notes, hidden rests, notes on the other staff, bold, italic and framed words, tuplet numbers, title-page texts |
 | Structure | Pickups, meter and key changes, music without a meter and cadenzas, repeats, voltas, jumps, system and page breaks |
 | Editing | Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
 | Views | What is written, seen and heard, as JSON with shared note ids that edit commands accept |
-| Playback | Repeats, dynamics, tempo lines, grace notes, trills, mordents, turns, tremolos and arpeggios in MIDI |
+| Playback | Repeats, dynamics, tempo lines, fermatas, grace notes, trills, mordents, turns, tremolos, arpeggios, glissandos and harmonics in MIDI |
 | History | Diff, blame, tags, restore, undo, redo, revert and merge |
 | Combining | Join scores end to end or overlay them as separate parts |
 | Verification | Validate edits and compare notes and durations against a reference, bar by bar |
@@ -234,8 +234,8 @@ Measured on an Apple M5 with 16 GB of RAM, macOS 27.3.1 and Python 3.15.3. Repro
 }
 ```
 
-`guide` with `topic` explains a command or a tool, by its name or by a word such as `staccato`, and `list` names them all. Use
-`new`, `open` or `import` to select a project. Tools return JSON using the `clefcore-answer/1` schema.
+The list has the 14 common tools, and `run`, which calls any other. `guide` with `topic` explains a command or a tool, by its name or
+by a word such as `staccato`, and `list` names them all. Use `new`, `open` or `import` to select a project. Tools return JSON using the `clefcore-answer/1` schema.
 
 ## Scope
 
@@ -260,7 +260,7 @@ The names in brackets are [optional extras](#optional-extras). Clefcore does not
 ### MusicXML round trips
 
 MusicXML has more than a score in Clefcore can hold. Import keeps many elements that Clefcore does not understand, such as
-bowings, and MusicXML export writes them back. Its report names the notes and signs that it changed or left out, and `--strict`
+string numbers, and MusicXML export writes them back. Its report names the notes and signs that it changed or left out, and `--strict`
 refuses a file that loses any of them. Fonts and page positions are left out without a mention. [Import and export](docs/Import-export.md) has the details.
 
 ## Documentation

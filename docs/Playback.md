@@ -116,17 +116,17 @@ signs as plain notes.
 
 </div>
 
-This holds for violin, viola, cello, double bass, guitar and bass guitar. On other instruments, and for a diamond alone, a
-diamond changes only the note head. To hear a natural harmonic that is written where the string is touched, write the note
+The string instruments of the table are violin, viola, cello, double bass, guitar and bass guitar. On other instruments, and
+alone, a diamond changes only the note head. To hear a natural harmonic that is written where the string is touched, write the note
 where it sounds, with the sign.
 
-The note above or below follows the key and the accidentals before it in the bar. A trill plays 32nd notes, and
-16ths from 200 quarters a minute. A fermata makes it longer and not slower. Mordents and turns play 64ths
-below 108 quarters a minute, then 32nds, and 16ths from 200. A short note divides its length among them.
+The note above or below follows the key and the accidentals before it in the bar, unless the ornament has an
+accidental of its own. A trill plays 32nd notes, and 16ths from 200 quarters a minute. A fermata makes it longer
+and not slower. Mordents and turns play 64ths below 108 quarters a minute, then 32nds, and 16ths from 200. A short
+note divides its length among them.
 
 `set length n000012 1/16` changes the written value of a grace note, and so how long it sounds.
-Glissandos, accidentals on ornaments and the sound attributes of MusicXML (`steal-time-following`,
-`start-note`) do not change playback. Samples and nuances of a performer are outside clefcore.
+The sound attributes of MusicXML, such as `steal-time-following` and `start-note`, do not change playback. Samples and nuances of a performer are outside clefcore.
 
 ## Fermatas
 

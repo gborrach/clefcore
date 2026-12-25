@@ -35,7 +35,7 @@ To start from an existing score, `clefcore import score.musicxml song.clef` (Mus
 notated MIDI is read as it is, a performance is quantised, `--quantize 1/16` forces it and
 `--quantize off` turns it off; ABC, `**kern` and MEI when music21 is installed). The result
 lists what the score cannot hold (notes without a pitch, …); `--strict` refuses
-such files instead. What it lists as `kept` (bowings, strings, brackets, …) is not lost: it moves with its notes and
+such files instead. What it lists as `kept` (string numbers, brackets, fret diagrams, …) is not lost: it moves with its notes and
 MusicXML export writes it back. An edit names under `dropped` what no longer fits, such as a string after a change of pitch.
 
 With a recording of the music as MIDI, `clefcore align song.clef take.mid` lists, bar by bar, the
@@ -49,7 +49,7 @@ id; `clefcore import song.cleft new.clef` reads it back identically.
 To look at what you wrote, `clefcore render song.clef bars.png --bars b1-b8` draws the bars (PNG, or
 SVG with `.svg`, where each note head carries its id `n000123` as in `show --ids`); `clefcore proof
 song.clef proof.pdf` draws the whole score as A4 pages (`.png` for one image a page). Both need the `[render]` extra.
-`--engine musescore` makes the proof with an installed MuseScore 4 instead (no extra needed). `--staff-size 5.5` (millimetres, usually
+`--engine musescore` draws with an installed MuseScore 4 instead (no extra needed). `--staff-size 5.5` (millimetres, usually
 about 7) puts more bars on a line, when the breaks of the score ask for more than fits.
 With Audiveris 5.4 or later installed, `clefcore import scan.pdf song.clef` starts from a PDF or image of printed
 music; check the result against the scan with `clefcore compare song.clef scan.pdf`.
@@ -57,7 +57,7 @@ music; check the result against the scan with `clefcore compare song.clef scan.p
 Every command accepts `--json`. A batch of edits applies completely or not at all; the error
 names the command, the reason and a suggestion. `clefcore log`, `clefcore diff A [B]`, `clefcore blame` and
 `clefcore restore N` give the history; `clefcore tag NAME` names a version (restore it by name). Undo a bad
-step with `clefcore restore`. `clefcore flatten song.clef clean.clef` writes a copy without the history;
+step with `clefcore undo`. `clefcore flatten song.clef clean.clef` writes a copy without the history;
 `clefcore compact song.clef --keep-last 20` merges old versions (tagged ones stay). Undo and redo
 step between the retained versions; compaction also keeps the active undo target and redo endpoint.
 
@@ -175,7 +175,8 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
     `/24` a triplet sixteenth; quintuplet sixteenths are `/20`. Any other length is in whole notes after `*`: `C5*5/8`.
     A tuplet group must be complete. Other groupings and tuplets inside tuplets need the `tuplet` edit command.
   - MARKS, joined by commas: `stacc`, `staccatiss`, `ten`, `acc`, `marc`, `ferm`, `ferm-short`, `ferm-long`, `softacc`, `spicc`,
-    `upbow`, `downbow`, `open`, `stopped`, `snap`.
+    `upbow`, `downbow`, `open`, `stopped`, `snap`, `stress`, `unstress`, `harm`, `lv`, `cue`; the ornaments `tr`, `mord`, `prall`, `turn`,
+    `invturn`; `trem1` to `trem4`, `arp` and `breath`, `caes`, whose other shapes are under `arpeggio`, `breath` and `caesura`.
 - Notes follow each other. A beat is written only after a gap, in brackets: `C3/2 [4] D3/4`. Beats are those printed (in 6/8 the
   beat is the eighth), plus an offset in whole notes, `[2+1/8]`. In a pickup bar, beats start where the printed bar would.
 - `clefcore show --long` prints a line for each bar, with the beat and the length of every item, and `write` reads it too:
