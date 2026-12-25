@@ -1,6 +1,7 @@
 """Check repository documentation offline, without installing packages or running benchmarks."""
 import json
 import re
+import runpy
 import shlex
 from pathlib import Path
 
@@ -82,10 +83,20 @@ def test_documented_workflows(page, tmp_path, monkeypatch, capsys):
     assert executed
 
 
+LINK = re.compile(r'\]\(([^)]+)\)|(?:src|srcset|href)="([^"]+)"')
+
+
+def test_readme_reads_without_a_network():
+    """Its images and pages are files of the repository, and of the source archive."""
+    links = [a or b for a, b in LINK.findall((ROOT / "README.md").read_text(encoding="utf-8"))]
+    files = [link.split("#")[0] for link in links if not link.startswith(("https://", "#"))]
+    assert files and [f for f in files if not (ROOT / f).is_file()] == []
+    assert [link for link in links if "/clefcore/main/docs" in link or "/blob/main/docs" in link] == []
+
+
 def test_readme_links_resolve_from_package_description():
-    text = (ROOT / "README.md").read_text(encoding="utf-8")
-    for match in re.finditer(r'\]\(([^)]+)\)|(?:src|srcset|href)="([^"]+)"', text):
-        url = match[1] or match[2]
+    description = runpy.run_path(str(ROOT / "setup.py"))["description"]()
+    for url in (a or b for a, b in LINK.findall(description)):
         assert url.startswith(("https://", "#")), url
         for prefix in ("https://raw.githubusercontent.com/gborrach/clefcore/main/",
                        "https://github.com/gborrach/clefcore/blob/main/"):

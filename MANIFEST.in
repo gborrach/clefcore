@@ -1,3 +1,5 @@
-include CHANGELOG.md
+include CHANGELOG.md CONTRIBUTING.md SECURITY.md
+graft docs
 prune tests
 prune benchmarks
+global-exclude .DS_Store

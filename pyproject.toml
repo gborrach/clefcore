@@ -4,9 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clefcore"
-dynamic = ["version"]
+dynamic = ["version", "readme"]  # setup.py gives the README
 description = "Write, edit, version and verify music scores: a lightweight core for agents and programs"
-readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE.md", "SECURITY.md"]
 requires-python = ">=3.10"

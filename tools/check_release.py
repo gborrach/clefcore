@@ -55,8 +55,11 @@ def verify(wheel, source):
             require(name not in members and ".." not in name.split("/"), "invalid source path")
             members[name] = entry
         expected = {"src/" + name: data for name, data in package.items()}
-        for name in NOTICES | {"pyproject.toml", "README.md", "CHANGELOG.md", "MANIFEST.in"}:
+        for name in NOTICES | {"pyproject.toml", "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md",
+                               "MANIFEST.in", "setup.py"}:
             expected[name] = (ROOT / name).read_bytes()
+        expected.update({p.relative_to(ROOT).as_posix(): p.read_bytes() for p in (ROOT / "docs").rglob("*")
+                         if p.is_file() and p.name != ".DS_Store"})
         for name, data in expected.items():
             require(archive.extractfile(members[name]).read() == data, f"source mismatch in {name}")
         generated = {"setup.cfg", "PKG-INFO"}

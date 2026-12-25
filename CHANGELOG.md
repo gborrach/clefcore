@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The source archive has `docs/`, and the README links to its pages and images by their path, so both can be read without a network.
 - An edit names every bar that a line, a repeat or an ending covers, and `blame` too: `slur b1.1 b3.1` changes bars 1-3, and no longer bar 1 alone. `show --marks`
   with a range leaves out a hairpin or a tempo line that ends where the range starts.
 - **An edit command refuses what it has no use for**: a word too many (`copy b1 to b2 now`), an option it does not have (`delete b1 --shfit`), a part that
