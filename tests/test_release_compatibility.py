@@ -1,4 +1,4 @@
-"""Read immutable projects produced by the published alphas."""
+"""Read immutable projects produced by the published versions."""
 import hashlib
 import json
 import shutil
@@ -24,7 +24,7 @@ EXPECTED = {name: notes for path in FIXTURES.glob("*-events.json")
 
 def test_every_published_version_has_fixtures():
     assert sorted(EXPECTED) == PROJECTS
-    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"}
+    assert {name.split("-")[0] for name in PROJECTS} == {"0.1.0a1", "0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1", "0.4.0b1"}
 
 
 @pytest.mark.parametrize("name", PROJECTS)
@@ -33,7 +33,7 @@ def test_notes_and_ids_of_every_version_are_unchanged(name):
 
 
 @pytest.mark.parametrize("name", PROJECTS)
-def test_open_and_extend_published_alpha(tmp_path, name):
+def test_open_and_extend_a_published_project(tmp_path, name):
     path = tmp_path / "score.clef"
     shutil.copyfile(FIXTURES / name, path)
     original = path.read_bytes()
@@ -114,7 +114,7 @@ def test_the_order_of_versions(monkeypatch):
     assert not any(map(is_later, ("1.0", "1.0.0", "", "unknown", None)))
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1", "0.4.0b1"])
 def test_optional_entries(tmp_path, version):
     path = tmp_path / "score.clef"
     shutil.copyfile(FIXTURES / f"{version}-history.clef", path)
@@ -128,7 +128,7 @@ def test_optional_entries(tmp_path, version):
         assert mark in marks
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1", "0.4.0b1"])
 def test_undo_and_redo_in_a_compacted_project(tmp_path, version):
     path = tmp_path / "score.clef"
     shutil.copyfile(FIXTURES / f"{version}-compacted.clef", path)
@@ -140,7 +140,7 @@ def test_undo_and_redo_in_a_compacted_project(tmp_path, version):
     assert "G5" in pitches()
 
 
-@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1"])
+@pytest.mark.parametrize("version", ["0.1.0a2", "0.1.0a3", "0.2.0a1", "0.3.0a1", "0.4.0b1"])
 def test_excerpt_ties(tmp_path, version):
     from_text = tmp_path / "text.clef"
     ops.import_file(str(FIXTURES / f"{version}-excerpt.cleft"), str(from_text))
@@ -177,3 +177,19 @@ def test_notation_since_0_3():
         assert part in shown, part
     sound = ops.view(path, "playback")["playback"]["parts"][0]
     assert (sound["program"], sound["volume"], sound["pan"]) == (49, 80, -30)
+
+
+def test_notation_since_0_4():
+    path = str(FIXTURES / "0.4.0b1-beta.clef")
+    shown = ops.show_text(path, marks=True)
+    text = shown["text"] + str(shown["marks"]) + str(ops.view(path, "graphics,notation"))
+    for part in ("C5!/4(upbow)", "G5/2(harm)", "A5/none", "s/2 G4", "arp-across", "kick+open-hihat", "slide violin.11/b1.3 b1.4", "C(b5)", "mi7",
+                 "poco cresc.", "espress.", "trill flat", "figured-bass piano.L/b1.1 6 #", "First time only", "c. 100"):
+        assert part in text, part
+    info = str(ops.info(path))
+    assert "free" in info and "2026" in info
+    score = Project.open(path).score
+    looks = [choice for part in score.parts for e in part.events for choice in e.look]
+    assert looks.count(("size", "small")) == 6 and looks.count(("cross-staff", "yes")) == 2
+    assert [(m.hidden, k.hidden, k.forced) for m, k in ((score.meter_at(i), score.key_at(i)) for i in (0, 4, 5))] == [
+        (False, False, False), (True, True, False), (True, False, True)]

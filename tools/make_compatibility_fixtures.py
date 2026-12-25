@@ -95,12 +95,29 @@ def kept(ops, path: Path, work: Path) -> None:
     ops.export(str(work / "bowed.clef"), str(source))
     text = source.read_text(encoding="utf-8")
     assert text.count("<staccato/>") == 1
-    source.write_text(text.replace("<staccato/>", "<staccato/></articulations><technical><up-bow/></technical><articulations>"),
+    source.write_text(text.replace("<staccato/>", "<staccato/></articulations><technical><string>2</string></technical><articulations>"),
                       encoding="utf-8")
     ops.import_file(str(source), s)
     ops.edit(s, ["sound violin program 49 volume 80 pan -30", "dyn b1.1 p=40", "place dyn b1.1 above", "stem b1.2 down",
                  "color b1.3 #C00000", "slur b2.1 b2.3", "line slur b2.1 dashed", "barline b2 dashed", "breath b2.1 tick",
                  "caesura b2.3 thick"])
+
+
+def beta(ops, path: Path, work: Path) -> None:
+    """What projects can hold since 0.4: percussion, bars without a meter, small and hidden notes, notes on the other staff, the new marks and signs."""
+    s = str(path)
+    ops.new(s, parts="violin,piano,drums", bars=6, tempo="96", title="Beta")
+    ops.write(s, "violin.11 b1: C5/4(upbow) D5(tr) E5 F5 | G5/2(harm) A5~ | A5/4 B5 C6/2\n"
+                 "piano.R1 b1: C5+E5/1 | D5/1\npiano.L1 b1: C3+E3/1 | C3/4 E4 G4 C3\npiano.R2 b2: s/2 G4\n"
+                 "drums.11 b1: kick+hihat/8 hihat snare/4 kick+open-hihat/2")
+    ops.edit(s, ["meter b4 free", "append violin.11 in b4: G5/8 A5 B5 C6 D6/2 E6/4", "size violin/b4 small", "meter b5 3/4 --hidden",
+                 "key b5 D --hidden", "key b6 D --force", "tempo b2 100 --shown \"c. 100\"", "tempo b3 90 --hidden",
+                 "ornament violin/b1.2 trill flat", "slide violin/b1.3 b1.4", "cresc violin/b1.1 b2.1 \"poco cresc.\"",
+                 "dashes violin/b2.1 b3.1 \"espress.\"", "arpeggio piano/b1.1 across", "cross-staff piano.L/b2.2 yes",
+                 "cross-staff piano.L/b2.3 yes", "chord symbol violin/b1.1 Cmi7", "chord symbol violin/b2.1 C(b5)",
+                 "figured-bass piano.L/b1.1 6 #", "kit drums hihat G5 x", "position drums/b1.2:snare E5", "written-key violin sharps",
+                 "jump b2 segno B", "jump b5 ds B", "volta b3 1 --text \"First time only\"", "courtesy violin/b1.1 plain",
+                 "notehead violin/b3.1 none", "meta copyright \"2026\"", "group violin piano bracket \"All\" --short \"A.\""])
 
 
 def main(out: Path) -> None:
@@ -111,7 +128,7 @@ def main(out: Path) -> None:
     from clefcore.interface import ops
     out.mkdir(parents=True)
     expected = {}
-    for make in (history, excerpt, compacted, notation, kept):
+    for make in (history, excerpt, compacted, notation, kept, beta):
         path = out / f"{clefcore.__version__}-{make.__name__}.clef"
         with tempfile.TemporaryDirectory() as work:
             make(ops, path, Path(work))
