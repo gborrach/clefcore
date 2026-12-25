@@ -5,7 +5,7 @@ the MIT licence in LICENSE. The core wheel uses the Python standard library.
 It contains no optional dependency code, external score collections or fonts.
 
 The following are separately installed components. These observations refer
-to the versions reviewed for the alpha. Consult the licence files of the exact
+to the versions reviewed for the beta. Consult the licence files of the exact
 distributions you install, including any bundled native libraries and data.
 
 <div align="center">

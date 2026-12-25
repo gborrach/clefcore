@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0b1
+
+The first beta.
 
 ### What to change when you upgrade
 

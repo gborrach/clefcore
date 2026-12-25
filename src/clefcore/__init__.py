@@ -1,6 +1,6 @@
 """clefcore: write, edit, version and verify music scores."""
 
-__version__ = "0.3.0a1"
+__version__ = "0.4.0b1"
 
 
 def __getattr__(name: str):
