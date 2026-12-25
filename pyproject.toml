@@ -37,7 +37,7 @@ version = {attr = "clefcore.__version__"}
 import = ["music21>=9"]
 render = ["verovio>=4", "resvg-py>=0.5", "pillow>=10"]
 align = ["numpy>=1.24"]
-match = ["partitura>=1.5"]
+match = ["partitura>=1.9"]
 test = ["pytest>=8"]
 
 [project.scripts]
