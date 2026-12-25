@@ -2802,6 +2802,7 @@ class _Reader:
         bracketed: dict[tuple[int, int], int] = {}           # the event where the open tuplet of a voice starts
         open_tuplets: dict[tuple[int, int], list] = {}
         whole: dict[tuple[int, int], list] = {}              # the open bracket of a voice: [start, ratio, needed]
+        inferred: dict[tuple[int, int], list] = {}           # the notes since the last complete group: [start, end, ratio]
         tuplet_spans, nested = _nested_tuplets(
             notes, lambda n: (min(max(n.staff, 1), staves), voice_map[min(max(n.staff, 1), staves)][n.xml_voice]))
         for n in notes:
@@ -2824,6 +2825,20 @@ class _Reader:
                     if "stop" in n.tuplet_marks:
                         tuplet_spans.append((staff, voice, group[0], group[1], *group[2]))
                         del open_tuplets[key]
+                if n.tmod is None or needed or id(n) in nested:
+                    inferred.pop(key, None)
+                else:
+                    run = inferred.get(key)
+                    if run is None or run[1:] != [n.onset, n.tmod] or n.onset in bar_lines or "start" in n.tuplet_marks:
+                        inferred[key] = run = [n.onset, n.onset, n.tmod]
+                    run[1] = n.onset + n.duration
+                    total = Q(run[1] - run[0], self.grid)
+                    if total.denominator % n.tmod[0]:
+                        # complete. Lengths alone tell a tuplet only when it lasts a power of two: five dotted 16ths do not
+                        del inferred[key]
+                        if total.numerator & (total.numerator - 1) and plain(total / n.tmod[1]):
+                            tuplet_spans.append((staff, voice, *run[:2], *n.tmod))
+                            needed = True
                 # one note that needs the ratio written, such as a dotted one, needs it for the whole bracket
                 if "start" in n.tuplet_marks and id(n) not in nested:
                     whole[key] = [n.onset, n.tmod, False]
