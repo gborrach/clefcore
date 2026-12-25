@@ -26,6 +26,8 @@ A lightweight music notation engine with version history for agents and programs
 - **Atomic edits.** Clefcore validates each batch. If a command fails, the score stays unchanged.
 - **Version history.** Inspect changes by bar, tag versions and undo edits in one `.clef` file.
 
+<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/demo.gif" alt="Demo without sound, in five requests to an agent that runs clefcore. It writes the opening theme of Haydn's Trumpet Concerto, adds the string parts on a piano, then dynamics, slurs and staccato, and changes the trumpet in C into a trumpet in E flat. Each command prints the version it made, and the score below changes. At the end clefcore exports a MusicXML and a MIDI file, which other applications draw and play." width="700"></p>
+
 Write a bar of violin music, copy it and transpose the second bar up a perfect fourth.
 
 ```python
