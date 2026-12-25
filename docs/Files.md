@@ -107,7 +107,7 @@ published version, together with the notes and ids that version read from them.
 **Newer files.** A project from a later version opens as long as this version knows everything in its score. Otherwise it
 is refused, because the next save would lose what is not known. The message says which version to install, and
 the file does not change. A later version can also write `needs` in the manifest, the first version that can open the project.
-Versions up to 0.3.0a1 do not check this: they may report such a file as damaged, or leave out what they do not know when they
+Versions up to 0.3.0a1 do not check this: they may refuse to open or to edit such a file, or leave out what they do not know when they
 save. A project whose format number is unknown is refused before anything is written.
 
 **Migration.** Opening a project never rewrites it. The next saved version uses the current format

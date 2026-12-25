@@ -12,8 +12,8 @@ distributions you install, including any bundled native libraries and data.
 
 | Extra | Component | Licence |
 |:---|:---|:---|
-| import | music21 10.5.2 | BSD-3-Clause |
-| render | Verovio 6.4.1 | LGPL-3.0-only |
+| import | music21 10.5.3 | BSD-3-Clause |
+| render | Verovio 6.5.0 | LGPL-3.0-only |
 | render | resvg-py 0.5.0 | MIT |
 | render | Pillow 13.0.0 | MIT-CMU |
 | align | NumPy 2.5.5 | BSD-3-Clause, 0BSD, MIT, Zlib and CC0-1.0 |

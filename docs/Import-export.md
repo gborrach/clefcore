@@ -75,10 +75,9 @@ A dashed line after words comes in with its words: *cresc.*, *poco dim.* and the
 and *rall.* as tempo lines, any others as `dashes`. Arpeggios at one place with the same number, or without one, are one sign across the
 voices and staves of a part, as notation programs draw them.
 
-MusicXML import keeps textual dynamic indications such as *sempre* and *sotto voce*
-as separate `other-dynamics` directions on their original staff. MusicXML export
-retains their text, including spaces, but may split a combined marking into
-separate directions. They affect MIDI velocity only when they have
+MusicXML import keeps dynamics in words, such as *sempre* and *sotto voce*, on their staff, apart from
+the signs beside them. MusicXML export retains their text, including spaces, but may split a combined
+marking into separate directions. `find --kind dyn` finds both. They affect MIDI velocity only when they have
 [a loudness of their own](Playback.md#dynamics-by-staff).
 `remove dyn` removes both kinds at the selected location.
 
@@ -99,14 +98,14 @@ channel 10. Humdrum export refuses percussion.
 
 ### What Clefcore does not understand
 
-A MusicXML file can hold elements that the score has no place for: bowings, strings, bracket lines, fret diagrams, a
+A MusicXML file can hold elements that the score has no place for: string and fret numbers, bracket lines, fret diagrams, a
 delayed turn, the slash of a turn, a slur that starts or ends on a rest, or elements of a later version of the format. Import keeps them beside the notes,
 rests, chord symbols and places they stand at, and MusicXML export writes them back. They are not music to
 Clefcore: `view FILE notation` and `describe` give their names, playback ignores them, and MIDI and kern do not have them.
 
 They move with their notes in edits, copies, merges and joins. Some no longer make sense after a change, and are dropped:
 
-- what depends on the pitch, such as a string, a fret or a harmonic, when the note gets another sounding pitch, and a fret
+- what depends on the pitch, such as a string, a fret or the touching pitch of a harmonic, when the note gets another sounding pitch, and a fret
   diagram when its chord symbol changes. A new spelling of the same pitch keeps them;
 - a line, such as a bracket or a hammer-on, when one of its ends goes. Half a line is not copied;
 - the details of a sign, when you remove the sign, and a sign on a bar line, when the bar line goes.
