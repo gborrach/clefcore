@@ -4,10 +4,10 @@
 [Home](Home.md) · **Getting started** · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-Clefcore needs Python 3.10 or later. It is in alpha, so ask pip for prereleases.
+Clefcore needs Python 3.10 or later. It is in alpha.
 
 ```bash
-python -m pip install --pre clefcore
+python -m pip install clefcore
 clefcore --version
 ```
 
