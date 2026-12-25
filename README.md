@@ -28,18 +28,6 @@ A lightweight music notation engine with version history for agents and programs
 
 <p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/demo.gif" alt="Demo without sound, in five requests to an agent that runs clefcore. It writes the opening theme of Haydn's Trumpet Concerto, adds the string parts on a piano, then dynamics, slurs and staccato, and changes the trumpet in C into a trumpet in E flat. Each command prints the version it made, and the score below changes. At the end clefcore exports a MusicXML and a MIDI file, which other applications draw and play." width="700"></p>
 
-Write a bar of violin music, copy it and transpose the second bar up a perfect fourth.
-
-```python
-from clefcore import Project
-
-score = Project.new("song.clef", parts="violin", bars=2)
-score.write("11 b1: G4/4 A4 B4/2")
-score.edit(["copy b1 to b2", "transpose b2 up P4"])
-```
-
-<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/violin.png" alt="Two violin bars in 4/4. G4, A4, B4 followed by C5, D5, E5. Each bar has two quarter notes and a half note." width="700"></p>
-
 ## Install
 
 Python 3.10 or later. The project is in alpha.
@@ -58,12 +46,31 @@ Drawing, some file formats and performance alignment need other libraries, liste
 python -m pip install "clefcore[render,import]"
 ```
 
-With `[render]`, `score.render("violin-example.png")` draws the violin example. MuseScore and Audiveris are applications that
-you install yourself: `clefcore proof song.clef proof.pdf --engine musescore`, `clefcore import scan.pdf scan.clef`.
+With `[render]`, `score.render("violin-example.png")` draws the violin score of the [Quick start](#quick-start).
+MuseScore and Audiveris are applications that you install yourself: `clefcore proof song.clef proof.pdf --engine musescore`,
+`clefcore import scan.pdf scan.clef`.
 
 ## Quick start
 
-The command line has the same operations as Python. Write a four-bar waltz for piano.
+### From Python
+
+Write a bar of violin music, copy it and transpose the second bar up a perfect fourth.
+
+```python
+from clefcore import Project
+
+score = Project.new("song.clef", parts="violin", bars=2)
+score.write("11 b1: G4/4 A4 B4/2")
+score.edit(["copy b1 to b2", "transpose b2 up P4"])
+```
+
+<p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/violin.png" alt="Two violin bars in 4/4. G4, A4, B4 followed by C5, D5, E5. Each bar has two quarter notes and a half note." width="700"></p>
+
+The violin has one staff, so its first voice is `11`: staff 1, voice 1.
+
+### From the command line
+
+The command line has the same operations. Write a four-bar waltz for piano.
 
 ```bash
 clefcore new waltz.clef --parts piano --meter 3/4 --key D --bars 4 --title "Waltz" --tempo "120"
@@ -73,8 +80,6 @@ clefcore write waltz.clef 'R1 b1: F#5/4 A5 D6' 'L1 b1: D3/4 A3+D4+F#4/2'
 A line is a voice from a bar on. A length follows its note, `/4` for a quarter, and holds until the next one in the bar.
 
 <p align="center"><img src="https://raw.githubusercontent.com/gborrach/clefcore/main/docs/assets/figures/bar-text.png" alt="Bar 1 of the waltz, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note." width="700"></p>
-
-The violin above has one staff, so its first voice is `11`: staff 1, voice 1.
 
 Continue both hands of the waltz. `append` finds the bar lines, and splits and ties the notes that cross them.
 
