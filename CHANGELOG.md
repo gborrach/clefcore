@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Import keeps the rhythm of a tuplet that does not last a power of two, such as five dotted 16ths in the time of four or a syncopated triplet over three
+  quarters. It rounded the notes to 64ths ([#206](https://github.com/gborrach/clefcore/issues/206)).
+
 ## 0.4.0b1
 
 The first beta.
