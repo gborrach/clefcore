@@ -2,6 +2,7 @@
 import inspect
 import json
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,8 @@ def test_a_whole_session_is_the_same_everywhere(tmp_path):
     recorded = json.loads(Path(__file__).with_name("interfaces.json").read_text(encoding="utf-8"))["answers"]
     found = session(tmp_path)
     for name, known in recorded.items():
+        if name == "align" and not find_spec("partitura"):
+            known = {path: types for path, types in known.items() if path != "match"}    # the file that partitura writes
         if name in found:                                        # `align` and the drawings need extras
             now = {path: " or ".join(sorted(types)) for path, types in found[name].items()}
             assert now == known, f"{name}: its fields are not those recorded (test_recorded.py says how to record them)"
