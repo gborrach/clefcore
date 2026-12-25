@@ -30,13 +30,13 @@ A lightweight music notation engine with version history for agents and programs
 
 ## Install
 
-Python 3.10 or later. The project is in alpha.
+Python 3.10 or later. The project is in beta.
 
 ```bash
 python -m pip install clefcore
 ```
 
-Files, commands and APIs may change during the alpha series. Keep a copy of your original scores.
+Files, commands and APIs may change during the beta series. Keep a copy of your original scores.
 
 ### Optional extras
 

@@ -8,7 +8,7 @@ without describing the vulnerability publicly.
 Keep vulnerabilities, private scores and credentials out of issues and discussions.
 
 Include the Clefcore and Python versions, operating system, affected command,
-impact and a minimal synthetic example. During the alpha series, fixes target
+impact and a minimal synthetic example. During the beta series, fixes target
 the latest development revision. Older snapshots have no separate patch branch.
 
 ## Offline use and trust boundaries
