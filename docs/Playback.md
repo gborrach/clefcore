@@ -120,9 +120,9 @@ This holds for violin, viola, cello, double bass, guitar and bass guitar. On oth
 diamond changes only the note head. To hear a natural harmonic that is written where the string is touched, write the note
 where it sounds, with the sign.
 
-The note above or below follows the key and the accidentals before it in the bar. Trills, mordents and
-turns play 32nd notes from 108 quarters a minute, 16ths from 200, and faster notes below 108. A short
-note divides its length among them.
+The note above or below follows the key and the accidentals before it in the bar. A trill plays 32nd notes, and
+16ths from 200 quarters a minute. A fermata makes it longer and not slower. Mordents and turns play 64ths
+below 108 quarters a minute, then 32nds, and 16ths from 200. A short note divides its length among them.
 
 `set length n000012 1/16` changes the written value of a grace note, and so how long it sounds.
 Glissandos, accidentals on ornaments and the sound attributes of MusicXML (`steal-time-following`,

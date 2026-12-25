@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A trill plays 32nd notes at every tempo below 200 quarters a minute. Below 108 it played 20 notes to a quarter, 33 a second at 100. A fermata makes it longer
+  and not slower.
 - The source archive has `docs/`, and the README links to its pages and images by their path, so both can be read without a network.
 - The `[match]` extra asks for partitura 1.9 or later. Older versions import `pkg_resources` or pandas, which a new environment may not have, and
   clefcore then said that partitura was missing.

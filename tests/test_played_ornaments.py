@@ -70,8 +70,8 @@ def test_mordents_and_turns(tmp_path, sign, steps):
     assert {b for _, b, _, _ in short} == {F(1, 4 * len(steps))}                             # it fits a short note
 
 
-@pytest.mark.parametrize("tempo, notes", [("60", 40), ("107", 40), ("108", 16), ("120", 16), ("199", 16), ("200", 8)])
-def test_a_trill_starts_on_its_note_and_slows_in_a_fast_tempo(tmp_path, tempo, notes):
+@pytest.mark.parametrize("tempo, notes", [("40", 16), ("60", 16), ("107", 16), ("108", 16), ("199", 16), ("200", 8)])
+def test_a_trill_starts_on_its_note_and_plays_32nds_or_16ths_in_a_fast_tempo(tmp_path, tempo, notes):
     rows = heard(tmp_path, "1 G4 1/2 tr", tempo=tempo)
     assert [p for _, _, p, _ in rows] == [G, A] * (notes // 2)
     assert {b for _, b, _, _ in rows} == {F(2, notes)} and {o for *_, o in rows} == {"trill"}

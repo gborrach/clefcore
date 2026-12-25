@@ -62,10 +62,14 @@ def test_the_audio_view_lasts_longer(tmp_path):
     assert (tmp_path / "b.mid").read_bytes().count(b"\xff\x51\x03") == 1
 
 
-def test_a_trill_follows_the_slower_tempo(tmp_path):
-    s = song(tmp_path, "1 G4 1/2 tr ferm; 3 E5 1/2 tr", tempo="120")
+@pytest.mark.parametrize("sign, held", [("ferm", 32), ("ferm-short", 24), ("ferm-long", 48)])
+def test_a_trill_goes_on_at_its_speed_through_a_fermata(tmp_path, sign, held):
+    s = song(tmp_path, f"1 G4 1/2 tr {sign}; 3 E5 1/2 tr", tempo="120")
     notes = s.view("playback")["playback"]["parts"][0]["notes"]
-    assert len([n for n in notes if F(n["start"]) < 2]) == 40 and len([n for n in notes if F(n["start"]) >= 2]) == 16
+    assert len([n for n in notes if F(n["start"]) < 2]) == held and len([n for n in notes if F(n["start"]) >= 2]) == 16
+    assert len({round(n["duration"], 6) for n in notes}) == 1
+    plain = s.view("playback", without_fermatas=True)["playback"]["parts"][0]["notes"]
+    assert len(plain) == 32
 
 
 def test_shapes_survive_every_format(tmp_path):

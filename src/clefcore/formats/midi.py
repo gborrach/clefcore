@@ -263,7 +263,8 @@ def sounding(score: Score, part: Part, ornaments: bool = True, tempo: list[tuple
     played = sorted((e for e in part.events if e.heads and not e.grace and "cue" not in e.marks), key=lambda e: e.onset)
     # (staff, voice, MIDI pitch) -> [(first event, last event, heads)]: two voices may tie into one note
     tied_from: dict[tuple[int, int, int], list[tuple]] = {}
-    extra = Ornaments(score, part, tempo_points(score) if tempo is None else tempo) if ornaments and has_ornaments(part) else None
+    extra = Ornaments(score, part, tempo_points(score) if tempo is None else tempo, tempo_points(score, fermatas=False)) \
+        if ornaments and has_ornaments(part) else None
 
     def sound(first: Event, last: Event, pitch: int, heads):
         velocity = _velocity(loudness, level_at, first, heads[0])
