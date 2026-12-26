@@ -11,7 +11,7 @@ import sys
 
 from .. import __version__
 from . import ops
-from .operations import AUTHOR_HELP, BY_NAME, COMMAND_FILE_HELP, FILE_HELP, JSON_HELP, OPERATIONS, call
+from .operations import AUTHOR_HELP, BY_NAME, COMMAND_FILE_HELP, EXIT_CODE_HELP, FILE_HELP, JSON_HELP, OPERATIONS, call
 
 
 def _read_input(values: list[str]) -> str:
@@ -60,6 +60,8 @@ def build_parser() -> argparse.ArgumentParser:
             _add_param(p, param)
         if op.extra.get("command_file"):
             p.add_argument("--file", dest="command_file", default="", help=COMMAND_FILE_HELP)
+        if op.extra.get("exit_code"):
+            p.add_argument("--exit-code", action="store_true", help=EXIT_CODE_HELP)
         if op.author:
             p.add_argument("--author", default="", help=AUTHOR_HELP)
     sub.add_parser("help", help="show the options of a command, or the syntax of an edit command").add_argument(
@@ -74,6 +76,7 @@ def _examples(op) -> str:
 
 
 TYPES = {"int": int, "number": float}
+DIFFERENT = 7                                    # the exit code of `compare` and `diff` with --exit-code; those of errors are in ops.py
 
 
 def _add_param(p: argparse.ArgumentParser, param) -> None:
@@ -170,13 +173,14 @@ def human(command: str, r: dict) -> str:
         return "\n".join([head] + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r.get("notes", []) + r["warnings"])
     if command == "compare":
         lines = list(r["structure"])
-        for b in r["bars"]:
+        for b in r["bars"] + r["signs"]:
             items = [f"{k}: {'; '.join(v)}" for k, v in b.items() if k not in ("bar", "part")]
-            lines.append(f"b{b['bar']} {b['part']}: " + " | ".join(items))
+            lines.append(f"b{b['bar']}{b['part'] and ' ' + b['part']}: " + " | ".join(items))
         lines.append(f"{r['matched']} of {r['reference_notes']} reference notes matched; "
                      f"{r['score_notes']} notes in the score; note F1 {r['note_f1']}")
+        lines += [f"not compared: {x}" for x in r["not_compared"]]
         lines += r.get("notes", [])
-        return ("same as the reference\n" if r["same"] else "") + "\n".join(lines)
+        return (f"same {'in what was compared' if r['not_compared'] else 'as the reference'}\n" if r["same"] else "") + "\n".join(lines)
     if command == "align":
         lines = []
         for b in r["bars"]:
@@ -236,7 +240,8 @@ def human(command: str, r: dict) -> str:
         for b in r["bars"]:
             out += [f"- {x}" for x in b["before"].splitlines()] + [f"+ {x}" for x in b["after"].splitlines()]
         out += [f"+ {m}" for m in r["marks_added"]] + [f"- {m}" for m in r["marks_removed"]]
-        return "\n".join(x for x in out if x) or "no differences"
+        out = [x for x in out if x] or ["no differences" + (" in what was compared" if r["not_compared"] else "")]
+        return "\n".join(out + [f"not compared: {x}" for x in r["not_compared"]])
     if command == "restore":
         return f"version {r['version']}: restored version {r['restored']}"
     if command in ("undo", "redo"):
@@ -368,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False))
     else:
         print(human(args.command, result))
-    return 0
+    return DIFFERENT if getattr(args, "exit_code", False) and not result["same"] else 0
 
 
 if __name__ == "__main__":

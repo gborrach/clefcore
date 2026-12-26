@@ -102,6 +102,8 @@ CASES = [
     ("reference a.clef scan.pdf @without audiveris", MISSING, "which is not a file"),
     ("reference a.clef a.xml @disk full", FILE, "No space left"),
     ("compare a.clef", INPUT, "no reference: give a file"),
+    ("compare a.clef a.xml --kind sound", INPUT, "no kind of difference 'sound'; use notes, notation, playback, graphics, all"),
+    ("diff a.clef 0 --kind sound", INPUT, "no kind of difference 'sound'"),
     ("compare a.clef none.xml", FILE, "no file none.xml"),
     ("compare a.clef dir.xml", FILE, "dir.xml is a folder, not a file"),
     ("compare a.clef page.xml", INPUT, "not a MusicXML score"),

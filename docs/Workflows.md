@@ -75,7 +75,7 @@ version 1: changed bars 2-3
 + dyn b3.1 f
 ```
 
-Compare the notes with the original file as a second check, then export. `clefcore undo minuet.clef` takes the edit back.
+Compare with the original file as a second check, then export. `clefcore undo minuet.clef` takes the edit back.
 
 ```bash
 clefcore compare minuet.clef minuet.musicxml
@@ -84,6 +84,7 @@ clefcore export minuet.clef corrected.musicxml
 
 ```
 b2 violin: missing: b2.3:G4 1/4 | extra: b2.3:A4
+b3 violin: extra: dyn b3.1 f
 15 of 16 reference notes matched; 16 notes in the score; note F1 0.9375
 wrote corrected.musicxml
 ```

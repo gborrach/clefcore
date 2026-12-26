@@ -169,7 +169,7 @@ data.
 | Playback | Repeats, dynamics, tempo lines, fermatas, grace notes, trills, mordents, turns, tremolos, arpeggios, glissandos and harmonics in MIDI |
 | History | Diff, blame, tags, restore, undo, redo, revert and merge |
 | Combining | Join scores end to end or overlay them as separate parts |
-| Verification | Validate edits and compare notes and durations against a reference, bar by bar |
+| Verification | Validate edits and compare notes, signs and texts against a reference, bar by bar |
 | Percussion | Drum sets and single instruments, written by the name of each sound |
 | Formats | MusicXML and MXL, MIDI, Humdrum `**kern` export and lossless `.cleft` text |
 

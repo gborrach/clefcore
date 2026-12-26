@@ -100,6 +100,11 @@
      "by": "name",
      "default": null,
      "type": "int | None"
+    },
+    "kind": {
+     "by": "name",
+     "default": "notation",
+     "type": "str"
     }
    },
    "describe": {
@@ -133,6 +138,11 @@
      "by": "position",
      "default": null,
      "type": "int | None"
+    },
+    "kind": {
+     "by": "name",
+     "default": "all",
+     "type": "str"
     }
    },
    "edit": {
@@ -964,7 +974,9 @@
    "reference": {
     "left out": true
    },
-   "--at": {}
+   "--at": {},
+   "--kind": {},
+   "--exit-code": {}
   },
   "apply-structure": {
    "--json": {},
@@ -1033,7 +1045,9 @@
    "a": {},
    "b": {
     "left out": true
-   }
+   },
+   "--kind": {},
+   "--exit-code": {}
   },
   "restore": {
    "--json": {},
@@ -1475,6 +1489,9 @@
     },
     "version": {
      "type": "integer"
+    },
+    "kind": {
+     "type": "string"
     }
    }
   },
@@ -1625,6 +1642,9 @@
     },
     "b": {
      "type": "integer"
+    },
+    "kind": {
+     "type": "string"
     }
    }
   },
@@ -2492,6 +2512,8 @@
    "bars[].missing[]": "str",
    "bars[].part": "str",
    "matched": "number",
+   "not_compared": "list",
+   "not_compared[]": "str",
    "note_f1": "number",
    "ok": "bool",
    "reference_name": "str",
@@ -2499,6 +2521,12 @@
    "same": "bool",
    "schema": "str",
    "score_notes": "number",
+   "signs": "list",
+   "signs[]": "object",
+   "signs[].bar": "number",
+   "signs[].missing": "list",
+   "signs[].missing[]": "str",
+   "signs[].part": "str",
    "structure": "list",
    "structure[]": "str",
    "version": "number"
@@ -2520,7 +2548,10 @@
    "marks_added": "list",
    "marks_added[]": "str",
    "marks_removed": "list",
+   "not_compared": "list",
+   "not_compared[]": "str",
    "ok": "bool",
+   "same": "bool",
    "schema": "str"
   },
   "edit": {

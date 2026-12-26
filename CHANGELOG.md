@@ -4,6 +4,14 @@
 
 - Import keeps the rhythm of a tuplet that does not last a power of two, such as five dotted 16ths in the time of four or a syncopated triplet over three
   quarters. It rounded the notes to 64ths ([#206](https://github.com/gborrach/clefcore/issues/206)).
+- `compare` lists the signs that are missing or extra, such as slurs, dynamics, articulations, lyrics, chord symbols, grace notes, tempos and clefs, and the
+  texts, names and instruments that differ. It looked at notes, bars, meters and keys only, and said "same as the reference" when a slur was
+  missing. The answer has two new fields: `signs`, by bar and part, and `not_compared`, which names what may still differ. `same` is
+  false where a sign differs.
+- `compare` and `diff` take the same options. `--kind`, or `kind=` in Python and over MCP, says what to look at: `notes`, `notation`, `playback`, `graphics` or
+  `all`, or several joined by commas. `compare` starts from `notation`, and `notes` compares as before; `diff` starts from `all`, as before. What
+  differs and was not asked for is named under `not_compared`, which `diff` has too, with `same`. `--exit-code` ends with 7 when there are differences
+  ([#220](https://github.com/gborrach/clefcore/issues/220)).
 
 ## 0.4.0b1
 

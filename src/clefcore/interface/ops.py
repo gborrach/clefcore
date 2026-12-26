@@ -466,16 +466,24 @@ def reference(path: str, source: str = "", clear: bool = False) -> dict:
                                                    "parts": [p.id for p in ref.parts]}, **({"notes": notes} if notes else {}))
 
 
+def _kinds(kind: str) -> tuple[str, ...]:
+    from ..review.kinds import kinds_of
+    try:
+        return kinds_of(kind)
+    except MusicError as exc:
+        raise ClefcoreError(2, str(exc)) from None
+
+
 @_operation
-def compare(path: str, reference: str = "", version: int | None = None) -> dict:
-    """Differences from a reference: MusicXML, MXL, notated MIDI or another project; without a
-    file, the reference stored in the project."""
+def compare(path: str, reference: str = "", version: int | None = None, kind: str = "notation") -> dict:
+    """What is missing or extra against a reference: MusicXML, MXL, notated MIDI or another project; without a
+    file, the reference stored in the project. `kind` says what is compared beside the notes."""
     from ..review.compare import compare as compare_scores
-    project = _open(path)
+    kinds, project = _kinds(kind), _open(path)
     try:
         score = project.state(version) if version is not None else project.score
         ref, spelled, name, notes = _reference(project, reference)
-        result = {**compare_scores(score, ref, spelled), "reference_name": name, **notes}
+        result = {**compare_scores(score, ref, spelled, kinds), "reference_name": name, **notes}
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except FileNotFoundError:
@@ -844,24 +852,34 @@ def log(path: str, limit: int = 20) -> dict:
 
 
 @_operation
-def diff(path: str, a: int, b: int | None = None) -> dict:
-    project = _open(path)
+def diff(path: str, a: int, b: int | None = None, kind: str = "all") -> dict:
+    """What changed between two versions, before and after: voices as bar text, the rest as edit commands. `kind` says what is looked
+    at, as in `compare`."""
+    from ..review.kinds import besides, changed_lines, changed_voices
+    kinds, project = _kinds(kind), _open(path)
     try:
         sa = project.state(a)
         sb = project.state(project.version if b is None else b)
     except ProjectError as exc:
         raise ClefcoreError(2, str(exc)) from None
     va, vb = bar_voices(sa), bar_voices(sb)
+    keys, more = {k for k in va.keys() | vb.keys() if va.get(k) != vb.get(k)}, []
+    before, after = ([*show_marks(s).splitlines(), *show_settings(s).splitlines()] for s in (sa, sb))
+    if "all" in kinds:
+        added, removed = sorted(set(after) - set(before)), sorted(set(before) - set(after))
+    else:
+        keys, in_voices = changed_voices(sa, sb, keys, kinds)
+        added, removed, differing = changed_lines(before, after, kinds)
+        more = besides(in_voices | differing, kinds)
     changed: dict[int, tuple[list[str], list[str]]] = {}
     place = {p.id: k for s in (sa, sb) for k, p in enumerate(s.parts)}
-    for key in sorted((k for k in va.keys() | vb.keys() if va.get(k) != vb.get(k)), key=lambda k: (k[0], place[k[1]], k[1:])):
+    for key in sorted(keys, key=lambda k: (k[0], place[k[1]], k[1:])):
         for lines, score, voices in zip(changed.setdefault(key[0], ([], [])), (sa, sb), (va, vb)):
             if key in voices:
                 lines.append(f"{lane_text(score, *key[1:])} b{key[0]}: {voices[key]}")
-    bars = [{"bar": n, "before": "\n".join(before), "after": "\n".join(after)} for n, (before, after) in changed.items()]
-    ma, mb = ({*show_marks(s).splitlines(), *show_settings(s).splitlines()} for s in (sa, sb))
-    return _ok(a=a, b=project.version if b is None else b, bars=bars, marks_added=sorted(mb - ma),
-               marks_removed=sorted(ma - mb))
+    bars = [{"bar": n, "before": "\n".join(old), "after": "\n".join(new)} for n, (old, new) in changed.items()]
+    return _ok(a=a, b=project.version if b is None else b, bars=bars, marks_added=added, marks_removed=removed,
+               same=not (bars or added or removed), not_compared=more)
 
 
 @_operation

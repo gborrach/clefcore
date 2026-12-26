@@ -39,7 +39,32 @@ clefcore compare original.clef score.musicxml --json
 clefcore export imported.clef score.mid
 ```
 
-Check the note F1 and the per-bar differences. A perfect note match alone cannot verify marks or layout.
+`diff` shows what changed between two versions of a project. `compare` shows what is missing or extra against another score:
+
+- `bars` has the notes, in the bars whose written notes differ, and `note_f1` how well the notes match.
+- `signs` has the slurs, dynamics, articulations, lyrics, chord symbols, grace notes, tempos, clefs and other signs, each with its address.
+- `structure` has the bars, meters, keys, texts of the score, instruments and names.
+- `same` is true when nothing that was compared differs, and `not_compared` names what else does.
+
+`--kind` says what to look at. `compare` and `diff` take the same kinds, and several can be joined by commas:
+
+<div align="center">
+
+| Kind | What it looks at |
+|:---|:---|
+| `notes` | notes, bars, meters and keys: for a transcription or a scan |
+| `notation` | also signs, texts, names and instruments |
+| `playback` | notes, and programs, volume, pan, velocities and tempos |
+| `graphics` | notes, and stems, sides, beams, colours, fonts and line breaks |
+| `all` | all of these; `compare` also lists the same notes written in another way: voices, staves, rests and tied values |
+
+</div>
+
+`compare` starts from `notation`, because two programs seldom agree on the look, and `diff` from `all`, because every difference between two
+versions is an edit. With `--exit-code` both end with 7 when they find a difference, so that a script can stop there.
+
+A MIDI file holds no signs, so only the notes are compared with it, and `not_compared` names the signs of the score.
+
 Simultaneous unisons in different voices or staves count as separate notes. MIDI import merges
 unisons that start and end together, so a comparison with MIDI counts those once. `compare` reads
 written notes: a MIDI file that plays trills or grace notes differs from the score that holds the signs.

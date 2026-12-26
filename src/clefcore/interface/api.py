@@ -121,8 +121,8 @@ class Project:
     def reference(self, source: str = "", *, clear: bool = False) -> dict:
         return ops.reference(self.path, source, clear=clear)
 
-    def compare(self, reference: str = "", *, version: int | None = None) -> dict:
-        return ops.compare(self.path, reference, version=version)
+    def compare(self, reference: str = "", *, version: int | None = None, kind: str = "notation") -> dict:
+        return ops.compare(self.path, reference, version=version, kind=kind)
 
     def apply_structure(self, reference: str = "", *, dry_run: bool = False) -> dict:
         return ops.apply_structure(self.path, reference, dry_run=dry_run, author=self.author)
@@ -143,8 +143,8 @@ class Project:
     def log(self, *, limit: int = 20) -> dict:
         return ops.log(self.path, limit=limit)
 
-    def diff(self, a: int, b: int | None = None) -> dict:
-        return ops.diff(self.path, a, b)
+    def diff(self, a: int, b: int | None = None, *, kind: str = "all") -> dict:
+        return ops.diff(self.path, a, b, kind=kind)
 
     def restore(self, version: int | str) -> dict:
         return ops.restore(self.path, version, author=self.author)

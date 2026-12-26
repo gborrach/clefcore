@@ -20,7 +20,10 @@ Over MCP, call `guide` with `list` or `topic`.
    what is in force already. It must be named, because an edition may print such signs on purpose.
    When you have a reference (a MusicXML file, a MIDI file or another project), `clefcore compare song.clef
    reference.mid` lists, bar by bar, the missing, extra and wrong-length notes, at sounding pitch,
-   in the bars whose written notes differ.
+   in the bars whose written notes differ. It lists the slurs, dynamics, lyrics, tempos and other signs that are missing or extra
+   too, except against MIDI, which has none, or with `--kind notes`. `--kind graphics`
+   or `--kind playback` looks at how the score looks or sounds, and `--kind all` at everything. `clefcore diff song.clef 3` shows what changed
+   since version 3, with the same kinds. What both say is `not compared` differs too.
    `clefcore apply-structure song.clef reference.musicxml` copies keys, meters, tempo and rehearsal marks,
    repeats, voltas, jumps and part groups from a reference with the same bars. `clefcore reference song.clef
    reference.mid` stores the reference in the project; then both commands work without the file. `clefcore show --concert`

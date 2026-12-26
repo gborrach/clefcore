@@ -43,6 +43,20 @@ clefcore diff song.clef 2
 + key b3 F
 ```
 
+`--kind` shows only some of the changes: `notes`, `notation`, `playback` or `graphics`, or several joined by commas. What else changed is named in the
+last line. `compare` takes the [same kinds](Import-export.md#workflow) for another score.
+
+```bash
+clefcore diff song.clef 2 --kind notes
+```
+
+```
+- 11 b2: G5/1
++ 11 b2: A5/1
++ key b3 F
+not compared: notation: signs and texts
+```
+
 `blame` names the last version that changed each bar.
 
 ```bash
