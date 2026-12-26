@@ -33,6 +33,9 @@
   ([#228](https://github.com/gborrach/clefcore/issues/228)).
 - Import keeps tuplets in tuplets when every note is in an inner one, such as nine 16ths under a bracket with a bracket over each three: it reads 3:2 in 3:2. One group
   of brackets that cannot be read no longer takes the others of its voice with it ([#209](https://github.com/gborrach/clefcore/issues/209)).
+- The import report names details that were left out in silence: a rest that counts several bars in one sign, the name of a verse, lyrics in italics, the frame of a
+  rehearsal mark, repeats with wings, and other drawings of the segno and the coda. `--strict` refuses a file with one of them, as with any other loss
+  ([#219](https://github.com/gborrach/clefcore/issues/219)).
 
 ## 0.4.0b1
 

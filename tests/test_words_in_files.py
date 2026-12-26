@@ -48,12 +48,12 @@ def test_a_title_that_the_file_does_not_name(tmp_path):
     assert (score.meta_value("title"), score.meta_value("composer")) == ("Air", "") and not any("first page" in x for x in report.notes)
 
 
-@pytest.mark.parametrize("numbers, verses", [
-    ((" number='part1verse2'", " number='part1verse1'"), (2, 1)), ((" number='1'", " number='chorus'"), (1, 2)),
-    ((" number='chorus'", " number='1'"), (2, 1)), ((" name='refrain'", ""), (2, 1))])
-def test_verses_with_names(tmp_path, numbers, verses):
+@pytest.mark.parametrize("numbers, verses, lost", [
+    ((" number='part1verse2'", " number='part1verse1'"), (2, 1), {}), ((" number='1'", " number='chorus'"), (1, 2), {"verse named chorus": [1]}),
+    ((" number='chorus'", " number='1'"), (2, 1), {"verse named chorus": [1]}), ((" name='refrain'", ""), (2, 1), {"verse named refrain": [1]})])
+def test_verses_with_names(tmp_path, numbers, verses, lost):
     score, report = read(tmp_path, note("C", 2, lyric("one", numbers[0])) + note("D", 2, lyric("two", numbers[1])))
-    assert tuple(e.lyrics[0].verse for e in score.parts[0].events) == verses and report.lossless
+    assert tuple(e.lyrics[0].verse for e in score.parts[0].events) == verses and report.not_represented == lost
 
 
 def test_each_note_of_a_chord_can_have_a_verse(tmp_path):

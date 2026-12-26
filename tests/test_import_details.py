@@ -55,6 +55,13 @@ def ornament(text):
     return note("G", f"<ornaments>{text}</ornaments>") + note("A")
 
 
+def lyric(verse, look=""):
+    return note("G").replace("</note>", f"<lyric {verse}><syllabic>single</syllabic><text{look}>la</text></lyric></note>") + note("A")
+
+
+BAR = note("G") + note("A")
+
+
 @pytest.mark.parametrize("content, lost", [
     (ornament('<inverted-mordent long="yes" approach="below"/>'), ["inverted-mordent approach", "inverted-mordent long"]),
     (ornament('<mordent long="yes" departure="above"/>'), ["mordent departure", "mordent long"]),
@@ -92,6 +99,17 @@ def ornament(text):
     ("<attributes><key><fifths>9</fifths></key></attributes>" + note("G") + note("A"), ["key of 9 sharps"]),
     ("<harmony>" + "<root><root-step>C</root-step></root><kind>major</kind>" * 2 + "</harmony>" + note("G") + note("A"),
      ["harmony with two chords"]),
+    ("<attributes><measure-style><multiple-rest>8</multiple-rest></measure-style></attributes>" + BAR, ["rest of several bars in one sign"]),
+    (lyric('number="1" name="Chorus"'), ["verse named Chorus"]),
+    (lyric('name="Refrain 2"'), ["verse named Refrain 2"]),
+    (lyric('number="1"', ' font-style="italic"'), ["lyric in italics"]),
+    *((direction(f'<rehearsal enclosure="{x}">A</rehearsal>') + BAR, [f"rehearsal mark with the frame {x}"]) for x in ("circle", "oval", "diamond")),
+    (direction('<rehearsal enclosure="none">A</rehearsal>') + BAR, ["rehearsal mark without a frame"]),
+    (BAR + '<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward" winged="curved"/></barline>', ["repeat with wings"]),
+    (direction('<segno smufl="segnoSerpent1"/>') + BAR, ["segno drawn as segnoSerpent1"]),
+    (direction('<coda smufl="codaSquare"/>') + BAR, ["coda drawn as codaSquare"]),
+    (note("G").replace("<type>half</type>", '<type>quarter</type><notehead filled="no">normal</notehead>') + note("A"), ["notehead filled no"]),
+    (note("G").replace("</type>", '</type><notehead filled="yes">diamond</notehead>') + note("A"), ["notehead filled yes"]),
     (chord("major", "").replace("</root-step>", "</root-step><root-alter>0.5</root-alter>") , ["harmony with a quarter tone"]),
 ])
 def test_a_dropped_detail_is_reported(tmp_path, content, lost):
@@ -114,6 +132,12 @@ def test_a_dropped_detail_is_reported(tmp_path, content, lost):
     note("G").replace("<note>", "<note><cue/>").replace("<type>", '<type size="cue">') + note("A"),
     note("G").replace("</type>", '</type><stem>up</stem><notehead filled="no">normal</notehead>') + note("A"),
     chord("major-seventh", "Maj7"), chord("major", ""),
+    "<attributes><measure-style><multiple-rest>1</multiple-rest></measure-style></attributes>" + BAR,
+    *(lyric(x) for x in ('number="1"', 'name="1"', 'name="Verse"', 'number="1" name="verse 1"', 'name="part1verse2"')),
+    lyric('number="1"', ' font-style="normal"'),
+    *(direction(f"<rehearsal{x}>A</rehearsal>") + BAR for x in ("", ' enclosure="square"', ' enclosure="rectangle"')),
+    BAR + '<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward" winged="none"/></barline>',
+    direction("<segno/>") + BAR, direction('<segno smufl="segno"/>') + BAR, direction('<coda smufl="coda"/>') + BAR,
 ])
 def test_a_plain_sign_is_not_reported(tmp_path, content):
     assert one(tmp_path, content).lossless
@@ -131,9 +155,6 @@ def test_notes_of_a_chord_that_change_are_reported(tmp_path):
 
 def key(fifths, number=""):
     return f"<key{number}><fifths>{fifths}</fifths></key>"
-
-
-BAR = note("G") + note("A")
 
 
 def own(score):

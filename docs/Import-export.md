@@ -169,10 +169,11 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 
 | Group | Named in the report |
 |:---|:---|
-| Notes | Notes with neither a pitch nor a percussion sound, pitches rounded to a quarter tone (`microtone`), accidental signs of other microtonal systems, hidden notes, notes larger than usual |
+| Notes | Notes with neither a pitch nor a percussion sound, pitches rounded to a quarter tone (`microtone`), accidental signs of other microtonal systems, hidden notes, notes larger than usual, note heads that are open or filled against the usual |
 | Keys and meters | Keys written as single steps, modes other than major and minor, bars where one staff of a part has a key of its own |
-| Bars and lines | Bar lines inside a bar or at its start, pedal signs of other kinds, details of a sign that is read, such as `wedge niente` |
+| Bars and lines | A rest that counts several bars in one sign, which is written out bar by bar, repeats with wings, bar lines inside a bar or at its start, pedal signs of other kinds, details of a sign that is read, such as `wedge niente` |
 | Playback without a sign | `sound dynamics without a sign`, `swing`, `note time-only` |
+| Texts and marks | The name of a verse, such as `verse named Chorus`, lyrics in italics, a rehearsal mark with another frame than a square or a rectangle, and a segno or a coda in another drawing, such as `segno drawn as segnoSerpent1` |
 | Tempo | A metronome mark without a number or with two note values, and signs that are there but not printed, such as `hidden clef` |
 | The work | What the file says about the work and the score has no field for, such as its editor |
 
@@ -188,7 +189,10 @@ Where a file leaves a gap in a voice it prints nothing there, so the rest that f
 and not the tempo, as MusicXML says; in files of MuseScore it is the place of the tempo, since MuseScore writes a tempo that
 changes inside a long note this way.
 A note with a triple sharp or flat keeps its sound and takes a simpler spelling. Bookmarks and the page positions of elements
-are not kept. Fonts, positions and page layout are left out without naming them.
+are not kept.
+
+These differences change neither what is read nor what is played, and are left out without naming them: fonts, sizes, positions and page layout, the direction in
+which a fermata opens, natural signs that cancel an old key, a text of an ending that says only its numbers, and the names of verses that are numbers.
 
 ## Output
 
