@@ -220,6 +220,12 @@ PyPI account with repository owner `gborrach`, repository `clefcore`, workflow
 authentication for both accounts. GitHub Actions obtains short-lived
 credentials through OIDC.
 
+The workflow also builds `clefcore-VERSION.mcpb`, the file that installs the server in a
+desktop application, as the artifact `desktop`. It starts the published package, so attach
+it to the GitHub release only after the version is on PyPI, and open it once to check that it
+starts. To try a version before, put its package inside:
+`python tools/build_bundle.py FOLDER --wheel dist/clefcore-VERSION-py3-none-any.whl`.
+
 After publishing a version, generate its compatibility fixtures with
 `tools/make_compatibility_fixtures.py` from the tagged source and add them to
 `tests/fixtures/compatibility`. Never regenerate the fixtures of an earlier version.

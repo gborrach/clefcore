@@ -67,6 +67,8 @@
   [Tool calling](docs/Tool-calling.md) has a complete program ([#232](https://github.com/gborrach/clefcore/issues/232)).
 - `clefcore mcp --folder DIR` holds the server to one folder: names are relative to it, and a file outside it is refused, also through a link
   ([#232](https://github.com/gborrach/clefcore/issues/232)).
+- One file installs the MCP server in a desktop application that supports `.mcpb`, such as Claude Desktop: open it and choose the folder with the scores. Python and the packages come by
+  themselves. It is built for each release with `tools/build_bundle.py` ([#232](https://github.com/gborrach/clefcore/issues/232)).
 
 ## 0.4.0b1
 
