@@ -107,6 +107,21 @@
      "type": "str"
     }
    },
+   "compare_files": {
+    "score": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "reference": {
+     "by": "position",
+     "type": "Project or path"
+    },
+    "kind": {
+     "by": "name",
+     "default": "notation",
+     "type": "str"
+    }
+   },
    "describe": {
     "bars": {
      "by": "position",
@@ -1495,6 +1510,23 @@
     }
    }
   },
+  "compare_files": {
+   "required": [
+    "score",
+    "reference"
+   ],
+   "arguments": {
+    "score": {
+     "type": "string"
+    },
+    "reference": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    }
+   }
+  },
   "apply_structure": {
    "required": [],
    "arguments": {
@@ -2514,12 +2546,14 @@
    "matched": "number",
    "not_compared": "list",
    "not_compared[]": "str",
+   "not_read": "list",
    "note_f1": "number",
    "ok": "bool",
    "reference_name": "str",
    "reference_notes": "number",
    "same": "bool",
    "schema": "str",
+   "score_name": "str",
    "score_notes": "number",
    "signs": "list",
    "signs[]": "object",
@@ -2530,6 +2564,33 @@
    "structure": "list",
    "structure[]": "str",
    "version": "number"
+  },
+  "compare-files": {
+   "bars": "list",
+   "bars[]": "object",
+   "bars[].bar": "number",
+   "bars[].extra": "list",
+   "bars[].extra[]": "str",
+   "bars[].lengths": "list",
+   "bars[].lengths[]": "str",
+   "bars[].missing": "list",
+   "bars[].missing[]": "str",
+   "bars[].part": "str",
+   "matched": "number",
+   "not_compared": "list",
+   "not_compared[]": "str",
+   "not_read": "list",
+   "note_f1": "number",
+   "ok": "bool",
+   "reference_name": "str",
+   "reference_notes": "number",
+   "same": "bool",
+   "schema": "str",
+   "score_name": "str",
+   "score_notes": "number",
+   "signs": "list",
+   "structure": "list",
+   "structure[]": "str"
   },
   "describe": {
    "ok": "bool",

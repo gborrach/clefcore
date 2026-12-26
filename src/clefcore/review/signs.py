@@ -192,19 +192,19 @@ def differences(score: Score, ref: Score, kinds: Collection[str], others: Iterab
     return [rows[key] for key in sorted(rows)]
 
 
-def not_held(score: Score, kinds: Collection[str]) -> list[str]:
-    """What is not compared with a MIDI file, in words: the signs, sounds and looks that the score has, and the kinds asked for. Such a
+def not_held(scores: Collection[Score], kinds: Collection[str]) -> list[str]:
+    """What is not compared with a MIDI file, in words: the signs, sounds and looks that the scores have, and the kinds asked for. Such a
     file has notes only. Every score has a clef where it starts, which says nothing."""
-    places, found = Places(score), {"texts of the score"} if score.meta else set()
-    found.update(x.group for x in score_signs(score, places))
-    for p in score.parts:
-        found.update(x.group for x in part_signs(score, p, places) if x.at or x.group != "clefs")
-    out = [f"notation: {', '.join(sorted(found))}"] if found else []
-    if "playback" in kinds or any(True for p in score.parts for _ in sound_signs(score, p, places)):
-        out.append(PLAYBACK)
-    if "graphics" in kinds or any(True for p in (None, *score.parts) for _ in look_signs(score, p, places)):
-        out.append(GRAPHICS)
-    return out
+    found = {"texts of the score"} if any(s.meta for s in scores) else set()
+    named = {k for k in kinds if k in ("playback", "graphics")}
+    for s in scores:
+        places = Places(s)
+        found.update(x.group for x in score_signs(s, places))
+        for p in s.parts:
+            found.update(x.group for x in part_signs(s, p, places) if x.at or x.group != "clefs")
+            named.update(x.group for x in chain(sound_signs(s, p, places), look_signs(s, p, places)))
+        named.update(x.group for x in look_signs(s, None, places))
+    return ([f"notation: {', '.join(sorted(found))}"] if found else []) + [text for k, text in (("playback", PLAYBACK), ("graphics", GRAPHICS)) if k in named]
 
 
 def score_texts(score: Score, ref: Score) -> list[str]:

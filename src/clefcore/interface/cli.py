@@ -55,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
                            formatter_class=argparse.RawDescriptionHelpFormatter)
         p.add_argument("--json", action="store_true", help=JSON_HELP)
         if op.project:
-            p.add_argument("file", help=FILE_HELP)
+            p.add_argument("file", help=op.extra.get("file_help", FILE_HELP))
         for param in op.params:
             _add_param(p, param)
         if op.extra.get("command_file"):
@@ -178,6 +178,7 @@ def human(command: str, r: dict) -> str:
             lines.append(f"b{b['bar']}{b['part'] and ' ' + b['part']}: " + " | ".join(items))
         lines.append(f"{r['matched']} of {r['reference_notes']} reference notes matched; "
                      f"{r['score_notes']} notes in the score; note F1 {r['note_f1']}")
+        lines += [f"not read from the {x}" for x in r["not_read"]]
         lines += [f"not compared: {x}" for x in r["not_compared"]]
         lines += r.get("notes", [])
         return (f"same {'in what was compared' if r['not_compared'] else 'as the reference'}\n" if r["same"] else "") + "\n".join(lines)

@@ -43,6 +43,7 @@ CALLS = [
     ("import", {"source": "a.musicxml", "path": "back.clef", "strict": True}), ("import", {"source": "a.mid", "path": "midi.clef", "quantize": "1/8"}),
     ("import", {"source": "none.xml", "path": "none.clef"}),
     ("reference", {"source": "a.musicxml"}), ("reference", {}), ("compare", {}), ("compare", {"reference": "a.mid", "version": 1}), ("compare", {"reference": "a.musicxml", "version": 1, "kind": "notes"}), ("compare", {"reference": "a.musicxml", "version": 1}),
+    ("compare-files", {"score": "a.mid", "reference": "a.musicxml", "kind": "notes"}), ("compare-files", {"score": "a.cleft", "reference": "a.clef"}), ("compare-files", {"score": "none.xml", "reference": "a.mid"}),
     ("apply-structure", {"dry_run": True}), ("apply-structure", {"reference": "a.musicxml"}), ("apply-structure", {}, "pickup.clef"),
     ("reference", {"clear": True}), ("compare", {}),
     ("performance", {"source": "a.mid"}), ("performance", {}), ("align", {}), ("align", {"performance": "a.mid", "parts": "violin", "version": 2, "unfold": True}),

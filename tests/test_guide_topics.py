@@ -247,7 +247,7 @@ def test_operation_examples_run(tmp_path, monkeypatch, capsys, name, example):
             ops.edit("song.clef", [f"rehearsal b{v} A"])
     if name == "redo":
         ops.undo("song.clef")
-    for other in ("original.musicxml", "score.musicxml", "take.mid"):
+    for other in ("original.musicxml", "corrected.musicxml", "score.musicxml", "take.mid"):
         ops.export("song.clef", other)
     for other in ("base", "mine", "yours", "first", "second", "page-1", "page-2", "page-3", "violin", "piano"):
         ops.new(f"{other}.clef", parts="piano" if other != "violin" else "violin", bars=2)

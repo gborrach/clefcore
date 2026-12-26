@@ -198,14 +198,21 @@ OPERATIONS: tuple[Operation, ...] = (
                   Param("clear", "bool", "remove the stored reference", False),
               ), tool_summary="Store a reference file in the project for compare and apply_structure, show it "
                               "(no file) or remove it (clear)."),
-    Operation("compare", "what is missing or extra against a reference (MusicXML, MXL, notated MIDI or a .clef project; "
-              "default: the stored reference)", ops.compare, (
+    Operation("compare", "what is missing or extra against a reference (MusicXML, MXL, notated MIDI, .cleft or a .clef project; "
+              "default: the stored reference); the score can be such a file as well", ops.compare, (
         Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
               positional=True, optional_positional=True), AT,
         COMPARED,
-    ), tool_summary="What is missing or extra against a reference file (MusicXML, MXL, notated MIDI or .clef), or against the stored "
+    ), tool_summary="What is missing or extra against a reference file (MusicXML, MXL, notated MIDI, .cleft or .clef), or against the stored "
                     "reference, bar by bar: notes, signs and texts, and with `kind` how it looks or sounds. `diff` compares two versions of the project.",
-        extra={"exit_code": True}),
+        extra={"file_help": "the score: a project (.clef), or a file that `import` reads", "exit_code": True}),
+    Operation("compare-files", "what is missing or extra in a score against a reference, both files of any kind that `import` reads or .clef projects",
+              ops.compare_files, (
+        Param("score", help="the score: MusicXML, MXL, notated MIDI, .cleft or .clef", required=True, positional=True),
+        Param("reference", help="the file to compare it with", required=True, positional=True),
+        COMPARED,
+    ), project=False, cli=False, tool_summary="`compare` for two files, without a project: what is missing or extra in the score against "
+                                              "the reference. Nothing is written."),
     Operation("apply-structure", "copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part "
               "groups from a reference with the same bars (default: the stored reference)", ops.apply_structure, (
                   Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
@@ -358,7 +365,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "align": ('clefcore align song.clef take.mid --unfold',),
     "fit": ('clefcore fit song.clef take.mid',),
     "reference": ('clefcore reference song.clef original.musicxml',),
-    "compare": ('clefcore compare song.clef original.musicxml',),
+    "compare": ('clefcore compare song.clef original.musicxml', 'clefcore compare corrected.musicxml original.musicxml'),
     "apply-structure": ('clefcore apply-structure song.clef original.musicxml --dry-run',),
     "check": ('clefcore check song.clef',),
     "repair": ('clefcore repair song.clef open-tie,overlap --dry-run',),
@@ -387,7 +394,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
 }
 
 # what an operation does to files, for the hints MCP clients use when they ask for permission
-READS = {"guide", "open", "info", "show", "describe", "view", "fit", "compare", "check", "log", "diff", "find", "summary",
+READS = {"guide", "open", "info", "show", "describe", "view", "fit", "compare", "compare-files", "check", "log", "diff", "find", "summary",
          "blame", "instruments"}
 REPLACES = {"performance", "reference", "align", "render", "proof", "export", "tag", "compact", "upgrade"}
 OPERATIONS = tuple(replace(op, examples=op.examples or EXAMPLES.get(op.name, ()),

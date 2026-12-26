@@ -117,6 +117,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `fit` | — | `performance` (string), `parts` (string), `version` (integer), `unfold` (boolean) |
 | `reference` | — | `source` (string), `clear` (boolean) |
 | `compare` | — | `reference` (string), `version` (integer), `kind` (string) |
+| `compare_files` | `score` (string), `reference` (string) | `kind` (string) |
 | `apply_structure` | — | `reference` (string), `dry_run` (boolean) |
 | `check` | — | — |
 | `repair` | — | `codes` (string), `dry_run` (boolean), `message` (string) |

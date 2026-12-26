@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections import defaultdict
 from fractions import Fraction
 from pathlib import Path
+from typing import NamedTuple
 
 from ..score.model import Score
 from .kinds import WRITING
@@ -23,24 +24,40 @@ from ..editing.cleftext import _bare, address_text, format_whole
 Q = Fraction
 
 
-def load_reference(path: str, notes: list[str] | None = None) -> tuple[Score, bool]:
-    """(score, spelled): a MusicXML/MXL file, a notated MIDI file, a .clef project, or a PDF or
-    image of printed music (through Audiveris), whose report goes to `notes`."""
-    low = path.lower()
-    if low.endswith((".mid", ".midi")):
-        from ..formats.midi import read_midi
-        return read_midi(path)[0], False
+class Source(NamedTuple):
+    """A score read for a comparison."""
+    score: Score
+    spelled: bool                    # False: MIDI, which holds notes without their names and no signs
+    name: str
+    not_read: tuple[str, ...] = ()   # what the file holds and the score does not
+    notes: tuple[str, ...] = ()      # of a scan: what the program that read it said
+
+
+def read_source(path: str) -> Source:
+    """A score from any file that `import` reads, or from a .clef project. Nothing is written."""
+    low, name = path.lower(), Path(path).name
     if low.endswith(".clef"):
         from ..history.project import Project
-        return Project.open(path).score, True
+        return Source(Project.open(path).score, True, name)
+    if low.endswith(".cleft"):
+        from ..formats.textformat import loads
+        return Source(loads(Path(path).read_text(encoding="utf-8")), True, name)
+    from ..adapters.extras import FORMATS, read_other
     from ..adapters.omr import is_scan, read_scan
-    if is_scan(low):
-        score, report = read_scan(path)
-        if notes is not None:
-            notes += report.notes
-        return score, True
+    from ..formats.midi import read_midi
     from ..formats.musicxml_reader import read_musicxml
-    return read_musicxml(path)[0], True
+    midi, scan = low.endswith((".mid", ".midi")), is_scan(low)
+    score, report = (read_midi if midi else read_scan if scan else read_other if Path(low).suffix in FORMATS else read_musicxml)(path)
+    lost = [f"{tag} (bars {', '.join(map(str, bars[:8]))}{'…' if len(bars) > 8 else ''})" for tag, bars in sorted(report.not_represented.items())]
+    return Source(score, not midi, name, (*lost, *report.altered), tuple(report.notes) if scan else ())
+
+
+def load_reference(path: str, notes: list[str] | None = None) -> tuple[Score, bool]:
+    """(score, spelled) of `read_source`; what was said of a scan goes to `notes`."""
+    source = read_source(path)
+    if notes is not None:
+        notes += source.notes
+    return source.score, source.spelled
 
 
 def sounding_notes(score: Score, part_index: int) -> list[tuple[Q, int, Q, str]]:
@@ -88,7 +105,7 @@ def _pair(mine: list[tuple[Q, str, Q]], theirs: list[tuple[Q, str, Q]], spelled:
     without a partner. Notes equal in length and name are paired first, then notes equal in length
     (against MIDI also as played), then the rest in order of length."""
     agree = [lambda a, b: a[0] == b[0] and a[1] == b[1]] if spelled else []
-    agree += [lambda a, b: a[0] == b[0], lambda a, b: not spelled and a[2] == b[0], lambda a, b: True]
+    agree += [lambda a, b: a[0] == b[0], lambda a, b: not spelled and (a[2] == b[0] or a[0] == b[2]), lambda a, b: True]
     mine, pairs = list(mine), []
     left = list(theirs)
     for test in agree:
@@ -141,8 +158,10 @@ def _bars_of(score: Score, on: Q, midi: int, d: Q, differing: set[int], others) 
     return first
 
 
-def compare(score: Score, ref: Score, spelled: bool = True, kinds: tuple[str, ...] = ("notes", "notation")) -> dict:
+def compare(score: Score, ref: Score, spelled: bool = True, kinds: tuple[str, ...] = ("notes", "notation"), score_spelled: bool = True) -> dict:
     from .signs import differences, not_held, score_texts, unlisted, writing
+    with_signs = [s for s, holds in ((score, score_spelled), (ref, spelled)) if holds] or [score, ref]
+    spelled = spelled and score_spelled
     structure: list[str] = []
     if len(score.bars) != len(ref.bars):
         structure.append(f"the score has {len(score.bars)} bars, the reference {len(ref.bars)}")
@@ -197,9 +216,9 @@ def compare(score: Score, ref: Score, spelled: bool = True, kinds: tuple[str, ..
                     diffs[n]["extra"].append(addr)
                 else:
                     matched += 1
-                    (mine_d, mine_name, played), (d, name, _) = a, b
+                    (mine_d, mine_name, played), (d, name, ref_played) = a, b
                     n, addr = where(on, mine_name, midi=midi, d=max(d, mine_d)) if mine_d != d else where(on, mine_name)
-                    if mine_d != d and (spelled or played != d):     # a MIDI reference plays staccato short
+                    if mine_d != d and (spelled or played != d and ref_played != mine_d):     # MIDI plays staccato short
                         diffs[n]["lengths"].append(f"{addr} is {format_whole(mine_d)}, reference {format_whole(d)}")
                     if spelled and mine_name != name:
                         diffs[n]["spelling"].append(f"{addr} is spelled {mine_name}, reference {name}")
@@ -210,7 +229,7 @@ def compare(score: Score, ref: Score, spelled: bool = True, kinds: tuple[str, ..
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     signs: list[dict] = []
     if not spelled:                                   # MIDI holds no signs, so none is missing there or extra here
-        not_compared = not_held(score, kinds)
+        not_compared = not_held(with_signs, kinds)
     else:
         structure += score_texts(score, ref) if "notation" in kinds else []
         otherwise = writing(score, ref, {(row["part"], row["bar"]) for row in bars})
