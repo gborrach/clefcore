@@ -75,6 +75,8 @@
 - The new page [Build on Clefcore](docs/Embedding.md) shows how to use it inside another program: a complete example, errors that a person or an agent can correct, several programs on one
   project, and what may change during the beta. A table made from the source has the name of each operation in Python, the command line and MCP
   ([#227](https://github.com/gborrach/clefcore/issues/227)).
+- The README begins with what sets Clefcore apart: an edit applied whole or not at all, what it changed in each bar, and the check against another score. It lists the ways to use Clefcore and
+  the clients that were tried ([#226](https://github.com/gborrach/clefcore/issues/226)).
 
 ## 0.4.0b1
 
