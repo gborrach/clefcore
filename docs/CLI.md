@@ -66,6 +66,7 @@ itself is not valid, standard error explains it and the exit code is 2.
 | 4 | Missing optional component |
 | 5 | Conflict |
 | 6 | File error |
+| 7 | There are differences: only from `compare` and `diff` with `--exit-code` |
 
 </div>
 
@@ -97,7 +98,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `align` | `file` `[performance]` `--parts` `--at` `--match` `--unfold` | align a performance (MIDI; default: the stored one) with the score: notes paired, missing and extra, bar by bar, with tempo (the [align] extra) |
 | `fit` | `file` `[performance]` `--parts` `--at` `--unfold` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
 | `reference` | `file` `[source]` `--clear` | store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), show it, or remove it with --clear |
-| `compare` | `file` `[reference]` `--at` | differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
+| `compare` | `file` `[reference]` `--at` `--kind` | what is missing or extra against a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
 | `apply-structure` | `file` `[reference]` `--dry-run` `--author` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
 | `check` | `file` | validate the score |
 | `repair` | `file` `[codes]` `--dry-run` `--message` `-m` `--author` | preview or apply targeted repairs for score diagnostics |
@@ -105,7 +106,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `proof` | `file` `output` `--parts` `--at` `--engine` `--staff-size` | the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore |
 | `export` | `file` `output` `--format` `--parts` `--each` `--unfold` `--as-written` `--without-ornaments` `--without-fermatas` `--bars` `--ties` | export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei (by extension or --format) |
 | `log` | `file` `--limit` | list versions, newest first |
-| `diff` | `file` `a` `[b]` | bars and marks that differ between versions a and b (default: current) |
+| `diff` | `file` `a` `[b]` `--kind` | bars and marks that differ between versions a and b (default: current) |
 | `restore` | `file` `version` `--author` | make an earlier version current (as a new version) |
 | `undo` | `file` `--author` | go back one step (as a new version); repeat to go further back |
 | `redo` | `file` `--author` | go forward again after undo |

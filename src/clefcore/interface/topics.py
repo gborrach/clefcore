@@ -10,7 +10,7 @@ from difflib import get_close_matches
 
 from ..editing import lookup
 from ..editing.reference import ENTRIES, Command, details
-from .operations import (AUTHOR_HELP, BY_NAME, BY_TOOL, COMMAND_FILE_HELP, FILE_HELP, JSON_HELP, OPERATIONS,
+from .operations import (AUTHOR_HELP, BY_NAME, BY_TOOL, COMMAND_FILE_HELP, EXIT_CODE_HELP, FILE_HELP, JSON_HELP, OPERATIONS,
                          Operation)
 from .ops import ClefcoreError
 
@@ -64,6 +64,8 @@ def _arguments(op: Operation) -> list[dict]:
             KINDS.get(p.kind, "string"), p.help, p.required, p.default, p.values)
     if op.extra.get("command_file"):
         add("--file", None, "string", COMMAND_FILE_HELP)
+    if op.extra.get("exit_code"):
+        add("--exit-code", None, "boolean", EXIT_CODE_HELP)
     if op.author:
         add("--author", None, "string", AUTHOR_HELP)
     add("--json", None, "boolean", JSON_HELP, default=False)

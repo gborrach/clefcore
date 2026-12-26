@@ -7,7 +7,8 @@ bar whose written notes differ (a note tied across a bar line counts in each bar
 a changed bar does not drag in its neighbour; a tie that alone changed is reported where the tied
 note starts. Simultaneous unisons count one by one: equal lengths (and spellings) are paired first.
 MIDI import merges unisons that start and end together, so against MIDI those count once.
-Structure (bars, meters, keys) is compared too.
+Structure (bars, meters, keys) is compared too, and so are the signs and texts (signs.py), unless the reference is a MIDI
+file or only the notes are asked for. The graphics and the playback are compared on request. `same` is about what was compared, and `not_compared` names the rest.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from ..score.model import Score
+from .kinds import WRITING
 from ..editing.cleftext import _bare, address_text, format_whole
 
 Q = Fraction
@@ -139,8 +141,9 @@ def _bars_of(score: Score, on: Q, midi: int, d: Q, differing: set[int], others) 
     return first
 
 
-def compare(score: Score, ref: Score, spelled: bool = True) -> dict:
-    structure = []
+def compare(score: Score, ref: Score, spelled: bool = True, kinds: tuple[str, ...] = ("notes", "notation")) -> dict:
+    from .signs import differences, not_held, score_texts, unlisted, writing
+    structure: list[str] = []
     if len(score.bars) != len(ref.bars):
         structure.append(f"the score has {len(score.bars)} bars, the reference {len(ref.bars)}")
     if score.has_pickup != ref.has_pickup:
@@ -205,10 +208,19 @@ def compare(score: Score, ref: Score, spelled: bool = True) -> dict:
     precision = matched / total_score if total_score else 1.0
     recall = matched / total_ref if total_ref else 1.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    return {"structure": structure, "bars": bars, "matched": matched, "reference_notes": total_ref,
-            "score_notes": total_score, "note_f1": round(f1, 4), "same": not structure and not bars}
+    signs: list[dict] = []
+    if not spelled:                                   # MIDI holds no signs, so none is missing there or extra here
+        not_compared = not_held(score, kinds)
+    else:
+        structure += score_texts(score, ref) if "notation" in kinds else []
+        otherwise = writing(score, ref, {(row["part"], row["bar"]) for row in bars})
+        signs = differences(score, ref, kinds, otherwise if "all" in kinds else [])
+        not_compared = unlisted(score, ref, kinds) + ([WRITING] if otherwise and "all" not in kinds else [])
+    return {"structure": structure, "bars": bars, "signs": signs, "matched": matched, "reference_notes": total_ref,
+            "score_notes": total_score, "note_f1": round(f1, 4), "same": not structure and not bars and not signs,
+            "not_compared": not_compared}
 
 
-def compare_files(score: Score, reference: str | Path) -> dict:
+def compare_files(score: Score, reference: str | Path, kinds: tuple[str, ...] = ("notes", "notation")) -> dict:
     ref, spelled = load_reference(str(reference))
-    return compare(score, ref, spelled)
+    return compare(score, ref, spelled, kinds)

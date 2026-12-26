@@ -116,7 +116,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `align` | — | `performance` (string), `parts` (string), `version` (integer), `match` (string), `unfold` (boolean) |
 | `fit` | — | `performance` (string), `parts` (string), `version` (integer), `unfold` (boolean) |
 | `reference` | — | `source` (string), `clear` (boolean) |
-| `compare` | — | `reference` (string), `version` (integer) |
+| `compare` | — | `reference` (string), `version` (integer), `kind` (string) |
 | `apply_structure` | — | `reference` (string), `dry_run` (boolean) |
 | `check` | — | — |
 | `repair` | — | `codes` (string), `dry_run` (boolean), `message` (string) |
@@ -124,7 +124,7 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 | `proof` | `output` (string) | `parts` (string), `version` (integer), `engine` (string), `staff_size` (number) |
 | `export` | `output` (string) | `format` (string), `parts` (string), `each` (boolean), `unfold` (boolean), `as_written` (boolean), `without_ornaments` (boolean), `without_fermatas` (boolean), `bars` (string), `ties` (boolean) |
 | `log` | — | `limit` (integer) |
-| `diff` | `a` (integer) | `b` (integer) |
+| `diff` | `a` (integer) | `b` (integer), `kind` (string) |
 | `restore` | `version` (integer or string) | — |
 | `undo` | — | — |
 | `redo` | — | — |

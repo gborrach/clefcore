@@ -111,13 +111,13 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `fit(performance='', *, parts='', version=None, unfold=False)` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
 | `performance(source='', *, clear=False)` | store or inspect a performance, or remove it with clear=True |
 | `reference(source='', *, clear=False)` | store or inspect a reference score, or remove it with clear=True |
-| `compare(reference='', *, version=None)` | differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
+| `compare(reference='', *, version=None, kind='notation')` | what is missing or extra against a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
 | `apply_structure(reference='', *, dry_run=False)` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
 | `export(output, *, format='', parts='', each=False, unfold=False, as_written=False, without_ornaments=False, without_fermatas=False, bars='', ties=False)` | write the score to a file, inferring the format unless format is set |
 | `render(output, *, bars='', parts='', version=None, engine='verovio', staff_size=None)` | draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore |
 | `proof(output, *, parts='', version=None, engine='verovio', staff_size=None)` | the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore |
 | `log(*, limit=20)` | list versions, newest first |
-| `diff(a, b=None)` | bars and marks that differ between versions a and b (default: current) |
+| `diff(a, b=None, *, kind='all')` | bars and marks that differ between versions a and b (default: current) |
 | `restore(version)` | make an earlier version current (as a new version) |
 | `undo()` | go back one step (as a new version); repeat to go further back |
 | `redo()` | go forward again after undo |

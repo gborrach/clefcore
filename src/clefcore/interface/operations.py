@@ -70,6 +70,9 @@ MESSAGE = Param("message", help="the version's message", default="", short="-m")
 KEEP_SIGNS = Param("keep_signs", "bool", "keep a meter, key, tempo or clef that says what is in force already", False)
 DRY_RUN = Param("dry_run", "bool", "report what would change and change nothing", False)
 AT = Param("version", "int", "an earlier version (default: the current one)", cli="--at")
+COMPARED = Param("kind", help="what to look at: notes (with bars, meters and keys), notation (also signs and texts), playback (also programs, velocities "
+                 "and tempos), graphics (also stems, sides and breaks) or all, or several joined by commas", default="notation")
+EXIT_CODE_HELP = "exit with 7 when there are differences, for scripts"
 PARTS = Param("parts", help="part ids separated by commas (default all)", default="")
 ENGINE = Param("engine", help="the program that draws; verovio needs the [render] extra; musescore needs an installed MuseScore 4, runs it without "
                "a window and draws the system and page breaks", default="verovio", values=("verovio", "musescore"))
@@ -195,12 +198,14 @@ OPERATIONS: tuple[Operation, ...] = (
                   Param("clear", "bool", "remove the stored reference", False),
               ), tool_summary="Store a reference file in the project for compare and apply_structure, show it "
                               "(no file) or remove it (clear)."),
-    Operation("compare", "differences from a reference (MusicXML, MXL, notated MIDI or a .clef project; "
+    Operation("compare", "what is missing or extra against a reference (MusicXML, MXL, notated MIDI or a .clef project; "
               "default: the stored reference)", ops.compare, (
         Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
               positional=True, optional_positional=True), AT,
-    ), tool_summary="Differences from a reference file (MusicXML, MXL, notated MIDI or .clef), or from the stored "
-                    "reference, bar by bar."),
+        COMPARED,
+    ), tool_summary="What is missing or extra against a reference file (MusicXML, MXL, notated MIDI or .clef), or against the stored "
+                    "reference, bar by bar: notes, signs and texts, and with `kind` how it looks or sounds. `diff` compares two versions of the project.",
+        extra={"exit_code": True}),
     Operation("apply-structure", "copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part "
               "groups from a reference with the same bars (default: the stored reference)", ops.apply_structure, (
                   Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
@@ -252,7 +257,8 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("diff", "bars and marks that differ between versions a and b (default: current)", ops.diff, (
         Param("a", "int", "the earlier version", required=True, positional=True),
         Param("b", "int", "the later version (default: the current one)", positional=True, optional_positional=True),
-    )),
+        replace(COMPARED, default="all"),
+    ), extra={"exit_code": True}),
     Operation("restore", "make an earlier version current (as a new version)", ops.restore, (
         Param("version", "version", "a version number or a tag", required=True, positional=True),
     ), author=True),
@@ -360,7 +366,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {
     "proof": ('clefcore proof song.clef proof.pdf', 'clefcore proof song.clef proof.pdf --staff-size 5.5'),
     "export": ('clefcore export song.clef song.musicxml', 'clefcore export song.clef song.mid --parts violin --as-written',),
     "log": ('clefcore log song.clef --limit 5',),
-    "diff": ('clefcore diff song.clef 3 5',),
+    "diff": ('clefcore diff song.clef 3 5', 'clefcore diff song.clef 3 --kind notes'),
     "restore": ('clefcore restore song.clef 3',),
     "undo": ('clefcore undo song.clef',),
     "redo": ('clefcore redo song.clef',),
