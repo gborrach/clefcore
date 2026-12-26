@@ -106,4 +106,4 @@ The tools run in your program. Clefcore sends nothing to a service: what the mod
 
 ---
 
-← [MCP](MCP.md) · [Documentation](Home.md) · [Answers](Answers.md) →
+← [Agents](Agents.md) · [Documentation](Home.md) · [Answers](Answers.md) →

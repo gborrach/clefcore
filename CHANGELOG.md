@@ -69,6 +69,9 @@
   ([#232](https://github.com/gborrach/clefcore/issues/232)).
 - One file installs the MCP server in a desktop application that supports `.mcpb`, such as Claude Desktop: open it and choose the folder with the scores. Python and the packages come by
   themselves. It is built for each release with `tools/build_bundle.py` ([#232](https://github.com/gborrach/clefcore/issues/232)).
+- The folder `plugin` gives the MCP server and a short skill to the agents that people use, in the open Agent Plugins format and in those of Claude Code and Gemini CLI. The files come from
+  one source and start a fixed version of the package with `uvx`. The new page [Agents](docs/Agents.md) has the steps for each client and says which were tried
+  ([#223](https://github.com/gborrach/clefcore/issues/223)).
 
 ## 0.4.0b1
 

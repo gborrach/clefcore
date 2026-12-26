@@ -1,0 +1,15 @@
+{
+  "name": "clefcore",
+  "owner": {
+    "name": "The clefcore authors",
+    "url": "https://github.com/gborrach/clefcore"
+  },
+  "description": "Write, edit and check music scores: MusicXML, MIDI, page images and a history of every change",
+  "plugins": [
+    {
+      "name": "clefcore",
+      "source": "./plugin",
+      "description": "Write, edit and check music scores: MusicXML, MIDI, page images and a history of every change"
+    }
+  ]
+}
