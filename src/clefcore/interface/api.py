@@ -101,14 +101,20 @@ class Project:
         return ops.view(self.path, kind, bars, part=part, version=version, as_written=as_written, without_ornaments=without_ornaments,
                         without_fermatas=without_fermatas, written_pitch=written_pitch)
 
-    def write(self, text: str, *, fill: bool = False, dry_run: bool = False, message: str = "", diff: bool = False) -> dict[str, Any]:
-        return ops.write(self.path, text, fill=fill, dry_run=dry_run, message=message, author=self.author, diff=diff)
+    def write(self, text: str, *, fill: bool = False, dry_run: bool = False, message: str = "", diff: bool = False,
+              only_bars: str = "", only_parts: str = "") -> dict[str, Any]:
+        return ops.write(self.path, text, fill=fill, dry_run=dry_run, message=message, author=self.author, diff=diff,
+                         only_bars=only_bars, only_parts=only_parts)
 
-    def append(self, lane: str, text: str, *, start: str = "", bar: str = "", dry_run: bool = False, message: str = "", diff: bool = False) -> dict[str, Any]:
-        return ops.append(self.path, lane, text, start=start, bar=bar, dry_run=dry_run, message=message, author=self.author, diff=diff)
+    def append(self, lane: str, text: str, *, start: str = "", bar: str = "", dry_run: bool = False, message: str = "", diff: bool = False,
+               only_bars: str = "", only_parts: str = "") -> dict[str, Any]:
+        return ops.append(self.path, lane, text, start=start, bar=bar, dry_run=dry_run, message=message, author=self.author, diff=diff,
+                          only_bars=only_bars, only_parts=only_parts)
 
-    def edit(self, commands: list[str], *, dry_run: bool = False, message: str = "", diff: bool = False) -> dict[str, Any]:
-        return ops.edit(self.path, commands, dry_run=dry_run, message=message, author=self.author, diff=diff)
+    def edit(self, commands: list[str], *, dry_run: bool = False, message: str = "", diff: bool = False,
+             only_bars: str = "", only_parts: str = "") -> dict[str, Any]:
+        return ops.edit(self.path, commands, dry_run=dry_run, message=message, author=self.author, diff=diff,
+                        only_bars=only_bars, only_parts=only_parts)
 
     def unfold(self, *, dry_run: bool = False, message: str = "") -> dict[str, Any]:
         return ops.unfold(self.path, dry_run=dry_run, message=message, author=self.author)

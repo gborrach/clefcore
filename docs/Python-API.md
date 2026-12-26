@@ -108,9 +108,9 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `find(pattern='', *, kind='', value='', pitch='', mark='', lyrics='', out_of_range=False, text='', bpm='', tempo='', range='')` | find any element: every kind by its name, such as slur, dyn or key, or notes by a pattern such as "C5 1/4; D5 1/4" (a pitch without octave matches every octave), pitch, mark, lyrics, range violations, text, BPM or tempo labels |
 | `describe(bars='', *, part='', version=None, concert=False)` | the score in full sentences, one paragraph a bar, for screen readers |
 | `view(kind, bars='', *, part='', version=None, as_written=False, without_ornaments=False, without_fermatas=False, written_pitch=False)` | the score's information by kind, as JSON: notation (what is written), graphics (what is seen), playback (what is heard) |
-| `write(text, *, fill=False, dry_run=False, message='', diff=False)` | replace voices in bars, with a line for each voice or for each bar |
-| `append(lane, text, *, start='', bar='', dry_run=False, message='', diff=False)` | continue a voice; notes are split and tied across bar lines, bars are added |
-| `edit(commands, *, dry_run=False, message='', diff=False)` | apply edit commands as one atomic batch |
+| `write(text, *, fill=False, dry_run=False, message='', diff=False, only_bars='', only_parts='')` | replace voices in bars, with a line for each voice or for each bar |
+| `append(lane, text, *, start='', bar='', dry_run=False, message='', diff=False, only_bars='', only_parts='')` | continue a voice; notes are split and tied across bar lines, bars are added |
+| `edit(commands, *, dry_run=False, message='', diff=False, only_bars='', only_parts='')` | apply edit commands as one atomic batch |
 | `unfold(*, dry_run=False, message='')` | write the repeats, voltas and jumps out in the order they are played |
 | `check()` | validate the score |
 | `repair(codes='', *, dry_run=False, message='')` | preview or apply targeted repairs for score diagnostics |

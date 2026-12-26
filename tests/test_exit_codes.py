@@ -105,6 +105,7 @@ CASES = [
     ("compare a.xml", INPUT, "give a second file"),
     ("compare a.xml a.clef --at 1", INPUT, "so it has no versions"),
     ("compare a.clef a.xml --kind sound", INPUT, "no kind of difference 'sound'; use notes, notation, playback, graphics, all"),
+    ("edit a.clef 'dyn b1.1 p' --only-bars b99", INPUT, "no bar 99"),
     ("diff a.clef 0 --kind sound", INPUT, "no kind of difference 'sound'"),
     ("compare a.clef none.xml", FILE, "no file none.xml"),
     ("compare a.clef dir.xml", FILE, "dir.xml is a folder, not a file"),

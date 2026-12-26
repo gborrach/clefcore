@@ -59,6 +59,25 @@ clefcore edit song.clef 'dyn b1.1 p' 'write b1 | 11: 1 C5 1/4; 2 D5 1/2.' --dry-
 
 ## Repairs
 
+`--only-bars` and `--only-parts` say what may change. If anything else would, nothing is written, and the message names the command and the first place:
+
+```bash
+clefcore new longer.clef --parts violin --bars 4
+```
+
+```bash
+clefcore edit longer.clef 'dyn b2.1 p' 'dyn b4.1 f' --only-bars b1-b2
+```
+
+```
+error: b4 of violin (a sign or a text) is outside bars b1-b2 and would change, so nothing was applied
+  command 2: dyn b4.1 f
+  suggestion: keep to the limit, or give a wider one with `--only-bars` and `--only-parts`
+```
+
+A sign counts where it stands and as far as it goes. A meter, a key, a clef or an instrument counts as long as it holds, and a bar that comes or goes moves the
+later ones. A tempo and a dynamic count where they stand. A text of the score, or a bar line when parts are given, belongs to no single part and is refused.
+
 `clefcore repair song.clef --dry-run` lists the problems that have one safe correction, and `clefcore repair song.clef`
 makes them. Name some to make only those: `clefcore repair song.clef open-tie,overlap`.
 

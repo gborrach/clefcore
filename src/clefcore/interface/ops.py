@@ -22,6 +22,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
 from ..score.pitch import Key, MusicError, parse_key, parse_meter
 from ..history.project import Changed, Project, ProjectError, is_project
+from ..editing.limits import Limit
 from ..editing.compact import expand, grouped, show_compact
 from ..editing.cleftext import _bare, address_text, format_whole, lane_text, parse_range, parse_ranges, parse_whole, show, show_marks, show_settings
 from ..score.validate import errors, validate
@@ -354,28 +355,31 @@ def info(path: str) -> dict:
 
 @_operation
 def write(path: str, text: str, fill: bool = False, dry_run: bool = False, author: str = "user",
-          message: str = "", diff: bool = False) -> dict:
+          message: str = "", diff: bool = False,
+          only_bars: str = "", only_parts: str = "") -> dict:
     lines = score_bars(text)
     if not lines:
         raise ClefcoreError(2, "give a line for each voice, e.g. `11 b1: C4/4 D4 E4/2 | F4/1`")
     prefix = "write --fill " if fill else "write "
-    return edit(path, [prefix + line for line in lines], dry_run, author, message, diff)
+    return edit(path, [prefix + line for line in lines], dry_run, author, message, diff, only_bars, only_parts)
 
 
 @_operation
 def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = False, author: str = "user",
-           message: str = "", bar: str = "", diff: bool = False) -> dict:
+           message: str = "", bar: str = "", diff: bool = False,
+           only_bars: str = "", only_parts: str = "") -> dict:
     if start and bar:
         raise ClefcoreError(2, "give `from` an address or `in` a bar, not both: an address names its bar")
     where = f" from {start}" if start else f" in b{str(bar).removeprefix('b')}" if bar else ""
     items = " ".join(score_bars(text))
     if not items:
         raise ClefcoreError(2, "give notes one after the other, e.g. `C4/4 D4/8 E4`")
-    return edit(path, [f"append {lane}{where}: {items}"], dry_run, author, message, diff)
+    return edit(path, [f"append {lane}{where}: {items}"], dry_run, author, message, diff, only_bars, only_parts)
 
 
 @_operation
-def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "user", message: str = "", diff: bool = False) -> dict:
+def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "user", message: str = "", diff: bool = False,
+         only_bars: str = "", only_parts: str = "") -> dict:
     # a string of several lines holds a command on each, as a file does; a text in double quotes may have lines of its own
     commands = [c.strip() for text in commands for c in re.findall(r'(?:"(?:\\.|[^"\\])*"|[^\r\n])+', text)]
     commands = [c for c in commands if c and not c.startswith("#")]
@@ -392,7 +396,11 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
     project = _open(path)
     from ..adapters.extras import MissingComponent
     try:
-        result = apply_batch(project.score, commands, project.clipboard)
+        limit = Limit.of(project.score, only_bars, only_parts)
+    except MusicError as exc:
+        raise ClefcoreError(2, str(exc)) from None
+    try:
+        result = apply_batch(project.score, commands, project.clipboard, limit)
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except EditError as exc:

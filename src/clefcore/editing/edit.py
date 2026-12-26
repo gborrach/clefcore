@@ -12,6 +12,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from functools import partial
+from itertools import accumulate
 
 from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_tuplets, rest_pieces,
                             set_events as _set_events, splice_lane)
@@ -28,6 +29,7 @@ from ..score.signs import KEY, METER, Sign, Tidy, leave_out
 from ..score.text import fraction
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_lane,
                      parse_line, parse_range, parse_stretch, parse_whole, unknown_mark)
+from .limits import Limit, first_outside, outside
 from .compact import is_compact, parse_compact, parse_sequence
 from ..score.validate import Issue, errors, validate
 
@@ -2669,13 +2671,21 @@ SUGGESTIONS = {
 }
 
 
-def apply_batch(score: Score, commands: list[str], clipboard: dict | None = None) -> BatchResult:
+def apply_batch(score: Score, commands: list[str], clipboard: dict | None = None, limit: Limit | None = None) -> BatchResult:
     """Apply every command, then validate; on any error nothing is applied. `clipboard` is the
-    project's clipboard; the result carries it as the commands left it."""
+    project's clipboard; the result carries it as the commands left it. With a limit, a batch that changes something outside it is refused."""
     from .commands import CLIPBOARD
     token = CLIPBOARD.set(clipboard)
     try:
-        return _apply_batch(score, commands)
+        result = _apply_batch(score, commands)
+        if limit and result.changed and (place := outside(score, result.score, limit)):
+            CLIPBOARD.set(clipboard)
+            lines = [r["command"] for r in result.records]
+            index, first = first_outside(score, accumulate(lines, _step, initial=score), limit)      # the first state is the score itself
+            index = index - 1 if index else len(lines)
+            raise EditError(f"{first or place} is outside {limit.text} and would change, so nothing was applied", index, lines[index - 1],
+                            "keep to the limit, or give a wider one with `--only-bars` and `--only-parts`")
+        return result
     finally:
         CLIPBOARD.reset(token)
 

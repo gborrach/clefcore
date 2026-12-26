@@ -74,6 +74,8 @@ COMPARED = Param("kind", help="what to look at: notes (with bars, meters and key
                  "and tempos), graphics (also stems, sides and breaks) or all, or several joined by commas", default="notation")
 EXIT_CODE_HELP = "exit with 7 when there are differences, for scripts"
 DIFF = Param("diff", "bool", "say what changed, before and after; the same as `clefcore diff`", False)
+ONLY = (Param("only_bars", help="the bars that may change, e.g. b5-b8; refuse everything if another would change", default=""),
+        Param("only_parts", help="the parts that may change, e.g. violin,cello; refuse everything if another would change", default=""))
 PARTS = Param("parts", help="part ids separated by commas (default all)", default="")
 ENGINE = Param("engine", help="the program that draws; verovio needs the [render] extra; musescore needs an installed MuseScore 4, runs it without "
                "a window and draws the system and page breaks", default="verovio", values=("verovio", "musescore"))
@@ -146,7 +148,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("write", "replace voices in bars, with a line for each voice or for each bar", ops.write, (
         Param("text", "text", "lines of bar text, or - (or nothing) to read standard input", required=True, positional=True,
               mcp_help="a line for each voice, e.g. R1 b1: C5/2 D5 | E5/1; or for each bar, e.g. b1 | R1: 1 C5 1/2; 3 D5 1/2"),
-        Param("fill", "bool", "fill gaps with rests", False), DRY_RUN, MESSAGE, DIFF,
+        Param("fill", "bool", "fill gaps with rests", False), DRY_RUN, MESSAGE, DIFF, *ONLY,
     ), author=True, tool_summary="Replace voices in bars, with the text that `show` prints (all or nothing). Lengths, chords, rests and "
                                               "triplets: guide with topic bar-text."),
     Operation("append", "continue a voice; notes are split and tied across bar lines, bars are added", ops.append, (
@@ -154,13 +156,13 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("text", "text", "notes one after the other, e.g. 'C4/4 D4/8 E4'", required=True, positional=True),
         Param("start", help="start at an address, over rests, e.g. b5.3", default="", cli="--from"),
         Param("bar", help="go on in this bar and not past it, e.g. b5; the bar after the last is added", default="", cli="--in"),
-        DRY_RUN, MESSAGE, DIFF,
+        DRY_RUN, MESSAGE, DIFF, *ONLY,
     ), author=True, tool_summary="Continue a voice with notes one after the other; ties across bar lines and adds bars. `bar` completes one bar. "
                      "The answer says where the next note goes."),
     Operation("edit", "apply edit commands as one atomic batch", ops.edit, (
         Param("commands", "commands", "commands, or - (or nothing) to read one per line from standard input",
               required=True, positional=True, mcp_help="edit commands, one per item, e.g. slur R1/b1.1 b2.1"),
-        DRY_RUN, MESSAGE, DIFF,
+        DRY_RUN, MESSAGE, DIFF, *ONLY,
     ), author=True, extra={"command_file": True},
         tool_summary="Apply edit commands as one batch, all or nothing. To find a command, call guide with a word for what you "
                      "want as topic, e.g. staccato."),

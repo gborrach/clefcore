@@ -95,7 +95,7 @@ def test_every_tool_has_a_title_of_its_own():
 
 
 def test_the_tool_list_is_short_and_the_guide_has_the_rest():
-    assert len(json.dumps(SHOWN, ensure_ascii=False, separators=(",", ":"))) < 12_500        # as it is sent
+    assert len(json.dumps(SHOWN, ensure_ascii=False, separators=(",", ":"))) < 12_800        # as it is sent
     engine = next(t for t in TOOLS if t["name"] == "render")["inputSchema"]["properties"]["engine"]
     assert "[render] extra" not in engine["description"] and engine["enum"] == ["verovio", "musescore"]
     assert "[render] extra" in Server().call("guide", {"topic": "render"})["text"]

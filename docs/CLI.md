@@ -90,9 +90,9 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `show` | `file` `[bars]` `--part` `--ids` `--marks` `--at` `--concert` `--long` | print bars as text, a line for each voice (the format `write` reads) |
 | `describe` | `file` `[bars]` `--part` `--at` `--concert` | the score in full sentences, one paragraph a bar, for screen readers |
 | `view` | `file` `kind` `[bars]` `--part` `--at` `--as-written` `--without-ornaments` `--without-fermatas` `--written-pitch` | the score's information by kind, as JSON: notation (what is written), graphics (what is seen), playback (what is heard) |
-| `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--diff` `--author` | replace voices in bars, with a line for each voice or for each bar |
-| `append` | `file` `lane` `text...` `--from` `--in` `--dry-run` `--message` `-m` `--diff` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
-| `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--diff` `--file` `--author` | apply edit commands as one atomic batch |
+| `write` | `file` `text...` `--fill` `--dry-run` `--message` `-m` `--diff` `--only-bars` `--only-parts` `--author` | replace voices in bars, with a line for each voice or for each bar |
+| `append` | `file` `lane` `text...` `--from` `--in` `--dry-run` `--message` `-m` `--diff` `--only-bars` `--only-parts` `--author` | continue a voice; notes are split and tied across bar lines, bars are added |
+| `edit` | `file` `commands...` `--dry-run` `--message` `-m` `--diff` `--only-bars` `--only-parts` `--file` `--author` | apply edit commands as one atomic batch |
 | `unfold` | `file` `--dry-run` `--message` `-m` `--author` | write the repeats, voltas and jumps out in the order they are played |
 | `performance` | `file` `[source]` `--clear` | store a performance (MIDI) in the project, show it, or remove it with --clear |
 | `align` | `file` `[performance]` `--parts` `--at` `--match` `--unfold` | align a performance (MIDI; default: the stored one) with the score: notes paired, missing and extra, bar by bar, with tempo (the [align] extra) |
