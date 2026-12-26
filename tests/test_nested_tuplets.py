@@ -148,3 +148,117 @@ def test_augment_refuses_to_carry_a_tuplet_across_a_bar_line():
     with pytest.raises(EditError, match="across the bar line"):
         apply_batch(s, ["augment b1"])
     assert apply_batch(s, ["diminish b1"]).score.parts[0].tuplets
+
+
+# ---- a file where every note is in an inner tuplet -------------------------------------------
+
+def triplets(outer: str = "", inner: str = "", groups: int = 3, tail: str = "") -> str:
+    """A bar of 3/4 whose first quarter has groups of three 16ths, a bracket over all of them and one over each group."""
+    notes = ""
+    for k in range(3 * groups):
+        marks = ((f'<tuplet type="start" number="1">{outer}</tuplet>' if k == 0 else "")
+                 + (f'<tuplet type="start" number="2">{inner}</tuplet>' if k % 3 == 0 else "")
+                 + ('<tuplet type="stop" number="2"/>' if k % 3 == 2 else "") + ('<tuplet type="stop" number="1"/>' if k == 3 * groups - 1 else ""))
+        notes += ("<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>16th</type>"
+                  "<time-modification><actual-notes>9</actual-notes><normal-notes>4</normal-notes></time-modification>"
+                  + (f"<notations>{marks}</notations>" if marks else "") + "</note>")
+    return score_of(notes + (tail or REST))
+
+
+REST = "<note><rest/><duration>72</duration><voice>1</voice><type>half</type></note>"
+RATIO = "<tuplet-actual><tuplet-number>3</tuplet-number></tuplet-actual><tuplet-normal><tuplet-number>2</tuplet-number></tuplet-normal>"
+
+
+def score_of(notes: str) -> str:
+    return ('<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Violin</part-name></score-part></part-list>'
+            '<part id="P1"><measure number="1"><attributes><divisions>36</divisions><time><beats>3</beats><beat-type>4</beat-type></time></attributes>'
+            + notes + "</measure></part></score-partwise>")
+
+
+def read(tmp_path, xml: str):
+    path = tmp_path / "in.musicxml"
+    path.write_text(xml, encoding="utf-8")
+    return read_musicxml(path)
+
+
+def tuplets_of(s) -> list:
+    return sorted((s.quarters(t.start), s.quarters(t.end), t.actual, t.normal) for t in s.parts[0].tuplets)
+
+
+NINE = [(0, Q(1, 3), 3, 2), (0, 1, 3, 2), (Q(1, 3), Q(2, 3), 3, 2), (Q(2, 3), 1, 3, 2)]
+
+
+@pytest.mark.parametrize("outer, inner", [("", ""), (RATIO, ""), ("", RATIO), (RATIO, RATIO)], ids=["no ratio", "outer", "inner", "both"])
+def test_three_triplets_that_fill_a_triplet(tmp_path, outer, inner):
+    s, report = read(tmp_path, triplets(outer, inner))
+    assert report.lossless and not errors(validate(s))
+    assert tuplets_of(s) == NINE
+    xml = to_musicxml(s)
+    assert xml.count("<actual-notes>9</actual-notes><normal-notes>4</normal-notes>") == 9
+    assert xml.count('<tuplet type="start" number="1"') == 1 and xml.count('<tuplet type="start" number="2"') == 3
+    again, report = read(tmp_path, xml)
+    assert report.lossless and tuplets_of(again) == NINE and show(again) == show(s)
+
+
+@pytest.mark.parametrize("ratio", ["", RATIO], ids=["no ratio", "both"])
+def test_a_wrong_bracket_does_not_take_the_others_with_it(tmp_path, ratio):
+    """After the nine 16ths, two brackets over plain quarters that no ratio explains."""
+    def quarter(marks):
+        return ("<note><pitch><step>D</step><octave>5</octave></pitch><duration>36</duration><voice>1</voice><type>quarter</type>"
+                f"<notations>{marks}</notations></note>")
+    wrong = (quarter(f'<tuplet type="start" number="1">{RATIO}</tuplet><tuplet type="start" number="2">{RATIO}</tuplet><tuplet type="stop" number="2"/>')
+             + quarter('<tuplet type="stop" number="1"/>'))
+    s, _ = read(tmp_path, triplets(ratio, ratio, tail=wrong))
+    assert tuplets_of(s) == NINE and not errors(validate(s))
+
+
+def bare(groups, actual: int, normal: int) -> str:
+    """Notes under brackets without ratios: (type, number of notes, ticks of each note) of each inner bracket."""
+    out, k, total = "", 0, sum(n for _, n, _ in groups)
+    for kind, count, ticks in groups:
+        for j in range(count):
+            marks = (('<tuplet type="start" number="1"/>' if k == 0 else "") + ('<tuplet type="start" number="2"/>' if j == 0 else "")
+                     + ('<tuplet type="stop" number="2"/>' if j == count - 1 else "") + ('<tuplet type="stop" number="1"/>' if k == total - 1 else ""))
+            out += ("<note><pitch><step>C</step><octave>5</octave></pitch>" f"<duration>{ticks}</duration><voice>1</voice><type>{kind}</type>"
+                    f"<time-modification><actual-notes>{actual}</actual-notes><normal-notes>{normal}</normal-notes></time-modification>"
+                    + (f"<notations>{marks}</notations>" if marks else "") + "</note>")
+            k += 1
+    return out
+
+
+@pytest.mark.parametrize("groups, actual, normal, spans", [
+    ([("16th", 3, 4), ("eighth", 3, 8)], 9, 4, [(0, Q(1, 3), 3, 2), (0, 1, 3, 2), (Q(1, 3), 1, 3, 2)]),       # an inner tuplet twice as long
+    ([("eighth", 3, 8), ("16th", 3, 4)], 9, 4, [(0, Q(2, 3), 3, 2), (0, 1, 3, 2), (Q(2, 3), 1, 3, 2)]),
+], ids=["short first", "long first"])
+def test_inner_tuplets_of_different_lengths_without_ratios(tmp_path, groups, actual, normal, spans):
+    s, report = read(tmp_path, score_of(bare(groups, actual, normal) + REST))
+    assert report.lossless and not errors(validate(s)) and tuplets_of(s) == spans
+
+
+def test_triplets_that_fill_a_quintuplet_without_ratios(tmp_path):
+    """Five groups of three 32nds in a quarter: 15:8 is 3:2 in 5:4, as the length of a group says."""
+    xml = score_of(bare([("32nd", 3, 4)] * 5, 15, 8) + "<note><rest/><duration>120</duration><voice>1</voice><type>half</type></note>").replace(
+        "<divisions>36<", "<divisions>60<")
+    s, report = read(tmp_path, xml)
+    assert report.lossless and not errors(validate(s))
+    assert tuplets_of(s) == sorted([(0, 1, 5, 4)] + [(Q(k, 5), Q(k + 1, 5), 3, 2) for k in range(5)])
+
+
+def test_brackets_that_the_notes_contradict_break_nothing(tmp_path):
+    """Brackets of 3:2 in 3:2 on notes that say 9:5: the notes keep their number, and nothing breaks."""
+    s, _ = read(tmp_path, triplets(RATIO, RATIO).replace("<actual-notes>9</actual-notes><normal-notes>4<", "<actual-notes>9</actual-notes><normal-notes>5<"))
+    assert not errors(validate(s)) and len([e for e in s.parts[0].events if e.heads]) == 9
+
+
+@pytest.mark.parametrize("second", ["same notes", "crossing"])
+def test_brackets_that_cannot_nest_do_not_take_the_others_with_them(tmp_path, second):
+    """After the nine 16ths, two brackets of 3:2 over the same three quarters of a triplet, or one that starts in the other."""
+    def quarter(marks):
+        return ("<note><pitch><step>D</step><octave>5</octave></pitch><duration>24</duration><voice>1</voice><type>quarter</type><time-modification><actual-notes>3"
+                "</actual-notes><normal-notes>2</normal-notes></time-modification>" + (f"<notations>{marks}</notations>" if marks else "") + "</note>")
+    a, b = '<tuplet type="start" number="1"/>', '<tuplet type="start" number="2"/>'
+    first, middle = (a + b, "") if second == "same notes" else (a, b)
+    wrong = quarter(first) + quarter(middle) + quarter('<tuplet type="stop" number="1"/><tuplet type="stop" number="2"/>')
+    s, _ = read(tmp_path, triplets(tail=wrong))
+    assert not errors(validate(s)) and set(NINE) <= set(tuplets_of(s))
+    assert [s.quarters(e.duration) for e in s.parts[0].events][-3:] == [Q(2, 3)] * 3

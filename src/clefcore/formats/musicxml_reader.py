@@ -666,14 +666,15 @@ def _bracket(x) -> tuple[str, str, tuple[int, int] | None]:
     return x.get("type", ""), x.get("number", "1"), ratio
 
 
-def _nested_tuplets(notes, lane_of) -> tuple[list[tuple[int, int, Q, Q, int, int]], set[int]]:
+def _nested_tuplets(notes, lane_of, grid: int) -> tuple[list[tuple[int, int, Q, Q, int, int]], set[int]]:
     """Tuplets nested to any depth, from the numbered <tuplet> brackets of each voice; the
     number does not say which bracket is inside the other (Finale numbers either way), so nesting
     is read from the times. Each ratio comes from its bracket when given, else from the notes'
-    <time-modification>, which holds the product of the ratios around a note. Returns the tuplets
+    <time-modification>, which holds the product of the ratios around a note, or from the length of an inner
+    tuplet when every note is in one. Returns the tuplets
     (staff, voice, start, end, actual, normal) and the notes they cover, which the reader no longer
-    groups itself. A cluster whose ratios do not multiply to every note's time modification is
-    left to the ordinary reading."""
+    groups itself. A cluster (a bracket and those inside it) whose ratios do not multiply to every note's time
+    modification is left to the ordinary reading."""
     if sum(1 for n in notes if n.brackets) < 2:
         return [], set()
     closed: dict[tuple[int, int], list[dict]] = defaultdict(list)
@@ -710,40 +711,66 @@ def _nested_tuplets(notes, lane_of) -> tuple[list[tuple[int, int, Q, Q, int, int
                     b["parent"] = a                     # recs is sorted, so the last is the innermost
         if not any(b["parent"] is not None for b in recs):
             continue                                   # no nesting; the ordinary reading takes it
-        # each bracket's ratio: its own when given, else the time modification of one of its notes
-        # that no inner bracket covers, divided by the ratios of the brackets around it
-        tmod = {id(n): Q(*_reduced(n.tmod)) if n.tmod else Q(1) for r in recs for n in r["notes"]}
-        ratios: dict[int, Q] = {}
-        for b in recs:                                  # outermost first, so ancestors are known
-            if b["ratio"]:
-                ratios[id(b)] = Q(*b["ratio"])
-                continue
-            above, up = Q(1), b["parent"]
-            while up is not None:
-                above *= ratios[id(up)]
-                up = up["parent"]
-            inner = {id(n) for c in recs if c["parent"] is b for n in c["notes"]}
-            r = next((tmod[id(n)] / above for n in b["notes"] if id(n) not in inner), None)
-            if r is None or r == 1:
-                break
-            ratios[id(b)] = r
-        else:
-            # every covered note's time modification must be the product of the ratios around it
-            if all(tmod[id(n)] == _product(ratios[id(b)] for b in recs if n in b["notes"])
-                   for r in recs for n in r["notes"]):
-                pair = lambda r: (r.numerator, r.denominator)   # noqa: E731
-                for b in recs:
-                    spans.append((staff, voice, b["start"], b["end"],
-                                  *(b["ratio"] or pair(ratios[id(b)]))))
-                covered |= {id(n) for r in recs for n in r["notes"]}
+        clusters: list[list[dict]] = []
+        for b in recs:                                  # outermost first, so a bracket follows its parent
+            if b["parent"] is None:
+                clusters.append([])
+            b["cluster"] = clusters[-1] if b["parent"] is None else b["parent"]["cluster"]
+            b["cluster"].append(b)
+        for cluster in clusters:
+            ratios = _cluster_ratios(cluster, grid)
+            if ratios is not None:
+                spans += [(staff, voice, b["start"], b["end"], *(b["ratio"] or (r.numerator, r.denominator))) for b, r in zip(cluster, ratios)]
+                covered |= {id(n) for b in cluster for n in b["notes"]}
     return spans, covered
 
 
-def _product(rs) -> Q:
-    out = Q(1)
-    for r in rs:
-        out *= r
-    return out
+def _nestable(spans: list[tuple]) -> list[tuple]:
+    """Without the tuplets that cover the notes of another or cut across one: a single one would take the others of its voice with it."""
+    kept: list[tuple] = []
+    open_: list[tuple] = []
+    for t in sorted(spans, key=lambda t: (t[0], t[1], t[2], -t[3])):
+        while open_ and (open_[-1][:2] != t[:2] or open_[-1][3] <= t[2]):
+            open_.pop()
+        if open_ and (t[3] > open_[-1][3] or t[2:4] == open_[-1][2:4]):
+            continue
+        open_.append(t)
+        kept.append(t)
+    return kept
+
+
+def _cluster_ratios(cluster: list[dict], grid: int) -> list[Q] | None:
+    """The ratio of each bracket of a cluster, outermost first; None when they do not explain its notes."""
+    tmod = {id(n): Q(*_reduced(n.tmod)) if n.tmod else Q(1) for b in cluster for n in b["notes"]}
+    ratios: dict[int, Q] = {}
+    around: dict[int, Q] = {}                           # the product of the ratios up to a bracket, itself included
+    product = dict.fromkeys(tmod, Q(1))
+    for b in cluster:
+        above = around[id(b["parent"])] if b["parent"] else Q(1)
+        r = Q(*b["ratio"]) if b["ratio"] else None
+        if r is None:
+            inside = [c for c in cluster if c["parent"] is b]
+            covered = {id(n) for c in inside for n in c["notes"]}
+            r = next((tmod[id(n)] / above for n in b["notes"] if id(n) not in covered), None)
+            if r is None and inside:                     # every note is in an inner tuplet
+                r = _outer_ratio(inside[0], tmod, above, grid)
+            if r is None or r == 1:
+                return None
+        ratios[id(b)], around[id(b)] = r, above * r
+        for n in b["notes"]:
+            product[id(n)] *= r
+    return [ratios[id(b)] for b in cluster] if product == tmod else None
+
+
+def _outer_ratio(inner: dict, tmod: dict[int, Q], above: Q, grid: int) -> Q | None:
+    """The ratio of a tuplet from one that lies in it: what is left by the inner ratio when the file has it, else the
+    one that gives the inner tuplet a plain length (a third of a quarter is an eighth of 3:2)."""
+    if inner["ratio"]:
+        return tmod[id(inner["notes"][0])] / above / Q(*inner["ratio"])
+    actual = (Q(inner["end"] - inner["start"], grid) * above).denominator
+    while actual % 2 == 0:
+        actual //= 2
+    return Q(actual, 1 << actual.bit_length() - 1)
 
 
 def _notated(e, length: Q | None = None) -> Q | None:
@@ -1980,11 +2007,12 @@ class _Reader:
                       self.details or any(not e.heads and chosen(e.look, "position") for e in events))
         if self.tuplet_spans:
             from ..score.change import prune_tuplets
+            spans = list(dict.fromkeys(self.tuplet_spans))
             wanted = tuple(Tuplet(_id(next_id, "t"), st, v, a, b, x, y)
-                           for st, v, a, b, x, y in sorted(self.tuplet_spans, key=lambda t: (t[2], t[0], t[1])))
+                           for st, v, a, b, x, y in sorted(_nestable(spans), key=lambda t: (t[2], t[0], t[1])))
             part = prune_tuplets(replace(part, tuplets=wanted), grid)
-            if len(part.tuplets) < len(wanted):
-                self.report.notes.append(f"part {name}: {len(wanted) - len(part.tuplets)} tuplet ratios that do not "
+            if len(part.tuplets) < len(spans):
+                self.report.notes.append(f"part {name}: {len(spans) - len(part.tuplets)} tuplet ratios that do not "
                                          "fit the notes after repairs are shown as plain values")
                 self.unusual = True
         unusual = self.unusual or any("cannot be" in n for n in self.report.notes[notes_before:])
@@ -2808,7 +2836,7 @@ class _Reader:
         whole: dict[tuple[int, int], list] = {}              # the open bracket of a voice: [start, ratio, needed]
         inferred: dict[tuple[int, int], list] = {}           # the notes since the last complete group: [start, end, ratio]
         tuplet_spans, nested = _nested_tuplets(
-            notes, lambda n: (min(max(n.staff, 1), staves), voice_map[min(max(n.staff, 1), staves)][n.xml_voice]))
+            notes, lambda n: (min(max(n.staff, 1), staves), voice_map[min(max(n.staff, 1), staves)][n.xml_voice]), self.grid)
         for n in notes:
             staff = min(max(n.staff, 1), staves)
             voice = voice_map[staff][n.xml_voice]

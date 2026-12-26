@@ -107,6 +107,10 @@ inversion is written when the bass is a note of the chord; another number of a f
 
 A meter or a key that a file prints again where it is in force already stays, as if written with `--force`.
 
+Tuplets in tuplets come in from their brackets, to any depth. Where a file does not write the ratios, those of the notes and the length of the inner tuplets
+give them: nine 16ths of 9:4, with a bracket over all and one over each three, are 3:2 in 3:2. Brackets that the notes contradict are left out, and the
+report counts them.
+
 A voice of a piano that goes from one staff to the other stays one voice, with its beams, tuplets and slurs: its notes on the other
 staff have the look `cross-staff`. The staff of a voice comes from its number, 1 to 4 for the first staff and 5 to 8 for the second, or
 in files that number otherwise from where most of its notes are. A number that sounds on both staves at once is a voice of each. A

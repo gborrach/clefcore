@@ -31,6 +31,8 @@
 - `edit`, `write` and `append` take the bars and the parts that may change, with `--only-bars b5-b8` and `--only-parts violin`. If anything outside them would change, nothing is
   applied, and the message names the command and the first place. A slur that ends outside counts, and so does a meter, key or clef that holds after the bars
   ([#228](https://github.com/gborrach/clefcore/issues/228)).
+- Import keeps tuplets in tuplets when every note is in an inner one, such as nine 16ths under a bracket with a bracket over each three: it reads 3:2 in 3:2. One group
+  of brackets that cannot be read no longer takes the others of its voice with it ([#209](https://github.com/gborrach/clefcore/issues/209)).
 
 ## 0.4.0b1
 
