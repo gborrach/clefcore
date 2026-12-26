@@ -61,6 +61,11 @@
      "by": "name",
      "default": "",
      "type": "str"
+    },
+    "diff": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
     }
    },
    "apply_structure": {
@@ -174,6 +179,11 @@
      "by": "name",
      "default": "",
      "type": "str"
+    },
+    "diff": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
     }
    },
    "export": {
@@ -824,6 +834,11 @@
      "by": "name",
      "default": "",
      "type": "str"
+    },
+    "diff": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
     }
    }
   }
@@ -913,6 +928,7 @@
    "--fill": {},
    "--dry-run": {},
    "--message -m": {},
+   "--diff": {},
    "--author": {}
   },
   "append": {
@@ -926,6 +942,7 @@
    "--in": {},
    "--dry-run": {},
    "--message -m": {},
+   "--diff": {},
    "--author": {}
   },
   "edit": {
@@ -936,6 +953,7 @@
    },
    "--dry-run": {},
    "--message -m": {},
+   "--diff": {},
    "--file": {},
    "--author": {}
   },
@@ -1378,6 +1396,9 @@
     },
     "message": {
      "type": "string"
+    },
+    "diff": {
+     "type": "boolean"
     }
    }
   },
@@ -1404,6 +1425,9 @@
     },
     "message": {
      "type": "string"
+    },
+    "diff": {
+     "type": "boolean"
     }
    }
   },
@@ -1423,6 +1447,9 @@
     },
     "message": {
      "type": "string"
+    },
+    "diff": {
+     "type": "boolean"
     }
    }
   },
@@ -2490,6 +2517,16 @@
    "bars": "list",
    "bars[]": "number",
    "changed": "bool",
+   "diff": "object",
+   "diff.bars": "list",
+   "diff.bars[]": "object",
+   "diff.bars[].after": "str",
+   "diff.bars[].bar": "number",
+   "diff.bars[].before": "str",
+   "diff.bars_added": "list",
+   "diff.bars_removed": "list",
+   "diff.marks_added": "list",
+   "diff.marks_removed": "list",
    "dropped": "list",
    "dry_run": "bool",
    "left_out": "list",
@@ -2628,6 +2665,14 @@
    "bars": "list",
    "bars[]": "number",
    "changed": "bool",
+   "diff": "object",
+   "diff.bars": "list",
+   "diff.bars_added": "list",
+   "diff.bars_removed": "list",
+   "diff.marks_added": "list",
+   "diff.marks_added[]": "str",
+   "diff.marks_removed": "list",
+   "diff.marks_removed[]": "str",
    "dropped": "list",
    "dry_run": "bool",
    "left_out": "list",
@@ -3241,6 +3286,16 @@
    "bars": "list",
    "bars[]": "number",
    "changed": "bool",
+   "diff": "object",
+   "diff.bars": "list",
+   "diff.bars[]": "object",
+   "diff.bars[].after": "str",
+   "diff.bars[].bar": "number",
+   "diff.bars[].before": "str",
+   "diff.bars_added": "list",
+   "diff.bars_removed": "list",
+   "diff.marks_added": "list",
+   "diff.marks_removed": "list",
    "dropped": "list",
    "dry_run": "bool",
    "left_out": "list",

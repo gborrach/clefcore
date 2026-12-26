@@ -26,6 +26,8 @@
 - Over MCP, `run_read` and `run_write` replace `run`. The first calls the tools that only read, such as `diff`, `log` and `compare`, and is marked so: a client can allow
   it without asking. Each refuses the tools of the other and names the right one. Every tool has a title for people, and the instructions send an agent to `diff` and
   `compare` ([#225](https://github.com/gborrach/clefcore/issues/225)).
+- `edit`, `write` and `append` say what they changed with `--diff`, or `diff=True` in Python and over MCP: the voices before and after, and the signs added and removed, as
+  `diff` gives them. With `--dry-run` it shows the same before anything is saved ([#229](https://github.com/gborrach/clefcore/issues/229)).
 
 ## 0.4.0b1
 
