@@ -67,7 +67,10 @@ def python_api() -> str:
                      info="inspect parts, bars, meters, keys and tempos",
                      export="write the score to a file, inferring the format unless format is set",
                      reference="store or inspect a reference score, or remove it with clear=True",
-                     performance="store or inspect a performance, or remove it with clear=True")
+                     performance="store or inspect a performance, or remove it with clear=True",
+                     from_bytes="create a project in memory from the content of a file: MusicXML, MXL, MIDI, .cleft, or .clef with its history",
+                     to_bytes="the content of the file that `export` would write, or with `clef` of the project with its history",
+                     save="write the project with its history to a new file, and return the project in that file")
     lines = ["| Method | Purpose |", "|:---|:---|"]
     for name in vars(Project):
         if name.startswith("_"):

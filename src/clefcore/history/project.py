@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import io
 import json
 import os
 import re
@@ -23,13 +24,15 @@ import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import IO
 
 from .. import __version__
 from .jsonpatch import PatchError, apply_patches, make_patch
 from ..score.model import Score, canonical_bytes, document, from_dict, in_order, score_hash, to_dict
 from ..score.pitch import MusicError
 from ..score.validate import errors, validate
-from ..files import alone, replacing
+from .. import files as disk
+from ..files import InMemory, alone, replacing
 from ..formats.textformat import FORMAT as FORMAT2, from_document, to_document
 
 CHUNK = 50
@@ -75,7 +78,7 @@ def is_later(version: str) -> bool:
 def is_project(path: str | Path) -> bool:
     """Whether a file is a clefcore project, whatever its name."""
     try:
-        with zipfile.ZipFile(path) as z:
+        with disk.opened(path) as f, zipfile.ZipFile(f) as z:
             return {"manifest.json", "score.json"} <= set(z.namelist())
     except (OSError, ValueError, zipfile.BadZipFile):
         return False
@@ -83,27 +86,45 @@ def is_project(path: str | Path) -> bool:
 
 def _music_file(path: Path) -> str:
     """What a file that `import` reads is, or "" for anything else."""
-    with open(path, "rb") as f:
+    with disk.opened(path) as f:
         start = f.read(512)
     if start[:4] == b"MThd":
         return "a MIDI file"
     if start.lstrip(b"\xef\xbb\xbf \r\n\t")[:1] == b"<" or start[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return "a MusicXML file"
     try:
-        with zipfile.ZipFile(path) as z:
+        with disk.opened(path) as f, zipfile.ZipFile(f) as z:
             return "a compressed MusicXML file" if "META-INF/container.xml" in z.namelist() else ""
     except (zipfile.BadZipFile, ValueError):
         return ""
 
 
-def _stamp(found: os.stat_result) -> tuple[int, int, int, int]:
+def _stamp(path: str | Path, file: IO[bytes] | None = None) -> tuple[int, ...]:
     """What tells one state of a file from another. Each save makes a new file, so its number on the disk changes too."""
+    if isinstance(path, InMemory):
+        return (path.state,)
+    found = os.stat(path) if file is None else os.fstat(file.fileno())
     return found.st_dev, found.st_ino, found.st_mtime_ns, found.st_size
+
+
+def _place(path: str | Path) -> Path | InMemory:
+    return path if isinstance(path, InMemory) else Path(path)
+
+
+def _pack(target: str | IO[bytes], files: dict[str, bytes]) -> None:
+    """Write the entries of a project, always in the same way."""
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, files[name])
+    if (os.path.getsize(target) if isinstance(target, str) else target.tell()) > MAX_BYTES:
+        raise ProjectError("the project would exceed 64 MB; export a clean copy with `clefcore export`")
 
 
 @dataclass
 class Project:
-    path: Path
+    path: Path | InMemory
     score: Score
     index: list[dict]
     chunks: list[dict | bytes]          # bytes: read from the file, not parsed yet
@@ -111,14 +132,14 @@ class Project:
     clipboard: dict | None = None
     reference: dict | None = None     # {"name", "sha256", "spelled", "score"}: compare and apply-structure use it
     performance: dict | None = None   # {"name", "sha256", "notes": [[onset s, offset s, pitch, velocity]]}
-    stamp: tuple[int, int, int, int] | None = field(default=None, compare=False, repr=False)      # of the file as it was read or saved
+    stamp: tuple[int, ...] | None = field(default=None, compare=False, repr=False)      # of the file as it was read or saved
     needs: str = ""                    # the first version of clefcore that can open it, when a later one said so
 
     # ---- create, open, save ----
     @classmethod
     def create(cls, path: str | Path, score: Score, author: str = "user", message: str = "new score") -> Project:
-        path = Path(path)
-        if path.exists():
+        path = _place(path)
+        if disk.exists(path):
             raise ProjectError(f"{path} exists already; choose another name or remove it")
         raw = canonical_bytes(score)
         project = cls(path, score, [_record(0, author, message, [], [], hashlib.sha256(raw).hexdigest())], [_new_chunk(0, score)])
@@ -127,18 +148,20 @@ class Project:
 
     @classmethod
     def open(cls, path: str | Path) -> Project:
-        path, writer = Path(path), ""
-        if path.is_dir():
+        path, writer = _place(path), ""
+        if isinstance(path, InMemory) and path.data is None:
+            raise ProjectError("no score is in memory here yet: make one with `Project.new()` or `Project.from_bytes(data)`")
+        if not isinstance(path, InMemory) and path.is_dir():
             raise ProjectError(f"{path} is a folder, not a project file")
-        if not path.is_file():
+        if not disk.is_file(path):
             raise ProjectError(f"no project file {path}; create one with `clefcore new {path}`")
-        if path.stat().st_size > MAX_BYTES:
+        if disk.size(path) > MAX_BYTES:
             raise ProjectError(f"{path} is larger than {MAX_BYTES // 2**20} MB")
         if other := _music_file(path):
-            raise ProjectError(f"{path} is {other}, not a project; make one with `clefcore import {path} {path.with_suffix('.clef')}`")
+            raise ProjectError(f"{path} is {other}, not a project; make one with `clefcore import {path} {Path(path).with_suffix('.clef')}`")
         try:
-            with open(path, "rb") as f, zipfile.ZipFile(f) as z:
-                stamp = _stamp(os.fstat(f.fileno()))
+            with disk.opened(path) as f, zipfile.ZipFile(f) as z:
+                stamp = _stamp(path, f)
                 manifest = json.loads(z.read("manifest.json"))
                 if manifest.get("format") != FORMAT:
                     raise ProjectError(f"{path} is not a clefcore project ({manifest.get('format')!r})")
@@ -177,7 +200,7 @@ class Project:
     def is_current(self) -> bool:
         """Whether the file is still the one that this project was read from or saved to."""
         try:
-            return self.stamp == _stamp(os.stat(self.path))
+            return self.stamp == _stamp(self.path)
         except OSError:
             return False
 
@@ -208,17 +231,20 @@ class Project:
             files[f"history/chunk-{k:04d}.json"] = found[2]
         if self.stamp and not self.is_current():
             raise Changed(self.path)
+        if isinstance(self.path, InMemory):
+            packed = io.BytesIO()
+            _pack(packed, files)
+            with self.path.lock:
+                if self.stamp and not self.is_current():       # another thread saved it meanwhile
+                    raise Changed(self.path)
+                self.path.put(packed.getvalue())
+                self.stamp = _stamp(self.path)
+            return
         with alone(self.path), replacing(self.path) as new:
-            with zipfile.ZipFile(new, "w", zipfile.ZIP_DEFLATED) as z:
-                for name in sorted(files):
-                    info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
-                    info.compress_type = zipfile.ZIP_DEFLATED
-                    z.writestr(info, files[name])
-            if os.path.getsize(new) > MAX_BYTES:
-                raise ProjectError("the project would exceed 64 MB; export a clean copy with `clefcore export`")
+            _pack(new, files)
             if self.stamp and not self.is_current():            # another process saved it before this one had its turn
                 raise Changed(self.path)
-            stamp = _stamp(os.stat(new))
+            stamp = _stamp(new)
         self.stamp = stamp
 
     # ---- reference ----

@@ -106,6 +106,9 @@ def test_python_has_the_arguments_and_the_defaults_of_the_table(op):
     assert list(mine) == [p.arg for p in op.params]
     for p in op.params:
         python = mine[p.arg]
+        if p.arg == "path" and op.name in ("new", "import"):
+            assert python.default is None                              # in Python a project can be in memory
+            continue
         assert python.default is inspect.Parameter.empty if p.required else python.default == p.default, p.arg
         assert p.positional or python.kind is python.KEYWORD_ONLY, f"{p.arg} is an option: it is given by name"
     if op.author and not op.project:

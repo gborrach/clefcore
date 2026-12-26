@@ -10,7 +10,7 @@
     "performance": {
      "by": "position",
      "default": "",
-     "type": "File"
+     "type": "File | bytes"
     },
     "parts": {
      "by": "name",
@@ -82,7 +82,7 @@
     "reference": {
      "by": "position",
      "default": "",
-     "type": "File"
+     "type": "Score"
     },
     "dry_run": {
      "by": "name",
@@ -109,7 +109,7 @@
     "reference": {
      "by": "position",
      "default": "",
-     "type": "File"
+     "type": "Score"
     },
     "version": {
      "by": "name",
@@ -318,7 +318,7 @@
     "performance": {
      "by": "position",
      "default": "",
-     "type": "File"
+     "type": "File | bytes"
     },
     "parts": {
      "by": "name",
@@ -339,7 +339,28 @@
    "flatten": {
     "output": {
      "by": "position",
-     "type": "File"
+     "type": "Place"
+    }
+   },
+   "from_bytes": {
+    "data": {
+     "by": "position",
+     "type": "bytes"
+    },
+    "strict": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "quantize": {
+     "by": "name",
+     "default": "auto",
+     "type": "str"
+    },
+    "author": {
+     "by": "name",
+     "default": "user",
+     "type": "str"
     }
    },
    "guide": {
@@ -361,7 +382,8 @@
     },
     "path": {
      "by": "position",
-     "type": "File"
+     "default": null,
+     "type": "File | None"
     },
     "strict": {
      "by": "name",
@@ -398,7 +420,7 @@
     "output": {
      "by": "name",
      "default": "",
-     "type": "File"
+     "type": "Place"
     },
     "dry_run": {
      "by": "name",
@@ -444,7 +466,7 @@
     "output": {
      "by": "name",
      "default": "",
-     "type": "File"
+     "type": "Place"
     },
     "dry_run": {
      "by": "name",
@@ -475,7 +497,8 @@
    "new": {
     "path": {
      "by": "position",
-     "type": "File"
+     "default": null,
+     "type": "File | None"
     },
     "meter": {
      "by": "name",
@@ -576,7 +599,7 @@
     "output": {
      "by": "name",
      "default": "",
-     "type": "File"
+     "type": "Place"
     },
     "align": {
      "by": "name",
@@ -603,7 +626,7 @@
     "source": {
      "by": "position",
      "default": "",
-     "type": "File"
+     "type": "File | bytes"
     },
     "clear": {
      "by": "name",
@@ -642,7 +665,7 @@
     "source": {
      "by": "position",
      "default": "",
-     "type": "File"
+     "type": "Score"
     },
     "clear": {
      "by": "name",
@@ -712,7 +735,7 @@
     "output": {
      "by": "name",
      "default": "",
-     "type": "File"
+     "type": "Place"
     },
     "dry_run": {
      "by": "name",
@@ -723,6 +746,12 @@
      "by": "name",
      "default": "",
      "type": "str"
+    }
+   },
+   "save": {
+    "path": {
+     "by": "position",
+     "type": "File"
     }
    },
    "show": {
@@ -778,6 +807,48 @@
      "by": "position",
      "default": null,
      "type": "int | None"
+    }
+   },
+   "to_bytes": {
+    "format": {
+     "by": "position",
+     "default": "clef",
+     "type": "str"
+    },
+    "parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "unfold": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "as_written": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "without_ornaments": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "without_fermatas": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
+    },
+    "bars": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "ties": {
+     "by": "name",
+     "default": false,
+     "type": "bool"
     }
    },
    "undo": {},

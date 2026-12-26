@@ -19,7 +19,7 @@ from math import gcd, lcm
 from operator import itemgetter
 from pathlib import Path
 
-from ..files import replacing
+from ..files import read_bytes, writing
 from .ornaments import Ornaments, has_ornaments
 from ..score.harmonics import has_harmonics, sounds
 from ..score.instruments import TABLE as INSTRUMENTS
@@ -478,8 +478,7 @@ def to_midi(score: Score, unfold: bool = True, ornaments: bool = True, fermatas:
 def write_midi(score: Score, path: str | Path, unfold: bool = True, ornaments: bool = True,
                fermatas: bool = True) -> None:
     data = to_midi(score, unfold, ornaments, fermatas)
-    path = Path(path)
-    with replacing(path) as new, open(new, "wb") as f:
+    with writing(path) as f:
         f.write(data)
 
 
@@ -785,7 +784,7 @@ def read_midi(path: str | Path, quantize: str = "auto"):
     from .musicxml_reader import ImportReport, _fill, _normalise, _ScoreView
     from .quantize import looks_performed
     report = ImportReport()
-    data = Path(path).read_bytes()
+    data = read_bytes(path)
     tpq, tracks, metas = parse_smf(data)
     played = [len(tr.notes) for tr in tracks]
     performed = quantised = False

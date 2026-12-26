@@ -55,6 +55,10 @@
 - Every field of every answer is described: its type, its meaning, and whether it is always there. The package holds the description as a JSON Schema,
   `answers.schema.json`, and as types for Python: `Project.compare` gives a `clefcore.answers.CompareAnswer`, so an editor offers its fields and a type checker finds a
   misspelt one. The guide names the fields of each operation, and [Answers](docs/Answers.md) lists them all ([#230](https://github.com/gborrach/clefcore/issues/230)).
+- A project can be in memory, with the same operations, history and errors as one in a file: `Project.from_bytes(data)` for the content of a MusicXML, MXL, MIDI, `.cleft` or `.clef`
+  file, `Project.new()` without a path, and `Project()` for the result of a `join` or a `merge`. `to_bytes("musicxml")` gives the content of an export, and `save` writes the project
+  to a file with its history. No file is made on the way. A reference and a performance can be given as bytes too, and `imported` keeps what import said
+  ([#231](https://github.com/gborrach/clefcore/issues/231)).
 
 ## 0.4.0b1
 

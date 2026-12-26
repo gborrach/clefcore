@@ -27,6 +27,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from ..collector import resume
+from ..files import InMemory, read_bytes
 from ..adapters.extras import MissingComponent
 from ..score.harmonics import has_harmonics, sounds
 from ..score.model import Score, id_text, main_at, tie_target
@@ -81,7 +82,7 @@ def read_performance(path: str | Path) -> list[Played]:
     """The notes of a MIDI file in seconds, through its tempo map (all tracks and channels but
     percussion), in order of onset."""
     from ..formats.midi import parse_smf
-    tpq, tracks, metas = parse_smf(Path(path).read_bytes())
+    tpq, tracks, metas = parse_smf(read_bytes(path))
     tempos = sorted((tick, values[0]) for tick, kind, values in metas if kind == "tempo")
     marks, seconds, tick0, usq = [0], [0.0], 0, 500_000          # 120 a quarter until a tempo
     for tick, value in tempos:
@@ -399,6 +400,8 @@ def load_performance(path: str | Path) -> tuple[list[Played], dict | None]:
     """The played notes of a MIDI or match file, and the match file's own alignment (None for MIDI)."""
     check_file(path)
     if Path(path).suffix.lower() == ".match":
+        if isinstance(path, InMemory):
+            raise MusicError("a match file is read from a file, not from memory")
         from .matchfile import read_match
         return read_match(path)
     return read_performance(path), None

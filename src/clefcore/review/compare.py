@@ -17,6 +17,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import NamedTuple
 
+from ..files import text_of
 from ..score.model import Score
 from .kinds import WRITING
 from .pairing import Pairing, pair_bars
@@ -42,7 +43,7 @@ def read_source(path: str) -> Source:
         return Source(Project.open(path).score, True, name)
     if low.endswith(".cleft"):
         from ..formats.textformat import loads
-        return Source(loads(Path(path).read_text(encoding="utf-8")), True, name)
+        return Source(loads(text_of(path)), True, name)
     from ..adapters.extras import FORMATS, read_other
     from ..adapters.omr import is_scan, read_scan
     from ..formats.midi import read_midi
