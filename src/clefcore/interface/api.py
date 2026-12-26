@@ -10,10 +10,16 @@ returning the same JSON-ready dicts (schema clefcore-answer/1). Failures raise o
 """
 from __future__ import annotations
 
+import os
+from typing import Any, Union
+
 from . import ops
 
+File = Union[str, "os.PathLike[str]"]
+Score = Union["Project", File]          # a project, given as such or by its path
 
-def _path(score) -> str:
+
+def _path(score: Score) -> str:
     """The path of a project given as a Project or as a path."""
     return score.path if isinstance(score, Project) else str(score)
 
@@ -21,11 +27,12 @@ def _path(score) -> str:
 class Project:
     """A project file. What a method works on can be given by position, every option by its name."""
 
-    def __init__(self, path: str, author: str = "user"):
-        self.path, self.author = str(path), author
+    def __init__(self, path: File, author: str = "user") -> None:
+        self.path: str = str(path)
+        self.author: str = author
 
     @classmethod
-    def new(cls, path: str, *, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str = "piano", pickup: str = "",
+    def new(cls, path: File, *, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str = "piano", pickup: str = "",
             tempo: str = "", title: str = "", subtitle: str = "", composer: str = "", arranger: str = "", lyricist: str = "",
             poet: str = "", translator: str = "", copyright: str = "", author: str = "user") -> "Project":
         ops.new(path, meter=meter, key=key, bars=bars, parts=parts, pickup=pickup, tempo=tempo, title=title, subtitle=subtitle,
@@ -34,145 +41,145 @@ class Project:
         return cls(path, author)
 
     @classmethod
-    def open(cls, path: str, *, author: str = "user") -> "Project":
+    def open(cls, path: File, *, author: str = "user") -> "Project":
         ops.info(path)
         return cls(path, author)
 
     @classmethod
-    def import_file(cls, source: str, path: str, *, strict: bool = False, quantize: str = "auto", author: str = "user") -> "Project":
+    def import_file(cls, source: File, path: File, *, strict: bool = False, quantize: str = "auto", author: str = "user") -> "Project":
         ops.import_file(source, path, strict=strict, quantize=quantize, author=author)
         return cls(path, author)
 
     @staticmethod
-    def merge(base, a, b, *, output: str = "", dry_run: bool = False, strict: bool = False, keep_signs: bool = False,
-              message: str = "", author: str = "user") -> dict:
+    def merge(base: Score, a: Score, b: Score, *, output: File = "", dry_run: bool = False, strict: bool = False, keep_signs: bool = False,
+              message: str = "", author: str = "user") -> dict[str, Any]:
         return ops.merge(_path(base), _path(a), _path(b), output=output, dry_run=dry_run, strict=strict, keep_signs=keep_signs,
                          message=message, author=author)
 
     @staticmethod
-    def compare_files(score, reference, *, kind: str = "notation") -> dict:
+    def compare_files(score: Score, reference: Score, *, kind: str = "notation") -> dict[str, Any]:
         return ops.compare_files(_path(score), _path(reference), kind=kind)
 
     @staticmethod
-    def join(a, b, more=None, *, output: str = "", dry_run: bool = False, keep_signs: bool = False, message: str = "",
-             author: str = "user") -> dict:
+    def join(a: Score, b: Score, more: list[Score] | None = None, *, output: File = "", dry_run: bool = False, keep_signs: bool = False, message: str = "",
+             author: str = "user") -> dict[str, Any]:
         return ops.join(_path(a), _path(b), None if more is None else [_path(x) for x in more], output=output, dry_run=dry_run, keep_signs=keep_signs, message=message, author=author)
 
     @staticmethod
-    def overlay(a, b, *, output: str = "", align: str = "downbeat", dry_run: bool = False, message: str = "",
-                author: str = "user") -> dict:
+    def overlay(a: Score, b: Score, *, output: File = "", align: str = "downbeat", dry_run: bool = False, message: str = "",
+                author: str = "user") -> dict[str, Any]:
         return ops.overlay(_path(a), _path(b), output=output, align=align, dry_run=dry_run, message=message, author=author)
 
     @staticmethod
-    def guide(topic: str = "", *, list: bool = False) -> dict:
+    def guide(topic: str = "", *, list: bool = False) -> dict[str, Any]:
         return ops.guide(topic, list=list)
 
     @staticmethod
-    def instruments() -> dict:
+    def instruments() -> dict[str, Any]:
         return ops.instruments()
 
-    def info(self) -> dict:
+    def info(self) -> dict[str, Any]:
         return ops.info(self.path)
 
     def show(self, bars: str = "", *, part: str = "", ids: bool = False, marks: bool = False, version: int | None = None,
-             concert: bool = False, long: bool = False) -> dict:
+             concert: bool = False, long: bool = False) -> dict[str, Any]:
         return ops.show_text(self.path, bars, part=part, ids=ids, marks=marks, version=version, concert=concert, long=long)
 
-    def summary(self, part: str = "") -> dict:
+    def summary(self, part: str = "") -> dict[str, Any]:
         return ops.summary(self.path, part)
 
     def find(self, pattern: str = "", *, kind: str = "", value: str = "", pitch: str = "", mark: str = "", lyrics: str = "",
-             out_of_range: bool = False, text: str = "", bpm: str | int | float = "", tempo: str = "", range: str = "") -> dict:
+             out_of_range: bool = False, text: str = "", bpm: str | int | float = "", tempo: str = "", range: str = "") -> dict[str, Any]:
         return ops.find(self.path, pattern, kind=kind, value=value, pitch=pitch, mark=mark, lyrics=lyrics, out_of_range=out_of_range,
                         text=text, bpm=bpm, tempo=tempo, range=range)
 
-    def describe(self, bars: str = "", *, part: str = "", version: int | None = None, concert: bool = False) -> dict:
+    def describe(self, bars: str = "", *, part: str = "", version: int | None = None, concert: bool = False) -> dict[str, Any]:
         return ops.describe(self.path, bars, part=part, version=version, concert=concert)
 
     def view(self, kind: str, bars: str = "", *, part: str = "", version: int | None = None, as_written: bool = False,
-             without_ornaments: bool = False, without_fermatas: bool = False, written_pitch: bool = False) -> dict:
+             without_ornaments: bool = False, without_fermatas: bool = False, written_pitch: bool = False) -> dict[str, Any]:
         return ops.view(self.path, kind, bars, part=part, version=version, as_written=as_written, without_ornaments=without_ornaments,
                         without_fermatas=without_fermatas, written_pitch=written_pitch)
 
-    def write(self, text: str, *, fill: bool = False, dry_run: bool = False, message: str = "") -> dict:
+    def write(self, text: str, *, fill: bool = False, dry_run: bool = False, message: str = "") -> dict[str, Any]:
         return ops.write(self.path, text, fill=fill, dry_run=dry_run, message=message, author=self.author)
 
-    def append(self, lane: str, text: str, *, start: str = "", bar: str = "", dry_run: bool = False, message: str = "") -> dict:
+    def append(self, lane: str, text: str, *, start: str = "", bar: str = "", dry_run: bool = False, message: str = "") -> dict[str, Any]:
         return ops.append(self.path, lane, text, start=start, bar=bar, dry_run=dry_run, message=message, author=self.author)
 
-    def edit(self, commands: list[str], *, dry_run: bool = False, message: str = "") -> dict:
+    def edit(self, commands: list[str], *, dry_run: bool = False, message: str = "") -> dict[str, Any]:
         return ops.edit(self.path, commands, dry_run=dry_run, message=message, author=self.author)
 
-    def unfold(self, *, dry_run: bool = False, message: str = "") -> dict:
+    def unfold(self, *, dry_run: bool = False, message: str = "") -> dict[str, Any]:
         return ops.unfold(self.path, dry_run=dry_run, message=message, author=self.author)
 
-    def check(self) -> dict:
+    def check(self) -> dict[str, Any]:
         return ops.check(self.path)
 
-    def repair(self, codes: str = "", *, dry_run: bool = False, message: str = "") -> dict:
+    def repair(self, codes: str = "", *, dry_run: bool = False, message: str = "") -> dict[str, Any]:
         return ops.repair(self.path, codes, dry_run=dry_run, message=message, author=self.author)
 
-    def align(self, performance: str = "", *, parts: str = "", version: int | None = None, match: str = "",
-              unfold: bool = False) -> dict:
+    def align(self, performance: File = "", *, parts: str = "", version: int | None = None, match: File = "",
+              unfold: bool = False) -> dict[str, Any]:
         return ops.align(self.path, performance, parts=parts, version=version, match=match, unfold=unfold)
 
-    def fit(self, performance: str = "", *, parts: str = "", version: int | None = None, unfold: bool = False) -> dict:
+    def fit(self, performance: File = "", *, parts: str = "", version: int | None = None, unfold: bool = False) -> dict[str, Any]:
         return ops.fit(self.path, performance, parts=parts, version=version, unfold=unfold)
 
-    def performance(self, source: str = "", *, clear: bool = False) -> dict:
+    def performance(self, source: File = "", *, clear: bool = False) -> dict[str, Any]:
         return ops.performance(self.path, source, clear=clear)
 
-    def reference(self, source: str = "", *, clear: bool = False) -> dict:
+    def reference(self, source: File = "", *, clear: bool = False) -> dict[str, Any]:
         return ops.reference(self.path, source, clear=clear)
 
-    def compare(self, reference: str = "", *, version: int | None = None, kind: str = "notation") -> dict:
+    def compare(self, reference: File = "", *, version: int | None = None, kind: str = "notation") -> dict[str, Any]:
         return ops.compare(self.path, reference, version=version, kind=kind)
 
-    def apply_structure(self, reference: str = "", *, dry_run: bool = False) -> dict:
+    def apply_structure(self, reference: File = "", *, dry_run: bool = False) -> dict[str, Any]:
         return ops.apply_structure(self.path, reference, dry_run=dry_run, author=self.author)
 
-    def export(self, output: str, *, format: str = "", parts: str = "", each: bool = False, unfold: bool = False,
+    def export(self, output: File, *, format: str = "", parts: str = "", each: bool = False, unfold: bool = False,
                as_written: bool = False, without_ornaments: bool = False, without_fermatas: bool = False, bars: str = "",
-               ties: bool = False) -> dict:
+               ties: bool = False) -> dict[str, Any]:
         return ops.export(self.path, output, format=format, parts=parts, each=each, unfold=unfold, as_written=as_written,
                           without_ornaments=without_ornaments, without_fermatas=without_fermatas, bars=bars, ties=ties)
 
-    def render(self, output: str, *, bars: str = "", parts: str = "", version: int | None = None, engine: str = "verovio",
-               staff_size: float | None = None) -> dict:
+    def render(self, output: File, *, bars: str = "", parts: str = "", version: int | None = None, engine: str = "verovio",
+               staff_size: float | None = None) -> dict[str, Any]:
         return ops.render(self.path, output, bars=bars, parts=parts, version=version, engine=engine, staff_size=staff_size)
 
-    def proof(self, output: str, *, parts: str = "", version: int | None = None, engine: str = "verovio", staff_size: float | None = None) -> dict:
+    def proof(self, output: File, *, parts: str = "", version: int | None = None, engine: str = "verovio", staff_size: float | None = None) -> dict[str, Any]:
         return ops.proof(self.path, output, parts=parts, version=version, engine=engine, staff_size=staff_size)
 
-    def log(self, *, limit: int = 20) -> dict:
+    def log(self, *, limit: int = 20) -> dict[str, Any]:
         return ops.log(self.path, limit=limit)
 
-    def diff(self, a: int, b: int | None = None, *, kind: str = "all") -> dict:
+    def diff(self, a: int, b: int | None = None, *, kind: str = "all") -> dict[str, Any]:
         return ops.diff(self.path, a, b, kind=kind)
 
-    def restore(self, version: int | str) -> dict:
+    def restore(self, version: int | str) -> dict[str, Any]:
         return ops.restore(self.path, version, author=self.author)
 
-    def undo(self) -> dict:
+    def undo(self) -> dict[str, Any]:
         return ops.undo(self.path, author=self.author)
 
-    def redo(self) -> dict:
+    def redo(self) -> dict[str, Any]:
         return ops.redo(self.path, author=self.author)
 
-    def revert(self, version: int, *, output: str = "", dry_run: bool = False, message: str = "") -> dict:
+    def revert(self, version: int, *, output: File = "", dry_run: bool = False, message: str = "") -> dict[str, Any]:
         return ops.revert(self.path, version, output=output, dry_run=dry_run, message=message, author=self.author)
 
-    def tag(self, name: str, version: int | None = None) -> dict:
+    def tag(self, name: str, version: int | None = None) -> dict[str, Any]:
         return ops.tag(self.path, name, version)
 
-    def blame(self, bars: str = "") -> dict:
+    def blame(self, bars: str = "") -> dict[str, Any]:
         return ops.blame(self.path, bars)
 
-    def compact(self, *, keep_last: int = 20) -> dict:
+    def compact(self, *, keep_last: int = 20) -> dict[str, Any]:
         return ops.compact(self.path, keep_last=keep_last)
 
-    def upgrade(self) -> dict:
+    def upgrade(self) -> dict[str, Any]:
         return ops.upgrade(self.path)
 
-    def flatten(self, output: str) -> dict:
+    def flatten(self, output: File) -> dict[str, Any]:
         return ops.flatten(self.path, output, author=self.author)

@@ -24,7 +24,8 @@ def require(condition, message):
 def verify(wheel, source):
     package = {p.relative_to(ROOT / "src").as_posix(): p.read_bytes()
                for p in (ROOT / "src/clefcore").rglob("*") if p.suffix == ".py"}
-    package["clefcore/interface/guide.md"] = (ROOT / "src/clefcore/interface/guide.md").read_bytes()
+    for name in ("clefcore/interface/guide.md", "clefcore/py.typed"):
+        package[name] = (ROOT / "src" / name).read_bytes()
     with zipfile.ZipFile(wheel) as archive:
         metadata, = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
         info = BytesParser().parsebytes(archive.read(metadata))
@@ -88,6 +89,7 @@ def smoke(wheel, version):
 
         run("python", "-m", "pip", "--isolated", "install", "--no-index", "--no-deps", str(wheel))
         require(run("clefcore", "--version").strip() == f"clefcore {version}", "wrong CLI version")
+        run("python", "-c", "from importlib.resources import files; assert files('clefcore').joinpath('py.typed').is_file()")
         run("clefcore", "new", "smoke.clef", "--parts", "violin", "--bars", "1")
         run("clefcore", "write", "smoke.clef", "b1 | 11: 1 G4 1/4; 2 A4 1/4; 3 B4 1/2")
         require("G4" in run("clefcore", "show", "smoke.clef"), "missing note")
