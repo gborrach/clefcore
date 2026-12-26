@@ -16,7 +16,7 @@ scores in supported image or PDF formats require an installed Audiveris 5.4 or l
 | Format | Read | Write | What to expect |
 |:---|:---|:---|:---|
 | MusicXML | Core | Core | Exchange notation with an editor. Review the import report. |
-| MXL | Core | Core | Compressed MusicXML. Keeps the boundaries between movements. |
+| MXL | Core | Core | Compressed MusicXML. Each movement has a file of its own. |
 | MIDI | Core | Core | Performance and timing. Spelling, slurs and page layout cannot be recovered reliably. |
 | `.cleft` | Core | Core | Preserve the score and IDs without project history. |
 | Humdrum `**kern` | `[import]` | Core | Use `.krn` or `.kern` for export. |
@@ -239,10 +239,13 @@ When a line has more music than fits, the program starts another line. `--staff-
 the height of a staff in millimetres, from 4 to 9.5, for `render` and `proof` with both programs. Without it a staff is about 7 mm high.
 It belongs to the drawing and not to the score: the exported MusicXML does not have it.
 
-## Multiple movements in compressed MusicXML
+## Movements
 
-Export to `.mxl` to keep movement boundaries. A plain MusicXML file holds all the bars as one piece, without the titles of the movements. Each movement has its own file
-and local numbering. Bars preceding the first heading travel in a separate
+A plain MusicXML file holds all the bars as one piece, with the title of each movement as words over its first bar. Import reads these titles
+back as movements while the words keep the `id` that Clefcore gives them; a program that writes the file again may drop it, and then they are a text.
+
+Export to `.mxl` to give each movement a file of its own, as other programs expect. Each one has its
+local numbering. Bars preceding the first heading travel in a separate
 unnumbered prelude. Import reads the archive in manifest order and restores
 global bar addresses. Only score files inside the archive are supported.
 Missing members, external links, nested opuses and ambiguous joins are refused.

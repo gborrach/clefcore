@@ -24,7 +24,7 @@ from clefcore.score.model import Movement, excerpt, from_dict, new_score, to_dic
 from clefcore.score.pitch import parse_key, parse_meter
 from clefcore.score.validate import errors, validate
 
-from helpers import edited, empty
+from helpers import edited, empty, read_back
 
 
 def _score(bars=16):
@@ -167,6 +167,38 @@ def test_an_excerpt_drops_movements_outside_it():
 def test_describe_gives_each_movement_a_heading():
     text = describe(_two(_score()))
     assert "Movement 1: Allegro" in text and "Movement 2: Adagio" in text
+
+
+# ---- plain MusicXML ----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("commands", [
+    ('movement b1 "Allegro"', 'movement b9 "Adagio & fuga"'),
+    ('movement b5 "Trio"',),
+    ('movement b9 "Adagio"', 'text b9.1 "dolce"', "rehearsal b9 A", "tempo b9 60 \"Lento\""),
+])
+def test_a_plain_file_keeps_the_movements(tmp_path, commands):
+    score = edited(_score(), *commands)
+    _, back, report = read_back(tmp_path, score)
+    assert back.movements == score.movements and back.local_numbers() == score.local_numbers()
+    assert [d.value for d in back.parts[0].directions] == [d.value for d in score.parts[0].directions]
+    assert not report.not_represented and not report.altered
+
+
+def test_words_without_the_id_of_a_title_are_a_text(tmp_path):
+    """Another program may write the file again without the id, and a bold text of its own is no movement."""
+    _, back, _ = read_back(tmp_path, _two(_score()), lambda text: re.sub(r' id="movement\.\d+"', "", text))
+    assert back.movements == () and [d.value for d in back.parts[0].directions] == ["Allegro", "Adagio"]
+
+
+def test_the_titles_are_written_once_in_a_file_with_more_parts(tmp_path):
+    text, back, _ = read_back(tmp_path, edited(empty(bars=2, parts=("flute", "piano")), 'movement b2 "Trio"'))
+    assert text.count(">Trio</words>") == 1 and back.movements == (Movement("Trio", 1),)
+
+
+def test_an_opus_has_each_title_once(tmp_path):
+    write_mxl(_two(_score()), tmp_path / "a.mxl")
+    with zipfile.ZipFile(tmp_path / "a.mxl") as package:
+        assert [package.read(f"mvt{k}.musicxml").decode("utf-8").count(title) for k, title in ((1, "Allegro"), (2, "Adagio"))] == [1, 1]
 
 
 # ---- MusicXML opus export (.mxl) ------------------------------------------------------------------

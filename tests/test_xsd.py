@@ -49,7 +49,7 @@ def everything():
     """A score that uses every feature the writer knows."""
     s = empty(key="D", parts=("piano", "clarinet-bb", "soprano"))
     return apply_batch(s, [
-        'meta title "Schema test"', 'meta composer "Nobody"',
+        'meta title "Schema test"', 'meta composer "Nobody"', 'movement b1 "Allegro"', 'movement b3 "Adagio"',
         "write b1 | piano.R1: 1 D5+F#5 1/4 stacc; 2 E5 1/12; 2+1/12 F#5 1/12; 2+1/6 G5 1/12; 3 A5 1/2 accent "
         "| piano.R2: 1 A4 1 | piano.L1: 1 D3 1/2; 3 A2 1/2",
         "write b2 | piano.R1: 1 gA5 1/8; 1 B5~ 1/2; 3 B5 1/4; 4 r 1/4 | piano.L1: 1 G2 1",

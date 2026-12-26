@@ -18,6 +18,8 @@
   ([#221](https://github.com/gborrach/clefcore/issues/221)).
 - A type checker reads the types of `Project` and `ClefcoreError` in the programs that use them: the package has `py.typed`, and both are typed in full. Files are given
   as text or as a `pathlib.Path` ([#222](https://github.com/gborrach/clefcore/issues/222)).
+- A plain MusicXML file has the title of each movement, as words over its first bar, and import reads them back as movements. They were left out, so a score with
+  movements differed from its own export.
 
 ## 0.4.0b1
 

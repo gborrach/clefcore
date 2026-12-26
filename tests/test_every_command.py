@@ -27,7 +27,6 @@ NOT_IN_MUSICXML = {
     "tie R1/b1.4:C5 to R2": "a rest as long as its bar is read as a whole-bar rest",
     "tie b5.1:E5 from-before": "a tie from before is read only at a second ending",
     "jump b5 segno B": "one segno needs no name",
-    'movement b5 "Adagio"': "a plain file has one movement",
 }
 
 

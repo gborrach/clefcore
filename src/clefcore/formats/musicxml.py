@@ -210,6 +210,9 @@ def _credits(meta: dict[str, str]) -> list[str]:
     return out
 
 
+MOVEMENT_ID = "movement."               # how the id of the title of a movement begins, before the number of its first bar
+
+
 def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = None,
                 movement_title: str | None = None, drawing: bool = False) -> str:
     """MusicXML 4.0 partwise. With ids, every measure and note carries a unique `id` attribute
@@ -217,8 +220,8 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
     for a rest), so a program that renders the file can map what is clicked back to the score.
     Ids stay the same across edits that keep the events. `movement_number` and `movement_title`
     name one movement of an opus, in place of the movement number and title of the score.
-    `drawing` adds what only a page needs: the title of each movement as words over its
-    first bar, and the naturals that cancel an earlier key signature."""
+    The title of each movement is written as words over its first bar, whose id says what they are.
+    `drawing` adds what only a page needs: the naturals that cancel an earlier key signature."""
     div = _divisions(score)
     tpq = score.tpq
     dur = lambda t: t * div // tpq  # noqa: E731   (exact: div holds every denominator of t / tpq)
@@ -600,9 +603,11 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 timed.append((bar.end, 1, f'<direction placement="above"><direction-type><words>'
                               f"{JUMP_TEXT[j.kind]}</words></direction-type><staff>1</staff><sound {sound}/>"
                               "</direction>"))
-            if drawing:
-                timed += [(bar.start, 1, f'<direction placement="above"><direction-type><words font-weight="bold" font-size="14">{escape(m.title)}</words>'
-                           "</direction-type><staff>1</staff></direction>") for m in score.movements if m.first == index and m.title]
+            for movement in score.movements:
+                if movement.first == index and movement.title:             # the id tells a reader that the words are a title
+                    own = f' id="{MOVEMENT_ID}{bar.number}"' if ids else ""
+                    timed.append((bar.start, 1, f'<direction placement="above"><direction-type><words font-weight="bold" font-size="14"{own}>'
+                                  f"{escape(movement.title)}</words></direction-type><staff>1</staff></direction>"))
             for i, text in score.rehearsal:
                 if i == index:
                     timed.append((bar.start, 1, f'<direction placement="above"><direction-type><rehearsal>'
@@ -980,7 +985,7 @@ def write_mxl(score: Score, path: str | Path) -> None:
         for k, m in enumerate(score.movements):
             last = score.movements[k + 1].first - 1 if k + 1 < len(score.movements) else len(score.bars) - 1
             sub = excerpt(score, score.bars[m.first].number, score.bars[last].number)
-            sub = replace(sub, bars=tuple(replace(b, number=i + 1) for i, b in enumerate(sub.bars)))
+            sub = replace(sub, bars=tuple(replace(b, number=i + 1) for i, b in enumerate(sub.bars)), movements=())     # the file has the title
             name = f"mvt{k + 1}.musicxml"
             files[name] = to_musicxml(sub, movement_number=k + 1, movement_title=m.title).encode("utf-8")
             scores.append(name)
