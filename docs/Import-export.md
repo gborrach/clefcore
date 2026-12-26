@@ -87,6 +87,9 @@ unisons that start and end together, so a comparison with MIDI counts those once
 written notes: a MIDI file that plays trills or grace notes differs from the score that holds the signs.
 Export with `--without-ornaments` a MIDI file to compare, or to read back as notation.
 
+A MIDI file does not say how many empty bars follow its last note. They are not read, and the report names a tempo, a key or a meter that
+stands there.
+
 MIDI import defaults to
 `--quantize auto` to distinguish notated MIDI from a performance. Use
 `off` to disable performance quantization or a grid such as `1/16` to quantize a performance.
