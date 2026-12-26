@@ -534,7 +534,7 @@ direction-type	dynamics			notation+graphics+playback
 *	dynamics	color		graphics
 *	dynamics	placement	above	graphics
 *	dynamics	placement	below	usual
-direction-type	dashes			notation+graphics
+direction-type	dashes			notation+graphics+playback
 direction-type	bracket			kept
 direction-type	pedal			notation+graphics+playback
 *	pedal	abbreviated	yes	reported

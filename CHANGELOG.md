@@ -39,6 +39,9 @@
 - Metric modulations: `tempo b9 1/4.=1/4` prints *dotted quarter = quarter*, and the new tempo is worked out from the mark before and follows it when it changes. MusicXML import and
   export have the sign, and playback and MIDI the tempo. Where a file plays another tempo than the sign gives, that one is kept and the report says so
   ([#210](https://github.com/gborrach/clefcore/issues/210)).
+- A hairpin with no dynamic after it is played: the notes get one dynamic louder or softer (16 steps of velocity) by its end and stay there. A *rit.*, *rall.* or *accel.* with no tempo
+  mark after it goes to three quarters or four thirds of the last tempo mark. Both changed nothing. Where a mark follows, it is still the end of the line
+  ([#218](https://github.com/gborrach/clefcore/issues/218)).
 
 ## 0.4.0b1
 

@@ -32,7 +32,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
          '`trill b4.1 b5.1` a trill line over the notes (add `ornament b4.1 trill` for the tr sign)'),
         ('tempo-change line', ('rit', 'accel', 'rall'), '`rit b15.1 b16.4`, `accel b3.1 b4.1`, `rall b30.1 b32.1`; '
          'between two tempo marks, MIDI changes the tempo on every beat and reaches the next mark on its beat '
-         '(`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`); without a tempo mark after it, nothing changes'),
+         '(`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`); without a tempo mark after it, the tempo goes to three quarters at the end of the line (four thirds for `accel`) and stays there'),
         ('ornament', ('ornament',),
          '`ornament b3.1 trill` (also mordent, upper-mordent, turn, inverted-turn); in a bar: `tr`, `mord`, `prall`, '
          '`turn`, `invturn`. `ornament b3.1 trill flat` gives the accidental of the note that the ornament adds, `ornament b3.1 turn flat sharp` those of the notes above and below, and it is played so'),
@@ -105,7 +105,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('hairpin', ('cresc', 'dim'),
          '`cresc b1.1 b2.3`, `dim b3.1 b4.end`; MIDI spreads the change of loudness over the notes, from the '
          'dynamic where the hairpin starts to the first dynamic at or after its end (`dyn b1.1 p`, '
-         '`cresc b1.1 b1.3`, `dyn b2.1 f`); without a dynamic after it, nothing changes'),
+         '`cresc b1.1 b1.3`, `dyn b2.1 f`); without a dynamic after it, the notes get one dynamic louder or softer by its end and stay there'),
         ('articulation', ('mark', 'unmark'),
          '`mark b3.1:E5 stacc acc`, `unmark b3.1 stacc`, `mark b4.3 ferm` (`ferm-short` is the angled sign, `ferm-long` the square one), `mark b2.1 cue` (a small note that is not played). Also `softacc`, `spicc`, `stress` and `unstress`'),
         ('playing technique', (), '`mark b1.1 upbow` or `downbow` (one takes the place of the other), `open` (open string, a small o), `stopped` (a cross +: stopped horn, or left-hand pizzicato), `snap` (snap pizzicato)'),
