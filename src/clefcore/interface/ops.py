@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .. import __version__
 from ..editing.edit import EditError, apply_batch, apply_command
@@ -24,6 +25,9 @@ from ..history.project import Changed, Project, ProjectError, is_project
 from ..editing.compact import bar_voices, expand, grouped, show_compact
 from ..editing.cleftext import _bare, address_text, format_whole, lane_text, parse_range, parse_ranges, parse_whole, show, show_marks, show_settings
 from ..score.validate import errors, validate
+
+if TYPE_CHECKING:
+    from ..review.compare import Source
 
 SCHEMA = "clefcore-answer/1"         # of every answer; the score itself is clefcore/1
 
@@ -421,17 +425,15 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
     return _ok(version=n, **data)
 
 
-def _reference(project: Project, reference: str):
-    """(score, spelled, name, {"notes": what the program that read a scan said}) from a file, or from the reference stored in
-    the project."""
-    from ..review.compare import load_reference
+def _reference(project: Project, reference: str) -> Source:
+    """The reference: a file, or the one stored in the project."""
+    from ..review.compare import Source, read_source
     if reference:
-        notes: list[str] = []
-        return (*load_reference(reference, notes), Path(reference).name, {"notes": notes} if notes else {})
+        return read_source(reference)
     stored = project.reference_score()
     if stored is None:
         raise ClefcoreError(2, "no reference: give a file, or store one with `clefcore reference PROJECT FILE`")
-    return (*stored, project.reference["name"], {})
+    return Source(*stored, project.reference["name"])
 
 
 @_operation
@@ -466,6 +468,21 @@ def reference(path: str, source: str = "", clear: bool = False) -> dict:
                                                    "parts": [p.id for p in ref.parts]}, **({"notes": notes} if notes else {}))
 
 
+@contextmanager
+def _reading(source: str):
+    """The errors of reading a score from a file, as those of an operation."""
+    try:
+        yield
+    except MissingComponent as exc:
+        raise ClefcoreError(4, str(exc)) from None
+    except FileNotFoundError:
+        raise ClefcoreError(6, f"no file {source}") from None
+    except (ProjectError, MusicError, ValueError) as exc:
+        raise ClefcoreError(2, str(exc)) from None
+    except OSError as exc:
+        raise ClefcoreError(6, _file_error(exc)) from None
+
+
 def _kinds(kind: str) -> tuple[str, ...]:
     from ..review.kinds import kinds_of
     try:
@@ -474,25 +491,44 @@ def _kinds(kind: str) -> tuple[str, ...]:
         raise ClefcoreError(2, str(exc)) from None
 
 
+def _compared(score: Source, ref: Source, kinds: tuple[str, ...]) -> dict:
+    from ..review.compare import compare as compare_scores
+    not_read = [f"{which} {x.name}: {what}" for which, x in (("score", score), ("reference", ref)) for what in x.not_read]
+    notes = [*score.notes, *ref.notes]
+    return {**compare_scores(score.score, ref.score, ref.spelled, kinds, score.spelled), "score_name": score.name,
+            "reference_name": ref.name, "not_read": not_read, **({"notes": notes} if notes else {})}
+
+
 @_operation
 def compare(path: str, reference: str = "", version: int | None = None, kind: str = "notation") -> dict:
-    """What is missing or extra against a reference: MusicXML, MXL, notated MIDI or another project; without a
-    file, the reference stored in the project. `kind` says what is compared beside the notes."""
-    from ..review.compare import compare as compare_scores
-    kinds, project = _kinds(kind), _open(path)
-    try:
+    """What is missing or extra against a reference: MusicXML, MXL, notated MIDI, .cleft or another project; without a
+    file, the reference stored in the project. `kind` says what is compared beside the notes.
+    The score can be such a file as well, and then no project is needed."""
+    from ..review.compare import Source
+    if Path(path).is_file() and not path.lower().endswith(".clef") and not is_project(path):
+        if version is not None:
+            raise ClefcoreError(2, f"{path} is not a project, so it has no versions")
+        if not reference:
+            raise ClefcoreError(2, f"no reference: give a second file to compare {path} with")
+        return compare_files(path, reference, kind)
+    kinds = _kinds(kind)
+    project = _open(path)
+    with _reading(reference):
         score = project.state(version) if version is not None else project.score
-        ref, spelled, name, notes = _reference(project, reference)
-        result = {**compare_scores(score, ref, spelled, kinds), "reference_name": name, **notes}
-    except MissingComponent as exc:
-        raise ClefcoreError(4, str(exc)) from None
-    except FileNotFoundError:
-        raise ClefcoreError(6, f"no file {reference}") from None
-    except (ProjectError, MusicError, ValueError) as exc:
-        raise ClefcoreError(2, str(exc)) from None
-    except OSError as exc:
-        raise ClefcoreError(6, _file_error(exc)) from None
+        result = _compared(Source(score, True, Path(path).name), _reference(project, reference), kinds)
     return _ok(version=project.version if version is None else version, **result)
+
+
+@_operation
+def compare_files(score: str, reference: str, kind: str = "notation") -> dict:
+    """`compare` for two files of any kind that it reads. Nothing is written."""
+    from ..review.compare import read_source
+    kinds = _kinds(kind)
+    with _reading(score):
+        mine = read_source(score)
+    with _reading(reference):
+        theirs = read_source(reference)
+    return _ok(**_compared(mine, theirs, kinds))
 
 
 @_operation
@@ -502,16 +538,9 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
     from dataclasses import replace as _replace
 
     project = _open(path)
-    try:
-        ref, _, name, notes = _reference(project, reference)
-    except MissingComponent as exc:
-        raise ClefcoreError(4, str(exc)) from None
-    except FileNotFoundError:
-        raise ClefcoreError(6, f"no file {reference}") from None
-    except (MusicError, ProjectError, ValueError) as exc:
-        raise ClefcoreError(2, str(exc)) from None
-    except OSError as exc:
-        raise ClefcoreError(6, _file_error(exc)) from None
+    with _reading(reference):
+        source = _reference(project, reference)
+    ref, name, notes = source.score, source.name, {"notes": list(source.notes)} if source.notes else {}
     from ..score.model import same_grid
     score, ref = same_grid(project.score, ref)
     if [b.length for b in score.bars] != [b.length for b in ref.bars]:

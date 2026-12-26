@@ -12,6 +12,10 @@
   `all`, or several joined by commas. `compare` starts from `notation`, and `notes` compares as before; `diff` starts from `all`, as before. What
   differs and was not asked for is named under `not_compared`, which `diff` has too, with `same`. `--exit-code` ends with 7 when there are differences
   ([#220](https://github.com/gborrach/clefcore/issues/220)).
+- `compare` takes any two files that Clefcore reads, without a project: `clefcore compare corrected.musicxml original.musicxml`. The second is the
+  reference, and nothing is written. In Python it is `Project.compare_files(score, reference)`, over MCP `compare_files`. A `.cleft` file can be a
+  reference too. The answer has two new fields: `score_name`, and `not_read` for what a file holds and Clefcore could not read.
+  ([#221](https://github.com/gborrach/clefcore/issues/221)).
 
 ## 0.4.0b1
 

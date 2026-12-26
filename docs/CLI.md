@@ -98,7 +98,7 @@ mark optional positional arguments. Use `clefcore --version` to check the instal
 | `align` | `file` `[performance]` `--parts` `--at` `--match` `--unfold` | align a performance (MIDI; default: the stored one) with the score: notes paired, missing and extra, bar by bar, with tempo (the [align] extra) |
 | `fit` | `file` `[performance]` `--parts` `--at` `--unfold` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
 | `reference` | `file` `[source]` `--clear` | store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), show it, or remove it with --clear |
-| `compare` | `file` `[reference]` `--at` `--kind` | what is missing or extra against a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
+| `compare` | `file` `[reference]` `--at` `--kind` | what is missing or extra against a reference (MusicXML, MXL, notated MIDI, .cleft or a .clef project; default: the stored reference); the score can be such a file as well |
 | `apply-structure` | `file` `[reference]` `--dry-run` `--author` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
 | `check` | `file` | validate the score |
 | `repair` | `file` `[codes]` `--dry-run` `--message` `-m` `--author` | preview or apply targeted repairs for score diagnostics |

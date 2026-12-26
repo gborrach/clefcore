@@ -91,6 +91,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `open(path, *, author='user')` | open an existing project |
 | `import_file(source, path, *, strict=False, quantize='auto', author='user')` | create a project by importing a score |
 | `merge(base, a, b, *, output='', dry_run=False, strict=False, keep_signs=False, message='', author='user')` | merge two descendants of one score bar by bar, reporting conflicts |
+| `compare_files(score, reference, *, kind='notation')` | what is missing or extra in a score against a reference, both files of any kind that `import` reads or .clef projects |
 | `join(a, b, more=None, *, output='', dry_run=False, keep_signs=False, message='', author='user')` | join independent scores end to end, each following the one before |
 | `overlay(a, b, *, output='', align='downbeat', dry_run=False, message='', author='user')` | overlay two independent scores as separate parts on one shared timeline |
 | `guide(topic='', *, list=False)` | workflow and syntax for agents, or one command or topic |
@@ -111,7 +112,7 @@ See [CLI](CLI.md) and [Files](Files.md).
 | `fit(performance='', *, parts='', version=None, unfold=False)` | how well each bar's written rhythm explains the performance (default: the stored one); 1.0 is exact at a steady tempo (the [align] extra) |
 | `performance(source='', *, clear=False)` | store or inspect a performance, or remove it with clear=True |
 | `reference(source='', *, clear=False)` | store or inspect a reference score, or remove it with clear=True |
-| `compare(reference='', *, version=None, kind='notation')` | what is missing or extra against a reference (MusicXML, MXL, notated MIDI or a .clef project; default: the stored reference) |
+| `compare(reference='', *, version=None, kind='notation')` | what is missing or extra against a reference (MusicXML, MXL, notated MIDI, .cleft or a .clef project; default: the stored reference); the score can be such a file as well |
 | `apply_structure(reference='', *, dry_run=False)` | copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part groups from a reference with the same bars (default: the stored reference) |
 | `export(output, *, format='', parts='', each=False, unfold=False, as_written=False, without_ornaments=False, without_fermatas=False, bars='', ties=False)` | write the score to a file, inferring the format unless format is set |
 | `render(output, *, bars='', parts='', version=None, engine='verovio', staff_size=None)` | draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore |

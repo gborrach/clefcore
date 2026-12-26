@@ -57,7 +57,7 @@ def _arguments(op: Operation) -> list[dict]:
             out.append(entry)
 
     if op.project:
-        add("file", None, "string", FILE_HELP, True)
+        add("file", None, "string", op.extra.get("file_help", FILE_HELP), True)
     for p in op.params:
         flag = p.cli or (p.arg if p.positional else "--" + p.arg.replace("_", "-"))
         add(flag + (f", {p.short}" if p.short else ""), p.arg,

@@ -134,7 +134,7 @@ def test_restore_takes_a_number_or_a_tag(server, version):
 
 def test_read_only_tools_write_nothing(server, tmp_path):
     from clefcore.interface.operations import BY_TOOL
-    ops_with = {"diff": {"a": 0}, "open": {"path": "a.clef"}, "compare": {"reference": "a.clef"}, "find": {"pitch": "C5"},
+    ops_with = {"diff": {"a": 0}, "open": {"path": "a.clef"}, "compare": {"reference": "a.clef"}, "compare_files": {"score": "a.clef", "reference": "a.clef"}, "find": {"pitch": "C5"},
                 "view": {"kind": "notation,graphics,playback"}}
     before = _files(tmp_path)
     for t in mcp.TOOLS:

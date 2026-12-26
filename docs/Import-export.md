@@ -65,6 +65,16 @@ versions is an edit. With `--exit-code` both end with 7 when they find a differe
 
 A MIDI file holds no signs, so only the notes are compared with it, and `not_compared` names the signs of the score.
 
+Neither score has to be a project. The second file is always the reference:
+
+```bash
+clefcore compare score.musicxml original.clef --json
+```
+
+Either file can be MusicXML, MXL, notated MIDI, `.cleft` or a project, and nothing is written. `not_read` names what a file holds
+and Clefcore could not read. In Python it is `Project.compare_files(score, reference)`, over MCP the tool
+`compare_files`.
+
 Simultaneous unisons in different voices or staves count as separate notes. MIDI import merges
 unisons that start and end together, so a comparison with MIDI counts those once. `compare` reads
 written notes: a MIDI file that plays trills or grace notes differs from the score that holds the signs.

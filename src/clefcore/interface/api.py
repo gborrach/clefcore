@@ -50,6 +50,10 @@ class Project:
                          message=message, author=author)
 
     @staticmethod
+    def compare_files(score, reference, *, kind: str = "notation") -> dict:
+        return ops.compare_files(_path(score), _path(reference), kind=kind)
+
+    @staticmethod
     def join(a, b, more=None, *, output: str = "", dry_run: bool = False, keep_signs: bool = False, message: str = "",
              author: str = "user") -> dict:
         return ops.join(_path(a), _path(b), None if more is None else [_path(x) for x in more], output=output, dry_run=dry_run, keep_signs=keep_signs, message=message, author=author)

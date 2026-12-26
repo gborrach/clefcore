@@ -25,7 +25,7 @@ WORDS = {
     "paste": "copy move another part", "cut": "move another part", "insert": "bars", "size": "small cue", "swap": "exchange voices",
     # operations
     "proof": "pdf page images print staff size width", "render": "picture image drawing staff size width", "log": "history versions", "diff": "difference between two versions changed",
-    "compare": "difference reference file", "restore": "earlier version go back", "revert": "go back version", "compact": "delete old versions history",
+    "compare": "difference reference file", "compare-files": "difference two files", "restore": "earlier version go back", "revert": "go back version", "compact": "delete old versions history",
     "blame": "who changed", "tag": "name version", "merge": "combine two scores changes", "join": "combine two scores concatenate", "overlay":
     "combine two scores ensemble together", "align": "performance midi played", "fit": "performance midi wrong rhythm", "performance": "midi played",
     "describe": "read aloud screen reader sentences", "view": "json data", "summary": "statistics count range", "instruments": "instrument names list",
