@@ -8,7 +8,7 @@ from fractions import Fraction
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import Event, Score, event_id, id_text
 from ..score.pitch import ACC_PATTERN, MusicError, parse_pitch
-from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, parse_range, parse_whole
+from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, parse_range, parse_whole, tempo_mark
 from .elements import elements, kind_of
 
 Q = Fraction
@@ -87,7 +87,7 @@ def _notation(score: Score, pid: str | None, staff: int | None, start: int, end:
             if tempo and tempo in label:
                 why.append("tempo")
             if why:
-                add(t.at, "tempo", f"{t.bpm} per {format_whole(t.unit)} {t.text}".rstrip(), why)
+                add(t.at, "tempo", f"{tempo_mark(t, ' per ')} {t.text}".rstrip(), why)
     return hits
 
 

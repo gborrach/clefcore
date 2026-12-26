@@ -18,7 +18,7 @@ from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, NOTE_SPANS, 
 from ..score.notation import nesting
 from ..score.pitch import PITCH_PATTERN, Key, MusicError, Pitch, parse_pitch
 from ..score.text import (COURTESY, GRACE_PREFIX, GRACE_TEXT, MARK_ALIASES, MARK_SHORT, _frac, bar_shift, decor_text, format_beat, fraction,
-                          format_whole, parse_whole)
+                          format_whole, parse_whole, tempo_mark)
 
 Q = Fraction
 _LANE = re.compile(r"^(?:([a-z][a-z0-9-]*)\.)?(R|L|[1-9])([1-4])$")
@@ -371,7 +371,7 @@ def show_settings(score: Score) -> str:
     lines += ["# parts: " + ", ".join(p.id for p in score.parts)] if len(score.parts) > 1 else []
     lines += [f"rehearsal {bar(i)} {_quote(text)}" for i, text in score.rehearsal]
     for t in score.tempos:
-        lines.append(f"tempo {_bare(address_text(score, score.parts[0].id, 1, t.at))} {t.bpm} {format_whole(t.unit)}"
+        lines.append(f"tempo {_bare(address_text(score, score.parts[0].id, 1, t.at))} {tempo_mark(t)}"
                      + (f" {_quote(t.text)}" if t.text else "") + (f" --shown {_quote(t.shown)}" if t.shown else "") + (" --hidden" if t.playback_only else ""))
     for p in score.parts:
         lines.append(f"# part {p.id} {_quote(p.name)} {_quote(p.abbreviation)} {p.instrument}, staves: {p.staves}")

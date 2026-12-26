@@ -77,7 +77,7 @@ def _score_changes(a: Score, b: Score) -> Iterator[Change]:
             yield i, -1, "", "the key"
     for what, rows in (("the meter", [[(i, i, (m, m.forced)) for i, m in s.meters] for s in (a, b)]),
                        ("the key", [[(i, i, (k, k.forced)) for i, k in s.keys] for s in (a, b)]),
-                       ("a tempo", [[(s.bar_of(t.at), s.bar_of(t.at), t) for t in s.tempos] for s in (a, b)]),
+                       ("a tempo", [[(s.bar_of(t.at), s.bar_of(t.at), replace(t, bpm=0 if t.old_unit and not t.own else t.bpm)) for t in s.tempos] for s in (a, b)]),
                        ("a rehearsal mark", [[(i, i, x) for i, x in s.rehearsal] for s in (a, b)]),
                        ("a volta", [[(v.first, v.last, v) for v in s.voltas] for s in (a, b)]),
                        ("a jump", [[(j.bar, j.bar, j) for j in s.jumps] for s in (a, b)]),

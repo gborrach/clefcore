@@ -62,7 +62,7 @@ def in_force(sign, before) -> bool:
 
 def _tempos(score: Score):
     """The tempo marks equal to the one before, when the pace cannot have changed between them."""
-    same = lambda a, b: replace(a, at=b.at) == b  # noqa: E731
+    same = lambda a, b: replace(a, at=b.at) == b and not b.old_unit  # noqa: E731
     rows = score.tempos
     if not any(same(a, b) for a, b in zip(rows, rows[1:])):
         return
@@ -133,7 +133,7 @@ def _place(s: Sign) -> Place:
 def _rows(score: Score) -> dict[tuple[str, str, int], list[tuple[int, object]]]:
     """(kind, part, staff) -> the places and values of its signs."""
     out: dict = {(METER, "", 0): [(k, (m, m.forced)) for k, m in score.meters], (KEY, "", 0): [(k, (x, x.forced)) for k, x in score.keys],
-                 (TEMPO, "", 0): [(t.at, (t.bpm, t.unit, t.text, t.playback_only, t.shown)) for t in score.tempos]}
+                 (TEMPO, "", 0): [(t.at, (t.bpm, t.unit, t.text, t.playback_only, t.shown, t.old_unit, t.own)) for t in score.tempos]}
     for p in score.parts:
         out[INSTRUMENT, p.id, 0] = list(p.changes)
         for at, staff, clef in p.clefs:

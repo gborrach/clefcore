@@ -8,7 +8,7 @@ from functools import lru_cache
 
 from .harmony import parse_figures, parse_symbol
 from .instruments import TABLE as INSTRUMENTS
-from .model import (LONGEST_MARK, mark_number, event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS,
+from .model import (LONGEST_MARK, follow_tempos, mark_number, event_id, id_text, BARLINES, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, MARKS,
                     NOTEHEADS, NOTE_SPAN_NAMES, SPAN_KINDS, SYLLABIC, Event,
                     Score, lane_rank, main_at, tie_target)
 from .notation import chain, explicit, lane_groups, nesting, notate_ticks, plain, tuplet_groups, unit
@@ -121,8 +121,14 @@ def validate(score: Score) -> list[Issue]:
     for t in score.tempos:
         if t.bpm <= 0 or not 0 <= t.at < score.end:
             err("tempo", "a tempo needs a positive value and a position inside the score")
+        if t.own and not t.old_unit:
+            err("tempo", "only a metric modulation has a tempo of its own")
+        if t.old_unit and (t.shown or t.playback_only or plain(t.old_unit) is None or plain(t.unit) is None):
+            err("tempo", "a metric modulation prints two note values, and no number")
         if t.shown and (t.playback_only or t.shown != " ".join(t.shown.split()) or len(t.shown) > LONGEST_MARK or mark_number(t.shown) is None):
             err("tempo", f"a mark that prints {t.shown!r}: it needs a number and at most {LONGEST_MARK} characters, and a tempo that is printed")
+    if follow_tempos(score.tempos) != score.tempos:
+        err("tempo", "the tempo of a metric modulation does not follow from the one before it")
     return issues
 
 

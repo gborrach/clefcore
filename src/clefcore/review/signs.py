@@ -14,7 +14,7 @@ from fractions import Fraction
 from itertools import chain
 from typing import NamedTuple
 
-from ..editing.cleftext import _bare, _quote, address_text, format_whole, lane_events, lane_text
+from ..editing.cleftext import _bare, _quote, address_text, format_whole, lane_events, lane_text, tempo_mark
 from ..score.kept import KEPT, facts, has_kept, items_of
 from ..score.look import ORNAMENT_ACCIDENTALS, chosen
 from ..score.model import Event, Part, Score
@@ -99,7 +99,7 @@ def score_signs(score: Score, places: Places) -> Iterator[Sign]:
         yield Sign(start(m.first), "movements", f"movement {places.bar(m.first)} {_quote(m.title)}")
     for t in score.tempos:
         at = Q(t.at, score.tpq)
-        yield Sign(at, "tempos", f"tempo {places.at(places.score.parts[0], 0, at)} {t.bpm} {format_whole(t.unit)}"
+        yield Sign(at, "tempos", f"tempo {places.at(places.score.parts[0], 0, at)} {tempo_mark(t)}"
                    + (f" {_quote(t.text)}" if t.text else "") + (f" shown {_quote(t.shown)}" if t.shown else "") + (" hidden" if t.playback_only else ""))
 
 

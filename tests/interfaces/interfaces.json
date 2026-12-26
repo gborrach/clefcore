@@ -2357,7 +2357,8 @@
    "swap voices VOICE VOICE [in RANGE]"
   ],
   "tempo": [
-   "tempo ADDRESS BPM [UNIT] [\"TEXT\"] [--shown \"MARK\" | --hidden]"
+   "tempo ADDRESS BPM [UNIT] [\"TEXT\"] [--shown \"MARK\" | --hidden]",
+   "tempo ADDRESS OLD=NEW [BPM] [\"TEXT\"]"
   ],
   "text": [
    "text ADDRESS \"WORDS\""

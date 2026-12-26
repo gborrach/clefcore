@@ -24,7 +24,7 @@ from ..score.pitch import Key, MusicError, parse_key, parse_meter
 from ..history.project import Changed, Project, ProjectError, is_project
 from ..editing.limits import Limit
 from ..editing.compact import expand, grouped, show_compact
-from ..editing.cleftext import _bare, address_text, format_whole, lane_text, parse_range, parse_ranges, parse_whole, show, show_marks, show_settings
+from ..editing.cleftext import _bare, address_text, format_whole, lane_text, parse_range, parse_ranges, parse_whole, show, show_marks, show_settings, tempo_mark
 from ..score.validate import errors, validate
 
 if TYPE_CHECKING:
@@ -348,7 +348,7 @@ def info(path: str) -> dict:
                pickup=s.has_pickup, not_counted=[b.number for b in s.bars if not b.counted],
                meters=[f"b{s.bars[i].number} {m.text}" + (" (not printed)" if m.hidden else "") for i, m in s.meters],
                keys=[f"b{s.bars[i].number} {k.name}" + (" (not printed)" if k.hidden else "") for i, k in s.keys],
-               tempos=[f"{_bare(address_text(s, s.parts[0].id, 1, t.at))} {t.bpm} per {format_whole(t.unit)}"
+               tempos=[f"{_bare(address_text(s, s.parts[0].id, 1, t.at))} {tempo_mark(t, ' per ')}"
                        + (f" {t.text}" if t.text else "") + (f" (printed {t.shown})" if t.shown else " (not printed)" if t.playback_only else "")
                        for t in s.tempos])
 

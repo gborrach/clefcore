@@ -8,6 +8,7 @@ SIMPLIFIED finds in elements that are read.
 from __future__ import annotations
 
 import re
+from fractions import Fraction
 
 CLASS: dict[str, str] = {}
 
@@ -84,7 +85,28 @@ def _bar_line(e) -> list[str]:
     return lost
 
 
+_TYPES = ("long", "breve", "whole", "half", "quarter", "eighth", "16th", "32nd", "64th", "128th", "256th", "512th", "1024th")
+
+
+def note_values(metronome) -> tuple[Fraction, ...]:
+    """The two note values, in quarters, of a mark that says old = new; () when it says something else."""
+    rows = []
+    for x in metronome:
+        if x.tag == "beat-unit":
+            rows.append((_text(x), 0))
+        elif x.tag == "beat-unit-dot" and rows:
+            rows[-1] = rows[-1][0], rows[-1][1] + 1
+        else:
+            return ()
+    if len(rows) != 2 or metronome.get("print-object") == "no" or any(kind not in _TYPES or dots > 2 for kind, dots in rows):
+        return ()
+    old, new = (Fraction(16) / 2 ** _TYPES.index(kind) * (2 - Fraction(1, 2 ** dots)) for kind, dots in rows)
+    return old, new
+
+
 def _metronome(e) -> list[str]:
+    if note_values(e):
+        return ["note values of a metronome mark in parentheses"] if e.get("parentheses") == "yes" else []
     if len(e.findall("beat-unit")) > 1:
         return ["metronome with two note values"]
     speed = (e.findtext("per-minute") or "").strip()

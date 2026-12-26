@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 
 from math import lcm
 from ..score.kept import home, open_ends, settle
-from ..score.model import Score, rescale, sorted_events
+from ..score.model import Score, follow_tempos, rescale, sorted_events
 from ..score.signs import describe, leave_out, repeated
 from ..score.validate import errors, validate
 from .edit import _ev_music
@@ -156,6 +156,7 @@ def _assemble(score, sections):
         parts.append(replace(part, **attrs))
     global_fields = {name: tuple(v for k in indices for v in sections[k, "", name])
                      for name in ("bars", "meters", "keys", "tempos", "rehearsal", "movements", "voltas", "jumps")}
+    global_fields["tempos"] = follow_tempos(global_fields["tempos"])
     result = score.derive(parts=tuple(parts), next_id=counter, meta=sections[0, "", "meta"],
                           groups=sections[0, "", "groups"], **global_fields)
     problems = errors(validate(result))

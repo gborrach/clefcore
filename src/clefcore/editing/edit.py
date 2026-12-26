@@ -18,7 +18,7 @@ from ..score.change import (change_events, fill_rests, prune_tuplets as _prune_t
                             set_events as _set_events, splice_lane)
 from ..score.harmony import parse_figures, read_symbol
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import WRITTEN_ON, BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, LONGEST_MARK, mark_number, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
+from ..score.model import WRITTEN_ON, BOWINGS, TEMPO_LINES, WORD_LINES, BARLINES, BREATHS, CAESURAS, Resolution, follow_tempos, rescale, same_grid, span_order, DYNAMICS, GRACES, GROUP_SYMBOLS, JUMPS, MARKERS, META_FIELDS, NOTE_SPANS, NOTEHEADS, OCTAVE_LINES, REST_MARKS, ordered_marks, Bar, Group, Jump, Lyric, Movement, Volta, Direction, Event, Head, Part, Score, Span, Tempo, LONGEST_MARK, mark_number, Tuplet, make_part, sorted_events, tidy_keys, tidy_part
 from ..score.notation import chain, depth, explicit, lane_groups, nesting, notate, plain, split, unit
 from ..score.pitch import CLEFS, MusicError, parse_clef, parse_interval, parse_key, parse_meter, parse_pitch
 from ..score.kept import KEPT, has_kept, home, settle
@@ -26,7 +26,7 @@ from ..score.look import (ACCIDENTALS, ORNAMENT_ACCIDENTALS, BRACKETS, FONTS, FR
                           TUPLET_NUMBERS, WORDED, choose, chosen, colour, usual_side)
 from ..score.sound import usual_velocity
 from ..score.signs import KEY, METER, Sign, Tidy, leave_out
-from ..score.text import fraction
+from ..score.text import format_whole, fraction
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_lane,
                      parse_line, parse_range, parse_stretch, parse_whole, unknown_mark)
 from .limits import Limit, first_outside, outside
@@ -1748,7 +1748,7 @@ def cmd_clef(score: Score, args: list[str]) -> Score:
 
 
 def cmd_tempo(score: Score, args: list[str]) -> Score:
-    usage = 'tempo bN[.BEAT] BPM [UNIT] ["TEXT"] [--shown "MARK" | --hidden], e.g. tempo b1 96 1/4. "Andante" or tempo b1 96 --shown "c. 96"'
+    usage = 'tempo bN[.BEAT] BPM [UNIT] ["TEXT"] [--shown "MARK" | --hidden], e.g. tempo b1 96 1/4. "Andante" or tempo b1 96 --shown "c. 96"; or tempo bN[.BEAT] OLD=NEW [BPM] ["TEXT"], e.g. tempo b9 1/4.=1/4'
     shown, hidden, args = None, "--hidden" in args, [x for x in args if x != "--hidden"]
     if "--shown" in args:
         k = args.index("--shown")
@@ -1760,13 +1760,13 @@ def cmd_tempo(score: Score, args: list[str]) -> Score:
                              'e.g. --shown "c. 96", --shown "60-72" or --shown "(92)"')
     _need(args, 2, usage)
     a = parse_address(args[0])
-    try:
-        bpm = fraction(args[1])
-    except ValueError:
-        raise MusicError(f"bad tempo {args[1]!r}: give the beats a minute, then a beat and a text if you want them, "
-                         'e.g. tempo b1 96 or tempo b1 96 1/4. "Andante"') from None
-    if not TEMPOS[0] <= bpm <= TEMPOS[1]:
-        raise MusicError(f"bad tempo {args[1]!r}: the beats a minute are from {TEMPOS[0]} to {TEMPOS[1]}")
+    if "=" in args[1]:
+        if shown or hidden:
+            raise MusicError(f"{args[1]} prints two note values, and no number to show in another way or to hide")
+        own = _beats(args[2]) if re.fullmatch(r"[\d./]+", "".join(args[2:3])) else None
+        mark = _modulation(args[1], position(score, a), " ".join(args[2 if own is None else 3:]))
+        return _put_tempo(score, mark if own is None else replace(mark, bpm=own, own=True))
+    bpm = _beats(args[1])
     unit, text = Q(1), ""
     rest = args[2:]
     if rest and re.fullmatch(r"\d+(/\d+)?\.{0,2}", rest[0]):
@@ -1780,8 +1780,37 @@ def cmd_tempo(score: Score, args: list[str]) -> Score:
         mark = replace(mark, shown="" if shown == "auto" or re.fullmatch(r"\d+(\.\d+)?", shown) and Q(shown) == bpm else shown, playback_only=False)
     if hidden:
         mark = replace(mark, shown="", playback_only=True)
-    tempos = tuple(t for t in score.tempos if t.at != at) + (mark,)
-    return replace(score, tempos=tuple(sorted(tempos, key=lambda t: t.at)))
+    return _put_tempo(score, mark)
+
+
+def _beats(text: str) -> Q:
+    try:
+        bpm = fraction(text)
+    except ValueError:
+        raise MusicError(f"bad tempo {text!r}: give the beats a minute, then a beat and a text if you want them, "
+                         'e.g. tempo b1 96 or tempo b1 96 1/4. "Andante"') from None
+    if not TEMPOS[0] <= bpm <= TEMPOS[1]:
+        raise MusicError(f"bad tempo {text!r}: the beats a minute are from {TEMPOS[0]} to {TEMPOS[1]}")
+    return bpm
+
+
+def _put_tempo(score: Score, mark: Tempo) -> Score:
+    tempos = follow_tempos(tuple(sorted((*(t for t in score.tempos if t.at != mark.at), mark), key=lambda t: t.at)))
+    given = next(t for t in tempos if t.at == mark.at)
+    if not TEMPOS[0] <= given.bpm <= TEMPOS[1]:
+        raise MusicError(f"the tempo would be {float(given.bpm):g} for {format_whole(given.unit)}: the beats a minute are from {TEMPOS[0]} to {TEMPOS[1]}")
+    return replace(score, tempos=tempos)
+
+
+def _modulation(values: str, at: int, text: str) -> Tempo:
+    """The mark for OLD=NEW, a note value before and after it; its tempo is worked out where the marks stand in order."""
+    try:
+        old, new = (parse_whole(x) for x in values.split("="))
+        if plain(old) is None or plain(new) is None:
+            raise MusicError("")
+    except ValueError:                                       # a MusicError is one
+        raise MusicError(f"bad metric modulation {values!r}: give the old note value and the new one, in whole notes, e.g. tempo b9 1/4.=1/4") from None
+    return Tempo(at, Q(1), new, text, old_unit=old)
 
 
 def remove_meter(score: Score, args: list[str]) -> Score:
@@ -2692,6 +2721,8 @@ def apply_batch(score: Score, commands: list[str], clipboard: dict | None = None
 
 def _step(score: Score, line: str) -> Score:
     score = apply_command(score, line)
+    if (tempos := follow_tempos(score.tempos)) is not score.tempos:
+        score = score.derive(tempos=tempos)
     pruned = tuple(_prune_slurs(_prune_tuplets(p, score.tpq)) for p in score.parts)
     return score.derive(parts=pruned) if any(a is not b for a, b in zip(pruned, score.parts)) else score
 
@@ -2868,7 +2899,7 @@ def _settings(score: Score) -> dict[int, list]:
         for i, x in getattr(score, name):
             put(name, i, x, getattr(x, "forced", False))
     for t in score.tempos:
-        at_tick("tempo", t.at, t.bpm, t.unit, t.text, t.playback_only, t.shown)
+        at_tick("tempo", t.at, None if t.old_unit and not t.own else t.bpm, t.unit, t.text, t.playback_only, t.shown, t.old_unit)
     for v in score.voltas:
         put("volta", v.first, v.last - v.first, v.numbers, v.open_end, v.text)
     for j in score.jumps:

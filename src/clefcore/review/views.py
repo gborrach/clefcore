@@ -117,7 +117,7 @@ def _notation(score: Score, parts: list[Part], lo: int, hi: int, written: bool) 
         "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text, **_given(hidden=m.hidden)}),
         **({} if written else {"keys": _in_force(score.keys, lo, hi, lambda i, k: {"bar": number(i), "key": k.name, **_given(hidden=k.hidden)})}),
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
-                    "unit": format_whole(t.unit), **_given(text=t.text, shown=t.shown, not_printed=t.playback_only)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
+                    "unit": format_whole(t.unit), **_given(old_unit=format_whole(t.old_unit) if t.old_unit else "", own=t.own, text=t.text, shown=t.shown, not_printed=t.playback_only)} for t in _from(score.tempos, bars[lo].start, bars[hi].end, lambda t: t.at)],
         "rehearsal": [{"bar": number(i), "text": text} for i, text in score.rehearsal if lo <= i <= hi],
         "voltas": [{"first": number(v.first), "last": number(v.last), "numbers": list(v.numbers), **_given(open=v.open_end, text=v.text)}
                    for v in score.voltas if v.first <= hi and v.last >= lo],
@@ -195,7 +195,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                            page_break=b.page_break)} for k, b in enumerate(bars[lo:hi + 1])],
         "meters": _in_force(score.meters, lo, hi, lambda i, m: {"bar": number(i), "meter": m.text, **_given(hidden=m.hidden)}),
         "tempos": [{"at": _bare(address_text(score, score.parts[0].id, 1, t.at)), "bpm": float(t.bpm),
-                    "unit": format_whole(t.unit), **_given(text=t.text, shown=t.shown)}
+                    "unit": format_whole(t.unit), **_given(old_unit=format_whole(t.old_unit) if t.old_unit else "", own=t.own, text=t.text, shown=t.shown)}
                    for t in score.tempos if bars[lo].start <= t.at < bars[hi].end and not t.playback_only],
         "above": [{"bar": number(i), "rehearsal": text} for i, text in score.rehearsal if lo <= i <= hi]
         + [{"bar": number(j.bar), "sign": j.kind} for j in score.jumps if lo <= j.bar <= hi]

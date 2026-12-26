@@ -36,6 +36,9 @@
 - The import report names details that were left out in silence: a rest that counts several bars in one sign, the name of a verse, lyrics in italics, the frame of a
   rehearsal mark, repeats with wings, and other drawings of the segno and the coda. `--strict` refuses a file with one of them, as with any other loss
   ([#219](https://github.com/gborrach/clefcore/issues/219)).
+- Metric modulations: `tempo b9 1/4.=1/4` prints *dotted quarter = quarter*, and the new tempo is worked out from the mark before and follows it when it changes. MusicXML import and
+  export have the sign, and playback and MIDI the tempo. Where a file plays another tempo than the sign gives, that one is kept and the report says so
+  ([#210](https://github.com/gborrach/clefcore/issues/210)).
 
 ## 0.4.0b1
 

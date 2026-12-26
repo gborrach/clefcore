@@ -174,7 +174,7 @@ is under `kept` (see [above](#what-clefcore-does-not-understand)) and is not los
 | Bars and lines | A rest that counts several bars in one sign, which is written out bar by bar, repeats with wings, bar lines inside a bar or at its start, pedal signs of other kinds, details of a sign that is read, such as `wedge niente` |
 | Playback without a sign | `sound dynamics without a sign`, `swing`, `note time-only` |
 | Texts and marks | The name of a verse, such as `verse named Chorus`, lyrics in italics, a rehearsal mark with another frame than a square or a rectangle, and a segno or a coda in another drawing, such as `segno drawn as segnoSerpent1` |
-| Tempo | A metronome mark without a number or with two note values, and signs that are there but not printed, such as `hidden clef` |
+| Tempo | A metronome mark without a number, the parentheses around two note values, swing marks with notes, and signs that are there but not printed, such as `hidden clef` |
 | The work | What the file says about the work and the score has no field for, such as its editor |
 
 </div>
