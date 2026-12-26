@@ -212,6 +212,7 @@ def _entry(e: dict, all_tools: bool = False) -> str:
         kind = fields["properties"][p.arg]["type"]
         kind = " or ".join(kind) if isinstance(kind, list) else kind
         lines.append(f"  {p.arg} ({kind}{', required' if p.required else ''}): {for_mcp(p.describe(p.mcp_help or p.help), op)}")
+    lines.append(_topics.answer_line(e["answer"]))
     calls = [x for x in (_as_call(op, line) for line in op.examples) if x is not None]
     if calls:
         lines += ["examples:"] + [f"  {op.tool_name} {json.dumps(x, ensure_ascii=False)}" if listed else f"  {caller(op)} {json.dumps({'tool': op.tool_name, 'arguments': x}, ensure_ascii=False)}"

@@ -69,12 +69,13 @@ CALLS = [
 ]
 
 
-def session(folder: Path) -> dict[str, dict[str, set[str]]]:
-    """Make every call; the fields of the answers, by operation, and those of the errors."""
+def session(folder: Path, look=lambda name, answer: None) -> dict[str, dict[str, set[str]]]:
+    """Make every call; the fields of the answers, by operation, and those of the errors. `look` sees each answer."""
     three, found, failed = Three(folder), {}, 0
     for name, given, *where in CALLS:
         answer = three.call(name, *where, **given)
         failed += not answer["ok"]
+        look(name, answer)
         for path, types in fields(answer).items():
             found.setdefault(name if answer["ok"] else "errors", {}).setdefault(path, set()).update(types)
     assert failed >= 10                                          # calls that fail are part of the session

@@ -52,6 +52,9 @@
   key or a meter there, is left out and named in the report: the file does not say how many empty bars follow.
 - `clefcore compare-files` and `clefcore open`, which exist in Python and over MCP only, say what to use on the command line: `clefcore compare SCORE REFERENCE`, and any
   command with the file. The message was "unknown command 'compare-files'; did you mean compare-files or compare?". The guide says so too.
+- Every field of every answer is described: its type, its meaning, and whether it is always there. The package holds the description as a JSON Schema,
+  `answers.schema.json`, and as types for Python: `Project.compare` gives a `clefcore.answers.CompareAnswer`, so an editor offers its fields and a type checker finds a
+  misspelt one. The guide names the fields of each operation, and [Answers](docs/Answers.md) lists them all ([#230](https://github.com/gborrach/clefcore/issues/230)).
 
 ## 0.4.0b1
 

@@ -82,6 +82,10 @@ nothing. `tests/test_exit_codes.py` has a failing case for each operation and fo
 The interfaces are recorded in `tests/interfaces/interfaces.json`: arguments, defaults, and the fields of every answer. When you change one on
 purpose, run `python tests/interfaces/test_recorded.py` with every extra installed, and list in the changelog what went or changed.
 
+Every field is described in `src/clefcore/answers.schema.json`: its type, its meaning, and whether it is always there. When you add one, describe it there and run
+`python tools/generate_answers.py`, which writes the types of `clefcore.answers` and the tables of `docs/Answers.md`. `tests/interfaces/test_answers.py` compares
+the description with real answers, and fails for a field that no answer of the tests shows.
+
 What import does with each element, value and attribute of MusicXML is listed in
 `tests/musicxml_coverage.tsv`. When you change it, change the row too: `tests/test_musicxml_coverage.py`
 compares both with the schema, which `tools/fetch_musicxml_xsd.sh` downloads.
@@ -103,7 +107,7 @@ them recursively with `tests/test_import_musicxml.py`. Use only scores you are e
 Edit the command catalog in `src/clefcore/editing/catalog.py` and the interface declarations
 in `src/clefcore/interface/`. Keep explanatory text outside the reference markers.
 Run `python tools/generate_commands.py` to refresh the edit, CLI, Python and MCP tables.
-Use `python tools/generate_commands.py --check` to detect stale tables without changing them.
+Use `python tools/generate_commands.py --check` to detect stale tables without changing them. `tools/generate_answers.py` does the same for `docs/Answers.md`.
 
 The images in `docs/assets` are drawn by the maintainer. They show music, not commands or output, except the demo of the README. When you change an
 example that has an image, say so in the pull request, so that the image is drawn again.
