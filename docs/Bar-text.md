@@ -45,6 +45,7 @@ For a violin, use `11` for staff 1, voice 1. In a multi-part score use `violin.1
 | `gD5`, `GD5`, `aD5` | Acciaccatura, appoggiatura, grace after the principal note |
 | `F#5?`, `F#5??`, `F#5!` | Accidental that the key or the bar already gives: in parentheses, in brackets, plain |
 | `C5^2`, `E5=100` | Fingering or MIDI velocity |
+| `E5_` | A note that is played and not printed |
 | `kick+hihat` | Percussion sounds, in place of pitches |
 | `r`, `R` | Rest or whole-bar rest |
 | `s`, `S` | The same, not printed: a rest that only fills its voice |

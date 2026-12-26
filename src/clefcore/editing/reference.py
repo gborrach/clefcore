@@ -265,6 +265,11 @@ _ALL = (
         ("size PASSAGE small", "from a note to a note, rests too"),
         ("size ... auto", "the usual size")),
         ("size b1.1 small", "size b1-b2 small", "size b1.2-b2.1 small", "size b1-b2 auto"), values=(NOTE, RANGE, PASSAGE)),
+    Command("hide", "hide notes that are played, or print them again", (
+        ("hide ADDRESS[:PITCH]", "a note, a whole chord or one note of it; it is still played, checked and counted"),
+        ("hide PASSAGE", "every note, grace note and rest there, such as a voice that holds a written-out ornament"), ("hide BAR", "all of the bar"),
+        ("hide ... off", "printed again")),
+        ("hide b1.1", "hide b1.1-b2.1", "hide R/b1", "hide b1-b2 off"), values=(NOTE, ("PASSAGE", PASSAGE[1].replace("; rests and grace notes are left out", "")), ("BAR", "e.g. R2/b3"))),
     Command("rest", "hide rests, or print them again", (
         ("rest ADDRESS hidden", "one rest is not printed; it still fills its time"), ("rest PASSAGE hidden", "every rest there, such as those that only fill a voice"),
         ("rest BAR hidden", "every rest of the bar"), ("rest ... shown", "printed again")),

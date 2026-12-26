@@ -24,6 +24,7 @@ from collections import defaultdict
 from fractions import Fraction
 
 from ..score.harmony import transpose_symbol
+from ..score.look import unseen
 from ..score.model import BREATHS, FERMATAS, Event, Score, main_at, tie_target
 from ..score.notation import notate
 from ..score.pitch import CLEFS, SHARP_ORDER, Pitch
@@ -414,7 +415,7 @@ def _token(score: Score, k: int, e: Event, tied_into: set, opens: str = "", clos
         into = h.tie_stop or (e.id, h.pitch.midi) in tied_into
         start = "[" if h.tie and not into else ""
         end = "_" if h.tie and into else "]" if into else ""
-        out.append(f"{start}{dur}{pitch}{end}{marks}")
+        out.append(f"{start}{dur}{pitch}{end}{marks}" + "yy" * unseen(h))
     out[0] = opens + out[0]
     out[-1] = out[-1] + closes
     return " ".join(out)

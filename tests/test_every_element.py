@@ -25,7 +25,7 @@ ADDS = {
     "dashes": 'dashes R1/b1.1 b1.4 "espress."',
     **{k: f"ottava R/b1.1 b1.4 {k}" for k in ("8va", "8vb", "15ma", "15mb")},
     "tuplet": "write b2 | L1: 1 C3 1/12; 1+1/12 C3 1/12; 1+1/6 C3 1/12; 2 r 1/4; 3 r 1/2",
-    "color": "color R1/b1.1 #C00000", "stem": "stem R1/b1.1 up", "place": "", "line": "", **dict.fromkeys(("bracket", "tuplet-number", "tuplet-note", "font", "frame", "point", "size", "cross-staff", "ornament-accidental", "spelling"), ""),
+    "color": "color R1/b1.1 #C00000", "hidden": "hide R1/b1.1", "stem": "stem R1/b1.1 up", "place": "", "line": "", **dict.fromkeys(("bracket", "tuplet-number", "tuplet-note", "font", "frame", "point", "size", "cross-staff", "ornament-accidental", "spelling"), ""),
     "bar": "insert bars 1 at end", "meter": "meter b2 C|", "key": "key b2 D", "clef": "clef L/b1.3 treble", "tempo": "tempo b2.2 90",
     "barline": "barline b1 double", "repeat": "repeat b1-b2", "volta": "volta b2 2", "jump": "jump b2 fine",
     "rehearsal": "rehearsal b2 A", "movement": 'movement b2 "Trio"', "system-break": "bar b2 system-break on",

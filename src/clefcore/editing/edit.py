@@ -256,10 +256,10 @@ class NotHere(MusicError):
     """This note cannot take the change. At an address it is the answer; in a stretch of music the note is passed over."""
 
 
-def change_notes(score: Score, text: str, change, rests: bool = False, notes: bool = True) -> Score:
+def change_notes(score: Score, text: str, change, rests: bool = False, notes: bool = True, graces: bool = False) -> Score:
     """Change the note at an address, or every note of a stretch such as `R1/b1-b4`, `R1/b1.3-b2.2` or `b1-b4:F#5`, with
     change(part, event, pitch) -> event, in one pass. `rests` takes rests too, `notes=False` rests only. A stretch without a
-    voice, staff or part takes them all, leaves grace notes out, and needs one note at least that takes the change."""
+    voice, staff or part takes them all, leaves grace notes out unless `graces`, and needs one note at least that takes the change."""
     ends = parse_stretch(text)
     if ends is None:
         a = parse_address(text)
@@ -276,7 +276,7 @@ def change_notes(score: Score, text: str, change, rests: bool = False, notes: bo
     for part in [score.part(first.part)] if first.part else score.parts:
         new = {}
         for e in part.events:
-            if not start <= e.onset <= end or e.grace or (e.is_rest if not rests else not notes and not e.is_rest) \
+            if not start <= e.onset <= end or e.grace and not graces or (e.is_rest if not rests else not notes and not e.is_rest) \
                     or lane and (lane.staff not in (None, e.staff) or lane.voice not in (None, e.voice)) \
                     or pitch and all(h.pitch != pitch for h in e.heads):
                 continue
@@ -309,10 +309,10 @@ def _make_events(score: Score, staff: int, voice: int, specs: list[tuple[int, It
             continue
         score, (eid,) = score.new_ids("e")
         score, hids = score.new_ids("n", len(item.pitches))
-        decor = item.decor or (("", "", "", 0),) * len(item.pitches)
+        decor = item.decor or (("", "", "", 0, False),) * len(item.pitches)
         heads = tuple(Head(h, p, bool(tie) or tie_on, *((0, 0) if tie_on or not isinstance(tie, tuple) else
                                                         (tie[0] if tie[0] != staff else 0, tie[1] if tie[1] != voice else 0)),
-                           *c)
+                           *c[:4], look=(("hidden", "yes"),) if c[4] else ())
                       for h, (p, tie), c in zip(hids, item.pitches, decor))
         out.append(Event(eid, staff, voice, onset, d if not item.grace else 0, heads, item.marks, item.grace,
                          None if item.display is None else score.ticks(item.display)))
@@ -453,7 +453,7 @@ def _put(score: Score, part: Part, staff: int, voice: int, items: list[Item], t:
             for k, d in enumerate(pieces):
                 last_piece = left - d == 0
                 # a continuation keeps the notehead, not the courtesy accidental or the finger
-                it = item if first_piece else replace(item, marks=(), decor=tuple(("", d[1], "", 0) for d in item.decor))
+                it = item if first_piece else replace(item, marks=(), decor=tuple(("", d[1], "", 0, d[4]) for d in item.decor))
                 tie = not item.rest and not last_piece
                 specs.append((t, replace(it, pitches=tuple((p, tie_flag if last_piece else False)
                                                             for p, tie_flag in item.pitches)), d, tie))
@@ -641,7 +641,7 @@ def _insert_notes(score: Score, rest: str) -> Score:
 _NOTE_ID = re.compile(r"^[ner]\d{6,}$")
 _TEXT_VERBS = {"text", "lyrics", "meta", "rehearsal", "movement"}       # their later arguments are words
 # what can be said of one grace note; other commands need the note it belongs to
-GRACE_VERBS = ("pitch", "mark", "unmark", "notehead", "fingering", "courtesy", "velocity", "stem", "color", "place", "delete")
+GRACE_VERBS = ("pitch", "mark", "unmark", "notehead", "fingering", "courtesy", "velocity", "stem", "color", "hide", "place", "delete")
 
 
 def _ids_to_addresses(score: Score, verb: str, args: list[str]) -> list[str]:
@@ -1071,6 +1071,18 @@ def _whole_bar(text: str) -> str:
     """`b5` as the stretch b5-b5, for the commands where a bar alone stands for all its notes."""
     m = re.fullmatch(r"((?:[A-Za-z0-9.-]+/)?b(\d+))", text)
     return f"{text}-b{m[2]}" if m else text
+
+
+def cmd_hide(score: Score, args: list[str]) -> Score:
+    """hide ADDRESS[:PITCH]|PASSAGE [off]: notes and rests that are not printed. The notes are still played, checked and counted."""
+    usage = "hide ADDRESS[:PITCH]|PASSAGE [off], e.g. hide violin/b3.1, or hide R2/b1-b4 (a bar alone, such as R2/b3, is all it holds)"
+    _need(args, 1, usage)
+    if len(args) > 2 or args[1:] not in ([], ["off"]):
+        raise MusicError(usage)
+    value = "" if args[1:] else "yes"
+    on_heads = _on_heads(lambda h: replace(h, look=choose(h.look, "hidden", value)))
+    return change_notes(score, _whole_bar(args[0]), lambda part, e, pitch: on_heads(part, e, pitch) if e.heads else replace(e, hidden=bool(value)), rests=True,
+                        graces=True)
 
 
 def cmd_rest(score: Score, args: list[str]) -> Score:
@@ -2396,7 +2408,7 @@ COMMANDS = {
     "ornament": cmd_ornament,
     "arpeggio": cmd_arpeggio,
     "tremolo": cmd_tremolo,
-    "stem": cmd_stem, "rest": cmd_rest, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
+    "stem": cmd_stem, "rest": cmd_rest, "hide": cmd_hide, "place": cmd_place, "line": cmd_line, "color": cmd_color, **{k: partial(cmd_tuplet_look, name=k) for k in ("bracket", "tuplet-number", "tuplet-note")},
     **{k: partial(cmd_words, name=k) for k in ("font", "frame")}, "point": cmd_point, "spelling": cmd_spelling, "size": cmd_size, "cross-staff": cmd_cross_staff,
     "beam": cmd_beam,
     "breath": _mark_alias("", {"": "breath", "comma": "breath", **{m.split("-")[1]: m for m in BREATHS[1:]}},

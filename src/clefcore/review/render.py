@@ -12,7 +12,9 @@ from pathlib import Path
 
 from ..collector import resume
 from ..adapters.extras import MissingComponent
-from ..score.model import Score, excerpt, only_parts
+from ..score.look import unseen
+from ..score.model import NOTE_SPANS, Part, Score, excerpt, only_parts
+from ..score.notation import lane_groups
 from ..formats.musicxml import to_musicxml
 from ..score.pitch import Key, MusicError
 from .views import _printed_keys
@@ -60,8 +62,8 @@ def verovio_version() -> str:
     return _toolkit().getVersion()
 
 
-def _load(score: Score, parts: list[str] | None, pages: bool = False, size: float | None = None):
-    score = _to_draw(only_parts(score, parts))
+def _load(score: Score, parts: list[str] | None, pages: bool = False, size: float | None = None, hidden: bool = False):
+    score = _to_draw(only_parts(score, parts), hidden)
     tk = _toolkit(pages, size)
     if not tk.loadData(to_musicxml(score, ids=True, drawing=True)):
         raise MusicError("Verovio could not read the score: " + tk.getLog().strip()[:300])
@@ -73,11 +75,53 @@ def _load(score: Score, parts: list[str] | None, pages: bool = False, size: floa
     return tk
 
 
-def _to_draw(score: Score) -> Score:
-    """The score without what a page does not show: the keys of percussion that stands alone."""
+def _to_draw(score: Score, hidden: bool = False) -> Score:
+    """The score without what a page does not show: hidden notes with their beams, ties and tuplet numbers, unless `hidden`, and the keys of percussion that stands alone."""
+    if not hidden and any(h.look and unseen(h) for p in score.parts for e in p.events for h in e.heads):
+        score = score.derive(parts=tuple(_without_hidden(score, p) for p in score.parts))
     if not score.parts or not all(p.unpitched for p in score.parts):
         return score
     return score.derive(keys=((0, Key(0)),), parts=tuple(replace(p, keys=()) for p in score.parts))
+
+
+def _without_hidden(score: Score, part: Part) -> Part:
+    """The part with a hidden rest in the place of each hidden note, and without the ties and lines that only hidden notes have. A hidden note where
+    a line from a printed one ends, such as a glissando into nothing, stays for the line."""
+    places = {(e.staff, e.voice, e.onset, bool(e.grace)) for e in part.events if e.heads and unseen(e)}
+    ends = {s.id: ((s.staff, s.voice, s.start, s.from_grace), (*s.end_lane, s.end, s.to_grace)) for s in part.spans if s.kind in NOTE_SPANS}
+    held = {x for two in ends.values() if not all(x in places for x in two) for x in two}
+    gone = {e.id for e in part.events if e.heads and unseen(e) and (e.staff, e.voice, e.onset, bool(e.grace)) not in held}
+    keys = {(e.staff, e.voice, e.onset, h.pitch.midi) for e in part.events for h in e.heads if unseen(h) and not e.grace}
+    bare: set[int] = set()                               # events that start a tuplet with nothing to see in it
+    lanes: dict[tuple[int, int, int], list] = {}
+    for e in part.events:
+        lanes.setdefault((e.staff, e.voice, score.bar_of(e.onset)), []).append(e)
+    for (staff, voice, i), row in lanes.items():
+        if not any(e.id in gone for e in row):
+            continue
+        bar, inside = score.bars[i], []
+        drawn, _ = lane_groups(row, [t for t in part.tuplets if (t.staff, t.voice) == (staff, voice) and bar.start <= t.start < bar.end], score.tpq)
+        for e in (e for e in row if not e.grace):
+            roles = [x[0] for x in drawn[e.id][2]] if e.id in drawn else []
+            inside += [[e.id, True] for role in roles if role == "start"]
+            for group in inside:
+                group[1] = group[1] and unseen(e)
+            for _ in range(roles.count("stop")):
+                if inside and (group := inside.pop())[1]:
+                    bare.add(group[0])
+    events = []
+    for e in part.events:
+        if e.id in gone:
+            if not e.grace:
+                look = (("bracket", "no"), ("tuplet-number", "none")) if e.id in bare else ()
+                events.append(replace(e, heads=(), marks=(), lyrics=(), hidden=True, look=look, kept=()))
+        elif any(h.tie or unseen(h) for h in e.heads):
+            heads = (replace(h, tie=h.tie and not unseen(h) and (*h.tie_lane(e), e.end, h.pitch.midi) not in keys) for h in e.heads)
+            events.append(replace(e, heads=tuple(heads)))
+        else:
+            events.append(e)
+    spans = tuple(s for s in part.spans if s.id not in ends or not all(x in places for x in ends[s.id]))
+    return replace(part, events=tuple(events), spans=spans)
 
 
 def _keys_by_staff(score: Score) -> dict[int, dict[int, Key]]:
@@ -218,7 +262,7 @@ def to_pdf(svgs: list[str]) -> bytes:
 
 def to_mei(score: Score) -> str:
     """The score as MEI, converted by Verovio from clefcore's MusicXML."""
-    return _load(score, None).getMEI()
+    return _load(score, None, hidden=True).getMEI()
 
 
 # ---- MuseScore (an optional external program) ------------------------------------------------

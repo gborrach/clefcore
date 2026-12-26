@@ -145,6 +145,10 @@ def explain(topic: str) -> dict:
             if len(sure) > 1:
                 return _matches(topic.strip(), sure)
             name = sure[0].entry.name
+        elif words[0] in lookup.SAME and (found := _search(topic)):      # "hide a tempo" is about the tempo
+            if len(found) > 1:
+                return _matches(topic.strip(), found)
+            name = found[0].entry.name
     op = BY_NAME.get(name) or BY_TOOL.get(name)
     entries = [_chapter(name)] if name in CHAPTERS else []
     if op:

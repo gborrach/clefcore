@@ -55,6 +55,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('font and frame of words', ('font', 'frame'), '`font text b1.1 italic` (bold, italic, bold-italic), `frame text b1.1 rectangle` (or circle and others), `auto`'),
         ('notes on the other staff', ('cross-staff',), '`cross-staff L/b3.2 yes` (in a part with two staves the note stays in its voice, with its beam and tuplet, and is drawn on the other staff; an address, or a range such as `L/b3-b4`), `cross-staff L/b3.2 auto`'),
         ('rests', ('rest',), '`rest R2/b1.2 hidden` (not printed, for one that only fills its voice), `rest R2/b1-b8 hidden` (every rest of a passage), `rest R2/b1-b8 shown`; in a bar: `s/4`, or `S` for the whole bar'),
+        ('hidden notes', ('hide',), '`hide violin/b3.1`, `hide b3.1:E5` (one note of a chord), `hide 12/b3` (all of a voice in a bar, rests too), `hide 12/b3-b4 off`; they are not printed, and are still played, checked and counted; in a bar: `E5_`. A key, a meter and a tempo mark take `--hidden`'),
         ('small notes', ('size',), '`size b5 small` (notes that are drawn small and played, as in a cadenza; an address, or a range), `size b5 auto`'),
         ('direction of a marcato', ('point',), '`point b3.1 down`, `point b3.1 auto`'),
         ('fingering', ('fingering',), '`fingering b3.1:C5 2`, `fingering b3.1 off`; in a bar: `C5^2`'),

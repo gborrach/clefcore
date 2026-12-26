@@ -16,7 +16,7 @@ from ..score.kept import home
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import NOTE_SPANS, NOTE_SPAN_NAMES, main_at, tie_target, AUTOMATIC, NOTEHEADS, ordered_marks, same_grid, span_order, Bar, Event, Head, Part, Score, from_dict, lane_rank, make_part, sorted_events, tidy_part, to_dict
 from ..score.pitch import ACC_PATTERN, STEPS, MusicError, Pitch, clef_place, parse_interval, parse_key, parse_pitch, whole
-from ..score.look import choose, height
+from ..score.look import choose, height, unseen
 from ..score.sound import own_sound
 from ..score.harmony import transpose_symbol
 from .primitives import alone, bar_range, change_events, fix_ties, fresh, lanes, map_chords, map_pitches, select, untie
@@ -992,7 +992,7 @@ def _scale(score: Score, args: list[str], factor: Q, name: str) -> Score:
         items = [Item(None, tuple((h.pitch, h.tie) for h in e.heads), e.is_rest, False, e.grace,
                       score.quarters(e.duration) * factor,
                       None if e.display is None else score.quarters(e.display), e.marks,
-                      tuple((h.courtesy, h.notehead, h.fingering, h.velocity) for h in e.heads), e.hidden) for e in evs]
+                      tuple((h.courtesy, h.notehead, h.fingering, h.velocity, unseen(h)) for h in e.heads), e.hidden) for e in evs]
         plans.append((p.id, s, v, items))
     scaled = lambda x: score.ticks(score.quarters(x) * factor)  # noqa: E731  (refused unless whole ticks)
     total = scaled(end - start)

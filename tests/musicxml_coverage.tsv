@@ -133,7 +133,7 @@ measure	note			notation+graphics+playback
 *	note	print-leger		layout
 *	note	print-lyric		layout
 *	note	print-object	yes	usual
-*	note	print-object	no	reported
+*	note	print-object	no	notation+graphics
 *	note	print-spacing		layout
 *	note	release		reported
 *	note	time-only		reported
