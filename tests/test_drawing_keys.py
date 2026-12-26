@@ -61,11 +61,10 @@ def test_the_key_of_percussion_staves_in_a_file_says_nothing(tmp_path):
     assert back.key_at(0).fifths == -3 and not any(p.keys for p in back.parts)
 
 
-def test_movement_titles_are_drawn_and_not_exported():
+def test_movement_titles_are_drawn():
     s = score_of('movement b1 "Allegro"', 'movement b3 "Adagio & fuga"')
-    assert "Adagio" not in to_musicxml(s)
-    drawn = to_musicxml(s, drawing=True)
-    assert [x for x in re.findall(r"<words[^>]*>([^<]*)</words>", drawn)] == ["Allegro", "Adagio &amp; fuga"]
+    for drawn in (to_musicxml(s, drawing=True), to_musicxml(s, ids=False, drawing=True)):
+        assert re.findall(r"<words[^>]*>([^<]*)</words>", drawn) == ["Allegro", "Adagio &amp; fuga"]
 
 
 def test_a_range_drawn_alone_has_no_title_and_no_earlier_tempo():

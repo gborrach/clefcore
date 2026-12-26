@@ -25,13 +25,13 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from .coverage import SIMPLIFIED, element_class, represented
-from .musicxml import needed_accidentals
+from .musicxml import MOVEMENT_ID, needed_accidentals
 from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornament_accidentals
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, parse_symbol, read_symbol, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import (LONGEST_MARK, mark_number, AUTOMATIC, BARLINES, JUMP_TEXT, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
-                           Jump, Key, Lyric, Meter, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
+                           Jump, Key, Lyric, Meter, Movement, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
 from ..score.look import (BRACKETS, FRAMES, LINED_SPANS, LINES, SIDED_MARKS, SIDES, STEMS, TUPLET_LOOKS, TUPLET_NOTES, TUPLET_NUMBERS, WORDED,
@@ -991,7 +991,6 @@ def read_musicxml(path: str | Path) -> tuple[Score, ImportReport]:
 def _read_opus(path, root):
     """Read score members only from the same package, in manifest order."""
     from ..score.join import join
-    from ..score.model import Movement
 
     if not zipfile.is_zipfile(path) or not root.findall("score"):
         raise MusicError("an opus needs packaged score members")
@@ -1306,6 +1305,7 @@ class _Reader:
     def __init__(self, source: "_File | _Tree", report: ImportReport):
         self.source, self.report = source, report
         self.grid = GRID                     # ticks per quarter while reading, completed by the first pass
+        self.movements: dict[int, str] = {}         # titles by the index of the first bar
         self.signs: set[tuple[str, int]] = set()     # repeats, tempos and other signs of the first part (see _shared)
         self.rounded = 0                     # lengths read as their notated value (see _duration)
         self.playback = 0                    # invisible notes without a written value, left out
@@ -1448,7 +1448,8 @@ class _Reader:
         # the score keeps the coarsest resolution that holds its times
         score = from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
                                    tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
-                               tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid))
+                               tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid,
+                               tuple(Movement(title, i) for i, title in sorted(self.movements.items()))))
         score = _written_keys(score, file_keys, report)
         score, slides = _slides(score) if self.keeping else (score, [])
         for index, count in slides:
@@ -2508,6 +2509,9 @@ class _Reader:
         self.words_look = _words_look(e.findall("direction-type/words"))
         words = " ".join(w.strip() for w in fragments).strip()
         label = fragments[0] if words and len(fragments) == 1 else words
+        if first and words and e.find("direction-type/words").get("id", "").startswith(MOVEMENT_ID):     # as Clefcore writes a title
+            self.movements[index] = label
+            return
         sound = e.find("sound")
         used_words = False
         side = e.get("placement")
