@@ -35,8 +35,8 @@ the few that speak of it. With `list` set to true it names every tool, edit comm
 Without arguments it returns the whole guide.
 
 `tools/list` has only the common tools: `guide`, `new`, `open`, `import`, `info`, `show`, `find`, `write`, `append`, `edit`, `check`,
-`render`, `export` and `undo`, and `run`, which calls any other. `guide` finds the others by a name or a word, such as `pdf` or
-`combine two scores`, and shows the call: `run` with `tool`: `diff` and `arguments`: `{"a": 3}`. A client that knows the name of
+`render`, `export` and `undo`, and two that call any other: `run_read` for the tools that only read and `run_write` for those that can write. `guide` finds the others by a name or a word, such as `pdf` or
+`combine two scores`, and shows the call: `run_read` with `tool`: `diff` and `arguments`: `{"a": 3}`. A client that knows the name of
 a tool can also call it directly. The table below has them all. `clefcore mcp --all-tools` puts every tool in the list from the start:
 the client then reads about twice as much as it connects. `guide` with `list` names them all in both cases.
 
@@ -67,8 +67,9 @@ MESSAGES
 ## Tool hints
 
 Each tool declares what it does through the standard annotations, which a client may use when it
-asks for permission. `readOnlyHint` marks tools that write nothing. `destructiveHint` marks tools
-that can replace a file or stored data: `run`, which can call the others, `render`, `proof`, `export` and `align` (with `match`),
+asks for permission. `readOnlyHint` marks tools that write nothing, and `run_read`,
+which refuses those that can write: a client can allow all of them without asking. Every tool has a `title` for people. `destructiveHint` marks tools
+that can replace a file or stored data: `run_write`, which can call the others, `render`, `proof`, `export` and `align` (with `match`),
 `reference`, `performance`, `tag` and `compact`. Edits are not marked because every edit is a new version that `undo`
 and `restore` can take back. Every tool works on local files only. Arguments with fixed values
 list them as `enum` in the schema.

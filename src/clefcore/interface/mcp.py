@@ -12,21 +12,21 @@ from typing import Any
 
 from .. import __version__
 from . import ops
-from .mcp_text import THROUGH, dump, for_mcp, for_mcp_error, guide, lean, shorten
-from .operations import BY_TOOL, LISTED, OPERATIONS, Operation, call
+from .mcp_text import THROUGH, caller, dump, for_mcp, for_mcp_error, guide, lean, shorten
+from .operations import BY_TOOL, LISTED, OPERATIONS, TITLES, Operation, call
 
 # What an agent gets as it connects. Some clients cut it at 2,000 characters, so it stays below; the rest is in `guide`.
 INSTRUCTIONS = """\
 clefcore writes, edits and checks music scores kept in project files (.clef) with a history.
 
-Look up what is not below, do not guess: `guide` with `topic` takes any English word for what you want, such as staccato, hairpin, triplet, \
-"first ending" or "copy to another part". It answers with the command or the tool, its options, accepted values and examples, or with the few that \
-speak of that word. Names work too: slur, bar-text, export. Only the common tools are listed: `guide` finds the others, such as merge or "page images", and `run` calls them. Nothing found: try another word. `list` names everything and is long, so ask for it last.
+Look up what is not below, do not guess: `guide` with `topic` takes any English word, such as staccato, hairpin, triplet, \
+"first ending" or "copy to another part". It answers with the syntax, accepted values and examples, or with the few entries that \
+speak of that word. Names work too: slur, bar-text, export. Only the common tools are listed: `guide` finds the others, such as merge or "page images", and `run_read` or `run_write` calls them. Nothing found: try another word. `list` is long: ask for it last.
 
 Workflow
 1. First `open` a project, or make one with `new` or `import` (MusicXML, MIDI): the other tools work on it. Then `info` gives the parts, whose ids go in addresses.
 2. `write` replaces bars, `append` goes on after the last note, `edit` changes the rest. A call is applied whole or not at all, and an error says what to correct or look up.
-3. Read back what you wrote with `show`, then call `check`. `render` draws the bars.
+3. Read back with `show`, or with `diff` for what changed, then `check`. `compare` checks against another score. `render` draws the bars.
 4. `export` to .musicxml or .mid. `undo` takes back a step.
 
 Bar text, as `show` prints it and `write` reads it, a line for each voice: `R1 b1: C5/4 E5+G5(stacc) r/2 | D5/1`
@@ -39,7 +39,7 @@ Commands, for `edit`: `dyn b1.1 p`, `slur R1/b1.1 b1.2`, `mark R1/b1.1 stacc`, `
 a chord, b1.1:E5. An id such as n000012 names one note exactly.
 - Pitches are those the player reads."""
 
-FINDS_TOOLS = ' Only the common tools are listed: `guide` finds the others, such as merge or "page images", and `run` calls them.'
+FINDS_TOOLS = ' Only the common tools are listed: `guide` finds the others, such as merge or "page images", and `run_read` or `run_write` calls them.'
 PROTOCOL_VERSION = "2025-06-18"
 S = {"type": "string"}
 I = {"type": "integer"}  # noqa: E741
@@ -68,7 +68,7 @@ def _tool(op: Operation) -> dict:
         if p.required:
             required.append(name)
     summary = op.tool_summary or op.summary[:1].upper() + op.summary[1:] + "."
-    return {"name": op.tool_name, "description": for_mcp(summary, op),
+    return {"name": op.tool_name, "title": TITLES[op.tool_name], "description": for_mcp(summary, op),
             "annotations": {"readOnlyHint": op.effect == "reads", "destructiveHint": op.effect == "replaces",
                             "openWorldHint": False},
             "inputSchema": {"type": "object", "properties": props, "required": required,
@@ -76,14 +76,19 @@ def _tool(op: Operation) -> dict:
 
 
 TOOLS = [_tool(op) for op in OPERATIONS if op.tool_name]           # every tool that can be called
-RUN = {"name": "run",
-       "description": "Call another tool of clefcore that is not in this list, and no other program. There are more, to draw pages, compare, merge, join, view versions, align a performance "
-                      "and so on: call guide with a word for what you want as topic, and it gives the tool and its arguments.",
-       "annotations": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False},
+RUN = {"name": "run_read", "title": "Call another tool that only reads",
+       "description": "Call another tool of clefcore, and no other program, that is not in this list and only reads: diff, compare, log and so on. "
+                      "Call guide with a word for what you want as topic: it gives the tool and its arguments.",
+       "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False},
        "inputSchema": {"type": "object", "properties": {
            "tool": {"type": "string", "description": "the name of the tool, e.g. diff"},
            "arguments": {"type": "object", "description": 'its arguments, e.g. {"a": 1}'}}, "required": ["tool"], "additionalProperties": False}}
-SHOWN = [*(t for t in TOOLS if t["name"] in LISTED), RUN]         # the answer to tools/list
+RUN_WRITE = {"name": "run_write", "title": "Call another tool that can write",
+             "description": "The same for tools that can write: merge, join, repair, restore, proof and so on.",
+             "annotations": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False},
+             "inputSchema": {"type": "object", "properties": {
+                 "tool": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["tool"], "additionalProperties": False}}
+SHOWN = [*(t for t in TOOLS if t["name"] in LISTED), RUN, RUN_WRITE]         # the answer to tools/list
 _TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict}
 
 
@@ -118,7 +123,7 @@ def _error(mid: Any, code: int, message: str) -> dict:
 
 class Server:
     def __init__(self, author: str = "", all_tools: bool = False) -> None:
-        self.all_tools = all_tools                               # list them all; otherwise `run` calls those that are not listed
+        self.all_tools = all_tools                               # list them all; otherwise two tools call those that are not listed
         self.project: str | None = None
         self.session = ops.Session()
         self.author = author or os.environ.get("CLEFCORE_AUTHOR", "agent:mcp")
@@ -167,12 +172,17 @@ class Server:
             if not isinstance(args, dict):
                 return _error(mid, -32602, "arguments must be an object")
             problems = []
-            if name == "run":
-                problems = _type_errors(RUN["inputSchema"], args)
+            if isinstance(name, str) and name in THROUGH:
+                problems, through = _type_errors(RUN["inputSchema"], args), name
                 if not problems:
                     name, args = args["tool"], args.get("arguments", {})
                     if name not in BY_TOOL:
                         problems = [f"no tool is called {name}; call `guide` with a word for what you want as `topic`"]
+                    elif caller(BY_TOOL[name]) != through:       # a client may allow every call that only reads
+                        what = "only reads" if through == "run_write" else "can write"
+                        problems = [f"{name} {what}, so {through} does not call it; call it with `{caller(BY_TOOL[name])}`"]
+            elif name == "run":                                  # its name until 0.4.0b1
+                return _error(mid, -32602, "run is now two tools: run_read for those that only read, such as diff, and run_write for the others")
             elif not isinstance(name, str) or name not in BY_TOOL:
                 return _error(mid, -32602, f"unknown tool {name}")
             tool = next((t for t in TOOLS if t["name"] == name), None)
@@ -187,7 +197,9 @@ class Server:
                 except Exception as exc:  # a server must survive a failing call
                     data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": f"internal error: {type(exc).__name__}: {exc}",
                                       "exit_code": 3}, True
-            text = dump(data).replace(THROUGH, "") if self.all_tools else dump(data)
+            text = dump(data)
+            for way in THROUGH.values() if self.all_tools else ():
+                text = text.replace(way, "")
             result = {"content": [{"type": "text", "text": text}], "isError": is_error}
         else:
             return _error(mid, -32601, f"unknown method {method}")
@@ -215,7 +227,7 @@ def _run(lines, send, all_tools: bool = False) -> None:
         line = line.strip()
         reply = _answer(server, line) if line else None
         if reply is not None:
-            send(json.dumps(reply, ensure_ascii=False) + "\n")
+            send(dump(reply) + "\n")
 
 
 def serve(stdin=None, stdout=None, all_tools: bool = False) -> int:

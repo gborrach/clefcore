@@ -23,6 +23,9 @@
 - `compare` and `diff` find the bar that is missing or extra, and compare the bars after it with the right ones. They listed every bar after it as different. New fields:
   `bars_missing`, `bars_extra`, `bars_unpaired` and `reference_bar` in `compare`, `bars_added`, `bars_removed` and `old_bar` in `diff`. The note F1 of such scores
   rises, since only the notes of that bar count as missing ([#238](https://github.com/gborrach/clefcore/issues/238)).
+- Over MCP, `run_read` and `run_write` replace `run`. The first calls the tools that only read, such as `diff`, `log` and `compare`, and is marked so: a client can allow
+  it without asking. Each refuses the tools of the other and names the right one. Every tool has a title for people, and the instructions send an agent to `diff` and
+  `compare` ([#225](https://github.com/gborrach/clefcore/issues/225)).
 
 ## 0.4.0b1
 

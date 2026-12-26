@@ -1910,7 +1910,8 @@
   "export",
   "undo",
   "find",
-  "run"
+  "run_read",
+  "run_write"
  ],
  "edit commands": {
   "accel": [
