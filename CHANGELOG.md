@@ -50,6 +50,8 @@
   of each part; it was reported as `concert-score` ([#213](https://github.com/gborrach/clefcore/issues/213)).
 - A MIDI file with a tempo after its last note is read. It was refused, also when Clefcore had written it from a score that ends with empty bars. Such a tempo, and a
   key or a meter there, is left out and named in the report: the file does not say how many empty bars follow.
+- `clefcore compare-files` and `clefcore open`, which exist in Python and over MCP only, say what to use on the command line: `clefcore compare SCORE REFERENCE`, and any
+  command with the file. The message was "unknown command 'compare-files'; did you mean compare-files or compare?". The guide says so too.
 
 ## 0.4.0b1
 

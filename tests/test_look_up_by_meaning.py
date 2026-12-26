@@ -5,8 +5,9 @@ from clefcore import ClefcoreError, Project
 from clefcore.editing.lookup import WORDS
 from clefcore.editing.reference import ENTRIES
 from clefcore.interface import ops
+from clefcore.interface.cli import main
 from clefcore.interface.mcp import Server
-from clefcore.interface.operations import BY_NAME
+from clefcore.interface.operations import BY_NAME, OPERATIONS
 from clefcore.interface.topics import CHAPTERS
 from clefcore.score.model import MARKS
 from clefcore.score.text import MARK_ALIASES
@@ -107,3 +108,26 @@ def test_wrong_bar_text_says_how_it_is_written(project, text, says):
 def test_an_unknown_argument_names_the_accepted_ones():
     answer = Server().handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "find", "arguments": {"part": "violin"}}})
     assert "unknown argument part" in str(answer) and "out_of_range" in str(answer)
+
+
+@pytest.mark.parametrize("name, shown", [("compare-files", "clefcore compare SCORE REFERENCE"), ("open", "clefcore info FILE")])
+def test_an_operation_that_is_not_on_the_command_line_says_what_is(name, shown, capsys):
+    """`clefcore compare-files` answered: unknown command 'compare-files'; did you mean compare-files or compare?"""
+    assert main([name, "a.clef", "b.clef"]) == 2
+    said = capsys.readouterr().err
+    assert "unknown" not in said and "did you mean" not in said and shown in said
+    entry = ops.guide(name)["text"]
+    assert shown in entry and f"MCP tool: {name.replace('-', '_')}" in entry
+    line = next(x for x in ops.guide(list=True)["text"].splitlines() if x.split()[:1] == [name])
+    assert "not on the command line" in line
+
+
+@pytest.mark.parametrize("slip", ["compare-file", "comparefiles", "opn"])
+def test_a_slip_is_not_corrected_to_what_the_command_line_does_not_have(slip, capsys):
+    assert main([slip]) == 2
+    said = capsys.readouterr().err
+    assert "compare-files" not in said and " open" not in said
+
+
+def test_every_operation_without_a_command_line_form_says_what_to_use():
+    assert all(bool(op.extra.get("on_command_line")) == (not op.cli) for op in OPERATIONS)

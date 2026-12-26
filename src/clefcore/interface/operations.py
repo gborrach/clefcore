@@ -110,7 +110,8 @@ OPERATIONS: tuple[Operation, ...] = (
         tool_summary="Create a project file (.clef) with empty bars and make it the session's project."),
     Operation("open", "make an existing project the session's project", ops.info, (
         Param("path", help="the project to open (.clef)", required=True, positional=True),
-    ), project=False, opens="path", cli=False, tool_summary="Make an existing .clef project the session's project."),
+    ), project=False, opens="path", cli=False, tool_summary="Make an existing .clef project the session's project.",
+        extra={"on_command_line": "every command names the project, as in `clefcore info FILE`"}),
     Operation("import", "create a project from a MusicXML, MXL or MIDI file (a performance is quantised)", ops.import_file, (
         Param("source", help="the file to import: MusicXML, MXL, MIDI or .cleft; ABC, kern and MEI with the [import] extra; "
                              "PDF or an image with Audiveris", required=True, positional=True),
@@ -215,7 +216,8 @@ OPERATIONS: tuple[Operation, ...] = (
         Param("reference", help="the file to compare it with", required=True, positional=True),
         COMPARED,
     ), project=False, cli=False, tool_summary="`compare` for two files, without a project: what is missing or extra in the score against "
-                                              "the reference. Nothing is written."),
+                                              "the reference. Nothing is written.",
+        extra={"on_command_line": "`clefcore compare SCORE REFERENCE` takes two files as well"}),
     Operation("apply-structure", "copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part "
               "groups from a reference with the same bars (default: the stored reference)", ops.apply_structure, (
                   Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
