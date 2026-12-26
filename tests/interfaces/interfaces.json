@@ -10,7 +10,7 @@
     "performance": {
      "by": "position",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "parts": {
      "by": "name",
@@ -25,7 +25,7 @@
     "match": {
      "by": "name",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "unfold": {
      "by": "name",
@@ -67,7 +67,7 @@
     "reference": {
      "by": "position",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "dry_run": {
      "by": "name",
@@ -94,7 +94,7 @@
     "reference": {
      "by": "position",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "version": {
      "by": "name",
@@ -110,11 +110,11 @@
    "compare_files": {
     "score": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "reference": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "kind": {
      "by": "name",
@@ -179,7 +179,7 @@
    "export": {
     "output": {
      "by": "position",
-     "type": "str"
+     "type": "File"
     },
     "format": {
      "by": "name",
@@ -288,7 +288,7 @@
     "performance": {
      "by": "position",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "parts": {
      "by": "name",
@@ -309,7 +309,7 @@
    "flatten": {
     "output": {
      "by": "position",
-     "type": "str"
+     "type": "File"
     }
    },
    "guide": {
@@ -327,11 +327,11 @@
    "import_file": {
     "source": {
      "by": "position",
-     "type": "str"
+     "type": "File"
     },
     "path": {
      "by": "position",
-     "type": "str"
+     "type": "File"
     },
     "strict": {
      "by": "name",
@@ -354,21 +354,21 @@
    "join": {
     "a": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "b": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "more": {
      "by": "position",
      "default": null,
-     "type": "Project or path"
+     "type": "list[Score] | None"
     },
     "output": {
      "by": "name",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "dry_run": {
      "by": "name",
@@ -401,20 +401,20 @@
    "merge": {
     "base": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "a": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "b": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "output": {
      "by": "name",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "dry_run": {
      "by": "name",
@@ -445,7 +445,7 @@
    "new": {
     "path": {
      "by": "position",
-     "type": "str"
+     "type": "File"
     },
     "meter": {
      "by": "name",
@@ -526,7 +526,7 @@
    "open": {
     "path": {
      "by": "position",
-     "type": "str"
+     "type": "File"
     },
     "author": {
      "by": "name",
@@ -537,16 +537,16 @@
    "overlay": {
     "a": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "b": {
      "by": "position",
-     "type": "Project or path"
+     "type": "Score"
     },
     "output": {
      "by": "name",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "align": {
      "by": "name",
@@ -573,7 +573,7 @@
     "source": {
      "by": "position",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "clear": {
      "by": "name",
@@ -584,7 +584,7 @@
    "proof": {
     "output": {
      "by": "position",
-     "type": "str"
+     "type": "File"
     },
     "parts": {
      "by": "name",
@@ -612,7 +612,7 @@
     "source": {
      "by": "position",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "clear": {
      "by": "name",
@@ -623,7 +623,7 @@
    "render": {
     "output": {
      "by": "position",
-     "type": "str"
+     "type": "File"
     },
     "bars": {
      "by": "name",
@@ -682,7 +682,7 @@
     "output": {
      "by": "name",
      "default": "",
-     "type": "str"
+     "type": "File"
     },
     "dry_run": {
      "by": "name",

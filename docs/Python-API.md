@@ -69,6 +69,12 @@ both.undo()
 both.export("first-bar.musicxml", bars="1-1")
 ```
 
+## Types
+
+`Project` and `ClefcoreError` declare the types of all their arguments and answers, and the package has a `py.typed` file, so a type checker
+reports a wrong argument in the program that calls them: `song.show(bars=3)`, because `bars` is text. Files and projects are given as text or as
+a `pathlib.Path`. An answer is a `dict[str, Any]`.
+
 ## Errors
 
 Operations raise `ClefcoreError` on reported failures. Its `code` is the

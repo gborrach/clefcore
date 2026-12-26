@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .. import __version__
 from ..editing.edit import EditError, apply_batch, apply_command
@@ -33,9 +33,11 @@ SCHEMA = "clefcore-answer/1"         # of every answer; the score itself is clef
 
 
 class ClefcoreError(Exception):
-    def __init__(self, code: int, message: str, **details):
+    def __init__(self, code: int, message: str, **details: Any) -> None:
         super().__init__(message)
-        self.code, self.message, self.details = code, message, details
+        self.code: int = code
+        self.message: str = message
+        self.details: dict[str, Any] = details
 
     def __str__(self) -> str:
         """The message with the command that failed and the suggestion, as a traceback shows it."""
@@ -46,7 +48,7 @@ class ClefcoreError(Exception):
             lines.append(f"suggestion: {self.details['suggestion']}")
         return "\n  ".join(lines)
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {"schema": SCHEMA, "ok": False, "error": self.message, "exit_code": self.code, **self.details}
 
 

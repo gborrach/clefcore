@@ -51,6 +51,7 @@ clefcore = "clefcore.interface.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"clefcore" = ["py.typed"]
 "clefcore.interface" = ["guide.md"]
 
 [tool.pytest.ini_options]

@@ -14,8 +14,10 @@
   ([#220](https://github.com/gborrach/clefcore/issues/220)).
 - `compare` takes any two files that Clefcore reads, without a project: `clefcore compare corrected.musicxml original.musicxml`. The second is the
   reference, and nothing is written. In Python it is `Project.compare_files(score, reference)`, over MCP `compare_files`. A `.cleft` file can be a
-  reference too. The answer has two new fields: `score_name`, and `not_read` for what a file holds and Clefcore could not read.
+  reference too. The answer has two new fields: `score_name`, and `not_read` for what a file holds and Clefcore could not read
   ([#221](https://github.com/gborrach/clefcore/issues/221)).
+- A type checker reads the types of `Project` and `ClefcoreError` in the programs that use them: the package has `py.typed`, and both are typed in full. Files are given
+  as text or as a `pathlib.Path` ([#222](https://github.com/gborrach/clefcore/issues/222)).
 
 ## 0.4.0b1
 
