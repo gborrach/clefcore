@@ -1495,6 +1495,18 @@
       },
       "required": ["kind", "name", "summary"]
     },
+    "FailedCommand": {
+      "description": "A command of a batch that failed.",
+      "type": "object",
+      "properties": {
+        "command_index": {"type": "integer", "description": "which command it was, from 1"},
+        "command": {"type": "string", "description": "the command"},
+        "error": {"type": "string", "description": "what went wrong"},
+        "suggestion": {"type": "string", "description": "what to do"},
+        "may_follow": {"const": true, "description": "true when the error may be there only because an earlier command failed"}
+      },
+      "required": ["command_index", "command", "error"]
+    },
     "ErrorAnswer": {
       "description": "An operation that failed. Nothing was changed.",
       "type": "object",
@@ -1506,6 +1518,8 @@
         "suggestion": {"type": "string", "description": "what to do"},
         "command": {"type": "string", "description": "the command that failed"},
         "command_index": {"type": ["integer", "null"], "description": "which command it was, from 1; null when it was none of them alone"},
+        "failed": {"type": "array", "items": {"$ref": "#/$defs/FailedCommand"}, "description": "when more than one command failed: each of them, in order and with the first one, at most 20"},
+        "failed_left_out": {"type": "integer", "description": "how many more commands failed"},
         "errors": {"type": "array", "items": {"type": "string"}, "description": "the errors of the score"},
         "warnings": {"type": "array", "items": {"type": "string"}, "description": "what may be a mistake as well"},
         "conflicts": {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/ScoreConflict"}, {"$ref": "#/$defs/MergeConflict"}]}, "description": "what does not agree"},

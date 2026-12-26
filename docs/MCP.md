@@ -80,7 +80,8 @@ The tools declare no output schema: a result leaves out what is empty and turns 
 field finds them in [Answers](Answers.md), as Python and `--json` give them.
 
 A failed `edit` or `write` changes nothing. Its error gives `command_index`, counted from 1, and
-`command`: the one that failed, or that made the result break a rule of the score.
+`command`: the one that failed, or that made the result break a rule of the score. When several commands fail, `failed` lists them all, and
+`may_follow` marks an error that [may only come from an earlier one](CLI.md#mistakes-in-a-batch).
 
 A result longer than 50,000 characters is cut after a whole line or item. The field `truncated`
 then says which field was cut, how much was kept and which argument asks for less, such as `bars`.

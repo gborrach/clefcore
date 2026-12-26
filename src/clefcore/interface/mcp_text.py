@@ -52,6 +52,8 @@ def for_mcp_error(data: dict, op: Operation) -> dict:
             out[key] = for_mcp(out[key], op)
     if isinstance(out.get("errors"), list):
         out["errors"] = [for_mcp(x, op) if isinstance(x, str) else x for x in out["errors"]]
+    if "failed" in out:
+        out["failed"] = [{k: for_mcp(v, op) if k in ("error", "suggestion") else v for k, v in x.items()} for x in out["failed"]]
     if "query" in out:
         word = out["query"].split()[-1]
         out["query"] = {"tool": "guide", "arguments": {"list": True} if word == "--list" else {"topic": word}}

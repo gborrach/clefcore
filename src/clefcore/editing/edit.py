@@ -30,7 +30,8 @@ from ..score.text import format_whole, fraction
 from .cleftext import (Address, Item, Lane, MARK_ALIASES, address_text, beat_offset, parse_address, parse_lane,
                      parse_line, parse_range, parse_stretch, parse_whole, unknown_mark)
 from .limits import Limit, first_outside, outside
-from .compact import is_compact, parse_compact, parse_sequence
+from .compact import expand, is_compact, parse_compact, parse_sequence
+from .failures import Failure, may_follow
 from ..score.validate import Issue, errors, validate
 
 Q = Fraction
@@ -46,8 +47,9 @@ class EditError(MusicError):
     the score, `index` is the command that broke it when one did, and `problems` lists them all."""
 
     def __init__(self, message: str, index: int | None = None, command: str = "", suggestion: str = "",
-                 invalid: bool = False, problems: list[str] | None = None):
+                 invalid: bool = False, problems: list[str] | None = None, failures: list[Failure] | None = None):
         super().__init__(message)
+        self.failures = failures or []                   # every command that failed, this one first
         self.index, self.command, self.suggestion = index, command, suggestion
         self.invalid, self.problems = invalid, problems or []
 
@@ -496,14 +498,26 @@ def apply_command(score: Score, line: str) -> Score:
     raise MusicError("these lengths need a finer time grid than clefcore allows")
 
 
-def unknown_command(verb: str) -> str:
-    """The message for a command that does not exist, with the closest names and what to ask next."""
+class UnknownCommand(MusicError):
+    """A command that does not exist; `close` are the names it may be meant for."""
+
+    def __init__(self, verb: str):
+        self.close = _close(verb)
+        super().__init__(unknown_command(verb, self.close))
+
+
+def _close(verb: str) -> list[str]:
     from difflib import get_close_matches
-    from .lookup import commands, example, meant, search
-    from .reference import ENTRIES
+    from .lookup import commands, meant, search
     known = [*COMMANDS, "write", "append"]
     sure = [m.entry.name for m in search(meant(verb), commands()) if m.sure] if verb[:1].isalnum() else []
-    close = [n for n in sure if n in known] or get_close_matches(verb.lower(), known, 3, 0.7)
+    return [n for n in sure if n in known] or get_close_matches(verb.lower(), known, 3, 0.7)
+
+
+def unknown_command(verb: str, close: list[str]) -> str:
+    """The message for a command that does not exist, with the closest names and what to ask next."""
+    from .lookup import example
+    from .reference import ENTRIES
     if close:
         return (f"unknown command {verb!r}; did you mean {' or '.join(close)}, as in `{example(ENTRIES[close[0]], verb)}`? "
                 f"`clefcore guide {close[0]}` explains it")
@@ -553,7 +567,8 @@ def _apply_command(score: Score, line: str) -> Score:
     args = shlex.split(rest)
     handler = COMMANDS.get(verb)
     if handler is None:
-        raise MusicError(unknown_command(verb))
+        expand(line)                                     # a line for one voice that cannot be read says why
+        raise UnknownCommand(verb)
     from .reference import ENTRIES
     _known_options(verb, args)
     given, args = args, _ids_to_addresses(score, verb, args)
@@ -2720,7 +2735,8 @@ SUGGESTIONS = {
 
 
 def apply_batch(score: Score, commands: list[str], clipboard: dict | None = None, limit: Limit | None = None) -> BatchResult:
-    """Apply every command, then validate; on any error nothing is applied. `clipboard` is the
+    """Apply every command, then validate; on any error nothing is applied. The commands after a mistake are tried on the score
+    without it, and the error lists every one that failed; the rules of the whole score are checked when none did. `clipboard` is the
     project's clipboard; the result carries it as the commands left it. With a limit, a batch that changes something outside it is refused."""
     from .commands import CLIPBOARD
     token = CLIPBOARD.set(clipboard)
@@ -2783,6 +2799,7 @@ def _run_batch(score: Score, commands: list[str], keeps: bool) -> BatchResult:
     records, dropped, tidy = [], [], Tidy()
     said: dict = {}
     SAID.set(said)
+    failures: list[Failure] = []
     for k, line in enumerate(c for c in commands if c.strip() and not c.strip().startswith("#")):
         try:
             MOVED.set(None)
@@ -2793,15 +2810,19 @@ def _run_batch(score: Score, commands: list[str], keeps: bool) -> BatchResult:
                 new, lost = settle(score, new, removed=line.lower().split()[:2] != ["remove", "kept"])
                 dropped += lost
             score = new
-        except EditError:
-            raise
         except Exception as exc:
-            if type(exc).__name__ == "MissingComponent":
+            if type(exc).__name__ == "MissingComponent" or not isinstance(exc, (MusicError, ValueError, IndexError)):
+                if failures:
+                    break                                # the first error is the one to correct; this one shows after it
                 raise
-            if not isinstance(exc, (MusicError, ValueError, IndexError)):
-                raise
-            raise EditError(str(exc), k + 1, line, _suggest(str(exc))) from None
+            failure = Failure(k + 1, line, str(exc), _suggest(str(exc)), tuple(exc.close) if isinstance(exc, UnknownCommand) else None)
+            failures.append(replace(failure, may_follow=may_follow(failure, failures)))
+            continue
         records.append({"op": line.split(" ", 1)[0], "command": line})
+    if failures:
+        CLIPBOARD.set(clipboard)
+        first = failures[0]
+        raise EditError(first.error, first.index, first.command, first.suggestion, failures=failures)
     score, left_out = tidy.finish(score)
     issues = validate(score)
     bad = errors(issues)

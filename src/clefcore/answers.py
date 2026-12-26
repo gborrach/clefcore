@@ -1316,6 +1316,18 @@ class GuideTopic(TypedDict):
     summary: str  # what it does
 
 
+class _FailedCommand(TypedDict):
+    command_index: int  # which command it was, from 1
+    command: str  # the command
+    error: str  # what went wrong
+
+
+class FailedCommand(_FailedCommand, total=False):
+    """A command of a batch that failed."""
+    suggestion: str  # what to do
+    may_follow: Literal[True]  # true when the error may be there only because an earlier command failed
+
+
 class _ErrorAnswer(TypedDict):
     schema: Literal['clefcore-answer/1']  # the name of this format
     ok: Literal[False]  # false, always
@@ -1328,6 +1340,8 @@ class ErrorAnswer(_ErrorAnswer, total=False):
     suggestion: str  # what to do
     command: str  # the command that failed
     command_index: int | None  # which command it was, from 1; null when it was none of them alone
+    failed: list[FailedCommand]  # when more than one command failed: each of them, in order and with the first one, at most 20
+    failed_left_out: int  # how many more commands failed
     errors: list[str]  # the errors of the score
     warnings: list[str]  # what may be a mistake as well
     conflicts: list[ScoreConflict | MergeConflict]  # what does not agree
