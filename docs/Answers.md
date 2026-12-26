@@ -1919,4 +1919,4 @@ An operation that failed. Nothing was changed.
 
 ---
 
-← [Tool calling](Tool-calling.md) · [Documentation](Home.md) · [Import and export](Import-export.md) →
+← [Tool calling](Tool-calling.md) · [Documentation](Home.md) · [Build on Clefcore](Embedding.md) →

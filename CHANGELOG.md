@@ -72,6 +72,9 @@
 - The folder `plugin` gives the MCP server and a short skill to the agents that people use, in the open Agent Plugins format and in those of Claude Code and Gemini CLI. The files come from
   one source and start a fixed version of the package with `uvx`. The new page [Agents](docs/Agents.md) has the steps for each client and says which were tried
   ([#223](https://github.com/gborrach/clefcore/issues/223)).
+- The new page [Build on Clefcore](docs/Embedding.md) shows how to use it inside another program: a complete example, errors that a person or an agent can correct, several programs on one
+  project, and what may change during the beta. A table made from the source has the name of each operation in Python, the command line and MCP
+  ([#227](https://github.com/gborrach/clefcore/issues/227)).
 
 ## 0.4.0b1
 
