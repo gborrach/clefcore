@@ -239,6 +239,8 @@ def look_signs(score: Score, part: Part | None, places: Places) -> Iterator[Sign
     def of(at: int, staff: int, what: str, pitch: str = "") -> Sign:
         return Sign(Q(at, score.tpq), "graphics", f"{what} {places.at(part or score.parts[0], staff, Q(at, score.tpq), pitch)}")
     if part is None:
+        if score.concert:
+            yield Sign(Q(0), "graphics", "concert-pitch on")
         for i, b in enumerate(score.bars):
             for given, text in ((b.system_break, "system-break on"), (b.page_break, "page-break on"), (not b.counted, "count off")):
                 if given:

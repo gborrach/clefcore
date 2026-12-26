@@ -486,6 +486,9 @@ _ALL = (
                     ("NAME", "one word, for a score with two segni or codas"))),
     Command("movement", "start a movement", (('movement bN "TITLE"', "printed bar numbers restart there"),),
             ('movement b5 "Adagio"',), values=(BAR,)),
+    Command("concert-pitch", "draw the whole score as it sounds", (
+        ("concert-pitch on", "for a conductor: the drawing and the exported score; the commands and every single part stay in written pitch"),
+        ("concert-pitch off", "every part as its player reads it, as usual")), ("concert-pitch on", "concert-pitch off")),
     Command("unfold", "write repeats and jumps out as played", (("unfold", "the whole score, bars numbered from 1"),),
             ("unfold",)),
     Command("meta", "set a text of the score", (('meta FIELD ["TEXT"]', "without TEXT the field is removed"),),

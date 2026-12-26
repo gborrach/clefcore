@@ -31,9 +31,10 @@ def test_a_word_of_several_entries_lists_them_with_the_line_that_has_it():
     assert found("hairpin")[:2] == ["cresc", "dim"] and answer["entries"] == [] and answer["topic"] == "hairpin"
     assert set(found("triplet")) == {"bar-text", "tuplet"}
     assert len(found("rest")) <= 6
-    many = ops.guide("concert pitch")
-    assert any("concert pitch" in m.get("line", "") for m in many["matches"]) and "clefcore guide" in many["text"]
-    assert "clefcore guide" not in Server().call("guide", {"topic": "concert pitch"})["text"]
+    assert found("concert pitch") == ["concert-pitch"]
+    many = ops.guide("written pitch")
+    assert any("written pitch" in m.get("line", "") for m in many["matches"]) and "clefcore guide" in many["text"]
+    assert "clefcore guide" not in Server().call("guide", {"topic": "written pitch"})["text"]
 
 
 @pytest.mark.parametrize("word, among", [

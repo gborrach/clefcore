@@ -80,7 +80,7 @@ def _common(*scores):
 
 def _sections(score):
     """Keep global instructions separate from the contents of each part."""
-    out = {(0, "", name): getattr(score, name) for name in ("meta", "groups")}
+    out = {(0, "", name): getattr(score, name) for name in ("meta", "groups", "concert")}
     def buckets(values, position):
         rows = [[] for _ in score.bars]
         for x in values:
@@ -158,7 +158,7 @@ def _assemble(score, sections):
                      for name in ("bars", "meters", "keys", "tempos", "rehearsal", "movements", "voltas", "jumps")}
     global_fields["tempos"] = follow_tempos(global_fields["tempos"])
     result = score.derive(parts=tuple(parts), next_id=counter, meta=sections[0, "", "meta"],
-                          groups=sections[0, "", "groups"], **global_fields)
+                          groups=sections[0, "", "groups"], concert=sections[0, "", "concert"], **global_fields)
     problems = errors(validate(result))
     if problems:
         raise MergeError(str(problems[0]))

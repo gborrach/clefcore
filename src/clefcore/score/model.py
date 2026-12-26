@@ -545,6 +545,7 @@ class Score:
     jumps: tuple[Jump, ...] = ()
     tpq: int = 1                                # ticks per quarter note
     movements: tuple[Movement, ...] = ()        # titled sections by bar index; bar numbering restarts
+    concert: bool = False                       # drawn and exported at concert pitch; the parts stay as their players read them
 
     # ---- time ----
     def ticks(self, quarters) -> int:
@@ -1141,6 +1142,7 @@ def _score_dict(score: Score, part) -> dict:
         "rehearsal": [{"bar": i, "text": t} for i, t in score.rehearsal],
         **({"movements": [{"title": m.title, "first": m.first} for m in score.movements]}
            if score.movements else {}),
+        **({"concert": True} if score.concert else {}),
         "next_id": score.next_id,
         "parts": [part(p) for p in score.parts],
     }
@@ -1224,7 +1226,7 @@ def from_dict(d: dict) -> Score:
         tuple(Volta(v["first"], v["last"], tuple(v["numbers"]), v.get("open_end", False), v.get("text", "")) for v in d.get("voltas", [])),
         tuple(Jump(j["bar"], j["kind"], j.get("name", "")) for j in d.get("jumps", [])), tpq,
         tuple(sorted((Movement(m["title"], m["first"]) for m in d.get("movements", [])),
-                     key=lambda m: m.first)))
+                     key=lambda m: m.first)), d.get("concert", False))
 
 
 def _time_texts(d: dict):
@@ -1303,7 +1305,7 @@ def in_order(score: "Score") -> "Score":
 
 def only_parts(score: "Score", parts) -> "Score":
     """The score with the parts named only (all when none are named), and the part groups that
-    still have both ends."""
+    still have both ends. One part taken out of a score at concert pitch is written for its player."""
     if not parts:
         return score
     unknown = [p for p in parts if p not in {x.id for x in score.parts}]
@@ -1311,7 +1313,7 @@ def only_parts(score: "Score", parts) -> "Score":
         raise MusicError(f"no part {unknown[0]!r}; parts: {', '.join(p.id for p in score.parts)}")
     kept = tuple(p for p in score.parts if p.id in parts)
     ids = {p.id for p in kept}
-    return replace(score, parts=kept, groups=tuple(g for g in score.groups if g.first in ids and g.last in ids))
+    return replace(score, parts=kept, concert=score.concert and (len(kept) > 1 or len(score.parts) == 1), groups=tuple(g for g in score.groups if g.first in ids and g.last in ids))
 
 
 def tidy_keys(keys) -> tuple[tuple[int, Key | None], ...]:

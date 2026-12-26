@@ -85,6 +85,8 @@ def _score_changes(a: Score, b: Score) -> Iterator[Change]:
         yield from ((i, -1, "", what) for i in _touched(*rows))
     if a.meta != b.meta:
         yield -1, -1, "", "a text of the score"
+    if a.concert != b.concert:
+        yield -1, -1, "", "the pitch the score is drawn at"
     if a.groups != b.groups:
         yield -1, -1, "", "a group of parts"
 

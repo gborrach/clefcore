@@ -102,6 +102,14 @@ stems follow their notes when you edit.
 A part keeps the key it is written in when another one sounds alike: D flat for a clarinet in B flat in B major, where Clefcore
 would write C sharp. When every part transposes, the file does not say whether the music is in F# or in Gb; `key b1 F#` corrects it.
 
+A score at concert pitch stays one (`concert-score`): it is drawn and exported as it sounds, and each part is read back as its
+player reads it, with the transposition and the clef that the file gives for the part (`for-part`). Parts that sound whole octaves
+away, such as a double bass, are written as usual, as MusicXML says. Many files do not give the transposition of the
+parts. Then a part stays as it sounds: the name of an instrument, such as *Clarinet in B♭*, is not taken for a transposition. The report names
+those parts, and `transposition clarinet Bb` gives it to one: its sound stays the same. A file at concert pitch has no place for `written-key`, the choice between two keys that sound alike in a part.
+`concert-pitch off` gives the transposed score. An instrument that sounds more than an octave lower,
+such as a bass clarinet, is drawn in the bass clef at concert pitch when its notes lie below middle C on average.
+
 A chord symbol keeps its spelling: *Cmi7*, *C-7* and *Cm7* are the same chord, printed as in the file. The number of an
 inversion is written when the bass is a note of the chord; another number of a file is kept as it is.
 

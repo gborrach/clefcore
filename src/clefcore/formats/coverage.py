@@ -19,7 +19,7 @@ def _put(cls: str, names: str) -> None:
 
 
 _put("read", """accent accidental actual-notes alter arpeggiate non-arpeggiate backup bar-style barline bass bass-alter bass-step beam
- beat-type beat-unit beat-unit-dot beats breath-mark caesura chord chromatic clef clef-octave-change coda
+ beat-type beat-unit beat-unit-dot beats concert-score for-part part-clef part-transpose breath-mark caesura chord chromatic clef clef-octave-change coda
  creator cue dashes degree degree-alter degree-type degree-value detached-legato diatonic divisions dot duration elision ending extend f fermata ff fff
  ffff fffff ffffff fifths figure figure-number figured-bass fingering forward fp fz glissando grace group-name group-symbol
  harmony instrument-name inverted-mordent inverted-turn key kind line lyric measure measure-repeat metronome multiple-rest mf mode mordent

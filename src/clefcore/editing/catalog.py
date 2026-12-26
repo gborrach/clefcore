@@ -177,6 +177,9 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
     ('Instruments', (
         ('transposition', ('transposition',),
          '`transposition trumpet Eb` (a written C sounds E♭, in the octave nearest to the usual sound of the instrument), `transposition horn down M9` (with the octave), `transposition horn sounding` (written as it sounds), `transposition horn off` (as the instrument again): what sounds stays, and the written notes and chord symbols follow; `transposition clarinet/b9 A` from a bar on: the written notes stay'),
+        ('score at concert pitch', ('concert-pitch',),
+         '`concert-pitch on` (the whole score is drawn and exported as it sounds; parts that sound octaves away, such as a double bass, stay as they are), `concert-pitch off`. '
+         'Addresses, bar text and edits keep the written pitch, and `export --parts clarinet` gives the part that the player reads. To read a transposed score as it sounds, `clefcore show --concert`'),
         ('spelling of a written key', ('written-key',),
          '`written-key clarinet Db` (the player reads D flat where it would be C sharp; also F#/Gb and B/Cb), `written-key clarinet flats`, `written-key clarinet auto`. The notes keep their spelling: `enharmonic clarinet/b1-b8 flats`'),
         ('sound', ('sound',),

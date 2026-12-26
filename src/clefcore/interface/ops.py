@@ -335,7 +335,7 @@ def info(path: str) -> dict:
     from ..score.model import sound_dict
     project = _open(path)
     s = project.score
-    return _ok(version=project.version, meta=dict(s.meta),
+    return _ok(version=project.version, meta=dict(s.meta), **({"concert_pitch": True} if s.concert else {}),
                parts=[{"id": p.id, "name": p.name, "instrument": p.instrument, "staves": p.staves,
                        "clefs": [f"staff {st} {c}" for _, st, c in p.clefs],
                        **({"keys": [f"b{s.bars[i].number} {k.name if k else 'off'}" for i, k in p.keys]} if p.keys else {}),

@@ -2056,6 +2056,10 @@
    "color ID COLOR",
    "color ... auto"
   ],
+  "concert-pitch": [
+   "concert-pitch on",
+   "concert-pitch off"
+  ],
   "copy": [
    "copy RANGE",
    "copy RANGE to bN"
@@ -2451,6 +2455,7 @@
   "clef",
   "color",
   "composer",
+  "concert-pitch",
   "copyright",
   "courtesy",
   "cresc",

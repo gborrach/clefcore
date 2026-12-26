@@ -83,6 +83,15 @@ def test_writer_output_is_schema_valid(schema, tmp_path):
     check(schema, to_musicxml(everything()), tmp_path)
 
 
+def test_a_score_at_concert_pitch_is_schema_valid(schema, tmp_path):
+    check(schema, to_musicxml(apply_batch(everything(), ["concert-pitch on"]).score), tmp_path)
+    low = apply_batch(empty(bars=3, parts=("bass-clarinet", "harp")), [
+        "write bass.11 b1: D4/2 E4 | A4/1", "clef bass/b1.3 bass", "clef bass/b2 treble", "change instrument bass/b3 clarinet-a",
+        "transposition harp D", "write harp.L1 b1: C2/1", "concert-pitch on"]).score
+    check(schema, to_musicxml(low), tmp_path)
+    assert to_musicxml(low).count("<for-part") == 6
+
+
 def test_test_pieces_are_schema_valid(schema, tmp_path):
     for s in (piece(), song()):
         check(schema, to_musicxml(s), tmp_path)

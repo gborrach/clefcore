@@ -16,7 +16,7 @@ WORDS = {
     "cresc": "crescendo hairpin wedge louder", "dim": "diminuendo decrescendo hairpin wedge softer quieter",
     "dyn": "dynamics forte piano loud soft volume", "pedal": "sustain", "slur": "phrase legato", "tie": "hold",
     "rit": "ritardando ritenuto slower", "rall": "rallentando slower", "accel": "accelerando faster",
-    "ottava": "8va 8vb 15ma octave line", "tempo": "metronome speed bpm modulation", "meter": "time signature", "key": "signature",
+    "ottava": "8va 8vb 15ma octave line", "tempo": "metronome speed bpm modulation", "meter": "time signature", "key": "signature", "concert-pitch": "sounding conductor transposed c",
     "volta": "ending first second time", "jump": "dc ds da dal capo segno coda fine", "barline": "double final line",
     "add": "pickup upbeat anacrusis", "delete": "rest silence empty", "bar": "page system line break layout",
     "tuplet": "triplet quintuplet sextuplet duplet", "bar-text": "triplet quintuplet length duration dotted chord rest syntax",

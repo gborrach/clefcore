@@ -318,7 +318,7 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
                           keys=tidy_keys(own_keys), transpositions=tuple(transpositions), sounds=tuple(sounds))))
     out = Score(score.meta, tuple(parts), tuple(bars), tuple(meters), tuple(keys),
                 tuple(sorted(tempos, key=lambda x: x.at)), tuple(rehearsal), counter[0], score.groups, (), (),
-                score.tpq, movements=tuple(replace(m, first=order.index(m.first)) for m in score.movements if m.first in order))
+                score.tpq, movements=tuple(replace(m, first=order.index(m.first)) for m in score.movements if m.first in order), concert=score.concert)
     done = settle(score, fix_ties(out), pieces=False)[0]
     first = {i: starts[k] for k, i in reversed(list(enumerate(order)))}
     done.__dict__["returns"] = tuple((starts[a], first[order[a]]) for a, _ in segments if first[order[a]] < starts[a])

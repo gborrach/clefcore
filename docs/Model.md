@@ -54,7 +54,9 @@ A system or page break starts at the marked bar and leaves the timing unchanged.
   (`written-key clarinet Db`, not C#). A part may have keys of its own from a bar on;
   its accidentals, ornaments, chords and written key signature then use them. These are concert
   keys too: `key clarinet/b1 F` gives a clarinet in B♭ the signature of G major. The notation
-  view has notes and keys as they sound, and the graphics view as each player reads them.
+  view has notes and keys as they sound, and the graphics view as each player reads them. `Score.concert`
+  (`concert-pitch on`) is a choice of the whole score: it is drawn and exported as it sounds, and the parts still hold
+  written pitch.
 - **Ids** are integers from a counter kept in the score, so replaying the same edits gives the
   same ids. Files, `show --ids`, SVG and messages write them as a letter and at least six digits
   (`n000123`); the letter comes from the kind of object: `e` an event, `r` a rest, `n` a note

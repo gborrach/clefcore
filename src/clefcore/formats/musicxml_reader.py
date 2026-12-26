@@ -27,6 +27,7 @@ from typing import NamedTuple
 from .coverage import SIMPLIFIED, element_class, note_values, represented
 from .musicxml import MOVEMENT_ID, needed_accidentals
 from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornament_accidentals
+from ..score.concert import from_concert, octaves_only
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, parse_symbol, read_symbol, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
@@ -551,6 +552,25 @@ def _instrument(name: str, staves: int, transposition: tuple[int, int], clef: st
         if transposition != (0, 0) and inst.transposition == transposition and inst.staves == staves:
             return inst.key, True
     return ("grand-staff" if staves == 2 else "staff"), True
+
+
+def _usually_transposes(name: str, staves: int) -> bool:
+    """Whether a name is that of a transposing instrument: Clarinet in B♭, B♭ Clarinet, Alto Saxophone."""
+    low = name.lower().replace("♭", "b")
+    for inst in INSTRUMENTS.values():
+        if inst.staves == staves and not octaves_only(inst.transposition):
+            full = inst.name.lower().replace("♭", "b")
+            kind, _, pitch = full.partition(" in ")
+            for said in (full, f"{pitch} {kind}" if pitch else full):
+                if re.fullmatch(rf"{re.escape(said)}[\s\d.,&/()ivx-]*", low):           # Clarinet in B♭ 1, and not a contrabass one
+                    return True
+    return False
+
+
+def _later_changes(rows: dict[int, tuple[int, int]]) -> list[tuple[int, tuple[int, int]]]:
+    """The (position, transposition) rows after the first that change it."""
+    ordered = sorted(rows.items())
+    return [row for before, row in zip(ordered, ordered[1:]) if row[1] != before[1]]
 
 
 @dataclass(slots=True)
@@ -1340,6 +1360,7 @@ class _Reader:
         self.sources = defaultdict(Counter)  # a kept text -> how many each bar of the file has, by bar index
         self.arpeggios: dict[int, str] = {}  # event id -> the number of its arpeggio, or of the bracket against one
         self.entries: set[int] = set()       # where a note can receive a tie over a repeat or a jump: later endings and codas
+        self.concert = False                 # the file is at concert pitch
         self.real_offsets = False            # the file is from a program that gives with <offset> the place of a tempo
         self.keeping = False                 # the file holds elements that the score cannot represent
         self.modulated: dict[int, str] = {}                  # what the file plays at each metric modulation, by time
@@ -1358,6 +1379,7 @@ class _Reader:
             raise MusicError("the file has no parts or no measures")
         meta = self._meta()
         self.real_offsets = any("MuseScore" in (x.text or "") for x in root.findall("identification/encoding/software"))
+        self.concert = root.find("defaults/concert-score") is not None
         score_parts = {sp.get("id"): sp for sp in root.iter("score-part")}
         groups_open: dict[str, tuple[str, ET.Element]] = {}
         groups: list[tuple[str, str, ET.Element]] = []
@@ -1402,6 +1424,7 @@ class _Reader:
         barflags: dict[int, dict] = defaultdict(dict)
         next_id = [1]
         ids_by_xml: dict[str, str] = {}
+        players: dict[str, tuple[dict, dict]] = {}    # in a score at concert pitch, for each part: how its player reads it
         file_keys: dict[str, list] = {}               # for each part: its keys as written
         part_keys: list[tuple[list, list]] = []       # for each part: its keys as they sound, and at concert pitch
         for k, (pid_xml, measures) in enumerate(zip(scan.ids, self.source.parts())):
@@ -1421,6 +1444,7 @@ class _Reader:
             parts.append(part)
             file_keys[part.id] = extra["written-keys"]
             part_keys.append((extra["sounding-keys"], extra["keys"]))
+            players[part.id] = extra["player"]
             if k == 0:
                 tempos, rehearsal, jumps, voltas, barflags = (extra["tempos"], extra["rehearsal"], extra["jumps"],
                                                               extra["voltas"], extra["barflags"])
@@ -1485,6 +1509,8 @@ class _Reader:
         score = _plain_accidentals(_owned_looks(_joined_arpeggios(score, self.arpeggios)))
         if self.keeping:
             self._name_kept(score)
+        if self.concert:
+            score = from_concert(score, players)
         return score.derive(jumps=_one_sign_each(score.jumps)) if score.jumps else score
 
     def _worked_out(self, tempos: list[Tempo], bars) -> tuple[Tempo, ...]:
@@ -1665,6 +1691,8 @@ class _Reader:
         transposition = (0, 0)
         first_transposition = (0, 0)
         named_changes = {}
+        player_rows: dict[int, tuple[int, int]] = {}           # in a score at concert pitch, how the player's part sounds, by position
+        player_clefs: dict[tuple[int, int], str] = {}          # and its clefs, by position and staff
         changes_read: list[tuple[int, tuple[int, int]]] = []   # (position, transposition) of an instrument change within the part
         clefs: list[tuple[int, int, str]] = []
         keys: list[tuple[int, Key]] = []
@@ -1730,14 +1758,14 @@ class _Reader:
                         staves = max(1, min(2, int(_text(e, "staves", "1"))))
                         if int(_text(e, "staves", "1")) > 2:
                             report.alter(f"part {name}: more than two staves are read as two")
-                    tr = e.find("transpose")
-                    if tr is not None:
-                        octave = int(_text(tr, "octave-change", "0") or 0)
-                        semitones = float(_text(tr, "chromatic", "0"))
-                        if semitones != round(semitones):
-                            report.missing("transposition by a part of a semitone", bar.number)
-                        steps = _text(tr, "diatonic")
-                        new = ((int(steps) if steps else _steps(round(semitones))) + 7 * octave, round(semitones) + 12 * octave)
+                    tr, for_part = e.find("transpose"), e.findall("for-part")
+                    if tr is not None or for_part:
+                        new = self._interval(tr, bar.number) if tr is not None else (0, 0)
+                        self.concert = self.concert or bool(for_part)
+                        player_rows[bar.start + t] = self._interval(for_part[0].find("part-transpose"), bar.number) if for_part else new
+                        for x in for_part:
+                            if (c := x.find("part-clef")) is not None:
+                                player_clefs[bar.start + t, int(x.get("number", "1"))] = self._clef(c, bar.number)
                         if (index, t) == (0, 0):
                             first_transposition = new
                         elif new != transposition:
@@ -1770,16 +1798,7 @@ class _Reader:
                     for c in e.findall("clef"):
                         number = int(c.get("number", "1"))
                         tablature = tablature or number == 2 and _text(c, "sign") == "TAB"
-                        sign, octaves = _text(c, "sign", "G"), int(_text(c, "clef-octave-change", "0") or 0)
-                        line = int(_text(c, "line") or {"F": 4, "C": 3}.get(sign, 2))
-                        clef = _clef_name(sign, line, octaves)
-                        if clef is None:
-                            unknown = f"clef {sign}{_text(c, 'line')}"
-                            if octaves:
-                                unknown += f" {abs(octaves)} octave{'s' if abs(octaves) > 1 else ''} {'up' if octaves > 0 else 'down'}"
-                            report.missing(unknown, bar.number)
-                            clef = _clef_name(sign, line, 0) or ("bass" if sign == "F" else "treble")
-                        clefs.append((bar.start + t, number, clef))
+                        clefs.append((bar.start + t, number, self._clef(c, bar.number)))
                     for ms in e.findall("measure-style"):     # a measure-repeat sign: a visual repeat, the music stays written out
                         mr = ms.find("measure-repeat")
                         if mr is None:
@@ -1964,7 +1983,10 @@ class _Reader:
                 first_clef == "percussion" and not any(n.pitch is not None and not n.pitch.drum for n in notes) or strokes and not changes_read):
             inst, guessed = _percussion(name, lines, declared), False
         else:
-            inst, guessed = _instrument(name, staves, base_transposition, first_clef, declared)
+            if self.concert and not player_rows and not declared and _usually_transposes(name, staves):
+                report.notes.append(f"part {name}: this score at concert pitch does not say how the part is transposed, so it stays as it sounds; "
+                                    "the command `transposition` sets it")
+            inst, guessed = _instrument(name, staves, player_rows.get(0, base_transposition) if self.concert else base_transposition, first_clef, declared)
         if guessed:
             report.notes.append(f"part {name!r}: no matching instrument; read as {INSTRUMENTS[inst].name}")
         pid = xml_id if re.fullmatch(r"[a-z][a-z0-9-]*", xml_id or "") and xml_id not in taken \
@@ -1985,12 +2007,20 @@ class _Reader:
         self.unusual = self.unusual or any(n.untyped or len(n.brackets) > 1 for n in notes)
         # an instrument change within the part: map each new transposition to an instrument key
         change_objs: list[tuple[int, str]] = []
-        for at, tr in changes_read:
+        for at, tr in (_later_changes(player_rows) if self.concert else changes_read):
             c_inst, _ = _instrument(name, staves, tr, first_clef, declared)
             named_changes.setdefault(at, c_inst)
         for at, c_inst in sorted(named_changes.items()):
             if c_inst != (change_objs[-1][1] if change_objs else inst):
                 change_objs.append((at, c_inst))
+        if self.concert:                               # a change of instrument does not change the pitch of the file
+            for at, _ in change_objs:
+                in_force = lambda rows, first: next((tr for x, tr in sorted(rows, reverse=True) if x <= at), first)  # noqa: E731, B023
+                if player_rows:
+                    player_rows.setdefault(at, in_force(player_rows.items(), base_transposition))
+                if at not in dict(changes_read):
+                    changes_read.append((at, in_force(changes_read, base_transposition)))
+            changes_read.sort()
         notes_before = len(self.report.notes)
         if staves == 2:
             for n in notes:
@@ -2058,8 +2088,31 @@ class _Reader:
             keys = concert
         extra = {"breaks": breaks, "tempos": tempos, "rehearsal": rehearsal, "jumps": jumps, "voltas": sorted(voltas, key=lambda v: v.first),
                  "barflags": barflags, "keys": keys or [(0, Key(0))],
-                 "written-keys": file_keys, "sounding-keys": sounding_keys, "transposition": transposition}
+                 "written-keys": file_keys, "sounding-keys": sounding_keys, "transposition": transposition, 
+                 "player": ({Q(at, grid): tr for at, tr in player_rows.items()}, {(Q(at, grid), staff): clef for (at, staff), clef in player_clefs.items()})}
         return part, extra
+
+    def _clef(self, c: ET.Element, bar: int) -> str:
+        """The name of a <clef> or a <part-clef>, or the nearest one."""
+        sign, octaves = _text(c, "sign", "G"), int(_text(c, "clef-octave-change", "0") or 0)
+        line = int(_text(c, "line") or {"F": 4, "C": 3}.get(sign, 2))
+        clef = _clef_name(sign, line, octaves)
+        if clef is None:
+            unknown = f"clef {sign}{_text(c, 'line')}"
+            if octaves:
+                unknown += f" {abs(octaves)} octave{'s' if abs(octaves) > 1 else ''} {'up' if octaves > 0 else 'down'}"
+            self.report.missing(unknown, bar)
+            clef = _clef_name(sign, line, 0) or ("bass" if sign == "F" else "treble")
+        return clef
+
+    def _interval(self, e: ET.Element | None, bar: int) -> tuple[int, int]:
+        """The (steps, semitones) of a <transpose> or a <part-transpose>."""
+        octave = int(_text(e, "octave-change", "0") or 0)
+        semitones = float(_text(e, "chromatic", "0"))
+        if semitones != round(semitones):
+            self.report.missing("transposition by a part of a semitone", bar)
+        steps = _text(e, "diatonic")
+        return (int(steps) if steps else _steps(round(semitones))) + 7 * octave, round(semitones) + 12 * octave
 
     def _note(self, e, divisions, bar: Bar, t: int, last_onset: int) -> _Note | None:
         report = self.report
