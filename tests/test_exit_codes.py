@@ -431,7 +431,8 @@ def test_every_raise_of_an_operation_has_a_failing_case(folder, monkeypatch):
     source = Path(ops.__file__)
     tree = ast.parse(source.read_text(encoding="utf-8"))
     skipped = {"_checked", "wrong",                          # argument types: test_wrong_types_are_named
-               "content", "place", "to_bytes", "save"}      # in Python only: tests/interfaces/test_in_memory.py
+               "content", "place", "to_bytes", "save",      # in Python only: tests/interfaces/test_in_memory.py
+               "folder", "places", "_allowed"}              # for a model: tests/test_tools.py
     places = {n.lineno: f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name not in skipped
               for n in ast.walk(f) if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call)
               and getattr(n.exc.func, "id", "") == "ClefcoreError"}

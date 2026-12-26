@@ -1312,7 +1312,8 @@
    }
   },
   "mcp": {
-   "--all-tools": {}
+   "--all-tools": {},
+   "--folder": {}
   }
  },
  "tools": {

@@ -59,6 +59,7 @@ These pages describe the `main` branch. The [changelog](../CHANGELOG.md) lists u
 | [CLI](CLI.md) | A terminal or a shell script, with JSON output and exit codes |
 | [Python API](Python-API.md) | Scripts that work with project files |
 | [MCP](MCP.md) | An agent, through a local server |
+| [Tool calling](Tool-calling.md) | A program that calls a model through its API, without MCP |
 | [Answers](Answers.md) | The fields of every answer, for a program that reads them |
 
 </div>

@@ -29,6 +29,7 @@ class Param:
     short: str = ""                   # e.g. -m
     values: tuple[str, ...] = ()      # the accepted values, when they are a fixed list
     mcp_help: str = ""                # the help over MCP, where it differs
+    file: bool = False                # the name of a file, or names of files, that the operation reads or writes
 
     @property
     def description(self) -> str:
@@ -97,7 +98,7 @@ OPERATIONS: tuple[Operation, ...] = (
                      "accepted values and examples, or with the few entries that speak of it. list names every entry in "
                      "one line each; with neither, the whole guide, which is long."),
     Operation("new", "create a project file (.clef) with empty bars", ops.new, (
-        Param("path", help="the project to create (.clef)", required=True, positional=True, cli="file"),
+        Param("path", file=True, help="the project to create (.clef)", required=True, positional=True, cli="file"),
         Param("meter", help="e.g. 3/4, 6/8, C or 3+2/8; free for music without a meter", default="4/4"),
         Param("key", help="e.g. C, G, Bb, F#m, Ebm or -3", default="C"),
         Param("bars", "int", "number of empty bars", 4),
@@ -109,13 +110,13 @@ OPERATIONS: tuple[Operation, ...] = (
     ), project=False, author=True, opens="path",
         tool_summary="Create a project file (.clef) with empty bars and make it the session's project."),
     Operation("open", "make an existing project the session's project", ops.info, (
-        Param("path", help="the project to open (.clef)", required=True, positional=True),
+        Param("path", file=True, help="the project to open (.clef)", required=True, positional=True),
     ), project=False, opens="path", cli=False, tool_summary="Make an existing .clef project the session's project.",
         extra={"on_command_line": "every command names the project, as in `clefcore info FILE`"}),
     Operation("import", "create a project from a MusicXML, MXL or MIDI file (a performance is quantised)", ops.import_file, (
-        Param("source", help="the file to import: MusicXML, MXL, MIDI or .cleft; ABC, kern and MEI with the [import] extra; "
+        Param("source", file=True, help="the file to import: MusicXML, MXL, MIDI or .cleft; ABC, kern and MEI with the [import] extra; "
                              "PDF or an image with Audiveris", required=True, positional=True),
-        Param("path", help="the project to create (.clef)", required=True, positional=True, cli="file"),
+        Param("path", file=True, help="the project to create (.clef)", required=True, positional=True, cli="file"),
         Param("strict", "bool", "refuse files with elements the score cannot hold", False),
         Param("quantize", help="for MIDI: auto, off, or the grid of a performance as a note value, 1/8, 1/16 or 1/32 (auto "
                                "quantises a performance and reads notated MIDI as it is)", default="auto"),
@@ -174,22 +175,22 @@ OPERATIONS: tuple[Operation, ...] = (
                      "version; bars are numbered from 1 as played."),
     Operation("performance", "store a performance (MIDI) in the project, show it, or remove it with --clear",
               ops.performance, (
-                  Param("source", help="the MIDI or match file; leave out to show the stored one", default="",
+                  Param("source", file=True, help="the MIDI or match file; leave out to show the stored one", default="",
                         positional=True, optional_positional=True),
                   Param("clear", "bool", "remove the stored performance", False),
               ), tool_summary="Store a performance (MIDI) in the project for align and fit, show it (no file) or "
                               "remove it (clear)."),
     Operation("align", "align a performance (MIDI; default: the stored one) with the score: notes paired, missing "
               "and extra, bar by bar, with tempo (the [align] extra)", ops.align, (
-                  Param("performance", help="a MIDI or match file; leave out to use the stored performance",
+                  Param("performance", file=True, help="a MIDI or match file; leave out to use the stored performance",
                         default="", positional=True, optional_positional=True),
                   PARTS, AT,
-                  Param("match", help="also write the alignment as a match file (the [match] extra)", default=""),
+                  Param("match", file=True, help="also write the alignment as a match file (the [match] extra)", default=""),
                   Param("unfold", "bool", "play the repeats, voltas and jumps out first (bars numbered as played)", False),
               ), tool_summary="Compare a played performance with the score: missing notes, extra notes and tempo, bar by bar."),
     Operation("fit", "how well each bar's written rhythm explains the performance (default: the stored one); "
               "1.0 is exact at a steady tempo (the [align] extra)", ops.fit, (
-                  Param("performance", help="a MIDI file; leave out to use the stored performance", default="",
+                  Param("performance", file=True, help="a MIDI file; leave out to use the stored performance", default="",
                         positional=True, optional_positional=True),
                   PARTS, AT,
                   Param("unfold", "bool", "play the repeats, voltas and jumps out first (bars numbered as played)", False),
@@ -197,14 +198,14 @@ OPERATIONS: tuple[Operation, ...] = (
                               "rhythm is written wrong."),
     Operation("reference", "store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), "
               "show it, or remove it with --clear", ops.reference, (
-                  Param("source", help="the reference file; leave out to show the stored one", default="",
+                  Param("source", file=True, help="the reference file; leave out to show the stored one", default="",
                         positional=True, optional_positional=True),
                   Param("clear", "bool", "remove the stored reference", False),
               ), tool_summary="Store a reference file in the project for compare and apply_structure, show it "
                               "(no file) or remove it (clear)."),
     Operation("compare", "what is missing or extra against a reference (MusicXML, MXL, notated MIDI, .cleft or a .clef project; "
               "default: the stored reference); the score can be such a file as well", ops.compare, (
-        Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
+        Param("reference", file=True, help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
               positional=True, optional_positional=True), AT,
         COMPARED,
     ), tool_summary="What is missing or extra against a reference file (MusicXML, MXL, notated MIDI, .cleft or .clef), or against the stored "
@@ -212,15 +213,15 @@ OPERATIONS: tuple[Operation, ...] = (
         extra={"file_help": "the score: a project (.clef), or a file that `import` reads", "exit_code": True}),
     Operation("compare-files", "what is missing or extra in a score against a reference, both files of any kind that `import` reads or .clef projects",
               ops.compare_files, (
-        Param("score", help="the score: MusicXML, MXL, notated MIDI, .cleft or .clef", required=True, positional=True),
-        Param("reference", help="the file to compare it with", required=True, positional=True),
+        Param("score", file=True, help="the score: MusicXML, MXL, notated MIDI, .cleft or .clef", required=True, positional=True),
+        Param("reference", file=True, help="the file to compare it with", required=True, positional=True),
         COMPARED,
     ), project=False, cli=False, tool_summary="`compare` for two files, without a project: what is missing or extra in the score against "
                                               "the reference. Nothing is written.",
         extra={"on_command_line": "`clefcore compare SCORE REFERENCE` takes two files as well"}),
     Operation("apply-structure", "copy keys, meters, tempo and rehearsal marks, repeats, voltas, jumps and part "
               "groups from a reference with the same bars (default: the stored reference)", ops.apply_structure, (
-                  Param("reference", help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
+                  Param("reference", file=True, help="a file to use in place of the stored one; leave out to use the reference stored in the project", default="",
                         positional=True, optional_positional=True), DRY_RUN,
               ), author=True),
     Operation("check", "validate the score", ops.check),
@@ -235,20 +236,20 @@ OPERATIONS: tuple[Operation, ...] = (
                      "the change; with dry_run nothing is changed."),
     Operation("render", "draw bars as SVG or PNG with Verovio (the [render] extra), where note heads keep their ids in SVG, or with MuseScore",
               ops.render, (
-        Param("output", help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
+        Param("output", file=True, help="output file ending in .svg or .png; several pages become NAME-1.svg, NAME-2.svg...",
               required=True, positional=True),
         Param("bars", help="a range, e.g. b1-b8 (at most 64 bars; default all)", default=""),
         PARTS, AT, ENGINE, STAFF_SIZE,
     ), tool_summary="Draw bars as SVG or PNG, to look at what was written."),
     Operation("proof", "the whole score as A4 pages: one PDF, or one PNG or SVG a page, with Verovio (the [render] extra) or MuseScore", ops.proof, (
-        Param("output", help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
+        Param("output", file=True, help="output file ending in .pdf, .png or .svg; PNG and SVG pages become NAME-1.png, NAME-2.png...",
               required=True, positional=True),
         PARTS, AT,
         ENGINE, STAFF_SIZE,
     ), tool_summary="Draw the whole score as A4 pages: PDF, PNG or SVG."),
     Operation("export", "export the score or some of its parts; formats: musicxml, mxl, midi, kern, cleft, mei "
               "(by extension or --format)", ops.export, (
-        Param("output", help="output path, e.g. score.musicxml", required=True, positional=True),
+        Param("output", file=True, help="output path, e.g. score.musicxml", required=True, positional=True),
         Param("format", help="the format, when the extension does not name it", default="",
               values=("musicxml", "mxl", "midi", "kern", "cleft", "mei")),
         Param("parts", help="part ids separated by commas: export only these parts (default all)", default=""),
@@ -277,10 +278,10 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("undo", "go back one step (as a new version); repeat to go further back", ops.undo, author=True),
     Operation("redo", "go forward again after undo", ops.redo, author=True),
     Operation("merge", "merge two descendants of one score bar by bar, reporting conflicts", ops.merge, (
-        Param("base", help="the common ancestor project (.clef)", required=True, positional=True),
-        Param("a", help="the first descendant (.clef)", required=True, positional=True),
-        Param("b", help="the second descendant (.clef)", required=True, positional=True),
-        Param("output", help="write the merged score to a new project (.clef)", default=""),
+        Param("base", file=True, help="the common ancestor project (.clef)", required=True, positional=True),
+        Param("a", file=True, help="the first descendant (.clef)", required=True, positional=True),
+        Param("b", file=True, help="the second descendant (.clef)", required=True, positional=True),
+        Param("output", file=True, help="write the merged score to a new project (.clef)", default=""),
         DRY_RUN,
         Param("strict", "bool", "refuse to write when any bar conflicts", False),
         KEEP_SIGNS, MESSAGE,
@@ -289,25 +290,25 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("revert", "undo every change made after a version, here or in another project",
               ops.revert, (
         Param("version", "int", help="the version to go back to; the changes after it are undone", required=True, positional=True),
-        Param("output", help="write the reverted score to a fresh project (.clef) instead of this one",
+        Param("output", file=True, help="write the reverted score to a fresh project (.clef) instead of this one",
               default=""),
         DRY_RUN, MESSAGE,
     ), author=True, tool_summary="Undo a batch from the scores alone: apply the inverse of the changes since "
                                  "a version, as a new version or to a fresh project."),
     Operation("join", "join independent scores end to end, each following the one before", ops.join, (
-        Param("a", help="the first score (.clef)", required=True, positional=True),
-        Param("b", help="the second score (.clef), following the first", required=True, positional=True),
-        Param("more", "paths", "more scores (.clef), in their order", positional=True, optional_positional=True),
-        Param("output", help="write the joined score to a new project (.clef)", default=""),
+        Param("a", file=True, help="the first score (.clef)", required=True, positional=True),
+        Param("b", file=True, help="the second score (.clef), following the first", required=True, positional=True),
+        Param("more", "paths", file=True, help="more scores (.clef), in their order", positional=True, optional_positional=True),
+        Param("output", file=True, help="write the joined score to a new project (.clef)", default=""),
         DRY_RUN, KEEP_SIGNS, MESSAGE,
     ), project=False, author=True,
         tool_summary="Join two scores or more end to end, as one piece, in one call. Reports how the parts were matched and where key, meter and tempo "
                      "change, and writes only when the join is valid."),
     Operation("overlay", "overlay two independent scores as separate parts on one shared timeline", ops.overlay, (
-        Param("a", help="the first score (.clef)", required=True, positional=True),
-        Param("b", help="the second score (.clef), played together with the first", required=True,
+        Param("a", file=True, help="the first score (.clef)", required=True, positional=True),
+        Param("b", file=True, help="the second score (.clef), played together with the first", required=True,
               positional=True),
-        Param("output", help="write the ensemble to a new project (.clef)", default=""),
+        Param("output", file=True, help="write the ensemble to a new project (.clef)", default=""),
         Param("align", help="line up the first downbeats, or the first bars", default="downbeat",
               values=("downbeat", "bar")),
         DRY_RUN, MESSAGE,
@@ -348,7 +349,7 @@ OPERATIONS: tuple[Operation, ...] = (
     Operation("upgrade", "rewrite the history of an older project in clefcore/2, keeping every version", ops.upgrade,
               tool=None),
     Operation("flatten", "write a new project with the current score as version 0, without the history",
-              ops.flatten, (Param("output", help="the project to create (.clef)", required=True, positional=True),),
+              ops.flatten, (Param("output", file=True, help="the project to create (.clef)", required=True, positional=True),),
               author=True, tool=None),
     Operation("instruments", "list instrument names for --parts and `add instrument`", ops.instruments,
               project=False, tool_summary="Instrument names for parts."),
