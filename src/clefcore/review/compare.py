@@ -19,6 +19,7 @@ from typing import NamedTuple
 
 from ..score.model import Score
 from .kinds import WRITING
+from .pairing import Pairing, pair_bars
 from ..editing.cleftext import _bare, address_text, format_whole
 
 Q = Fraction
@@ -158,26 +159,68 @@ def _bars_of(score: Score, on: Q, midi: int, d: Q, differing: set[int], others) 
     return first
 
 
+def bar_keys(score: Score, ref: Score) -> tuple[list[tuple], list[tuple]]:
+    """A key for each bar of two scores: how long it is, and which notes start in it or go on from the bar before. Bars with the same key are equal."""
+    out = []
+    for s in (score, ref):
+        held: list[set] = [set() for _ in s.bars]
+        for k in range(min(len(score.parts), len(ref.parts))):
+            notes = sounding_notes(s, k)
+            starts = {(at * s.tpq, midi) for at, midi, *_ in notes}
+            for i, pieces in _pieces(s, notes).items():
+                held[i].update((k, Q(at - s.bars[i].start) / s.tpq, midi, (at, midi) in starts) for at, midi, _ in pieces)
+        out.append([(s.quarters(b.length), frozenset(x)) for b, x in zip(s.bars, held)])
+    return out[0], out[1]
+
+
 def compare(score: Score, ref: Score, spelled: bool = True, kinds: tuple[str, ...] = ("notes", "notation"), score_spelled: bool = True) -> dict:
+    """What is missing or extra in a score against a reference. When their numbers of bars differ, the bars that are equal in both show where the
+    others belong. The time from the start decides instead where no bar is equal, or where more notes match in that way."""
+    out = {**_compare(score, ref, spelled, kinds, score_spelled), "bars_missing": [], "bars_extra": [], "bars_unpaired": []}
+    if len(score.bars) == len(ref.bars) or not (pairs := pair_bars(score, ref, *bar_keys(score, ref))):
+        return out
+    paired = _compare(pairs.score, pairs.ref, spelled, kinds, score_spelled, pairs)
+    if paired["matched"] < out["matched"]:
+        return out
+    other = {a: b for a, b in zip(pairs.score_numbers, pairs.ref_numbers) if a != b}
+    for row in (*paired["bars"], *paired["signs"]):
+        if row["bar"] in other:
+            row["reference_bar"] = other[row["bar"]]
+    return {**paired, "structure": [_bar_count(score, ref), *paired["structure"]], "reference_notes": out["reference_notes"],
+            "score_notes": out["score_notes"], "note_f1": _f1(paired["matched"], out["score_notes"], out["reference_notes"]), "same": False,
+            "bars_missing": list(pairs.missing), "bars_extra": list(pairs.extra), "bars_unpaired": list(pairs.unpaired)}
+
+
+def _bar_count(score: Score, ref: Score) -> str:
+    return f"the score has {len(score.bars)} bars, the reference {len(ref.bars)}"
+
+
+def _f1(matched: int, total_score: int, total_ref: int) -> float:
+    precision = matched / total_score if total_score else 1.0
+    recall = matched / total_ref if total_ref else 1.0
+    return round(2 * precision * recall / (precision + recall) if precision + recall else 0.0, 4)
+
+
+def _compare(score: Score, ref: Score, spelled: bool, kinds: tuple[str, ...], score_spelled: bool, pairs: Pairing | None = None) -> dict:
+    """Two scores by the time from their start. With `pairs` they are what remains of two others, and the bars of the reference are named as there."""
     from .signs import differences, not_held, score_texts, unlisted, writing
     with_signs = [s for s, holds in ((score, score_spelled), (ref, spelled)) if holds] or [score, ref]
     spelled = spelled and score_spelled
     structure: list[str] = []
     if len(score.bars) != len(ref.bars):
-        structure.append(f"the score has {len(score.bars)} bars, the reference {len(ref.bars)}")
+        structure.append(_bar_count(score, ref))
+    names = [b.number for b in ref.bars] if pairs is None else pairs.ref_numbers
     if score.has_pickup != ref.has_pickup:
         structure.append("one has a pickup bar and the other does not")
-    for label, a, b in (("meter", [(score.bars[i].number, m.text) for i, m in score.meters],
-                         [(ref.bars[i].number, m.text) for i, m in ref.meters]),
-                        ("key", [(score.bars[i].number, k.name) for i, k in score.keys],
-                         [(ref.bars[i].number, k.name) for i, k in ref.keys])):
-        if a != b:
-            structure.append(f"{label}s differ: score {', '.join(f'b{n} {t}' for n, t in a)}; "
-                             f"reference {', '.join(f'b{n} {t}' for n, t in b)}")
+
+    def differ(what: str, a: list[tuple[int, str]], b: list[tuple[int, str]]) -> None:
+        if [(score.bars[i].number, t) for i, t in a] != [(ref.bars[i].number, t) for i, t in b]:
+            mine, theirs = (", ".join(f"b{n} {t}" for n, t in x) or "none" for x in ([(score.bars[i].number, t) for i, t in a], [(names[i], t) for i, t in b]))
+            structure.append(f"{what} differ: score {mine}; reference {theirs}")
+    differ("meters", [(i, m.text) for i, m in score.meters], [(i, m.text) for i, m in ref.meters])
+    differ("keys", [(i, k.name) for i, k in score.keys], [(i, k.name) for i, k in ref.keys])
     for p, q in zip(score.parts, ref.parts):
-        a, b = ([f"b{s.bars[i].number} {k.name if k else 'off'}" for i, k in x.keys] for s, x in ((score, p), (ref, q)))
-        if a != b:
-            structure.append(f"keys of {p.id} alone differ: score {', '.join(a) or 'none'}; reference {', '.join(b) or 'none'}")
+        differ(f"keys of {p.id} alone", *([(i, k.name if k else "off") for i, k in x.keys] for x in (p, q)))
     if len(score.parts) != len(ref.parts):
         structure.append(f"the score has {len(score.parts)} parts, the reference {len(ref.parts)}")
     bars = []
@@ -224,9 +267,6 @@ def compare(score: Score, ref: Score, spelled: bool = True, kinds: tuple[str, ..
                         diffs[n]["spelling"].append(f"{addr} is spelled {mine_name}, reference {name}")
         for n in sorted(diffs):
             bars.append({"bar": n, "part": part.id, **{k: v for k, v in diffs[n].items()}})
-    precision = matched / total_score if total_score else 1.0
-    recall = matched / total_ref if total_ref else 1.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     signs: list[dict] = []
     if not spelled:                                   # MIDI holds no signs, so none is missing there or extra here
         not_compared = not_held(with_signs, kinds)
@@ -236,7 +276,7 @@ def compare(score: Score, ref: Score, spelled: bool = True, kinds: tuple[str, ..
         signs = differences(score, ref, kinds, otherwise if "all" in kinds else [])
         not_compared = unlisted(score, ref, kinds) + ([WRITING] if otherwise and "all" not in kinds else [])
     return {"structure": structure, "bars": bars, "signs": signs, "matched": matched, "reference_notes": total_ref,
-            "score_notes": total_score, "note_f1": round(f1, 4), "same": not structure and not bars and not signs,
+            "score_notes": total_score, "note_f1": _f1(matched, total_score, total_ref), "same": not structure and not bars and not signs,
             "not_compared": not_compared}
 
 

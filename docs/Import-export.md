@@ -44,6 +44,7 @@ clefcore export imported.clef score.mid
 - `bars` has the notes, in the bars whose written notes differ, and `note_f1` how well the notes match.
 - `signs` has the slurs, dynamics, articulations, lyrics, chord symbols, grace notes, tempos, clefs and other signs, each with its address.
 - `structure` has the bars, meters, keys, texts of the score, instruments and names.
+- `bars_missing` and `bars_extra` have the bars that only one score has, and `bars_unpaired` those that could not be placed.
 - `same` is true when nothing that was compared differs, and `not_compared` names what else does.
 
 `--kind` says what to look at. `compare` and `diff` take the same kinds, and several can be joined by commas:
@@ -74,6 +75,12 @@ clefcore compare score.musicxml original.clef --json
 Either file can be MusicXML, MXL, notated MIDI, `.cleft` or a project, and nothing is written. `not_read` names what a file holds
 and Clefcore could not read. In Python it is `Project.compare_files(score, reference)`, over MCP the tool
 `compare_files`.
+
+When the numbers of bars differ, the bars that are equal in both scores show where the others belong. A bar that is missing or extra is named
+once, and the bars after it are compared with the right ones: `reference_bar` gives the number of the bar in the reference where it is another. Of equal
+bars in a row, such as rests, nobody can say which one is missing, and `among` names them all. Where different bars stand beside the missing one, the answer
+names the two ranges and does not guess. `diff` does the same for bars that came or went, with `bars_added`, `bars_removed` and `old_bar`. Without an equal bar, and
+when the numbers are the same, bars are compared by their place in time.
 
 Simultaneous unisons in different voices or staves count as separate notes. MIDI import merges
 unisons that start and end together, so a comparison with MIDI counts those once. `compare` reads

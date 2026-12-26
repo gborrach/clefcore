@@ -23,7 +23,7 @@ Over MCP, call `guide` with `list` or `topic`.
    in the bars whose written notes differ. It lists the slurs, dynamics, lyrics, tempos and other signs that are missing or extra
    too, except against MIDI, which has none, or with `--kind notes`. `--kind graphics`
    or `--kind playback` looks at how the score looks or sounds, and `--kind all` at everything. `clefcore diff song.clef 3` shows what changed
-   since version 3, with the same kinds. What both say is `not compared` differs too.
+   since version 3, with the same kinds. What both say is `not compared` differs too. A bar that one score lacks is named once, and the others are compared where they belong.
    `clefcore compare corrected.musicxml original.musicxml` compares two files without a project.
    `clefcore apply-structure song.clef reference.musicxml` copies keys, meters, tempo and rehearsal marks,
    repeats, voltas, jumps and part groups from a reference with the same bars. `clefcore reference song.clef
