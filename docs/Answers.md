@@ -1873,6 +1873,22 @@ Something that the guide explains.
 
 </div>
 
+### FailedCommand
+
+A command of a batch that failed.
+
+<div align="center">
+
+| Field | Holds | Meaning |
+|:---|:---|:---|
+| `command_index` | whole number | which command it was, from 1 |
+| `command` | text | the command |
+| `error` | text | what went wrong |
+| `suggestion` (not always) | text | what to do |
+| `may_follow` (not always) | `true` | true when the error may be there only because an earlier command failed |
+
+</div>
+
 ### ErrorAnswer
 
 An operation that failed. Nothing was changed.
@@ -1886,6 +1902,8 @@ An operation that failed. Nothing was changed.
 | `suggestion` (not always) | text | what to do |
 | `command` (not always) | text | the command that failed |
 | `command_index` (not always) | whole number or null | which command it was, from 1; null when it was none of them alone |
+| `failed` (not always) | list of [FailedCommand](#failedcommand) | when more than one command failed: each of them, in order and with the first one, at most 20 |
+| `failed_left_out` (not always) | whole number | how many more commands failed |
 | `errors` (not always) | list of text | the errors of the score |
 | `warnings` (not always) | list of text | what may be a mistake as well |
 | `conflicts` (not always) | list of [ScoreConflict](#scoreconflict) or [MergeConflict](#mergeconflict) | what does not agree |

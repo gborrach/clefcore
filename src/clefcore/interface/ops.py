@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from .. import answers
     from ..review.compare import Source
 
+SHOWN = 20                       # how many errors an answer lists
 SCHEMA = "clefcore-answer/1"         # of every answer; the score itself is clefcore/1
 
 
@@ -50,7 +51,14 @@ class ClefcoreError(Exception):
             lines.append(f"command {self.details.get('command_index') or 1}: {self.details['command']}")
         if self.details.get("suggestion"):
             lines.append(f"suggestion: {self.details['suggestion']}")
-        return "\n  ".join(lines)
+        text = "\n  ".join(lines)
+        for x in self.details.get("failed", [])[1:]:
+            text += f"\ncommand {x['command_index']} failed too: {x['error']}\n  " + "\n  ".join(
+                [x["command"]] + ([f"suggestion: {x['suggestion']}"] if "suggestion" in x else [])
+                + (["it may be right once the earlier ones are corrected"] if "may_follow" in x else []))
+        if more := self.details.get("failed_left_out"):
+            text += f"\nand {more} more command{'s' if more > 1 else ''} failed"
+        return text
 
     def to_dict(self) -> dict[str, Any]:
         return {"schema": SCHEMA, "ok": False, "error": self.message, "exit_code": self.code, **self.details}
@@ -392,8 +400,8 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
     for k, text in enumerate(given, 1):
         try:
             found = expand(text)
-        except MusicError as exc:
-            raise ClefcoreError(2, str(exc), command_index=k, command=text) from None
+        except MusicError:
+            found = [text]                                # it fails in the batch, with the same words
         commands += found
         owner += [k] * len(found)
     project = _open(path)
@@ -411,7 +419,13 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
         if exc.suggestion:
             details["suggestion"] = exc.suggestion
         if exc.problems:
-            details["errors"] = exc.problems[:20]
+            details["errors"] = exc.problems[:SHOWN]
+        if len(exc.failures) > 1:
+            details["failed"] = [{"command_index": owner[x.index - 1], "command": x.command, "error": x.error,
+                                  **({"suggestion": x.suggestion} if x.suggestion else {}), **({"may_follow": True} if x.may_follow else {})}
+                                 for x in exc.failures[:SHOWN]]
+            if len(exc.failures) > SHOWN:
+                details["failed_left_out"] = len(exc.failures) - SHOWN
         raise ClefcoreError(1 if exc.invalid else 2, str(exc), **details) from None
     data = {"changed": result.changed, "bars": result.bars, "warnings": [str(w) for w in result.warnings],
             "dropped": list(result.dropped), "left_out": list(result.left_out),

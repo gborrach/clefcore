@@ -59,7 +59,7 @@ With Audiveris 5.4 or later installed, `clefcore import scan.pdf song.clef` star
 music; check the result against the scan with `clefcore compare song.clef scan.pdf`.
 
 Every command accepts `--json`. A batch of edits applies completely or not at all; the error
-names the command, the reason and a suggestion. `clefcore log`, `clefcore diff A [B]`, `clefcore blame` and
+names every command that failed, the reason and a suggestion. `clefcore log`, `clefcore diff A [B]`, `clefcore blame` and
 `clefcore restore N` give the history; `clefcore tag NAME` names a version (restore it by name). Undo a bad
 step with `clefcore undo`. `clefcore flatten song.clef clean.clef` writes a copy without the history;
 `clefcore compact song.clef --keep-last 20` merges old versions (tagged ones stay). Undo and redo

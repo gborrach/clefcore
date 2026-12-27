@@ -59,6 +59,9 @@
   file, `Project.new()` without a path, and `Project()` for the result of a `join` or a `merge`. `to_bytes("musicxml")` gives the content of an export, and `save` writes the project
   to a file with its history. No file is made on the way. A reference and a performance can be given as bytes too, and `imported` keeps what import said
   ([#231](https://github.com/gborrach/clefcore/issues/231)).
+- A batch that fails says every command that failed, not only the first: `failed` has the number, the text, the error and the suggestion of each, up to 20, and `may_follow` marks an
+  error that may be there only because an earlier command failed. It is the same for `edit` and `write`, with `--dry-run`, and from the command line, Python and MCP. The exit code and
+  the fields of the first error are as before ([#239](https://github.com/gborrach/clefcore/issues/239)).
 
 ## 0.4.0b1
 

@@ -50,8 +50,25 @@ Successful responses contain the fields of the operation. These mean the same in
 
 Failures contain
 `error` and `exit_code`. A failed batch adds `command_index` and `command`, the command that failed
-or that made the result invalid, and `suggestion` or `errors` when they help. When the command line
+or that made the result invalid, and `suggestion` or `errors` when they help. [All the mistakes of a batch](#mistakes-in-a-batch) are in `failed`. When the command line
 itself is not valid, standard error explains it and the exit code is 2.
+
+## Mistakes in a batch
+
+A batch with a mistake changes nothing, and the commands after the mistake are still tried, so that all of them can be corrected at once:
+
+```text
+$ clefcore edit song.clef "slurr b1.1 b1.2" "dyn b99.1 f" "dyn b1.1 mf"
+error: unknown command 'slurr'; did you mean slur, as in `slur R1/b1.1 b2.1`? `clefcore guide slur` explains it
+  command 1: slurr b1.1 b1.2
+command 2 failed too: no bar 99; bars are 1-2
+  dyn b99.1 f
+```
+
+With `--json`, `failed` lists them when there are more than one: `command_index`, `command`, `error` and, when there is one, `suggestion`, the first one included. `may_follow` is true for
+an error that may be there only because an earlier command failed, such as a note for a part that could not be added: it names the same bars or the same
+part, or the earlier command could have added parts or bars or changed a meter. The list has at most 20, and `failed_left_out` says how many more there are.
+The limit of `--only-bars` and the rules of the whole score are checked when every command can be applied. `write` lists its lines in the same way.
 
 ## Exit codes
 
