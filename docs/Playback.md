@@ -46,6 +46,12 @@ nothing. Tempo marks may also stand inside a bar (`tempo b2.3 100`).
 The number of the command is the one that is played. `tempo b1 96 --shown "c. 96"` prints other words after the note value, or another
 number, and `tempo b1 96 --hidden` prints no mark.
 
+A metric modulation says how the new beat follows from the old one: `tempo b9 1/4.=1/4` prints *dotted quarter = quarter*, the note value before the mark and the one after
+it. Its tempo is worked out from the mark before: after 60 for a dotted quarter the music goes on at 60 for a quarter. When you change the earlier mark,
+it follows. Without an earlier mark it starts from the usual 120 for a quarter. `tempo b9 1/4=1/8 144` prints the two note values and plays a tempo of its own.
+Import writes this where a file plays another tempo than the sign gives, because some editions print the new value first, and the report names the bar. An excerpt that starts at the
+sign, and repeats written out that reach it at another tempo, have an ordinary mark of the same tempo there.
+
 ## Hairpins
 
 Hairpins also work between two dynamics: MIDI export spreads the change of loudness (velocity)

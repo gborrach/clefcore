@@ -23,7 +23,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from dataclasses import replace
 
-from .model import NOTE_SPANS, Bar, Event, Head, Part, Score, Volta, sorted_events, span_order, tidy_keys, tidy_part
+from .model import NOTE_SPANS, Bar, Event, Head, Part, Score, Volta, plain_tempos, sorted_events, span_order, tidy_keys, tidy_part
 from .pitch import MusicError
 
 
@@ -246,6 +246,7 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
     for k, i in enumerate(order):
         b = score.bars[i]
         tempos += [replace(x, at=x.at + shift[k]) for x in score.tempos if b.start <= x.at < b.end]
+    tempos = plain_tempos(tempos)
     counter = [score.next_id]
 
     def new_id() -> int:

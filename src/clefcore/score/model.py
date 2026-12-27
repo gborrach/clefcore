@@ -433,6 +433,9 @@ class Tempo:
     text: str = ""
     playback_only: bool = False  # no printed metronome
     shown: str = ""                  # what the mark prints instead of `bpm`, which is played: "c. 96", "60-72", "(92)"
+    old_unit: Q | None = None        # a metric modulation prints `old_unit = unit`, the note value before and after it, and no
+                                     # number: `bpm` follows from the tempo before (follow_tempos)
+    own: bool = False                # of a metric modulation: `bpm` is its own, as a file plays it, and does not follow
 
     @property
     def printed(self) -> str:
@@ -443,6 +446,33 @@ class Tempo:
     def plays_otherwise(self) -> bool:
         """Whether the number of the mark is not the tempo that is played."""
         return bool(self.shown) and mark_number(self.shown) != self.bpm
+
+
+def follow_tempos(tempos: tuple[Tempo, ...]) -> tuple[Tempo, ...]:
+    """The marks in order, each metric modulation with the tempo that the one before it gives: at 60 for a dotted quarter,
+    1/4. = 1/4 goes on at 60 for a quarter. Without a mark before it, the tempo is the 120 quarters a minute that are played."""
+    if not any(t.old_unit for t in tempos):
+        return tempos
+    out, pace = [], Q(120)                               # quarters a minute
+    for t in tempos:
+        if t.old_unit and t.bpm == pace / t.old_unit:
+            t = replace(t, own=False) if t.own else t
+        elif t.old_unit and not t.own:
+            t = replace(t, bpm=pace / t.old_unit)
+        pace = t.bpm * t.unit
+        out.append(t)
+    return tuple(out) if any(a is not b for a, b in zip(out, tempos)) else tempos
+
+
+def plain_tempos(tempos) -> tuple[Tempo, ...]:
+    """The marks, where a metric modulation that no longer follows from the one before it is a mark of the same tempo."""
+    out, pace = [], None
+    for t in tempos:
+        if t.old_unit and (pace is None or not t.own and t.bpm * t.old_unit != pace):
+            t = replace(t, old_unit=None, own=False)
+        pace = t.bpm * t.unit
+        out.append(t)
+    return tuple(out)
 
 
 LONGEST_MARK = 100                   # characters of `Tempo.shown`
@@ -1100,7 +1130,8 @@ def _score_dict(score: Score, part) -> dict:
                    for i, m in score.meters],
         "keys": [{"bar": i, "fifths": k.fifths, "mode": k.mode, **({"forced": True} if k.forced else {}), **({"hidden": True} if k.hidden else {})} for i, k in score.keys],
         "tempos": [{"at": _t(t.at, tpq), "bpm": _q(t.bpm), "unit": _q(t.unit), **({"text": t.text} if t.text else {}),
-                    **({"playback_only": True} if t.playback_only else {}), **({"shown": t.shown} if t.shown else {})}
+                    **({"playback_only": True} if t.playback_only else {}), **({"shown": t.shown} if t.shown else {}),
+                    **({"old_unit": _q(t.old_unit)} if t.old_unit else {}), **({"own": True} if t.own else {})}
                    for t in score.tempos],
         "rehearsal": [{"bar": i, "text": t} for i, t in score.rehearsal],
         **({"movements": [{"title": m.title, "first": m.first} for m in score.movements]}
@@ -1180,7 +1211,7 @@ def from_dict(d: dict) -> Score:
         meters,
         tuple((k["bar"], Key(k["fifths"], k["mode"], k.get("forced", False), k.get("hidden", False))) for k in d["keys"]),
         tuple(Tempo(_f(t["at"]), _fraction(t["bpm"]), _fraction(t["unit"]), t.get("text", ""),
-                    t.get("playback_only", False), t.get("shown", "")) for t in d["tempos"]),
+                    t.get("playback_only", False), t.get("shown", ""), _fraction(t["old_unit"]) if "old_unit" in t else None, t.get("own", False)) for t in d["tempos"]),
         tuple((r["bar"], r["text"]) for r in d["rehearsal"]),
         d["next_id"],
         tuple(Group(g["first"], g["last"], g["symbol"], g.get("name", ""), g.get("barline", True), g.get("short", ""))
@@ -1420,7 +1451,7 @@ def excerpt(score: Score, first: int, last: int, ties: bool = False) -> Score:
                    bars=tuple(replace(b, start=b.start - start) for b in score.bars[i:j + 1]),
                    meters=_excerpt_changes(score.meters, i, j),
                    keys=_excerpt_changes(score.keys, i, j),
-                   tempos=tuple(tempos),
+                   tempos=plain_tempos(tempos),
                    voltas=tuple(sorted(voltas, key=lambda v: v.first)),
                    jumps=tuple(replace(x, bar=x.bar - i) for x in score.jumps if i <= x.bar <= j),
                    rehearsal=tuple((k - i, v) for k, v in score.rehearsal if i <= k <= j),

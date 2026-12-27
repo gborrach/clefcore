@@ -282,6 +282,10 @@ def describe(score: Score, first: int | None = None, last: int | None = None, pa
             if bar.start <= t.at < bar.end:
                 words = t.text + ", " if t.text else ""
                 where = f", from {beat_words(score, index, t.at - bar.start)}" if t.at > bar.start else ""
+                if t.old_unit:
+                    s.append(f"tempo {words}{value_words(t.old_unit).replace(' note', '')} of before equals {value_words(t.unit).replace(' note', '')}, "
+                             f"played at {float(t.bpm):g}{where}")
+                    continue
                 s.append((f"tempo {words}{value_words(t.unit).replace(' note', '')} equals {t.printed}"
                          + (f", played at {float(t.bpm):g}" if t.plays_otherwise else ", not printed" if t.playback_only else "")
                          if t.bpm else f"tempo {t.text}") + where)

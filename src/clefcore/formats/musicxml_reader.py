@@ -24,13 +24,13 @@ from math import gcd, lcm
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
-from .coverage import SIMPLIFIED, element_class, represented
+from .coverage import SIMPLIFIED, element_class, note_values, represented
 from .musicxml import MOVEMENT_ID, needed_accidentals
 from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornament_accidentals
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, parse_symbol, read_symbol, symbol_text
 from ..score.instruments import TABLE as INSTRUMENTS
-from ..score.model import (LONGEST_MARK, mark_number, AUTOMATIC, BARLINES, JUMP_TEXT, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
+from ..score.model import (LONGEST_MARK, follow_tempos, mark_number, AUTOMATIC, BARLINES, JUMP_TEXT, Sound, TEMPO_LINES, from_grid, span_order, tidy_keys, tidy_part, tie_target, Resolution, DYNAMICS, NOTE_SPAN_NAMES, NOTE_SPANS, PRINTED_META, main_at, REST_MARKS, ordered_marks, Bar, Direction, Event, Group, Head,
                            Jump, Key, Lyric, Meter, Movement, BarIndex, Part, Score, Span, Tuplet, Tempo, Volta,
                            sorted_events)
 from ..score.notation import lane_groups, plain, ratio, split
@@ -1342,6 +1342,7 @@ class _Reader:
         self.entries: set[int] = set()       # where a note can receive a tie over a repeat or a jump: later endings and codas
         self.real_offsets = False            # the file is from a program that gives with <offset> the place of a tempo
         self.keeping = False                 # the file holds elements that the score cannot represent
+        self.modulated: dict[int, str] = {}                  # what the file plays at each metric modulation, by time
         self.lost: Counter[tuple[str, int]] = Counter()      # how many the report names, by (element, bar index)
         self._lengths = iter(())             # _length of the notes of the part being read, from the first pass
 
@@ -1474,7 +1475,7 @@ class _Reader:
                                 "(rounded by the exporter) and are read as written")
         # the score keeps the coarsest resolution that holds its times
         score = from_grid(Score(tuple(sorted((k, v) for k, v in meta.items() if v)), tuple(parts), new_bars,
-                                   tuple(meters), tuple(concert_keys), tuple(sorted(tempos, key=lambda t: t.at)),
+                                   tuple(meters), tuple(concert_keys), self._worked_out(tempos, new_bars),
                                tuple(rehearsal), next_id[0], tuple(score_groups), tuple(voltas), tuple(jumps), self.grid,
                                tuple(Movement(title, i) for i, title in sorted(self.movements.items()))))
         score = _written_keys(score, file_keys, report)
@@ -1485,6 +1486,25 @@ class _Reader:
         if self.keeping:
             self._name_kept(score)
         return score.derive(jumps=_one_sign_each(score.jumps)) if score.jumps else score
+
+    def _worked_out(self, tempos: list[Tempo], bars) -> tuple[Tempo, ...]:
+        """The tempo marks in order. A metric modulation gets the tempo that the mark before it gives, or keeps the one that the file plays
+        when it is another: some print the new value first, or do not follow the sign."""
+        marks = tuple(sorted(tempos, key=lambda t: t.at))
+        for k, t in enumerate(marks):
+            if not t.old_unit:
+                continue
+            marks = follow_tempos(marks)
+            t = marks[k]
+            try:
+                played = _tempo(self.modulated[t.at]) if t.at in self.modulated else 0
+            except ValueError:
+                played = 0
+            if played > 0 and abs(played - t.bpm * t.unit) > max(1, played / 100):             # files round the tempo before and this one
+                self.report.notes.append(f"bar {_bar_number(bars, t.at)}: the file plays {float(played):g} quarters a minute at a metric modulation, and the "
+                                         f"tempo before it gives {float(round(t.bpm * t.unit, 2)):g}; the tempo of the file is kept")
+                marks = (*marks[:k], replace(t, bpm=played / t.unit, own=True), *marks[k + 1:])
+        return marks
 
     def _name_kept(self, score: Score) -> None:
         """Move what the score keeps from "not represented" to "kept" in the report."""
@@ -2595,6 +2615,18 @@ class _Reader:
                             self.looks["pedal", staff, at] = choose(self.looks.get(("pedal", staff, at), ()), "line", drawn)
                 elif x.tag in ("metronome", "rehearsal", "segno", "coda") and not first:
                     self._shared("tempo" if x.tag == "metronome" else x.tag, index, first)
+                elif x.tag == "metronome" and note_values(x):
+                    self._shared("tempo", index, first)
+                    old, new = note_values(x)
+                    around = tuple(" ".join(filter(None, ((y.text or "").strip() for y in side))) for side in _words_around(e, x))
+                    if around[0][-1:] in ("(", "[") and around[1][:1] in (")", "]"):         # written as words
+                        self.report.missing("note values of a metronome mark in parentheses", self.view.bars[index].number)
+                        around = around[0][:-1].strip(), around[1][1:].strip()
+                    tempos[:] = [t for t in tempos if t.at != acts]
+                    tempos.append(Tempo(acts, Q(120), new, " ".join(filter(None, around)), old_unit=old))
+                    used_words = True
+                    if sound is not None and sound.get("tempo"):
+                        self.modulated[acts] = sound.get("tempo")
                 elif x.tag == "metronome":
                     self._shared("tempo", index, first)
                     unit = TYPES.get(_text(x, "beat-unit", "quarter"), Q(1))
@@ -3743,6 +3775,18 @@ def _mark(direction, x, unit: Q) -> tuple[Fraction | None, str, str | None]:
         return None, "", None
     plain_number = re.fullmatch(r"\d+(\.\d+)?", value) and number == bpm
     return bpm, f"({value[:LONGEST_MARK - 2]})" if inside else "" if plain_number else value[:LONGEST_MARK].strip(), label
+
+
+def _words_around(direction, mark) -> tuple[list[ET.Element], list[ET.Element]]:
+    """The <words> of a direction before and after one of its signs."""
+    before, after = [], []
+    side = before
+    for y in direction.iterfind("direction-type/*"):
+        if y is mark:
+            side = after
+        elif y.tag == "words":
+            side.append(y)
+    return before, after
 
 
 def _tempo(text: str) -> Fraction:

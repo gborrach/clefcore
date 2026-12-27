@@ -15,7 +15,7 @@ from ..score.kept import KEPT, facts, items_of, without
 from ..score.look import ORNAMENT_ACCIDENTALS, head_look, is_side
 from ..score.model import (AUTOMATIC, MARKS, META_FIELDS, OCTAVE_LINES, SPAN_KINDS, Score, event_id, id_text)
 from ..score.pitch import Key, MusicError
-from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, kept_address, parse_address, parse_range
+from .cleftext import MARK_ALIASES, _bare, address_text, format_whole, kept_address, parse_address, parse_range, tempo_mark
 
 FAMILIES = ("fermata", "breath", "caesura", "arpeggio", "tremolo")    # marks with several shapes under one name
 
@@ -134,7 +134,7 @@ def _of_score(score: Score) -> Iterator[Element]:
     yield from (row("movement", m.first, m.title) for m in score.movements)
     for t in score.tempos:
         yield Element("tempo", _bare(address_text(score, score.parts[0].id, 1, t.at)),
-                      f"{t.bpm} per {format_whole(t.unit)} {t.text}".rstrip() + (f", printed {t.shown}" if t.shown else ", not printed" if t.playback_only else ""), at=t.at)
+                      f"{tempo_mark(t, ' per ')} {t.text}".rstrip() + (f", printed {t.shown}" if t.shown else ", not printed" if t.playback_only else ""), at=t.at)
 
 
 def _of_part(score: Score, p, within: tuple[int, int] | None = None) -> Iterator[Element]:

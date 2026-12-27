@@ -77,7 +77,8 @@ BAR = note("G") + note("A")
      + direction('<pedal type="stop"/>'), ["pedal change"]),
     ("<attributes><key><fifths>0</fifths><mode>dorian</mode></key></attributes>" + note("G") + note("A"), ["mode dorian"]),
     (tempo("<per-minute>slow</per-minute>"), ["metronome slow", "metronome without a number"]),
-    (tempo("<beat-unit>eighth</beat-unit>"), ["metronome with two note values"]),
+    (tempo("<beat-unit-tied><beat-unit>eighth</beat-unit></beat-unit-tied><beat-unit>half</beat-unit>"), ["beat-unit-tied (unknown)", "metronome with two note values"]),
+    (tempo("<beat-unit>eighth</beat-unit>", ' parentheses="yes"'), ["note values of a metronome mark in parentheses"]),
     (direction('<bracket type="start" number="1" line-end="down"/>') + note("G") + note("A")
      + direction('<bracket type="stop" number="1" line-end="down"/>'), ["bracket"]),
     (direction('<wedge type="crescendo" niente="yes" line-type="dashed"/>') + note("G") + note("A")
@@ -127,7 +128,7 @@ def test_a_dropped_detail_is_reported(tmp_path, content, lost):
     '<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>' + note("G") + note("A"),
     note("G", "<articulations><breath-mark>comma</breath-mark><caesura>normal</caesura></articulations>") + note("A"),
     "<attributes><key><fifths>0</fifths><mode>minor</mode></key></attributes>" + note("G") + note("A"),
-    tempo("<per-minute>90</per-minute>", ' parentheses="no"'), tempo("<per-minute>72.5</per-minute>"),
+    tempo("<per-minute>90</per-minute>", ' parentheses="no"'), tempo("<per-minute>72.5</per-minute>"), tempo("<beat-unit>eighth</beat-unit>"),
     note("G", grace="<grace/>").replace("<type>", '<type size="cue">') + note("G") + note("A"),
     note("G").replace("<note>", "<note><cue/>").replace("<type>", '<type size="cue">') + note("A"),
     note("G").replace("</type>", '</type><stem>up</stem><notehead filled="no">normal</notehead>') + note("A"),

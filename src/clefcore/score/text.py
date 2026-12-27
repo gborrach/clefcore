@@ -61,6 +61,14 @@ def format_whole(q: Q) -> str:
     return _frac(q / 4)
 
 
+def tempo_mark(t, per: str = " ") -> str:
+    """What a tempo mark says: 96 1/4, or 1/4.=1/4 for a metric modulation, and the tempo if it is its own."""
+    if t.old_unit:
+        values = f"{format_whole(t.old_unit)}={format_whole(t.unit)}"
+        return f"{values} ({t.bpm}{per}{format_whole(t.unit)})" if per != " " else f"{values} {t.bpm}" if t.own else values
+    return f"{t.bpm}{per}{format_whole(t.unit)}"
+
+
 def _frac(x: Q) -> str:
     return str(x.numerator) if x.denominator == 1 else f"{x.numerator}/{x.denominator}"
 

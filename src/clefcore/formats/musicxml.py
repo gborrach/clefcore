@@ -582,12 +582,14 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 if bar.start <= t.at < bar.end:
                     sound = f'<sound tempo="{_pace(t.bpm * t.unit)}"/>'
                     n = None if t.playback_only else plain(t.unit)
+                    old = plain(t.old_unit) if t.old_unit else None
                     if not n and not t.text:
                         timed.append((t.at, 1, sound))
                         continue
                     words = f"<direction-type><words>{escape(t.text)}</words></direction-type>" if t.text else ""
                     round_it = t.shown[0] == "(" and t.shown[-1] == ")" if t.shown else False
-                    metro = (f"<direction-type><metronome{' parentheses=' + chr(34) + 'yes' + chr(34) if round_it else ''}><beat-unit>{n.type}</beat-unit>{'<beat-unit-dot/>' * n.dots}"
+                    metro = ("<direction-type><metronome>" + "".join(f"<beat-unit>{x.type}</beat-unit>{'<beat-unit-dot/>' * x.dots}" for x in (old, n))
+                             + "</metronome></direction-type>") if n and old else (f"<direction-type><metronome{' parentheses=' + chr(34) + 'yes' + chr(34) if round_it else ''}><beat-unit>{n.type}</beat-unit>{'<beat-unit-dot/>' * n.dots}"
                              f"<per-minute>{escape(t.shown[1:-1].strip() if round_it else t.shown) or _pace(t.bpm)}</per-minute></metronome></direction-type>") if n else ""
                     timed.append((t.at, 1, f'<direction placement="above">{words}{metro}<staff>1</staff>'
                                   f"{sound}</direction>"))

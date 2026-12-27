@@ -144,7 +144,7 @@ ROWS: tuple[tuple[str, tuple[tuple[str, tuple[str, ...], str], ...]], ...] = (
         ('clef', ('clef',),
          '`clef L/b5 treble`, `clef b3.3 bass` (treble, bass, alto, tenor, treble8vb, ...)'),
         ('tempo', ('tempo',),
-         '`tempo b1 96`, `tempo b1 60 1/4. "Andante"`; `tempo b1 96 --shown "c. 96"` prints words with the number or another number than the one played, `--shown "(96)"` prints the mark in parentheses, and `--hidden` prints none'),
+         '`tempo b1 96`, `tempo b1 60 1/4. "Andante"`; `tempo b1 96 --shown "c. 96"` prints words with the number or another number than the one played, `--shown "(96)"` prints the mark in parentheses, and `--hidden` prints none; `tempo b9 1/4.=1/4` is a metric modulation, the old note value and the new one, and its tempo is worked out from the mark before'),
         ('rehearsal mark', ('rehearsal',),
          '`rehearsal b9 A`'),
         ('bar line', ('barline',),

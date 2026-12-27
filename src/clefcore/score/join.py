@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from .model import (Event, Part, Score, main_at, same_grid, sorted_events, span_order, tidy_keys, tidy_part, tie_target)
+from .model import (Event, Part, Score, follow_tempos, main_at, same_grid, sorted_events, span_order, tidy_keys, tidy_part, tie_target)
 from .signs import INSTRUMENT, KEY, METER, TEMPO, describe, in_force, leave_out, repeated
 
 
@@ -268,7 +268,7 @@ def complete(score: Score) -> tuple[Score | None, tuple[Conflict, ...]]:
                     extra.append(Event(counter, staff, 1, bar.start, bar.length, whole_bar=True, hidden=True))
                     counter += 1
         parts.append(replace(part, events=sorted_events([*part.events, *extra])) if extra else part)
-    result = score.derive(parts=tuple(parts), next_id=counter)
+    result = score.derive(parts=tuple(parts), next_id=counter, tempos=follow_tempos(score.tempos))
     problems = tuple(Conflict("validation", str(e)) for e in errors(validate(result)))
     return (None if problems else result), problems
 
