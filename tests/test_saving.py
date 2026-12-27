@@ -78,6 +78,47 @@ def test_a_file_that_may_not_be_written_is_refused(song, tmp_path, name):
     os.chmod(out, 0o644)
 
 
+def _link(target, name):
+    name.parent.mkdir(exist_ok=True)
+    try:
+        os.symlink(target, name)
+    except OSError:
+        pytest.skip("this system makes no links")                # Windows asks for a right to make them
+    return name
+
+
+@pytest.mark.parametrize("relative", [False, True])
+def test_a_project_is_saved_through_a_link(song, tmp_path, relative):
+    first = _link(Path("..", "a.clef") if relative else song.path, tmp_path / "links" / "one.clef")
+    link = _link(first.name if relative else first, tmp_path / "links" / "two.clef")
+    assert Project(link).edit(["dyn b1.1 p"])["version"] == 2
+    assert first.is_symlink() and link.is_symlink()
+    assert song.info()["version"] == Project(link).info()["version"] == 2
+    song.edit(["dyn b2.1 f"])
+    assert [x["bar"] for x in Project(link).find(kind="dyn")["found"]] == [1, 2]
+    assert not list(tmp_path.rglob("*.tmp"))
+
+
+@pytest.mark.parametrize("name", ["a.musicxml", "a.mxl", "a.mid", "a.cleft"])
+def test_an_export_through_a_link_changes_the_file_it_leads_to(song, tmp_path, name):
+    target = tmp_path / name
+    link = _link(target, tmp_path / "links" / name)
+    song.export(link)                                            # the file is not there yet
+    assert link.is_symlink() and target.stat().st_size
+    target.write_bytes(b"")
+    song.export(link)
+    assert link.is_symlink() and target.stat().st_size
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no lock between the check and the replacement")
+def test_processes_that_write_through_a_link_keep_every_change(song, tmp_path):
+    link = _link(song.path, tmp_path / "links" / "a.clef")
+    code = "import sys; from clefcore import Project; Project.open(sys.argv[1]).edit([sys.argv[2]])"
+    running = [subprocess.Popen([sys.executable, "-c", code, str(link if n % 2 else song.path), f"dyn b{n}.1 p"]) for n in range(1, 9)]
+    assert [p.wait(60) for p in running] == [0] * 8
+    assert [x["bar"] for x in song.find(kind="dyn")["found"]] == list(range(1, 9))
+
+
 def test_blame_names_a_bar_that_is_not_there(song):
     with pytest.raises(ClefcoreError, match="no bar 99; bars are 1-8"):
         ops.blame(song.path, "b99")

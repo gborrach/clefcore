@@ -9,7 +9,8 @@
 The project is a ZIP archive written atomically. A batch that changes the score creates one
 version. Copying to the clipboard can save the project without creating a version. A dry run
 leaves the file untouched. Programs that change the same project at the same moment do not lose each other's changes: an operation that
-finds the file changed since it read it starts again from the new state. On Windows a very small interval remains in which this is not seen. A read-only file is refused. See `src/clefcore/history/project.py`.
+finds the file changed since it read it starts again from the new state. On Windows a very small interval remains in which this is not seen. A read-only file is refused.
+Through a symbolic link the file that it leads to is saved, and the link stays. See `src/clefcore/history/project.py`.
 
 ```text
 song.clef
