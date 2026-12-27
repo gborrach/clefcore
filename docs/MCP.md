@@ -29,6 +29,18 @@ server uses any file that you can use yourself.
 
 A program that calls a model itself, without MCP, gets the same tools from [Python](Tool-calling.md).
 
+## Desktop applications
+
+A file ending in `.mcpb` installs the server in an application that supports this format, such as Claude Desktop: no Python to install and no configuration to
+write. From the next version on, it is among the files of each [release](https://github.com/gborrach/clefcore/releases).
+
+1. Download `clefcore-VERSION.mcpb` and open it, or drag it into the settings of the application.
+2. Choose the folder with your scores. The server uses no other folder.
+3. Ask, for example: *make a score for piano with four bars in 3/4 and write a waltz in it*.
+
+The first start needs the network, because the application gets Python and the packages, also those that draw the pages. After that the scores stay on your
+computer, except for what the application sends to its model.
+
 ## Workflow
 
 The answer to `initialize` has `instructions`: the workflow, the bar text and the addresses in short, for the agent to read as it
