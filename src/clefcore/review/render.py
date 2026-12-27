@@ -238,15 +238,15 @@ def to_png(svg: str) -> bytes:
         import resvg_py  # noqa: PLC0415
     except ImportError:
         raise MissingComponent("PNG needs resvg: pip install 'clefcore[render]'") from None
-    from .glyphs import font_of
-    font = font_of(svg)
-    if font is None:
+    from .glyphs import with_signs
+    found = with_signs(svg)
+    if found is None:
         return bytes(resvg_py.svg_to_bytes(svg_string=svg, background="white"))
     import tempfile
     with tempfile.TemporaryDirectory(prefix="clefcore-") as tmp:            # resvg takes fonts from files only
         path = Path(tmp) / "signs.ttf"
-        path.write_bytes(font)
-        return bytes(resvg_py.svg_to_bytes(svg_string=svg, background="white", font_files=[str(path)]))
+        path.write_bytes(found[1])
+        return bytes(resvg_py.svg_to_bytes(svg_string=found[0], background="white", font_files=[str(path)]))
 
 
 def to_pdf(svgs: list[str]) -> bytes:

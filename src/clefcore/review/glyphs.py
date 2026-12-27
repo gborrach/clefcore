@@ -2,34 +2,47 @@
 
 Verovio writes them as characters of its music font, which the SVG embeds as WOFF2. resvg does not read that format, so it
 would draw empty boxes. Verovio also draws any sign of the font as an outline when a fermata asks for it by number: here
-those outlines become a small TrueType font with the same name, which resvg can use."""
+those outlines become a small TrueType font with the same name, which resvg can use.
+
+resvg looks for every character of a text in each font of the text. One that is missing sends it to the other fonts of the system,
+and it may then draw the whole text with one of them, which on macOS can have a box for every character. So a common
+character stands for each sign, and the small font has an empty glyph for the words beside the signs: nothing is missing."""
 from __future__ import annotations
 
 import re
+from html import unescape
 from functools import lru_cache
 from struct import pack
 
 from ..collector import resume
 
 _TEXT = re.compile(r'<tspan font-family="(\w+)"[^>]*>([^<]*[\ue000-\uf8ff][^<]*)</tspan>')
+_WHOLE = re.compile(r"<text\b.*?</text>", re.S)
+_STAND_INS = "#$%*+=@[]^_{|}~¢£¤¥§©¬®°±µ¶×÷ABCDEFGHIJKLMNOPQRSTUVWXYZ"        # in the common fonts; the letters may change a space
 _STEPS = 4                          # quadratic curves for a cubic one: the difference is under a thousandth of the size
 _SIDE = 60                          # the space after a sign, in thousandths of the size
 _SPACE = 100
 
 
-def font_of(svg: str) -> bytes | None:
-    """A TrueType font with the music signs that the texts of a page use, or None without any."""
-    found = _TEXT.findall(svg)
-    signs = "".join(sorted({c for _, text in found for c in text if "\ue000" <= c <= "\uf8ff"}))
-    return _font(found[0][0], signs) if signs else None
+def stand_ins(svg: str) -> dict[str, str]:
+    """The character that stands for each music sign in the texts of a page."""
+    used = {c for _, text in _TEXT.findall(svg) for c in text}
+    return dict(zip(sorted(c for c in used if "\ue000" <= c <= "\uf8ff"), (c for c in _STAND_INS if c not in used)))
+
+
+def with_signs(svg: str) -> tuple[str, bytes] | None:
+    """The page with the stand-ins in its texts, and the TrueType font that draws them; None without a music sign."""
+    found = stand_ins(svg)
+    if not found:
+        return None
+    name, own = _TEXT.findall(svg)[0][0], {c for _, text in _TEXT.findall(svg) for c in text}
+    words = {c for text in _WHOLE.findall(svg) if _TEXT.search(text) for c in unescape(re.sub("<[^>]*>", "", text))}
+    outlines = _outlines(name, "".join(found))
+    glyphs = {c: [] for c in words - own if " " < c < "\ue000"} | {found[c]: outlines[c] for c in found if c in outlines}
+    return _TEXT.sub(lambda m: m[0].translate(str.maketrans(found)), svg), true_type(name, glyphs)
 
 
 @lru_cache(8)
-def _font(name: str, signs: str) -> bytes:
-    outlines = _outlines(name, signs)
-    return true_type(name, {c: outlines[c] for c in signs if c in outlines})
-
-
 def _outlines(name: str, signs: str) -> dict[str, list]:
     resume()
     import verovio  # noqa: PLC0415

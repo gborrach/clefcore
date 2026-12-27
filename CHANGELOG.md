@@ -79,6 +79,8 @@
   the clients that were tried ([#226](https://github.com/gborrach/clefcore/issues/226)).
 - A project opened through a symbolic link is saved in the file that the link leads to. The link was replaced by a separate file, and the project itself stayed at the version
   before. An export to a link is written in the same way.
+- PNG and PDF images show the words beside a music sign with resvg-py 0.6: the number of a metronome mark, the letters of a chord symbol such as Bb7, and words with a dynamic
+  such as *molto f*. On macOS they were boxes. The images are the same with 0.5.
 
 ## 0.4.0b1
 

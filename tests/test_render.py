@@ -113,7 +113,7 @@ def test_music_signs_inside_text_are_drawn_in_png(tmp_path):
     Image = pytest.importorskip("PIL.Image")
     import io
 
-    from clefcore.review.glyphs import _outlines, font_of
+    from clefcore.review.glyphs import _outlines, stand_ins, with_signs
     path = str(tmp_path / "signs.clef")
     ops.new(path, bars=3, parts="violin", tempo="96 1/4.")
     ops.edit(path, ["tempo b2.1 60 1/2", "chord symbol b2.1 Bbm7", "chord symbol b3.1 F#7", 'dyn b3.1 --text "molto f"'])
@@ -122,7 +122,8 @@ def test_music_signs_inside_text_are_drawn_in_png(tmp_path):
     signs = sorted({c for c in svg if "\ue000" <= c <= "\uf8ff"})
     assert len(signs) >= 5
     font = tmp_path / "signs.ttf"
-    font.write_bytes(font_of(svg))
+    found = stand_ins(svg)
+    font.write_bytes(with_signs(svg)[1])
 
     def picture(shape, **fonts):
         page = f'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">{shape}</svg>'
@@ -136,13 +137,44 @@ def test_music_signs_inside_text_are_drawn_in_png(tmp_path):
                 d += f"L{x} {y}" if on and line[k - 1][2] else f" {x} {y}" if on else f"Q{x} {y}"
             d += "Z" if line[-1][2] else f" {line[0][0]} {line[0][1]}Z"
         drawn = picture(f'<path transform="translate(80,200) scale(0.2,-0.2)" d="{d}"/>')
-        written = picture(f'<text x="80" y="200" font-family="Leipzig" font-size="200">{sign}</text>',
+        written = picture(f'<text x="80" y="200" font-family="Leipzig" font-size="200">{found[sign]}</text>',
                           font_files=[str(font)], skip_system_fonts=True)
         ink = sum(v < 128 for v in drawn.tobytes())
         different = sum(abs(a - b) > 128 for a, b in zip(drawn.tobytes(), written.tobytes()))
         assert ink > 20 and different <= ink / 50, hex(ord(sign))
     ops.render(path, str(tmp_path / "signs.png"))
     assert (tmp_path / "signs.png").read_bytes()[:4] == b"\x89PNG"
+
+
+@pytest.mark.parametrize("words", ["= 69", "Bm7", "molto", "漢字", "a * b # c", "Q &amp; A", "\U0001d11e x"])
+def test_words_beside_a_music_sign_are_drawn_as_without_it(words):
+    """resvg looked for the sign in the font of the words, and could take another font for all of them: boxes on macOS."""
+    pytest.importorskip("resvg_py")
+    pytest.importorskip("verovio")
+    Image = pytest.importorskip("PIL.Image")
+    import io
+
+    from clefcore.review.render import to_png
+
+    def picture(sign):
+        return Image.open(io.BytesIO(to_png('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200"><text x="20" y="120" font-family="Times" '
+                                            f'font-size="60">{words}{sign}</text></svg>'))).convert("L").point(lambda v: 255 * (v < 128))
+    alone, both = picture(""), picture('<tspan font-family="Leipzig" font-size="60">\ueca5</tspan>')
+    right = alone.getbbox()[2] if alone.getbbox() else 20                    # no box: a system without fonts
+    assert both.crop((0, 0, right, 200)).tobytes() == alone.crop((0, 0, right, 200)).tobytes()
+    assert both.crop((right, 0, 900, 200)).getbbox()                         # and the sign is there
+
+
+def test_no_music_sign_is_left_for_the_other_fonts():
+    pytest.importorskip("verovio")
+    from clefcore.review.glyphs import stand_ins, with_signs
+    svg = '<text>a # \ueca5<tspan font-family="Leipzig" font-size="9px">\ueca5#\uea64</tspan>c</text>'
+    found = stand_ins(svg)
+    assert set(found) == {"\ueca5", "\uea64"} and len(set(found.values()) - {"#"}) == 2
+    changed, font = with_signs(svg)
+    music = svg[svg.index("<tspan"):]                          # the sign in the words was not written by Verovio
+    assert changed == svg.replace(music, music.translate(str.maketrans(found))) and font[:4] == b"\0\1\0\0"
+    assert with_signs("<text>no sign</text>") is None
 
 
 def test_outlines_with_every_kind_of_curve():
