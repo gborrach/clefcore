@@ -127,14 +127,22 @@ def writing(path: str | Path) -> Iterator[IO[bytes]]:
     with replacing(path) as name, open(name, "wb") as f:
         yield f
 
+
+def _led_to(path: str | Path) -> Path:
+    """The file that a symbolic link leads to, there or not yet; any other path as it is."""
+    return Path(os.path.realpath(path)) if os.path.islink(path) else Path(path)
+
+
 @contextmanager
 def replacing(path: str | Path) -> Iterator[str]:
-    """The name of an empty file to fill, which takes the place of `path` at the end. It has the permissions of the old file, and a
-    file that may not be written is refused. After an error nothing is left and `path` is as it was."""
+    """The name of an empty file to fill, which takes the place of `path` at the end, or of the file that a link leads to.
+    It has the permissions of the old file, and a file that may not be written is refused. After an error nothing is left and `path` is
+    as it was."""
     path = Path(path)
     old = path.stat().st_mode if path.exists() else None
     if old is not None and path.is_file() and not os.access(path, os.W_OK):
         raise PermissionError(errno.EACCES, "it is read-only", str(path))
+    path = _led_to(path)
     new = str(path.parent / f".clefcore-{secrets.token_hex(6)}.tmp")
     os.close(os.open(new, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666))
     try:
@@ -151,10 +159,11 @@ def replacing(path: str | Path) -> Iterator[str]:
 @contextmanager
 def alone(path: str | Path) -> Iterator[None]:
     """Hold back the other processes that ask for a file of the same folder here, where the system can do it (not on Windows).
-    The folder is locked and not the file: macOS makes the first opening of a file that was just written wait."""
+    The folder is locked and not the file: macOS makes the first opening of a file that was just written wait. For a link it is the
+    folder of the file that it leads to."""
     try:
         import fcntl
-        held = os.open(Path(path).parent, os.O_RDONLY)
+        held = os.open(_led_to(path).parent, os.O_RDONLY)
     except (ImportError, OSError):
         yield
         return
