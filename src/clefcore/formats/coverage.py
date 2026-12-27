@@ -85,7 +85,7 @@ def _bar_line(e) -> list[str]:
     return lost
 
 
-_TYPES = ("long", "breve", "whole", "half", "quarter", "eighth", "16th", "32nd", "64th", "128th", "256th", "512th", "1024th")
+_TYPES = ("breve", "whole", "half", "quarter", "eighth", "16th", "32nd", "64th", "128th")   # those that a tempo mark can print
 
 
 def note_values(metronome) -> tuple[Fraction, ...]:
@@ -100,7 +100,7 @@ def note_values(metronome) -> tuple[Fraction, ...]:
             return ()
     if len(rows) != 2 or metronome.get("print-object") == "no" or any(kind not in _TYPES or dots > 2 for kind, dots in rows):
         return ()
-    old, new = (Fraction(16) / 2 ** _TYPES.index(kind) * (2 - Fraction(1, 2 ** dots)) for kind, dots in rows)
+    old, new = (Fraction(8) / 2 ** _TYPES.index(kind) * (2 - Fraction(1, 2 ** dots)) for kind, dots in rows)
     return old, new
 
 
