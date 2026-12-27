@@ -1,0 +1,1519 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "clefcore-answer/1",
+  "description": "The answers of Clefcore, as Python and `--json` give them. `$defs` has one for each operation: EditAnswer for `edit`, CompareFilesAnswer for `compare-files`, and ErrorAnswer for one that failed. Later versions may add fields.",
+  "anyOf": [
+    {"$ref": "#/$defs/EditAnswer"},
+    {"$ref": "#/$defs/WriteAnswer"},
+    {"$ref": "#/$defs/AppendAnswer"},
+    {"$ref": "#/$defs/DiffAnswer"},
+    {"$ref": "#/$defs/NewAnswer"},
+    {"$ref": "#/$defs/ImportAnswer"},
+    {"$ref": "#/$defs/InfoAnswer"},
+    {"$ref": "#/$defs/OpenAnswer"},
+    {"$ref": "#/$defs/ShowAnswer"},
+    {"$ref": "#/$defs/DescribeAnswer"},
+    {"$ref": "#/$defs/ViewAnswer"},
+    {"$ref": "#/$defs/FindAnswer"},
+    {"$ref": "#/$defs/SummaryAnswer"},
+    {"$ref": "#/$defs/CheckAnswer"},
+    {"$ref": "#/$defs/RepairAnswer"},
+    {"$ref": "#/$defs/UnfoldAnswer"},
+    {"$ref": "#/$defs/CompareAnswer"},
+    {"$ref": "#/$defs/CompareFilesAnswer"},
+    {"$ref": "#/$defs/ReferenceAnswer"},
+    {"$ref": "#/$defs/ApplyStructureAnswer"},
+    {"$ref": "#/$defs/ExportAnswer"},
+    {"$ref": "#/$defs/RenderAnswer"},
+    {"$ref": "#/$defs/ProofAnswer"},
+    {"$ref": "#/$defs/LogAnswer"},
+    {"$ref": "#/$defs/BlameAnswer"},
+    {"$ref": "#/$defs/TagAnswer"},
+    {"$ref": "#/$defs/RestoreAnswer"},
+    {"$ref": "#/$defs/UndoAnswer"},
+    {"$ref": "#/$defs/RedoAnswer"},
+    {"$ref": "#/$defs/RevertAnswer"},
+    {"$ref": "#/$defs/MergeAnswer"},
+    {"$ref": "#/$defs/JoinAnswer"},
+    {"$ref": "#/$defs/OverlayAnswer"},
+    {"$ref": "#/$defs/PerformanceAnswer"},
+    {"$ref": "#/$defs/AlignAnswer"},
+    {"$ref": "#/$defs/FitAnswer"},
+    {"$ref": "#/$defs/CompactAnswer"},
+    {"$ref": "#/$defs/UpgradeAnswer"},
+    {"$ref": "#/$defs/FlattenAnswer"},
+    {"$ref": "#/$defs/InstrumentsAnswer"},
+    {"$ref": "#/$defs/GuideAnswer"},
+    {"$ref": "#/$defs/ErrorAnswer"}
+  ],
+  "$defs": {
+    "EditAnswer": {
+      "description": "What an edit did. `write` and `append` answer in the same way.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project now"},
+        "changed": {"type": "boolean", "description": "whether the score is another one than before"},
+        "bars": {"type": "array", "items": {"type": "integer"}, "description": "the bars that changed"},
+        "warnings": {"type": "array", "items": {"type": "string"}, "description": "what `check` would warn of"},
+        "dropped": {"type": "array", "items": {"type": "string"}, "description": "what the edit took away without being asked, such as a slur whose note is gone"},
+        "left_out": {"type": "array", "items": {"type": "string"}, "description": "signs that say what is in force already, and so were not written"},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "what else is good to know, such as where the next note goes"},
+        "reason": {"type": "string", "description": "why nothing changed"},
+        "preview": {"type": "string", "description": "with dry_run: the bars as they would be, as bar text"},
+        "diff": {"$ref": "#/$defs/Changes", "description": "with diff: what changed"},
+        "dry_run": {"type": "boolean", "description": "true when nothing was saved"}
+      },
+      "required": ["schema", "ok", "version", "changed", "bars", "warnings", "dropped", "left_out", "notes"]
+    },
+    "WriteAnswer": {"$ref": "#/$defs/EditAnswer"},
+    "AppendAnswer": {"$ref": "#/$defs/EditAnswer"},
+    "Changes": {
+      "description": "What changed, before and after.",
+      "type": "object",
+      "properties": {
+        "bars": {"type": "array", "items": {"$ref": "#/$defs/ChangedBar"}, "description": "the bars whose notes differ"},
+        "marks_added": {"type": "array", "items": {"type": "string"}, "description": "the signs that are new, as edit commands"},
+        "marks_removed": {"type": "array", "items": {"type": "string"}, "description": "the signs that are gone, as edit commands"},
+        "bars_added": {"type": "array", "items": {"type": "string"}, "description": "bars that only the later version has, such as 5 or 5-8"},
+        "bars_removed": {"type": "array", "items": {"type": "string"}, "description": "bars that only the earlier version has, with their numbers there"}
+      },
+      "required": ["bars", "marks_added", "marks_removed", "bars_added", "bars_removed"]
+    },
+    "ChangedBar": {
+      "description": "A bar before and after.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "its number"},
+        "old_bar": {"type": "integer", "description": "its number before, where that was another one"},
+        "before": {"type": "string", "description": "its voices before, as bar text"},
+        "after": {"type": "string", "description": "its voices after, as bar text"}
+      },
+      "required": ["bar", "before", "after"]
+    },
+    "BarsAlone": {
+      "description": "Bars that only one of two scores has.",
+      "type": "object",
+      "properties": {
+        "bars": {"type": "string", "description": "their numbers, such as 5 or 5-8"},
+        "after": {"type": "integer", "description": "the bar of the other score that they follow"},
+        "among": {"type": "string", "description": "the equal bars around them, any of which can be the one meant"}
+      },
+      "required": ["bars"]
+    },
+    "DiffAnswer": {
+      "description": "What changed between two versions.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "a": {"type": "integer", "description": "the earlier version"},
+        "b": {"type": "integer", "description": "the later version"},
+        "bars": {"type": "array", "items": {"$ref": "#/$defs/ChangedBar"}, "description": "the bars whose notes differ"},
+        "marks_added": {"type": "array", "items": {"type": "string"}, "description": "the signs that are new, as edit commands"},
+        "marks_removed": {"type": "array", "items": {"type": "string"}, "description": "the signs that are gone, as edit commands"},
+        "bars_added": {"type": "array", "items": {"type": "string"}, "description": "bars that only the later version has, such as 5 or 5-8"},
+        "bars_removed": {"type": "array", "items": {"type": "string"}, "description": "bars that only the earlier version has, with their numbers there"},
+        "same": {"type": "boolean", "description": "whether nothing that was asked for differs"},
+        "not_compared": {"type": "array", "items": {"type": "string"}, "description": "what differs, or may differ, and was not asked for"}
+      },
+      "required": ["schema", "ok", "a", "b", "bars", "marks_added", "marks_removed", "bars_added", "bars_removed", "same", "not_compared"]
+    },
+    "NewAnswer": {
+      "description": "A project that was created.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "file": {"type": "string", "description": "the project"},
+        "version": {"type": "integer", "description": "its version, 0"},
+        "parts": {"type": "array", "items": {"type": "string"}, "description": "the ids of its parts"},
+        "bar_count": {"type": "integer", "description": "how many bars it has"},
+        "show": {"type": "string", "description": "the bars, as bar text"}
+      },
+      "required": ["schema", "ok", "file", "version", "parts", "bar_count", "show"]
+    },
+    "ImportAnswer": {
+      "description": "A project made from a file.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "file": {"type": "string", "description": "the project"},
+        "version": {"type": "integer", "description": "its version, 0"},
+        "parts": {"type": "array", "items": {"type": "string"}, "description": "the ids of its parts"},
+        "bar_count": {"type": "integer", "description": "how many bars it has"},
+        "lossless": {"type": "boolean", "description": "whether everything in the file was read"},
+        "report": {"$ref": "#/$defs/ImportReport", "description": "what was not read, or not as it was"},
+        "warnings": {"type": "array", "items": {"type": "string"}, "description": "what `check` warns of"}
+      },
+      "required": ["schema", "ok", "file", "version", "parts", "bar_count", "lossless", "report", "warnings"]
+    },
+    "ImportReport": {
+      "description": "What import did with the file.",
+      "type": "object",
+      "properties": {
+        "not_represented": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer"}}, "description": "what is lost: its name, and the numbers of the bars that had it"},
+        "altered": {"type": "array", "items": {"type": "string"}, "description": "what was changed or left out, in words"},
+        "kept": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer"}}, "description": "what is not understood, and is written back on export: its name, and the bars"},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "everything said in words, `altered` too"}
+      },
+      "required": ["not_represented", "altered", "kept", "notes"]
+    },
+    "InfoAnswer": {
+      "description": "The parts, bars, meters, keys and tempos of a score.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "meta": {"type": "object", "additionalProperties": {"type": "string"}, "description": "the texts of the score: title, composer and so on"},
+        "concert_pitch": {"type": "boolean", "description": "true for a score drawn at concert pitch"},
+        "parts": {"type": "array", "items": {"$ref": "#/$defs/PartInfo"}, "description": "its parts, from the top"},
+        "bar_count": {"type": "integer", "description": "how many bars it has"},
+        "first_bar": {"type": "integer", "description": "the number of the first bar, 0 for a pickup"},
+        "last_bar": {"type": "integer", "description": "the number of the last bar"},
+        "pickup": {"type": "boolean", "description": "whether it starts with a pickup"},
+        "not_counted": {"type": "array", "items": {"type": "integer"}, "description": "the bars that are left out of the printed numbers"},
+        "meters": {"type": "array", "items": {"type": "string"}, "description": "the meters and where they start, such as b1 4/4"},
+        "keys": {"type": "array", "items": {"type": "string"}, "description": "the keys and where they start, such as b1 D"},
+        "tempos": {"type": "array", "items": {"type": "string"}, "description": "the tempo marks and where they stand"}
+      },
+      "required": ["schema", "ok", "version", "meta", "parts", "bar_count", "first_bar", "last_bar", "pickup", "not_counted", "meters", "keys", "tempos"]
+    },
+    "OpenAnswer": {"$ref": "#/$defs/InfoAnswer"},
+    "PartInfo": {
+      "description": "A part.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id, used in addresses"},
+        "name": {"type": "string", "description": "its printed name"},
+        "instrument": {"type": "string", "description": "its instrument, as `instruments` names it"},
+        "staves": {"type": "integer", "description": "how many staves it has"},
+        "clefs": {"type": "array", "items": {"type": "string"}, "description": "its clefs, such as staff 1 treble"},
+        "keys": {"type": "array", "items": {"type": "string"}, "description": "the keys of its own, and where they start"},
+        "written_keys": {"type": "array", "items": {"type": "string"}, "description": "which of two keys that sound alike it is written in"},
+        "transposition": {"type": "array", "items": {"type": "string"}, "description": "how it sounds, and from where"},
+        "sound": {"type": "array", "items": {"$ref": "#/$defs/SoundAt"}, "description": "how it is played, where that is not the usual way of its instrument"}
+      },
+      "required": ["id", "name", "instrument", "staves", "clefs"]
+    },
+    "SoundAt": {
+      "description": "How a part is played from a bar on.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "program": {"type": "integer", "description": "the General MIDI program, from 1"},
+        "volume": {"type": "number", "description": "the volume, 0 to 100"},
+        "pan": {"type": "number", "description": "the place from left to right, -90 to 90"}
+      },
+      "required": ["bar"]
+    },
+    "ShowAnswer": {
+      "description": "Bars as text.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version shown"},
+        "text": {"type": "string", "description": "the bars, a line for each voice"},
+        "marks": {"type": "string", "description": "with marks: the signs, as edit commands"}
+      },
+      "required": ["schema", "ok", "version", "text"]
+    },
+    "DescribeAnswer": {
+      "description": "The score in full sentences.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version described"},
+        "text": {"type": "string", "description": "a paragraph for each bar"}
+      },
+      "required": ["schema", "ok", "version", "text"]
+    },
+    "ViewAnswer": {
+      "description": "The information of a score by kind. Each kind that was asked for has a field.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version looked at"},
+        "notation": {"$ref": "#/$defs/NotationView", "description": "what is written"},
+        "graphics": {"$ref": "#/$defs/GraphicsView", "description": "what is seen"},
+        "playback": {"$ref": "#/$defs/PlaybackView", "description": "what is heard"}
+      },
+      "required": ["schema", "ok", "version"]
+    },
+    "NotationView": {
+      "description": "What is written, also where it is not printed. Times are in quarters from the start, as exact text such as 1/3.",
+      "type": "object",
+      "properties": {
+        "meta": {"type": "object", "additionalProperties": {"type": "string"}, "description": "the texts of the score"},
+        "pitch": {"type": "string", "description": "sounding or written: how the pitches are given"},
+        "bars": {"type": "array", "items": {"$ref": "#/$defs/NotationBar"}, "description": "the bars"},
+        "meters": {"type": "array", "items": {"$ref": "#/$defs/MeterAt"}, "description": "the meter in force, then its changes"},
+        "keys": {"type": "array", "items": {"$ref": "#/$defs/KeyAt"}, "description": "the key in force, then its changes; not with written_pitch"},
+        "tempos": {"type": "array", "items": {"$ref": "#/$defs/TempoAt"}, "description": "the tempo in force, then its changes"},
+        "rehearsal": {"type": "array", "items": {"$ref": "#/$defs/RehearsalAt"}, "description": "the rehearsal marks"},
+        "voltas": {"type": "array", "items": {"$ref": "#/$defs/NotationVolta"}, "description": "the first and second endings"},
+        "jumps": {"type": "array", "items": {"$ref": "#/$defs/JumpAt"}, "description": "the signs such as D.C. and the segno"},
+        "movements": {"type": "array", "items": {"$ref": "#/$defs/MovementAt"}, "description": "the movements that start here"},
+        "parts": {"type": "array", "items": {"$ref": "#/$defs/NotationPart"}, "description": "the parts"}
+      },
+      "required": ["meta", "pitch", "bars", "meters", "tempos", "rehearsal", "voltas", "jumps", "movements", "parts"]
+    },
+    "NotationBar": {
+      "description": "A bar.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "its number"},
+        "start": {"type": "string", "description": "where it starts, in quarters"},
+        "length": {"type": "string", "description": "how long it lasts, in quarters"},
+        "repeat_start": {"type": "boolean", "description": "true where a repeat starts"},
+        "repeat_end": {"type": "integer", "description": "how many times the repeat that ends here is played"}
+      },
+      "required": ["bar", "start", "length"]
+    },
+    "MeterAt": {
+      "description": "A meter from a bar on.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "meter": {"type": "string", "description": "the meter, such as 6/8"},
+        "hidden": {"type": "boolean", "description": "true when it is not printed"}
+      },
+      "required": ["bar", "meter"]
+    },
+    "KeyAt": {
+      "description": "A key from a bar on.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "key": {"type": "string", "description": "the key, such as F#m"},
+        "hidden": {"type": "boolean", "description": "true when it is not printed"}
+      },
+      "required": ["bar", "key"]
+    },
+    "TempoAt": {
+      "description": "A tempo mark.",
+      "type": "object",
+      "properties": {
+        "at": {"type": "string", "description": "where it stands, such as b1.1"},
+        "bpm": {"type": "number", "description": "beats a minute"},
+        "unit": {"type": "string", "description": "the note value of the beat, such as 1/4."},
+        "old_unit": {"type": "string", "description": "the old note value of a metric modulation"},
+        "own": {"type": "boolean", "description": "true for a metric modulation with a tempo of its own"},
+        "text": {"type": "string", "description": "its words"},
+        "shown": {"type": "string", "description": "what is printed, where that is something else"},
+        "not_printed": {"type": "boolean", "description": "true when it is only played"}
+      },
+      "required": ["at", "bpm", "unit"]
+    },
+    "RehearsalAt": {
+      "description": "A rehearsal mark.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "text": {"type": "string", "description": "the mark"}
+      },
+      "required": ["bar", "text"]
+    },
+    "NotationVolta": {
+      "description": "An ending that is played some times only.",
+      "type": "object",
+      "properties": {
+        "first": {"type": "integer", "description": "its first bar"},
+        "last": {"type": "integer", "description": "its last bar"},
+        "numbers": {"type": "array", "items": {"type": "integer"}, "description": "the times it is played"},
+        "open": {"type": "boolean", "description": "true when its bracket has no end"},
+        "text": {"type": "string", "description": "what is printed, where that is not the numbers"}
+      },
+      "required": ["first", "last", "numbers"]
+    },
+    "JumpAt": {
+      "description": "A jump, or the sign it goes to.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "kind": {"type": "string", "description": "the sign, such as segno, coda or ds-al-coda"},
+        "name": {"type": "string", "description": "which segno or coda it is, or goes to"}
+      },
+      "required": ["bar", "kind"]
+    },
+    "MovementAt": {
+      "description": "The start of a movement.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "title": {"type": "string", "description": "its title"}
+      },
+      "required": ["bar", "title"]
+    },
+    "NotationPart": {
+      "description": "A part as it is written.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "name": {"type": "string", "description": "its name"},
+        "instrument": {"type": "string", "description": "its instrument"},
+        "instrument_changes": {"type": "array", "items": {"$ref": "#/$defs/InstrumentAt"}, "description": "where the instrument changes"},
+        "transposition": {"type": "array", "items": {"$ref": "#/$defs/TranspositionAt"}, "description": "how it sounds, and from where"},
+        "keys": {"type": "array", "items": {"$ref": "#/$defs/KeyAt"}, "description": "the keys of its own"},
+        "notes": {"type": "array", "items": {"$ref": "#/$defs/NotationNote"}, "description": "its notes, one for each head"},
+        "rests": {"type": "array", "items": {"$ref": "#/$defs/NotationRest"}, "description": "its rests"},
+        "directions": {"type": "array", "items": {"$ref": "#/$defs/NotationDirection"}, "description": "dynamics, words, chord symbols and other signs at a place"},
+        "spans": {"type": "array", "items": {"$ref": "#/$defs/LineFromTo"}, "description": "slurs, hairpins and other lines"},
+        "tuplets": {"type": "array", "items": {"$ref": "#/$defs/TupletFromTo"}, "description": "its tuplets"},
+        "kept": {"type": "array", "items": {"$ref": "#/$defs/KeptElement"}, "description": "what import did not understand and export writes back"}
+      },
+      "required": ["id", "name", "instrument", "notes", "rests", "directions", "spans", "tuplets"]
+    },
+    "InstrumentAt": {
+      "description": "A change of instrument.",
+      "type": "object",
+      "properties": {
+        "address": {"type": "string", "description": "where it is"},
+        "instrument": {"type": "string", "description": "the new instrument"}
+      },
+      "required": ["address", "instrument"]
+    },
+    "TranspositionAt": {
+      "description": "How a part sounds from a place on.",
+      "type": "object",
+      "properties": {
+        "address": {"type": "string", "description": "where it starts"},
+        "written": {"type": "string", "description": "a written pitch, C4"},
+        "sounding": {"type": "string", "description": "the pitch that sounds"}
+      },
+      "required": ["address", "written", "sounding"]
+    },
+    "NotationNote": {
+      "description": "A note head.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id, the same in every view and in the exported files"},
+        "event": {"type": "string", "description": "the id of the chord it is in"},
+        "bar": {"type": "integer", "description": "its bar"},
+        "beat": {"type": "string", "description": "its beat, such as 2+1/8"},
+        "staff": {"type": "integer", "description": "its staff, from 1"},
+        "voice": {"type": "integer", "description": "its voice, from 1"},
+        "start": {"type": "string", "description": "where it starts, in quarters"},
+        "value": {"type": "string", "description": "its written length, such as 1/8."},
+        "pitch": {"type": "string", "description": "its pitch, or its sound for percussion"},
+        "tie": {"type": "boolean", "description": "true when a tie starts here"},
+        "tie_to": {"type": "string", "description": "where the tie goes, if to another voice or staff"},
+        "tie_from_before": {"type": "boolean", "description": "true when a tie comes from before the excerpt"},
+        "tie_past_end": {"type": "boolean", "description": "true when the tie goes on after the excerpt"},
+        "hidden": {"type": "boolean", "description": "true when it is played and not printed"},
+        "grace": {"type": "string", "description": "the kind of grace note"},
+        "marks": {"type": "array", "items": {"type": "string"}, "description": "articulations, ornaments and other marks"},
+        "lyrics": {"type": "array", "items": {"$ref": "#/$defs/Lyric"}, "description": "its syllables"},
+        "ornament_accidentals": {"type": "object", "additionalProperties": {"type": "string"}, "description": "the accidentals above and below its ornament"}
+      },
+      "required": ["id", "event", "bar", "beat", "staff", "voice", "start", "value", "pitch"]
+    },
+    "Lyric": {
+      "description": "A syllable.",
+      "type": "object",
+      "properties": {
+        "verse": {"type": "integer", "description": "its verse"},
+        "text": {"type": "string", "description": "the syllable"},
+        "syllabic": {"type": "string", "description": "its place in the word: single, begin, middle or end"},
+        "extend": {"type": "boolean", "description": "true when a line follows it"},
+        "line": {"type": "boolean", "description": "true when a line is drawn after it, in graphics"}
+      },
+      "required": ["verse", "text"]
+    },
+    "NotationRest": {
+      "description": "A rest.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "bar": {"type": "integer", "description": "its bar"},
+        "beat": {"type": "string", "description": "its beat"},
+        "staff": {"type": "integer", "description": "its staff"},
+        "voice": {"type": "integer", "description": "its voice"},
+        "start": {"type": "string", "description": "where it starts, in quarters"},
+        "value": {"type": "string", "description": "its written length"},
+        "whole_bar": {"type": "boolean", "description": "true for the rest of a whole bar"},
+        "hidden": {"type": "boolean", "description": "true when it is not printed"},
+        "marks": {"type": "array", "items": {"type": "string"}, "description": "its marks, such as a fermata"}
+      },
+      "required": ["id", "bar", "beat", "staff", "voice", "start", "value"]
+    },
+    "NotationDirection": {
+      "description": "A sign at a place.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "kind": {"type": "string", "description": "its kind, such as dynamic or text"},
+        "address": {"type": "string", "description": "where it stands"},
+        "value": {"type": "string", "description": "what it says"},
+        "velocity": {"type": "integer", "description": "the velocity it is given"},
+        "spelling": {"type": "string", "description": "how a chord symbol is spelled"},
+        "inversion": {"type": "integer", "description": "the inversion of a chord symbol"}
+      },
+      "required": ["id", "kind", "address", "value"]
+    },
+    "LineFromTo": {
+      "description": "A line from one place to another. In graphics it can have other fields, for how it is drawn.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "kind": {"type": "string", "description": "its kind, such as slur or cresc"},
+        "from": {"type": "string", "description": "where it starts"},
+        "to": {"type": "string", "description": "where it ends"},
+        "text": {"type": "string", "description": "its words"},
+        "from_grace": {"type": "boolean", "description": "true when it starts on a grace note"},
+        "to_grace": {"type": "boolean", "description": "true when it ends on a grace note"}
+      },
+      "required": ["id", "kind", "from", "to"]
+    },
+    "TupletFromTo": {
+      "description": "A tuplet.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "from": {"type": "string", "description": "its first note"},
+        "to": {"type": "string", "description": "its last note"},
+        "ratio": {"type": "string", "description": "how many notes in the time of how many, such as 3:2"}
+      },
+      "required": ["id", "from", "to", "ratio"]
+    },
+    "KeptElement": {
+      "description": "An element of a file that is only kept.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "the id of what it belongs to"},
+        "element": {"type": "string", "description": "its name in the file"},
+        "address": {"type": "string", "description": "where it stands"}
+      },
+      "required": ["id", "element", "address"]
+    },
+    "GraphicsView": {
+      "description": "What is seen, at the pitch that each player reads.",
+      "type": "object",
+      "properties": {
+        "heading": {"type": "object", "additionalProperties": {"type": "string"}, "description": "the texts printed at the top"},
+        "concert_pitch": {"type": "boolean", "description": "true for a score drawn at concert pitch"},
+        "bars": {"type": "array", "items": {"$ref": "#/$defs/GraphicsBar"}, "description": "the bars"},
+        "meters": {"type": "array", "items": {"$ref": "#/$defs/MeterAt"}, "description": "the meter in force, then its changes"},
+        "tempos": {"type": "array", "items": {"$ref": "#/$defs/TempoAt"}, "description": "the tempo marks that are printed"},
+        "above": {"type": "array", "items": {"$ref": "#/$defs/SignAbove"}, "description": "rehearsal marks, jumps and titles of movements"},
+        "voltas": {"type": "array", "items": {"$ref": "#/$defs/GraphicsVolta"}, "description": "the brackets of the endings"},
+        "groups": {"type": "array", "items": {"$ref": "#/$defs/PartGroup"}, "description": "the brackets and braces that join parts"},
+        "parts": {"type": "array", "items": {"$ref": "#/$defs/GraphicsPart"}, "description": "the parts"}
+      },
+      "required": ["heading", "bars", "meters", "tempos", "above", "voltas", "groups", "parts"]
+    },
+    "GraphicsBar": {
+      "description": "A bar as it is drawn.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "its number"},
+        "printed_number": {"type": ["integer", "null"], "description": "the number printed, null when it has none"},
+        "barline": {"type": "string", "description": "the bar line at its end"},
+        "repeat_start": {"type": "boolean", "description": "true where a repeat starts"},
+        "repeat_end": {"type": "integer", "description": "how many times the repeat that ends here is played"},
+        "system_break": {"type": "boolean", "description": "true when a new line starts after it"},
+        "page_break": {"type": "boolean", "description": "true when a new page starts after it"}
+      },
+      "required": ["bar", "printed_number", "barline"]
+    },
+    "SignAbove": {
+      "description": "A sign above the score: one of the last three fields.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "rehearsal": {"type": "string", "description": "a rehearsal mark"},
+        "sign": {"type": "string", "description": "a jump, or the sign it goes to"},
+        "movement": {"type": "string", "description": "the title of a movement"}
+      },
+      "required": ["bar"]
+    },
+    "GraphicsVolta": {
+      "description": "The bracket of an ending.",
+      "type": "object",
+      "properties": {
+        "first": {"type": "integer", "description": "its first bar"},
+        "last": {"type": "integer", "description": "its last bar"},
+        "text": {"type": "string", "description": "what is printed"},
+        "open": {"type": "boolean", "description": "true when it has no end"}
+      },
+      "required": ["first", "last", "text"]
+    },
+    "PartGroup": {
+      "description": "Parts that are joined.",
+      "type": "object",
+      "properties": {
+        "first": {"type": "string", "description": "the first part"},
+        "last": {"type": "string", "description": "the last part"},
+        "symbol": {"type": "string", "description": "the bracket or brace"},
+        "barline": {"type": "boolean", "description": "whether the bar lines go through"},
+        "name": {"type": "string", "description": "the name of the group"},
+        "short": {"type": "string", "description": "its short name"}
+      },
+      "required": ["first", "last", "symbol", "barline"]
+    },
+    "GraphicsPart": {
+      "description": "A part as it is drawn. Some of its signs have other fields, for how they are drawn.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "label": {"type": "string", "description": "the printed name"},
+        "abbreviation": {"type": "string", "description": "the short name of the later lines"},
+        "staves": {"type": "integer", "description": "how many staves it has"},
+        "staff_lines": {"type": "integer", "description": "how many lines a staff has, if not five"},
+        "clefs": {"type": "array", "items": {"$ref": "#/$defs/ClefAt"}, "description": "the clefs in force, then their changes"},
+        "keys": {"type": "array", "items": {"$ref": "#/$defs/SignatureAt"}, "description": "the key signatures"},
+        "notes": {"type": "array", "items": {"$ref": "#/$defs/GraphicsNote"}, "description": "the note heads"},
+        "rests": {"type": "array", "items": {"$ref": "#/$defs/GraphicsRest"}, "description": "the rests that are printed"},
+        "words_and_signs": {"type": "array", "items": {"$ref": "#/$defs/SignAt"}, "description": "dynamics, words, chord symbols and other signs"},
+        "lines": {"type": "array", "items": {"$ref": "#/$defs/LineFromTo"}, "description": "slurs, hairpins and other lines"},
+        "set_beams": {"type": "array", "items": {"$ref": "#/$defs/BeamFromTo"}, "description": "the beams that were set by hand"},
+        "octave_lines": {"type": "array", "items": {"$ref": "#/$defs/LineFromTo"}, "description": "the lines such as 8va"},
+        "measure_repeats": {"type": "array", "items": {"$ref": "#/$defs/MeasureRepeat"}, "description": "the signs that repeat the bars before"}
+      },
+      "required": ["id", "label", "abbreviation", "staves", "clefs", "keys", "notes", "rests", "words_and_signs", "lines", "set_beams", "octave_lines", "measure_repeats"]
+    },
+    "ClefAt": {
+      "description": "A clef.",
+      "type": "object",
+      "properties": {
+        "address": {"type": "string", "description": "where it stands"},
+        "staff": {"type": "integer", "description": "the staff"},
+        "clef": {"type": "string", "description": "the clef, such as treble"}
+      },
+      "required": ["address", "staff", "clef"]
+    },
+    "SignatureAt": {
+      "description": "A key signature: sharps or flats.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "sharps": {"type": "integer", "description": "how many sharps"},
+        "flats": {"type": "integer", "description": "how many flats"},
+        "hidden": {"type": "boolean", "description": "true when it is not printed"}
+      },
+      "required": ["bar"]
+    },
+    "GraphicsNote": {
+      "description": "A note head as it is drawn.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id, the same in every view"},
+        "bar": {"type": "integer", "description": "its bar"},
+        "beat": {"type": "string", "description": "its beat"},
+        "staff": {"type": "integer", "description": "its staff"},
+        "voice": {"type": "integer", "description": "its voice"},
+        "drawn_on_staff": {"type": "integer", "description": "the staff it is drawn on, if another"},
+        "type": {"type": "string", "description": "the note value, such as quarter"},
+        "dots": {"type": "integer", "description": "how many dots"},
+        "tuplet": {"type": "string", "description": "the ratio of its tuplet"},
+        "pitch": {"type": "string", "description": "the pitch that is read"},
+        "staff_position": {"type": "integer", "description": "its place: 0 on the bottom line, 1 in the space above"},
+        "beam": {"type": "string", "description": "whether a beam starts, goes on or ends here"},
+        "small": {"type": "boolean", "description": "true for a small head"},
+        "slash": {"type": "boolean", "description": "true for a grace note with a slash"},
+        "tie": {"type": "boolean", "description": "true when a tie starts here"},
+        "signs": {"type": "array", "items": {"type": "string"}, "description": "the marks drawn with it"},
+        "lyrics": {"type": "array", "items": {"$ref": "#/$defs/Lyric"}, "description": "its syllables"},
+        "accidental": {"type": "string", "description": "the accidental that is drawn"},
+        "courtesy": {"type": "string", "description": "how a reminding accidental is drawn"},
+        "notehead": {"type": "string", "description": "the shape of the head"},
+        "fingering": {"type": "string", "description": "its fingering"},
+        "stem": {"type": "string", "description": "the side of the stem, where it was set"},
+        "color": {"type": "string", "description": "its colour"},
+        "bracket": {"type": "string", "description": "whether the bracket of its tuplet is drawn"},
+        "tuplet_number": {"type": "string", "description": "how the number of its tuplet is drawn"},
+        "tuplet_note": {"type": "string", "description": "which note value the number of its tuplet shows"},
+        "point": {"type": "string", "description": "which way its marcato points"},
+        "ornament_accidentals": {"type": "object", "additionalProperties": {"type": "string"}, "description": "the accidentals above and below its ornament"},
+        "sides": {"type": "object", "additionalProperties": {"type": "string"}, "description": "the side of each mark that was set"}
+      },
+      "required": ["id", "bar", "beat", "staff", "voice", "pitch", "staff_position"]
+    },
+    "GraphicsRest": {
+      "description": "A rest as it is drawn.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "bar": {"type": "integer", "description": "its bar"},
+        "beat": {"type": "string", "description": "its beat"},
+        "staff": {"type": "integer", "description": "its staff"},
+        "voice": {"type": "integer", "description": "its voice"},
+        "drawn_on_staff": {"type": "integer", "description": "the staff it is drawn on, if another"},
+        "type": {"type": "string", "description": "the note value"},
+        "dots": {"type": "integer", "description": "how many dots"},
+        "tuplet": {"type": "string", "description": "the ratio of its tuplet"},
+        "whole_bar": {"type": "boolean", "description": "true for the rest of a whole bar"},
+        "signs": {"type": "array", "items": {"type": "string"}, "description": "the marks drawn with it"},
+        "position": {"type": "string", "description": "its place, where it was set"},
+        "small": {"type": "boolean", "description": "true for a small rest"}
+      },
+      "required": ["id", "bar", "beat", "staff", "voice"]
+    },
+    "SignAt": {
+      "description": "A sign at a place, with other fields for how it is drawn.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "kind": {"type": "string", "description": "its kind"},
+        "address": {"type": "string", "description": "where it stands"},
+        "value": {"type": "string", "description": "what is printed"}
+      },
+      "required": ["id", "kind", "address", "value"]
+    },
+    "BeamFromTo": {
+      "description": "A beam.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "from": {"type": "string", "description": "its first note"},
+        "to": {"type": "string", "description": "its last note"}
+      },
+      "required": ["id", "from", "to"]
+    },
+    "MeasureRepeat": {
+      "description": "A sign that repeats the bars before it.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "bars": {"type": "integer", "description": "how many bars it repeats"}
+      },
+      "required": ["bar", "bars"]
+    },
+    "PlaybackView": {
+      "description": "What is heard, with the repeats played unless as_written.",
+      "type": "object",
+      "properties": {
+        "played": {"type": "boolean", "description": "whether repeats and jumps are played"},
+        "tempos": {"type": "array", "items": {"$ref": "#/$defs/TempoPoint"}, "description": "the tempo as played"},
+        "parts": {"type": "array", "items": {"$ref": "#/$defs/PlaybackPart"}, "description": "the parts"}
+      },
+      "required": ["played", "tempos", "parts"]
+    },
+    "TempoPoint": {
+      "description": "A tempo as it is played.",
+      "type": "object",
+      "properties": {
+        "start": {"type": "string", "description": "where it starts, in quarters"},
+        "seconds": {"type": "number", "description": "when it starts"},
+        "quarters_per_minute": {"type": "number", "description": "the tempo"}
+      },
+      "required": ["start", "seconds", "quarters_per_minute"]
+    },
+    "PlaybackPart": {
+      "description": "A part as it is heard.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "program": {"type": "integer", "description": "the General MIDI program, from 1"},
+        "volume": {"type": "number", "description": "the volume, 0 to 100"},
+        "pan": {"type": "number", "description": "the place from left to right, -90 to 90"},
+        "notes": {"type": "array", "items": {"$ref": "#/$defs/PlaybackNote"}, "description": "the notes that sound"},
+        "programs": {"type": "array", "items": {"$ref": "#/$defs/SoundFrom"}, "description": "the later changes of sound"},
+        "pedal": {"type": "array", "items": {"$ref": "#/$defs/PedalDown"}, "description": "when the pedal is down"}
+      },
+      "required": ["id", "program", "notes", "pedal"]
+    },
+    "PlaybackNote": {
+      "description": "A note that sounds. One that is played twice is there twice.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "tied": {"type": "array", "items": {"type": "string"}, "description": "the ids of the notes tied to it"},
+        "bar": {"type": "integer", "description": "its written bar"},
+        "start": {"type": "string", "description": "where it starts, in quarters"},
+        "length": {"type": "string", "description": "how long it lasts, in quarters"},
+        "seconds": {"type": "number", "description": "when it starts"},
+        "duration": {"type": "number", "description": "how many seconds it lasts"},
+        "pitch": {"type": "number", "description": "the MIDI pitch, with a half for a quarter tone"},
+        "velocity": {"type": "integer", "description": "the MIDI velocity"},
+        "sound": {"type": "string", "description": "the percussion sound"},
+        "ornament": {"type": "string", "description": "the sign it is a note of"},
+        "own_velocity": {"type": "boolean", "description": "true when the note was given a velocity"}
+      },
+      "required": ["id", "bar", "start", "length", "seconds", "duration", "pitch", "velocity"]
+    },
+    "SoundFrom": {
+      "description": "How a part is played from a place on.",
+      "type": "object",
+      "properties": {
+        "start": {"type": "string", "description": "where it starts, in quarters"},
+        "program": {"type": "integer", "description": "the General MIDI program, from 1"},
+        "volume": {"type": "number", "description": "the volume, 0 to 100"},
+        "pan": {"type": "number", "description": "the place from left to right, -90 to 90"}
+      },
+      "required": ["start", "program"]
+    },
+    "PedalDown": {
+      "description": "A time with the pedal down.",
+      "type": "object",
+      "properties": {
+        "start": {"type": "string", "description": "where it starts, in quarters"},
+        "end": {"type": "string", "description": "where it ends, in quarters"},
+        "seconds": {"type": "number", "description": "when it starts"},
+        "duration": {"type": "number", "description": "how many seconds it lasts"}
+      },
+      "required": ["start", "end", "seconds", "duration"]
+    },
+    "FindAnswer": {
+      "description": "The elements that were found.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "found": {"type": "array", "items": {"$ref": "#/$defs/Found"}, "description": "the elements, in order"},
+        "count": {"type": "integer", "description": "how many there are"}
+      },
+      "required": ["schema", "ok", "version", "found", "count"]
+    },
+    "Found": {
+      "description": "An element of the score.",
+      "type": "object",
+      "properties": {
+        "address": {"type": "string", "description": "where it is"},
+        "bar": {"type": "integer", "description": "its bar; what belongs to the whole score has none"},
+        "part": {"type": "string", "description": "its part, empty for the whole score"},
+        "event": {"type": "string", "description": "what it is, as text"},
+        "kind": {"type": "string", "description": "its kind, as `find` names it"},
+        "matched_by": {"type": "array", "items": {"type": "string"}, "description": "which arguments it answers to"},
+        "id": {"type": "string", "description": "its id"},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "the ids of its note heads"},
+        "verse": {"type": "integer", "description": "its verse"}
+      },
+      "required": ["address", "part", "event", "kind", "matched_by"]
+    },
+    "SummaryAnswer": {
+      "description": "Figures about each part.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "parts": {"type": "array", "items": {"$ref": "#/$defs/PartSummary"}, "description": "the parts"}
+      },
+      "required": ["schema", "ok", "version", "parts"]
+    },
+    "PartSummary": {
+      "description": "Figures about a part.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "instrument": {"type": "string", "description": "its instrument"},
+        "note_count": {"type": "integer", "description": "how many notes and chords it has"},
+        "grace_note_count": {"type": "integer", "description": "how many grace notes"},
+        "rest_count": {"type": "integer", "description": "how many rests"},
+        "lowest": {"type": ["string", "null"], "description": "its lowest pitch, null without notes"},
+        "highest": {"type": ["string", "null"], "description": "its highest pitch"},
+        "lowest_sounding": {"type": ["string", "null"], "description": "the lowest pitch that sounds"},
+        "highest_sounding": {"type": ["string", "null"], "description": "the highest pitch that sounds"},
+        "sounds": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "how many times each percussion sound is played"},
+        "out_of_range": {"type": "integer", "description": "how many notes its instrument cannot play"},
+        "empty_bars": {"type": "array", "items": {"type": "integer"}, "description": "the bars without a note"},
+        "notes_per_bar": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "how many notes each bar has, by its number"},
+        "dynamics": {"type": "array", "items": {"type": "string"}, "description": "the dynamics it uses"}
+      },
+      "required": ["id", "instrument", "note_count", "grace_note_count", "rest_count", "lowest", "highest", "lowest_sounding", "highest_sounding", "out_of_range", "empty_bars", "notes_per_bar", "dynamics"]
+    },
+    "CheckAnswer": {
+      "description": "A score without errors. One with errors gives an error answer.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "valid": {"type": "boolean", "description": "true"},
+        "warnings": {"type": "array", "items": {"type": "string"}, "description": "what may be a mistake"}
+      },
+      "required": ["schema", "ok", "version", "valid", "warnings"]
+    },
+    "RepairAnswer": {
+      "description": "The problems that were corrected, or could be.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project now"},
+        "changed": {"type": "boolean", "description": "whether there is something to correct"},
+        "reason": {"type": "string", "description": "why nothing changed"},
+        "repairs": {"type": "array", "items": {"$ref": "#/$defs/Repair"}, "description": "the corrections"},
+        "dry_run": {"type": "boolean", "description": "true when nothing was saved"}
+      },
+      "required": ["schema", "ok", "version", "changed"]
+    },
+    "Repair": {
+      "description": "A correction.",
+      "type": "object",
+      "properties": {
+        "code": {"type": "string", "description": "the name of the problem"},
+        "where": {"type": "string", "description": "where it is"},
+        "problem": {"type": "string", "description": "what is wrong"},
+        "fix": {"type": "string", "description": "what was done, or would be"}
+      },
+      "required": ["code", "where", "problem", "fix"]
+    },
+    "UnfoldAnswer": {
+      "description": "The score with its repeats written out.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project now"},
+        "changed": {"type": "boolean", "description": "whether there was something to write out"},
+        "reason": {"type": "string", "description": "why nothing changed"},
+        "bar_count": {"type": "integer", "description": "how many bars it has now"},
+        "preview": {"type": "string", "description": "with dry_run: the bars as they would be"},
+        "dry_run": {"type": "boolean", "description": "true when nothing was saved"}
+      },
+      "required": ["schema", "ok", "version", "changed"]
+    },
+    "CompareAnswer": {
+      "description": "What is missing or extra against a reference.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version that was compared; two files have none"},
+        "same": {"type": "boolean", "description": "whether nothing that was asked for differs"},
+        "structure": {"type": "array", "items": {"type": "string"}, "description": "differences of the whole score, such as another number of bars"},
+        "bars": {"type": "array", "items": {"$ref": "#/$defs/ComparedBar"}, "description": "the bars whose notes differ"},
+        "signs": {"type": "array", "items": {"$ref": "#/$defs/ComparedSigns"}, "description": "the bars whose signs differ"},
+        "matched": {"type": "integer", "description": "how many notes are in both"},
+        "reference_notes": {"type": "integer", "description": "how many notes the reference has"},
+        "score_notes": {"type": "integer", "description": "how many notes the score has"},
+        "note_f1": {"type": "number", "description": "how well the notes agree, from 0 to 1"},
+        "not_compared": {"type": "array", "items": {"type": "string"}, "description": "what may still differ"},
+        "bars_missing": {"type": "array", "items": {"$ref": "#/$defs/BarsAlone"}, "description": "bars that only the reference has"},
+        "bars_extra": {"type": "array", "items": {"$ref": "#/$defs/BarsAlone"}, "description": "bars that only the score has"},
+        "bars_unpaired": {"type": "array", "items": {"$ref": "#/$defs/BarsUnpaired"}, "description": "places where it is not clear which bars go together"},
+        "score_name": {"type": "string", "description": "the file of the score"},
+        "reference_name": {"type": "string", "description": "the file of the reference"},
+        "not_read": {"type": "array", "items": {"type": "string"}, "description": "what the files hold and Clefcore could not read"},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "what the program that read a file said"}
+      },
+      "required": ["schema", "ok", "same", "structure", "bars", "signs", "matched", "reference_notes", "score_notes", "note_f1", "not_compared", "bars_missing", "bars_extra", "bars_unpaired", "score_name", "reference_name", "not_read"]
+    },
+    "CompareFilesAnswer": {"$ref": "#/$defs/CompareAnswer"},
+    "ComparedBar": {
+      "description": "A bar whose notes differ. A list that would be empty is not there.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "its number"},
+        "reference_bar": {"type": "integer", "description": "its number in the reference, where that is another one"},
+        "part": {"type": "string", "description": "the part"},
+        "missing": {"type": "array", "items": {"type": "string"}, "description": "the notes that only the reference has"},
+        "extra": {"type": "array", "items": {"type": "string"}, "description": "the notes that only the score has"},
+        "lengths": {"type": "array", "items": {"type": "string"}, "description": "the notes with another length"},
+        "spelling": {"type": "array", "items": {"type": "string"}, "description": "the notes with another spelling"}
+      },
+      "required": ["bar", "part"]
+    },
+    "ComparedSigns": {
+      "description": "A bar whose signs differ. A list that would be empty is not there.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "its number"},
+        "reference_bar": {"type": "integer", "description": "its number in the reference, where that is another one"},
+        "part": {"type": "string", "description": "the part"},
+        "missing": {"type": "array", "items": {"type": "string"}, "description": "the signs that only the reference has"},
+        "extra": {"type": "array", "items": {"type": "string"}, "description": "the signs that only the score has"}
+      },
+      "required": ["bar", "part"]
+    },
+    "BarsUnpaired": {
+      "description": "Bars of the two scores that do not go together clearly.",
+      "type": "object",
+      "properties": {
+        "bars": {"type": "string", "description": "the bars of the score"},
+        "reference_bars": {"type": "string", "description": "the bars of the reference"}
+      },
+      "required": ["bars", "reference_bars"]
+    },
+    "ReferenceAnswer": {
+      "description": "The reference stored in a project.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "reference": {"anyOf": [{"$ref": "#/$defs/StoredReference"}, {"type": "null"}], "description": "the reference, null when there is none"},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "what the program that read the file said"}
+      },
+      "required": ["schema", "ok", "version", "reference"]
+    },
+    "StoredReference": {
+      "description": "A score kept in a project to compare it with.",
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "its file"},
+        "sha256": {"type": "string", "description": "the sum of the file, to know it again"},
+        "bar_count": {"type": "integer", "description": "how many bars it has"},
+        "parts": {"type": "array", "items": {"type": "string"}, "description": "the ids of its parts"}
+      },
+      "required": ["name", "sha256", "bar_count", "parts"]
+    },
+    "ApplyStructureAnswer": {
+      "description": "What was copied from the reference.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project now"},
+        "changed": {"type": "boolean", "description": "whether something differed"},
+        "changes": {"type": "array", "items": {"type": "string"}, "description": "what was copied, such as keys"},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "what the program that read the file said"},
+        "dry_run": {"type": "boolean", "description": "true when nothing was saved"}
+      },
+      "required": ["schema", "ok", "version", "changed", "changes"]
+    },
+    "ExportAnswer": {
+      "description": "The files that were written.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "files": {"type": "array", "items": {"type": "string"}, "description": "the files"},
+        "format": {"type": "string", "description": "their format"}
+      },
+      "required": ["schema", "ok", "version", "files", "format"]
+    },
+    "RenderAnswer": {
+      "description": "The images that were written.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version that was drawn"},
+        "files": {"type": "array", "items": {"type": "string"}, "description": "the files"},
+        "warnings": {"type": "array", "items": {"type": "string"}, "description": "what the drawing leaves out"}
+      },
+      "required": ["schema", "ok", "version", "files"]
+    },
+    "ProofAnswer": {"$ref": "#/$defs/RenderAnswer"},
+    "LogAnswer": {
+      "description": "The versions of a project.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project now"},
+        "versions": {"type": "array", "items": {"$ref": "#/$defs/VersionRow"}, "description": "the versions, the latest first"}
+      },
+      "required": ["schema", "ok", "version", "versions"]
+    },
+    "VersionRow": {
+      "description": "A version.",
+      "type": "object",
+      "properties": {
+        "version": {"type": "integer", "description": "its number"},
+        "time": {"type": "string", "description": "when it was made, in UTC"},
+        "author": {"type": "string", "description": "who made it"},
+        "message": {"type": "string", "description": "what was done"},
+        "bars": {"type": "array", "items": {"type": "integer"}, "description": "the bars it changed"}
+      },
+      "required": ["version", "time", "author", "message", "bars"]
+    },
+    "BlameAnswer": {
+      "description": "The last version that changed each bar.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "bars": {"type": "array", "items": {"$ref": "#/$defs/BlamedBar"}, "description": "the bars"}
+      },
+      "required": ["schema", "ok", "version", "bars"]
+    },
+    "BlamedBar": {
+      "description": "A bar and the version that changed it last.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "its number"},
+        "version": {"type": "integer", "description": "the version, 0 for the first"},
+        "message": {"type": "string", "description": "what was done"},
+        "time": {"type": "string", "description": "when, in UTC; a bar that never changed has none"},
+        "author": {"type": "string", "description": "who did it"}
+      },
+      "required": ["bar", "version", "message"]
+    },
+    "TagAnswer": {
+      "description": "A name for a version.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "tag": {"type": "string", "description": "the name"},
+        "tagged": {"type": "integer", "description": "the version it names"},
+        "tags": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "all the names and their versions"}
+      },
+      "required": ["schema", "ok", "version", "tag", "tagged", "tags"]
+    },
+    "RestoreAnswer": {
+      "description": "An earlier version, made the current one again.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the new version"},
+        "restored": {"type": "integer", "description": "the version that it equals"}
+      },
+      "required": ["schema", "ok", "version", "restored"]
+    },
+    "UndoAnswer": {
+      "description": "A step back or forward, as a new version.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the new version"},
+        "state_of": {"type": "integer", "description": "the version that it equals"}
+      },
+      "required": ["schema", "ok", "version", "state_of"]
+    },
+    "RedoAnswer": {"$ref": "#/$defs/UndoAnswer"},
+    "RevertAnswer": {
+      "description": "The changes since a version, taken back.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "file": {"type": "string", "description": "the new project, with output"},
+        "version": {"type": "integer", "description": "the version now; not with dry_run"},
+        "state_of": {"type": "integer", "description": "the version whose bars are back"},
+        "bars": {"type": "array", "items": {"type": "integer"}, "description": "the bars that changed"},
+        "preview": {"type": "string", "description": "with dry_run: the bars as they would be"},
+        "dry_run": {"type": "boolean", "description": "true when nothing was saved"}
+      },
+      "required": ["schema", "ok", "state_of", "bars"]
+    },
+    "MergeAnswer": {
+      "description": "Two scores that come from one, merged.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "file": {"type": "string", "description": "the new project; not with dry_run"},
+        "version": {"type": "integer", "description": "its version, 0; not with dry_run"},
+        "clean": {"type": "boolean", "description": "whether there is no conflict"},
+        "conflicts": {"type": "array", "items": {"$ref": "#/$defs/MergeConflict"}, "description": "the bars that both sides changed"},
+        "bars": {"type": "array", "items": {"type": "integer"}, "description": "the bars that changed"},
+        "dropped": {"type": "array", "items": {"type": "string"}, "description": "what the merge took away without being asked"},
+        "left_out": {"type": "array", "items": {"type": "string"}, "description": "signs that say what is in force already"},
+        "preview": {"type": "string", "description": "with dry_run: the bars as they would be"},
+        "dry_run": {"type": "boolean", "description": "true when nothing was saved"}
+      },
+      "required": ["schema", "ok", "clean", "conflicts", "bars", "dropped", "left_out"]
+    },
+    "MergeConflict": {
+      "description": "A bar that both sides changed in different ways.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "the bar"},
+        "parts": {"type": "array", "items": {"type": "string"}, "description": "the parts"},
+        "detail": {"type": "string", "description": "what each side did"}
+      },
+      "required": ["bar", "parts", "detail"]
+    },
+    "JoinAnswer": {
+      "description": "Scores put one after the other.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "file": {"type": "string", "description": "the new project; not with dry_run"},
+        "version": {"type": "integer", "description": "its version, 0; not with dry_run"},
+        "valid": {"type": "boolean", "description": "whether they can be joined"},
+        "join_bar": {"type": "integer", "description": "where the second score starts"},
+        "mapping": {"type": "array", "items": {"$ref": "#/$defs/JoinedPart"}, "description": "which parts go on"},
+        "more": {"type": "array", "items": {"$ref": "#/$defs/JoinedScore"}, "description": "the third score and the later ones"},
+        "changes": {"type": "array", "items": {"$ref": "#/$defs/SignChange"}, "description": "the changes of meter, key and tempo where the scores meet"},
+        "left_out": {"type": "array", "items": {"type": "string"}, "description": "signs that say what is in force already"},
+        "bar_count": {"type": "integer", "description": "how many bars there are; not with dry_run"},
+        "conflicts": {"type": "array", "items": {"$ref": "#/$defs/ScoreConflict"}, "description": "with dry_run: why they cannot be joined"},
+        "preview": {"type": "string", "description": "with dry_run: the bars from the second score on"},
+        "dry_run": {"type": "boolean", "description": "true when nothing was saved"}
+      },
+      "required": ["schema", "ok", "valid", "join_bar", "mapping", "changes", "left_out"]
+    },
+    "JoinedPart": {
+      "description": "A part of the later score.",
+      "type": "object",
+      "properties": {
+        "part": {"type": "string", "description": "its id there"},
+        "joins": {"type": "string", "description": "the part of the earlier score that it goes on"}
+      },
+      "required": ["part", "joins"]
+    },
+    "JoinedScore": {
+      "description": "One of the later scores.",
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "description": "its file"},
+        "join_bar": {"type": "integer", "description": "where it starts"},
+        "mapping": {"type": "array", "items": {"$ref": "#/$defs/JoinedPart"}, "description": "which parts go on"}
+      },
+      "required": ["file", "join_bar", "mapping"]
+    },
+    "SignChange": {
+      "description": "A sign that changes where two scores meet.",
+      "type": "object",
+      "properties": {
+        "kind": {"type": "string", "description": "meter, key or tempo"},
+        "bar": {"type": "integer", "description": "the bar"},
+        "from": {"type": "string", "description": "the meter or the key before"},
+        "to": {"type": "string", "description": "the meter or the key after"},
+        "bpm": {"type": "number", "description": "the new tempo"},
+        "text": {"type": "string", "description": "the words of the new tempo"}
+      },
+      "required": ["kind", "bar"]
+    },
+    "ScoreConflict": {
+      "description": "Why two scores do not go together.",
+      "type": "object",
+      "properties": {
+        "kind": {"type": "string", "description": "the kind of the conflict"},
+        "parts": {"type": "array", "items": {"type": "string"}, "description": "the parts"},
+        "detail": {"type": "string", "description": "what does not agree"}
+      },
+      "required": ["kind", "parts", "detail"]
+    },
+    "OverlayAnswer": {
+      "description": "Two scores on one timeline.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "file": {"type": "string", "description": "the new project; not with dry_run"},
+        "version": {"type": "integer", "description": "its version, 0; not with dry_run"},
+        "valid": {"type": "boolean", "description": "whether they go together"},
+        "align": {"type": "string", "description": "with dry_run: how they are lined up"},
+        "bar_count": {"type": "integer", "description": "how many bars there are"},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "how pickups and other lengths change the alignment"},
+        "instrumentation": {"type": "array", "items": {"$ref": "#/$defs/OverlaidPart"}, "description": "the parts of the new score"},
+        "conflicts": {"type": "array", "items": {"$ref": "#/$defs/ScoreConflict"}, "description": "with dry_run: why they do not go together"},
+        "preview": {"type": "string", "description": "with dry_run: the bars as they would be"},
+        "dry_run": {"type": "boolean", "description": "true when nothing was saved"}
+      },
+      "required": ["schema", "ok", "valid", "bar_count", "notes", "instrumentation"]
+    },
+    "OverlaidPart": {
+      "description": "A part of the new score.",
+      "type": "object",
+      "properties": {
+        "part": {"type": "string", "description": "its id"},
+        "instrument": {"type": "string", "description": "its instrument"},
+        "staves": {"type": "integer", "description": "how many staves it has"},
+        "source": {"type": "string", "description": "first or second: the score it comes from"}
+      },
+      "required": ["part", "instrument", "staves", "source"]
+    },
+    "PerformanceAnswer": {
+      "description": "The performance stored in a project.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "performance": {"anyOf": [{"$ref": "#/$defs/StoredPerformance"}, {"type": "null"}], "description": "the performance, null when there is none"}
+      },
+      "required": ["schema", "ok", "version", "performance"]
+    },
+    "StoredPerformance": {
+      "description": "A MIDI performance kept in a project.",
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "its file"},
+        "sha256": {"type": "string", "description": "the sum of the file, to know it again"},
+        "note_count": {"type": "integer", "description": "how many notes it has"},
+        "seconds": {"type": "number", "description": "how long it lasts"}
+      },
+      "required": ["name", "sha256", "note_count", "seconds"]
+    },
+    "AlignAnswer": {
+      "description": "A performance compared with the score, note by note.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version that was used"},
+        "written_notes": {"type": "integer", "description": "how many notes the score has"},
+        "played_notes": {"type": "integer", "description": "how many notes were played"},
+        "paired": {"type": "integer", "description": "how many go together"},
+        "recall": {"type": "number", "description": "the share of the written notes that were played"},
+        "precision": {"type": "number", "description": "the share of the played notes that are written"},
+        "missing_count": {"type": "integer", "description": "how many written notes were not played"},
+        "extra_count": {"type": "integer", "description": "how many played notes are not written"},
+        "bars": {"type": "array", "items": {"$ref": "#/$defs/AlignedBar"}, "description": "the bars"},
+        "match": {"type": "string", "description": "the match file that was written"},
+        "agreement": {"$ref": "#/$defs/MatchAgreement", "description": "how well it agrees with a match file that was given"}
+      },
+      "required": ["schema", "ok", "version", "written_notes", "played_notes", "paired", "recall", "precision", "missing_count", "extra_count", "bars"]
+    },
+    "AlignedBar": {
+      "description": "A bar of the performance.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "its number"},
+        "written_bar": {"type": "integer", "description": "with unfold: the written bar that it plays"},
+        "written": {"type": "integer", "description": "how many notes are written"},
+        "paired": {"type": "integer", "description": "how many were played"},
+        "missing": {"type": "array", "items": {"$ref": "#/$defs/MissingNote"}, "description": "the notes that were not played"},
+        "extra": {"type": "array", "items": {"$ref": "#/$defs/ExtraNote"}, "description": "the notes that are not written"},
+        "start_s": {"type": "number", "description": "when it starts, in seconds"},
+        "tempo": {"type": "number", "description": "its tempo, in quarters a minute"}
+      },
+      "required": ["bar", "written", "paired", "missing", "extra"]
+    },
+    "MissingNote": {
+      "description": "A written note that was not played.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id"},
+        "part": {"type": "string", "description": "its part"},
+        "name": {"type": "string", "description": "its pitch"}
+      },
+      "required": ["id", "part", "name"]
+    },
+    "ExtraNote": {
+      "description": "A played note that is not written.",
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "its id in the performance"},
+        "name": {"type": "string", "description": "its pitch"},
+        "time": {"type": "number", "description": "when it was played, in seconds"}
+      },
+      "required": ["id", "name", "time"]
+    },
+    "MatchAgreement": {
+      "description": "How many pairs of a match file were found again.",
+      "type": "object",
+      "properties": {
+        "pairs_in_file": {"type": "integer", "description": "the pairs of the file"},
+        "found_again": {"type": "integer", "description": "those that were found"},
+        "share": {"type": "number", "description": "the share, from 0 to 1"}
+      },
+      "required": ["pairs_in_file", "found_again", "share"]
+    },
+    "FitAnswer": {
+      "description": "How well the written rhythm explains a performance.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version that was used"},
+        "bars": {"type": "array", "items": {"$ref": "#/$defs/FittedBar"}, "description": "the bars"},
+        "mean_fit": {"type": ["number", "null"], "description": "the mean of all bars, null when none has a fit"},
+        "paired": {"type": "integer", "description": "how many notes go together"},
+        "written_notes": {"type": "integer", "description": "how many notes the score has"},
+        "played_notes": {"type": "integer", "description": "how many notes were played"}
+      },
+      "required": ["schema", "ok", "version", "bars", "mean_fit", "paired", "written_notes", "played_notes"]
+    },
+    "FittedBar": {
+      "description": "A bar. One with fewer than three notes at different times has no fit.",
+      "type": "object",
+      "properties": {
+        "bar": {"type": "integer", "description": "its number"},
+        "written_bar": {"type": "integer", "description": "with unfold: the written bar that it plays"},
+        "positions": {"type": "integer", "description": "how many different times it has"},
+        "fit": {"type": "number", "description": "how well it fits, 1 when it is played as written"},
+        "mean_dev": {"type": "number", "description": "the mean distance from a steady beat, in beats"},
+        "max_dev": {"type": "number", "description": "the largest distance, in beats"},
+        "tempo": {"type": "number", "description": "its tempo, in quarters a minute"}
+      },
+      "required": ["bar", "positions"]
+    },
+    "CompactAnswer": {
+      "description": "A shorter history.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "merged": {"type": "integer", "description": "how many versions were joined with others"},
+        "kept_versions": {"type": "array", "items": {"type": "integer"}, "description": "the versions that are left"}
+      },
+      "required": ["schema", "ok", "version", "merged", "kept_versions"]
+    },
+    "UpgradeAnswer": {
+      "description": "A history written in the format of today.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "version": {"type": "integer", "description": "the version of the project"},
+        "upgraded_chunks": {"type": "integer", "description": "how many pieces were written again"}
+      },
+      "required": ["schema", "ok", "version", "upgraded_chunks"]
+    },
+    "FlattenAnswer": {
+      "description": "A new project without the history.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "file": {"type": "string", "description": "the new project"},
+        "version": {"type": "integer", "description": "its version, 0"},
+        "from_version": {"type": "integer", "description": "the version it was made from"}
+      },
+      "required": ["schema", "ok", "file", "version", "from_version"]
+    },
+    "InstrumentsAnswer": {
+      "description": "The instruments that a part can have.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "instruments": {"type": "array", "items": {"$ref": "#/$defs/Instrument"}, "description": "the instruments"}
+      },
+      "required": ["schema", "ok", "instruments"]
+    },
+    "Instrument": {
+      "description": "An instrument.",
+      "type": "object",
+      "properties": {
+        "key": {"type": "string", "description": "the name to use in commands"},
+        "name": {"type": "string", "description": "its printed name"},
+        "staves": {"type": "integer", "description": "how many staves it has"},
+        "clefs": {"type": "array", "items": {"type": "string"}, "description": "its clefs"},
+        "transposition_semitones": {"type": "integer", "description": "how many semitones away from the written pitch it sounds"}
+      },
+      "required": ["key", "name", "staves", "clefs", "transposition_semitones"]
+    },
+    "GuideAnswer": {
+      "description": "The guide, a list of what it explains, or some entries of it.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": true, "description": "true, always"},
+        "clefcore": {"type": "string", "description": "the version of Clefcore"},
+        "text": {"type": "string", "description": "the text to read"},
+        "topic": {"type": "string", "description": "the topic that was asked for"},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/GuideEntry"}, "description": "the entries with that name"},
+        "matches": {"type": "array", "items": {"$ref": "#/$defs/GuideMatch"}, "description": "the entries that speak of it, when none has that name"},
+        "topics": {"type": "array", "items": {"$ref": "#/$defs/GuideTopic"}, "description": "with list: everything that it explains"}
+      },
+      "required": ["schema", "ok", "clefcore", "text"]
+    },
+    "GuideEntry": {
+      "description": "An entry: a chapter, an operation or an edit command.",
+      "type": "object",
+      "properties": {
+        "kind": {"type": "string", "description": "which of the three it is"},
+        "name": {"type": "string", "description": "its name"},
+        "summary": {"type": "string", "description": "what it does"},
+        "text": {"type": "string", "description": "the text of a chapter"},
+        "usage": {"type": ["string", "null"], "description": "an operation on the command line, null when it is not there"},
+        "tool": {"type": ["string", "null"], "description": "the MCP tool, null when there is none"},
+        "arguments": {"type": "array", "items": {"$ref": "#/$defs/GuideArgument"}, "description": "the arguments of an operation"},
+        "answer": {"type": "array", "items": {"$ref": "#/$defs/GuideField"}, "description": "the fields of the answer of an operation"},
+        "examples": {"type": "array", "items": {"type": "string"}, "description": "examples"},
+        "syntax": {"type": "array", "items": {"$ref": "#/$defs/GuideForm"}, "description": "the forms of an edit command"},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/GuideOption"}, "description": "its options"},
+        "values": {"type": "array", "items": {"$ref": "#/$defs/GuideValue"}, "description": "what its words stand for"},
+        "notes": {"type": "string", "description": "what else to know about it"}
+      },
+      "required": ["kind", "name", "summary"]
+    },
+    "GuideArgument": {
+      "description": "An argument of an operation.",
+      "type": "object",
+      "properties": {
+        "cli": {"type": ["string", "null"], "description": "its name on the command line, null when it is not there"},
+        "mcp": {"type": ["string", "null"], "description": "its name in Python and over MCP, null when it is not there"},
+        "type": {"type": "string", "description": "what it takes"},
+        "help": {"type": "string", "description": "what it does"},
+        "required": {"type": "boolean", "description": "whether it must be given"},
+        "values": {"type": "array", "items": {"type": "string"}, "description": "the values it accepts"},
+        "default": {"description": "what it is when it is not given"}
+      },
+      "required": ["cli", "mcp", "type", "help", "required"]
+    },
+    "GuideField": {
+      "description": "A field of an answer.",
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "its name"},
+        "type": {"type": "string", "description": "what it holds"},
+        "help": {"type": "string", "description": "what it says"},
+        "required": {"type": "boolean", "description": "whether it is always there"}
+      },
+      "required": ["name", "type", "help", "required"]
+    },
+    "GuideForm": {
+      "description": "A form of a command.",
+      "type": "object",
+      "properties": {
+        "form": {"type": "string", "description": "the form"},
+        "help": {"type": "string", "description": "what it does"}
+      },
+      "required": ["form", "help"]
+    },
+    "GuideOption": {
+      "description": "An option of a command.",
+      "type": "object",
+      "properties": {
+        "option": {"type": "string", "description": "the option"},
+        "help": {"type": "string", "description": "what it does"}
+      },
+      "required": ["option", "help"]
+    },
+    "GuideValue": {
+      "description": "What a word of the syntax stands for.",
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "the word"},
+        "help": {"type": "string", "description": "what it can be"}
+      },
+      "required": ["name", "help"]
+    },
+    "GuideMatch": {
+      "description": "An entry that speaks of the words that were asked for.",
+      "type": "object",
+      "properties": {
+        "kind": {"type": "string", "description": "its kind"},
+        "name": {"type": "string", "description": "its name"},
+        "summary": {"type": "string", "description": "what it does"},
+        "line": {"type": "string", "description": "the line that speaks of them"}
+      },
+      "required": ["kind", "name", "summary"]
+    },
+    "GuideTopic": {
+      "description": "Something that the guide explains.",
+      "type": "object",
+      "properties": {
+        "kind": {"type": "string", "description": "its kind"},
+        "name": {"type": "string", "description": "its name"},
+        "summary": {"type": "string", "description": "what it does"}
+      },
+      "required": ["kind", "name", "summary"]
+    },
+    "ErrorAnswer": {
+      "description": "An operation that failed. Nothing was changed.",
+      "type": "object",
+      "properties": {
+        "schema": {"const": "clefcore-answer/1", "description": "the name of this format"},
+        "ok": {"const": false, "description": "false, always"},
+        "error": {"type": "string", "description": "what went wrong"},
+        "exit_code": {"type": "integer", "description": "the kind of error, as the command line ends with it"},
+        "suggestion": {"type": "string", "description": "what to do"},
+        "command": {"type": "string", "description": "the command that failed"},
+        "command_index": {"type": ["integer", "null"], "description": "which command it was, from 1; null when it was none of them alone"},
+        "errors": {"type": "array", "items": {"type": "string"}, "description": "the errors of the score"},
+        "warnings": {"type": "array", "items": {"type": "string"}, "description": "what may be a mistake as well"},
+        "conflicts": {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/ScoreConflict"}, {"$ref": "#/$defs/MergeConflict"}]}, "description": "what does not agree"},
+        "report": {"$ref": "#/$defs/ImportReport", "description": "what import could not read"},
+        "closest": {"type": "array", "items": {"type": "string"}, "description": "the names that are close to the one given"},
+        "query": {"type": "string", "description": "the command that explains them"}
+      },
+      "required": ["schema", "ok", "error", "exit_code"]
+    }
+  }
+}

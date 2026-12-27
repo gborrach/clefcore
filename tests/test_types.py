@@ -33,7 +33,7 @@ def test_every_argument_and_answer_has_a_type(function):
 def test_the_package_is_marked_and_the_marker_is_shipped():
     assert files("clefcore").joinpath("py.typed").is_file()
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert re.search(r'^"clefcore" = \["py.typed"\]$', text, re.M)
+    assert re.search(r'^"clefcore" = \["py.typed", "answers.schema.json"\]$', text, re.M)
     assert '"clefcore/py.typed"' in (ROOT / "tools/check_release.py").read_text(encoding="utf-8")
 
 

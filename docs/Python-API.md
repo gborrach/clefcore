@@ -7,6 +7,7 @@
 [Getting started](Getting-started.md) says how to install Clefcore. Import
 `Project` from `clefcore` to work with a project file. Each operation reads
 the project as needed. The constructors return a Project. Instance methods return JSON-ready dictionaries.
+[Answers](Answers.md) lists the fields of each, and `clefcore.answers` has their types.
 
 ## Quick start
 
@@ -73,7 +74,8 @@ both.export("first-bar.musicxml", bars="1-1")
 
 `Project` and `ClefcoreError` declare the types of all their arguments and answers, and the package has a `py.typed` file, so a type checker
 reports a wrong argument in the program that calls them: `song.show(bars=3)`, because `bars` is text. Files and projects are given as text or as
-a `pathlib.Path`. An answer is a `dict[str, Any]`.
+a `pathlib.Path`. An answer is a dictionary, and its type
+says which fields it has: see [Answers](Answers.md#in-a-program).
 
 ## Errors
 

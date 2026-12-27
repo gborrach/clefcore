@@ -83,7 +83,31 @@ def _usage(op: Operation) -> str:
 
 def _operation(op: Operation) -> dict:
     return {"kind": "operation", "name": op.name, "summary": op.summary, "usage": _usage(op) if op.cli else None,
-            "tool": op.tool_name, "arguments": _arguments(op), "examples": list(op.examples)}
+            "tool": op.tool_name, "arguments": _arguments(op), "answer": _answer(op), "examples": list(op.examples)}
+
+
+def _answer(op: Operation) -> list[dict]:
+    """The fields of the answer of an operation, from the description of every answer."""
+    import json
+    from importlib.resources import files
+    known = json.loads(files("clefcore").joinpath("answers.schema.json").read_text(encoding="utf-8"))["$defs"]
+    found = known["".join(word.capitalize() for word in op.name.split("-")) + "Answer"]
+    if "$ref" in found:
+        found = known[found["$ref"].rpartition("/")[2]]
+
+    def holds(spec: dict) -> str:
+        if "$ref" in spec:
+            return "object"
+        kind = spec.get("type", "boolean" if isinstance(spec.get("const"), bool) else "string")
+        return " or ".join(kind) if isinstance(kind, list) else f"list of {holds(spec['items'])}s" if kind == "array" else kind
+    return [{"name": name, "type": " or ".join(map(holds, spec["anyOf"])) if "anyOf" in spec else holds(spec), "help": spec["description"],
+             "required": name in found["required"]} for name, spec in found["properties"].items() if name not in ("schema", "ok")]
+
+
+def answer_line(fields: list[dict]) -> str:
+    """The names of the fields of an answer in one line."""
+    always, others = ([x["name"] for x in fields if x["required"] is here] for here in (True, False))
+    return "answer: " + ", ".join(always) + ("; sometimes " + ", ".join(others) if others else "")
 
 
 def _command(c: Command) -> dict:
@@ -111,7 +135,7 @@ def _operation_text(e: dict) -> str:
         text = a["help"] + (f"; one of: {', '.join(a['values'])}" if "values" in a else "")
         text += " (required)" if a["required"] else f" (default {a['default']})" if a.get("default") else ""
         rows.append((name, text))
-    lines += ["arguments:"] + _table(rows)
+    lines += ["arguments:"] + _table(rows) + [answer_line(e["answer"])]
     return "\n".join(lines + (["examples:"] + [f"  {x}" for x in e["examples"]] if e["examples"] else []))
 
 

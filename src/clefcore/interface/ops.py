@@ -28,6 +28,7 @@ from ..editing.cleftext import _bare, address_text, format_whole, lane_text, par
 from ..score.validate import errors, validate
 
 if TYPE_CHECKING:
+    from .. import answers
     from ..review.compare import Source
 
 SCHEMA = "clefcore-answer/1"         # of every answer; the score itself is clefcore/1
@@ -195,7 +196,7 @@ def _protect(*files: str) -> None:
             raise ClefcoreError(6, f"{name} holds a clefcore project and would be overwritten; choose another file name")
 
 
-def _ok(**data) -> dict:
+def _ok(**data) -> Any:                             # each operation says which answer it is
     return {"schema": SCHEMA, "ok": True, **data}
 
 
@@ -203,7 +204,7 @@ def _ok(**data) -> dict:
 def new(path: str, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str = "piano", pickup: str = "",
         title: str = "", composer: str = "", subtitle: str = "", arranger: str = "", lyricist: str = "",
         poet: str = "", translator: str = "", copyright: str = "",
-        tempo: str = "", author: str = "user") -> dict:
+        tempo: str = "", author: str = "user") -> answers.NewAnswer:
     try:
         meta = {"title": title, "composer": composer, "subtitle": subtitle, "arranger": arranger, "lyricist": lyricist, "poet": poet,
                 "translator": translator, "copyright": copyright}
@@ -223,7 +224,7 @@ def new(path: str, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str
 
 
 @_operation
-def import_file(source: str, path: str, strict: bool = False, author: str = "user", quantize: str = "auto") -> dict:
+def import_file(source: str, path: str, strict: bool = False, author: str = "user", quantize: str = "auto") -> answers.ImportAnswer:
     """Create a project from MusicXML, MXL, MIDI, a .cleft text file (clefcore/2, lossless, ids kept),
     or a PDF or image of printed music (through an installed Audiveris);
     the report lists what the model does not represent, and what it only keeps to write it back.
@@ -272,7 +273,7 @@ def import_file(source: str, path: str, strict: bool = False, author: str = "use
 
 @_operation
 def show_text(path: str, bars: str = "", part: str = "", ids: bool = False, marks: bool = False,
-              version: int | None = None, concert: bool = False, long: bool = False) -> dict:
+              version: int | None = None, concert: bool = False, long: bool = False) -> answers.ShowAnswer:
     project = _open(path)
     try:
         score = project.state(version) if version is not None else project.score
@@ -292,7 +293,7 @@ def show_text(path: str, bars: str = "", part: str = "", ids: bool = False, mark
 
 
 @_operation
-def describe(path: str, bars: str = "", part: str = "", version: int | None = None, concert: bool = False) -> dict:
+def describe(path: str, bars: str = "", part: str = "", version: int | None = None, concert: bool = False) -> answers.DescribeAnswer:
     """The score in full sentences, one paragraph a bar, for screen readers."""
     from ..review.describe import describe as describe_text
     project = _open(path)
@@ -313,7 +314,7 @@ def describe(path: str, bars: str = "", part: str = "", version: int | None = No
 @_operation
 def view(path: str, kind: str, bars: str = "", part: str = "", version: int | None = None,
          as_written: bool = False, without_ornaments: bool = False, without_fermatas: bool = False,
-         written_pitch: bool = False) -> dict:
+         written_pitch: bool = False) -> answers.ViewAnswer:
     """The score's information of one kind or several: notation, graphics, playback. Notation is at sounding pitch, as playback, unless `written_pitch`."""
     from ..review.views import views
     project = _open(path)
@@ -330,7 +331,7 @@ def view(path: str, kind: str, bars: str = "", part: str = "", version: int | No
 
 
 @_operation
-def info(path: str) -> dict:
+def info(path: str) -> answers.InfoAnswer:
     from ..review.views import transposition_rows
     from ..score.model import sound_dict
     project = _open(path)
@@ -356,7 +357,7 @@ def info(path: str) -> dict:
 @_operation
 def write(path: str, text: str, fill: bool = False, dry_run: bool = False, author: str = "user",
           message: str = "", diff: bool = False,
-          only_bars: str = "", only_parts: str = "") -> dict:
+          only_bars: str = "", only_parts: str = "") -> answers.WriteAnswer:
     lines = score_bars(text)
     if not lines:
         raise ClefcoreError(2, "give a line for each voice, e.g. `11 b1: C4/4 D4 E4/2 | F4/1`")
@@ -367,7 +368,7 @@ def write(path: str, text: str, fill: bool = False, dry_run: bool = False, autho
 @_operation
 def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = False, author: str = "user",
            message: str = "", bar: str = "", diff: bool = False,
-           only_bars: str = "", only_parts: str = "") -> dict:
+           only_bars: str = "", only_parts: str = "") -> answers.AppendAnswer:
     if start and bar:
         raise ClefcoreError(2, "give `from` an address or `in` a bar, not both: an address names its bar")
     where = f" from {start}" if start else f" in b{str(bar).removeprefix('b')}" if bar else ""
@@ -379,7 +380,7 @@ def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = Fal
 
 @_operation
 def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "user", message: str = "", diff: bool = False,
-         only_bars: str = "", only_parts: str = "") -> dict:
+         only_bars: str = "", only_parts: str = "") -> answers.EditAnswer:
     # a string of several lines holds a command on each, as a file does; a text in double quotes may have lines of its own
     commands = [c.strip() for text in commands for c in re.findall(r'(?:"(?:\\.|[^"\\])*"|[^\r\n])+', text)]
     commands = [c for c in commands if c and not c.startswith("#")]
@@ -450,7 +451,7 @@ def _reference(project: Project, reference: str) -> Source:
 
 
 @_operation
-def reference(path: str, source: str = "", clear: bool = False) -> dict:
+def reference(path: str, source: str = "", clear: bool = False) -> answers.ReferenceAnswer:
     """Store a reference in the project (MusicXML, MXL, notated MIDI or a .clef project), show the
     stored one, or remove it. compare and apply-structure use it when they are given no file."""
     import hashlib
@@ -513,7 +514,7 @@ def _compared(score: Source, ref: Source, kinds: tuple[str, ...]) -> dict:
 
 
 @_operation
-def compare(path: str, reference: str = "", version: int | None = None, kind: str = "notation") -> dict:
+def compare(path: str, reference: str = "", version: int | None = None, kind: str = "notation") -> answers.CompareAnswer:
     """What is missing or extra against a reference: MusicXML, MXL, notated MIDI, .cleft or another project; without a
     file, the reference stored in the project. `kind` says what is compared beside the notes.
     The score can be such a file as well, and then no project is needed."""
@@ -533,7 +534,7 @@ def compare(path: str, reference: str = "", version: int | None = None, kind: st
 
 
 @_operation
-def compare_files(score: str, reference: str, kind: str = "notation") -> dict:
+def compare_files(score: str, reference: str, kind: str = "notation") -> answers.CompareFilesAnswer:
     """`compare` for two files of any kind that it reads. Nothing is written."""
     from ..review.compare import read_source
     kinds = _kinds(kind)
@@ -545,7 +546,7 @@ def compare_files(score: str, reference: str, kind: str = "notation") -> dict:
 
 
 @_operation
-def apply_structure(path: str, reference: str = "", dry_run: bool = False, author: str = "user") -> dict:
+def apply_structure(path: str, reference: str = "", dry_run: bool = False, author: str = "user") -> answers.ApplyStructureAnswer:
     """Copy keys, tempo marks, rehearsal marks, repeats, voltas, jumps, part groups and missing score
     text from a reference with the same bars. Meters are copied only where bar lengths agree."""
     from dataclasses import replace as _replace
@@ -590,7 +591,7 @@ def apply_structure(path: str, reference: str = "", dry_run: bool = False, autho
 
 
 @_operation
-def unfold(path: str, dry_run: bool = False, author: str = "user", message: str = "") -> dict:
+def unfold(path: str, dry_run: bool = False, author: str = "user", message: str = "") -> answers.UnfoldAnswer:
     """Write the repeats, voltas and jumps out in the order they are played, as a new version.
     Bars are numbered from 1 as played and notes get new ids."""
     from ..score.unfold import unfold as unfold_score
@@ -616,7 +617,7 @@ def unfold(path: str, dry_run: bool = False, author: str = "user", message: str 
 
 
 @_operation
-def check(path: str) -> dict:
+def check(path: str) -> answers.CheckAnswer:
     project = _open(path)
     issues = validate(project.score)
     errors = [str(i) for i in issues if i.level == "error"]
@@ -627,7 +628,7 @@ def check(path: str) -> dict:
 
 
 @_operation
-def repair(path: str, codes: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> dict:
+def repair(path: str, codes: str = "", dry_run: bool = False, author: str = "user", message: str = "") -> answers.RepairAnswer:
     """Preview or apply targeted repairs for score diagnostics: empty voices, open ties and
     overlapping events or hairpins, repeats with no start sign, marks without their notes, a pitch twice in a chord, and, only when named, signs that say what is in
     force already. Each repair names the problem and the proposed change; only the selected ones are
@@ -682,7 +683,7 @@ def _parse_bars(text: str) -> tuple[int, int]:
 @_operation
 def export(path: str, output: str, format: str = "", parts: str = "", each: bool = False, unfold: bool = False,
            as_written: bool = False, bars: str = "", ties: bool = False, without_ornaments: bool = False,
-           without_fermatas: bool = False) -> dict:
+           without_fermatas: bool = False) -> answers.ExportAnswer:
     """Export the score, or the parts named (part extraction); with `each`, one file a part,
     named OUTPUT with the part id before the extension; with `unfold`, the repeats, voltas and jumps
     written out as they are played (the project is not changed). MIDI plays the repeats unless
@@ -775,7 +776,7 @@ def _pages_out(out: str, pages: list[str]) -> list[str]:
     return files
 
 
-def _drawing(path: str, out: str, version: int | None, draw, pdf: bool = False) -> dict:
+def _drawing(path: str, out: str, version: int | None, draw, pdf: bool = False) -> Any:
     from ..adapters.extras import MissingComponent
     if not out.endswith((".svg", ".png", ".pdf") if pdf else (".svg", ".png")):
         raise ClefcoreError(2, "give a file name ending in .svg or .png" + (", or .pdf" if pdf else
@@ -808,7 +809,7 @@ def _engine(name: str) -> None:
         raise ClefcoreError(2, "the engine is verovio (default) or musescore")
 
 
-def _by_musescore(path: str, out: str, version: int | None, parts: str, kinds: tuple[str, ...], bars=None, size: float | None = None) -> dict:
+def _by_musescore(path: str, out: str, version: int | None, parts: str, kinds: tuple[str, ...], bars=None, size: float | None = None) -> Any:
     from ..adapters.extras import MissingComponent
     from ..review.render import MAX_BARS, bars_of, musescore_drawing
     if not out.endswith(kinds):
@@ -829,7 +830,7 @@ def _by_musescore(path: str, out: str, version: int | None, parts: str, kinds: t
     return _ok(version=project.version if version is None else version, files=files)
 
 
-def _not_broken(result: dict, count: int) -> dict:
+def _not_broken(result: dict, count: int) -> Any:
     """Verovio fills each line: say so when the score asks for breaks of its own."""
     if count:
         result["warnings"] = [f"{count} system or page {'break is' if count == 1 else 'breaks are'} not drawn by Verovio; "
@@ -839,7 +840,7 @@ def _not_broken(result: dict, count: int) -> dict:
 
 @_operation
 def render(path: str, output: str, bars: str = "", parts: str = "", version: int | None = None,
-           engine: str = "verovio", staff_size: float | None = None) -> dict:
+           engine: str = "verovio", staff_size: float | None = None) -> answers.RenderAnswer:
     """SVG or PNG of bars (at most 64 at a time): OUTPUT, or OUTPUT-1, OUTPUT-2... for several pages. With
     Verovio, note heads keep their ids in SVG; engine musescore draws the system and page breaks. `staff_size` is the
     height of a staff in millimetres: a smaller one puts more bars on a line."""
@@ -865,7 +866,7 @@ def render(path: str, output: str, bars: str = "", parts: str = "", version: int
 
 @_operation
 def proof(path: str, output: str, parts: str = "", version: int | None = None, engine: str = "verovio",
-          staff_size: float | None = None) -> dict:
+          staff_size: float | None = None) -> answers.ProofAnswer:
     """The whole score as A4 pages: one PDF, or one PNG or SVG a page, to read what was written. `staff_size` is the
     height of a staff in millimetres: a smaller one puts more bars on a line and more lines on a page.
     engine musescore engraves it with an installed MuseScore instead of Verovio, with its system and page breaks."""
@@ -884,7 +885,7 @@ def proof(path: str, output: str, parts: str = "", version: int | None = None, e
 
 
 @_operation
-def log(path: str, limit: int = 20) -> dict:
+def log(path: str, limit: int = 20) -> answers.LogAnswer:
     project = _open(path)
     if limit < 0:
         raise ClefcoreError(2, "the limit must be 0 (all versions) or more")
@@ -894,7 +895,7 @@ def log(path: str, limit: int = 20) -> dict:
 
 
 @_operation
-def diff(path: str, a: int, b: int | None = None, kind: str = "all") -> dict:
+def diff(path: str, a: int, b: int | None = None, kind: str = "all") -> answers.DiffAnswer:
     """What changed between two versions, before and after: voices as bar text, the rest as edit commands. `kind` says what is looked
     at, as in `compare`."""
     from ..review.changes import changes
@@ -909,7 +910,7 @@ def diff(path: str, a: int, b: int | None = None, kind: str = "all") -> dict:
 
 @_operation
 def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, strict: bool = False,
-          author: str = "user", message: str = "", keep_signs: bool = False) -> dict:
+          author: str = "user", message: str = "", keep_signs: bool = False) -> answers.MergeAnswer:
     """Merge two descendants of one score bar by bar. A bar only one side changed takes that side; a
     bar both changed the same way takes either; a bar both changed differently is a conflict, left at
     the base so the unresolved edit is not applied. Writes the merged score to OUTPUT."""
@@ -942,7 +943,7 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
 
 @_operation
 def revert(path: str, version: int, output: str = "", dry_run: bool = False, author: str = "user",
-           message: str = "") -> dict:
+           message: str = "") -> answers.RevertAnswer:
     """Undo a batch from the scores alone: apply the inverse of the changes since a version, as a new
     version or to a fresh project. The diff is computed from the two scores, not the command history,
     so it fits any copy of the score; it needs the same bars, so a batch that inserted or deleted bars
@@ -978,7 +979,7 @@ def revert(path: str, version: int, output: str = "", dry_run: bool = False, aut
 
 @_operation
 def join(a: str, b: str, more: list[str] | None = None, output: str = "", dry_run: bool = False, author: str = "user",
-         message: str = "", keep_signs: bool = False) -> dict:
+         message: str = "", keep_signs: bool = False) -> answers.JoinAnswer:
     """Join two independent scores, or more, end to end: each follows the one before as one continuous piece.
     Reports the proposed part mapping, the join location and any key, meter or tempo change at the
     boundaries, and writes a new project only when the join is valid. No input is changed."""
@@ -1010,7 +1011,7 @@ def join(a: str, b: str, more: list[str] | None = None, output: str = "", dry_ru
 
 @_operation
 def overlay(a: str, b: str, output: str = "", dry_run: bool = False, align: str = "downbeat",
-            author: str = "user", message: str = "") -> dict:
+            author: str = "user", message: str = "") -> answers.OverlayAnswer:
     """Overlay two independent scores as separate parts on one shared timeline: an ensemble score.
     Keeps each instrument, staff group, voice and marking distinct even when the sources use
     identical ids, lines the first downbeats up, and reports the alignment, instrumentation and
@@ -1043,7 +1044,7 @@ def overlay(a: str, b: str, output: str = "", dry_run: bool = False, align: str 
 
 
 @_operation
-def tag(path: str, name: str, version: int | None = None) -> dict:
+def tag(path: str, name: str, version: int | None = None) -> answers.TagAnswer:
     project = _open(path)
     try:
         n = project.tag(name, version)
@@ -1057,7 +1058,7 @@ def _blamed(bar: int, record: dict) -> dict:
 
 
 @_operation
-def blame(path: str, bars: str = "") -> dict:
+def blame(path: str, bars: str = "") -> answers.BlameAnswer:
     project = _open(path)
     rows = project.blame()
     first = last = None
@@ -1075,7 +1076,7 @@ def blame(path: str, bars: str = "") -> dict:
 
 
 @_operation
-def compact(path: str, keep_last: int = 20) -> dict:
+def compact(path: str, keep_last: int = 20) -> answers.CompactAnswer:
     project = _open(path)
     try:
         merged = project.compact(keep_last)
@@ -1096,7 +1097,7 @@ def _played(project: Project, performance: str):
     return from_stored(project.performance["notes"]), None
 
 
-def _performance_op(path: str, performance: str, parts: str, version: int | None, run, unfold: bool = False) -> dict:
+def _performance_op(path: str, performance: str, parts: str, version: int | None, run, unfold: bool = False) -> Any:
     from ..adapters.extras import MissingComponent
     project = _open(path)
     try:
@@ -1127,7 +1128,7 @@ def _performance_op(path: str, performance: str, parts: str, version: int | None
 
 @_operation
 def align(path: str, performance: str = "", parts: str = "", version: int | None = None, match: str = "",
-          unfold: bool = False) -> dict:
+          unfold: bool = False) -> answers.AlignAnswer:
     """Align a performance (MIDI or match file, or the stored one) with the score: notes paired,
     missing and extra, bar by bar, with each bar's start in seconds and its tempo (the [align]
     extra). match writes the alignment as a match file ([match]). Given a match file made for this
@@ -1160,7 +1161,7 @@ def align(path: str, performance: str = "", parts: str = "", version: int | None
 
 
 @_operation
-def fit(path: str, performance: str = "", parts: str = "", version: int | None = None, unfold: bool = False) -> dict:
+def fit(path: str, performance: str = "", parts: str = "", version: int | None = None, unfold: bool = False) -> answers.FitAnswer:
     """How well each bar's written rhythm explains the performance (the [align] extra); with
     `unfold`, as for align."""
     from ..performance.perform import fit as bar_fit
@@ -1169,7 +1170,7 @@ def fit(path: str, performance: str = "", parts: str = "", version: int | None =
 
 
 @_operation
-def performance(path: str, source: str = "", clear: bool = False) -> dict:
+def performance(path: str, source: str = "", clear: bool = False) -> answers.PerformanceAnswer:
     """Store a performance (MIDI) in the project, show the stored one, or remove it. align and fit
     use it when they are given no file."""
     import hashlib
@@ -1200,7 +1201,7 @@ def performance(path: str, source: str = "", clear: bool = False) -> dict:
 
 
 @_operation
-def upgrade(path: str) -> dict:
+def upgrade(path: str) -> answers.UpgradeAnswer:
     """Rewrite a project's history in clefcore/2, keeping every version."""
     project = _open(path)
     try:
@@ -1211,7 +1212,7 @@ def upgrade(path: str) -> dict:
 
 
 @_operation
-def flatten(path: str, output: str, author: str = "user") -> dict:
+def flatten(path: str, output: str, author: str = "user") -> answers.FlattenAnswer:
     """A new project whose version 0 is the current score, without the history."""
     project = _open(path)
     try:
@@ -1222,7 +1223,7 @@ def flatten(path: str, output: str, author: str = "user") -> dict:
 
 
 @_operation
-def restore(path: str, version: int | str, author: str = "user") -> dict:
+def restore(path: str, version: int | str, author: str = "user") -> answers.RestoreAnswer:
     project = _open(path)
     try:
         n = project.resolve(version)
@@ -1239,7 +1240,7 @@ def restore(path: str, version: int | str, author: str = "user") -> dict:
 
 
 @_operation
-def undo(path: str, author: str = "user") -> dict:
+def undo(path: str, author: str = "user") -> answers.UndoAnswer:
     """Go back one step, as a new version; repeated undos keep going back."""
     project = _open(path)
     target = project.history_target("undo")
@@ -1249,7 +1250,7 @@ def undo(path: str, author: str = "user") -> dict:
 
 
 @_operation
-def redo(path: str, author: str = "user") -> dict:
+def redo(path: str, author: str = "user") -> answers.RedoAnswer:
     """Go forward again after `undo`, while nothing else changed since."""
     project = _open(path)
     target = project.history_target("redo")
@@ -1258,7 +1259,7 @@ def redo(path: str, author: str = "user") -> dict:
     return _step(project, *target, author, "redo")
 
 
-def _step(project, to: int, top: int, author: str, verb: str) -> dict:
+def _step(project, to: int, top: int, author: str, verb: str) -> Any:
     try:
         score = project.state(to)
     except ProjectError as exc:
@@ -1275,7 +1276,7 @@ def _step(project, to: int, top: int, author: str, verb: str) -> dict:
 @_operation
 def find(path: str, pattern: str = "", pitch: str = "", mark: str = "", lyrics: str = "",
          out_of_range: bool = False, range: str = "", text: str = "", bpm: str | int | float = "",
-         tempo: str = "", kind: str = "", value: str = "") -> dict:
+         tempo: str = "", kind: str = "", value: str = "") -> answers.FindAnswer:
     from ..editing.query import find as query
     project = _open(path)
     try:
@@ -1286,7 +1287,7 @@ def find(path: str, pattern: str = "", pitch: str = "", mark: str = "", lyrics: 
 
 
 @_operation
-def summary(path: str, part: str = "") -> dict:
+def summary(path: str, part: str = "") -> answers.SummaryAnswer:
     from ..editing.query import summary as query
     project = _open(path)
     try:
@@ -1296,13 +1297,13 @@ def summary(path: str, part: str = "") -> dict:
 
 
 @_operation
-def instruments() -> dict:
+def instruments() -> answers.InstrumentsAnswer:
     return _ok(instruments=[{"key": i.key, "name": i.name, "staves": i.staves, "clefs": list(i.clefs),
                              "transposition_semitones": i.transposition[1]} for i in INSTRUMENTS.values()])
 
 
 @_operation
-def guide(topic: str = "", list: bool = False) -> dict:
+def guide(topic: str = "", list: bool = False) -> answers.GuideAnswer:
     """The whole guide; with `list` a list of everything it explains; with `topic` one entry."""
     from importlib.resources import files
     if list or topic:

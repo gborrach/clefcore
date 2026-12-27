@@ -76,6 +76,9 @@ list them as `enum` in the schema.
 
 ## Results and errors
 
+The tools declare no output schema: a result leaves out what is empty and turns long lists into tables, to be short for a model. A program that needs every
+field finds them in [Answers](Answers.md), as Python and `--json` give them.
+
 A failed `edit` or `write` changes nothing. Its error gives `command_index`, counted from 1, and
 `command`: the one that failed, or that made the result break a rule of the score.
 
@@ -149,4 +152,4 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 
 ---
 
-← [Python API](Python-API.md) · [Documentation](Home.md) · [Import and export](Import-export.md) →
+← [Python API](Python-API.md) · [Documentation](Home.md) · [Answers](Answers.md) →

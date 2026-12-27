@@ -287,4 +287,4 @@ packages. External links and nested opus documents are unsupported.
 
 ---
 
-← [MCP](MCP.md) · [Documentation](Home.md) · [Playback](Playback.md) →
+← [Answers](Answers.md) · [Documentation](Home.md) · [Playback](Playback.md) →

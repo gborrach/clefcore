@@ -271,7 +271,7 @@ refuses a file that loses any of them. Fonts and page positions are left out wit
 |:---|:---|
 | Learning | [Getting started](docs/Getting-started.md) · [Bar text](docs/Bar-text.md) · [Illustrated examples](docs/Examples.md) · [Workflows](docs/Workflows.md) |
 | Looking things up | [Commands](docs/Commands.md) · [Invariants](docs/Invariants.md) · [Playback](docs/Playback.md) · [History](docs/History.md) · [Views](docs/Views.md) |
-| Interfaces | [CLI](docs/CLI.md) · [Python API](docs/Python-API.md) · [MCP](docs/MCP.md) |
+| Interfaces | [CLI](docs/CLI.md) · [Python API](docs/Python-API.md) · [MCP](docs/MCP.md) · [Answers](docs/Answers.md) |
 | Exchanging scores | [Import and export](docs/Import-export.md) · [music21, Verovio and partitura](docs/Other-libraries.md) |
 | Internals | [Model](docs/Model.md) · [Files](docs/Files.md) · [Performance](docs/Performance.md) |
 

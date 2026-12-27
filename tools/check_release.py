@@ -24,7 +24,7 @@ def require(condition, message):
 def verify(wheel, source):
     package = {p.relative_to(ROOT / "src").as_posix(): p.read_bytes()
                for p in (ROOT / "src/clefcore").rglob("*") if p.suffix == ".py"}
-    for name in ("clefcore/interface/guide.md", "clefcore/py.typed"):
+    for name in ("clefcore/interface/guide.md", "clefcore/py.typed", "clefcore/answers.schema.json"):
         package[name] = (ROOT / "src" / name).read_bytes()
     with zipfile.ZipFile(wheel) as archive:
         metadata, = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
