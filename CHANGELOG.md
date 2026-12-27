@@ -20,6 +20,9 @@
   as text or as a `pathlib.Path` ([#222](https://github.com/gborrach/clefcore/issues/222)).
 - A plain MusicXML file has the title of each movement, as words over its first bar, and import reads them back as movements. They were left out, so a score with
   movements differed from its own export.
+- `compare` and `diff` find the bar that is missing or extra, and compare the bars after it with the right ones. They listed every bar after it as different. New fields:
+  `bars_missing`, `bars_extra`, `bars_unpaired` and `reference_bar` in `compare`, `bars_added`, `bars_removed` and `old_bar` in `diff`. The note F1 of such scores
+  rises, since only the notes of that bar count as missing ([#238](https://github.com/gborrach/clefcore/issues/238)).
 
 ## 0.4.0b1
 

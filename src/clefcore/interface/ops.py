@@ -22,7 +22,7 @@ from ..score.instruments import TABLE as INSTRUMENTS
 from ..score.model import excerpt, new_score, only_parts
 from ..score.pitch import Key, MusicError, parse_key, parse_meter
 from ..history.project import Changed, Project, ProjectError, is_project
-from ..editing.compact import bar_voices, expand, grouped, show_compact
+from ..editing.compact import expand, grouped, show_compact
 from ..editing.cleftext import _bare, address_text, format_whole, lane_text, parse_range, parse_ranges, parse_whole, show, show_marks, show_settings
 from ..score.validate import errors, validate
 
@@ -886,31 +886,14 @@ def log(path: str, limit: int = 20) -> dict:
 def diff(path: str, a: int, b: int | None = None, kind: str = "all") -> dict:
     """What changed between two versions, before and after: voices as bar text, the rest as edit commands. `kind` says what is looked
     at, as in `compare`."""
-    from ..review.kinds import besides, changed_lines, changed_voices
+    from ..review.changes import changes
     kinds, project = _kinds(kind), _open(path)
     try:
         sa = project.state(a)
         sb = project.state(project.version if b is None else b)
     except ProjectError as exc:
         raise ClefcoreError(2, str(exc)) from None
-    va, vb = bar_voices(sa), bar_voices(sb)
-    keys, more = {k for k in va.keys() | vb.keys() if va.get(k) != vb.get(k)}, []
-    before, after = ([*show_marks(s).splitlines(), *show_settings(s).splitlines()] for s in (sa, sb))
-    if "all" in kinds:
-        added, removed = sorted(set(after) - set(before)), sorted(set(before) - set(after))
-    else:
-        keys, in_voices = changed_voices(sa, sb, keys, kinds)
-        added, removed, differing = changed_lines(before, after, kinds)
-        more = besides(in_voices | differing, kinds)
-    changed: dict[int, tuple[list[str], list[str]]] = {}
-    place = {p.id: k for s in (sa, sb) for k, p in enumerate(s.parts)}
-    for key in sorted(keys, key=lambda k: (k[0], place[k[1]], k[1:])):
-        for lines, score, voices in zip(changed.setdefault(key[0], ([], [])), (sa, sb), (va, vb)):
-            if key in voices:
-                lines.append(f"{lane_text(score, *key[1:])} b{key[0]}: {voices[key]}")
-    bars = [{"bar": n, "before": "\n".join(old), "after": "\n".join(new)} for n, (old, new) in changed.items()]
-    return _ok(a=a, b=project.version if b is None else b, bars=bars, marks_added=added, marks_removed=removed,
-               same=not (bars or added or removed), not_compared=more)
+    return _ok(a=a, b=project.version if b is None else b, **changes(sa, sb, kinds))
 
 
 @_operation

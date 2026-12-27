@@ -173,9 +173,17 @@ def human(command: str, r: dict) -> str:
         return "\n".join([head] + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r.get("notes", []) + r["warnings"])
     if command == "compare":
         lines = list(r["structure"])
+        for key, where in (("bars_missing", " of the reference"), ("bars_extra", "")):
+            for x in r[key]:
+                many = "-" in x["bars"]
+                after = f", after b{x['after']}{'' if where else ' of the reference'}" if "after" in x else ", at the start"
+                lines.append(f"{key[5:]}: bar{'s' * many} {x['bars']}{where}{after}"
+                             + (f" (or {'others' if many else 'another'} of the equal bars {x['among']})" if "among" in x else ""))
+        lines += [f"not paired: b{x['bars']} with b{x['reference_bars']} of the reference, since the bars differ in number and in their notes" for x in r["bars_unpaired"]]
         for b in r["bars"] + r["signs"]:
-            items = [f"{k}: {'; '.join(v)}" for k, v in b.items() if k not in ("bar", "part")]
-            lines.append(f"b{b['bar']}{b['part'] and ' ' + b['part']}: " + " | ".join(items))
+            items = [f"{k}: {'; '.join(v)}" for k, v in b.items() if k not in ("bar", "part", "reference_bar")]
+            other = f" (reference b{b['reference_bar']})" if "reference_bar" in b else ""
+            lines.append(f"b{b['bar']}{other}{b['part'] and ' ' + b['part']}: " + " | ".join(items))
         lines.append(f"{r['matched']} of {r['reference_notes']} reference notes matched; "
                      f"{r['score_notes']} notes in the score; note F1 {r['note_f1']}")
         lines += [f"not read from the {x}" for x in r["not_read"]]
