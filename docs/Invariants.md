@@ -4,6 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
+What Clefcore checks before it saves an edit, and why it refuses one.
+
 [Validation](../src/clefcore/score/validate.py) runs on the proposed score before a batch
 is committed. A warning lets the edit proceed. An error rejects the whole batch.
 

@@ -4,6 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
+How a score is built in memory, from parts and bars to single notes.
+
 The score model is in `src/clefcore/score/model.py`. Every value is a frozen dataclass: an edit
 returns a new `Score` and never changes the old one.
 

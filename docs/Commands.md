@@ -4,6 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · **Commands** · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
+Every edit that Clefcore can make, with examples.
+
 Pass each edit as one quoted argument to `clefcore edit`. Commands in a batch run in order.
 Clefcore validates the result before saving one new version. A command that cannot be read, or that has a word or an option it
 has no use for, is refused with the reason, and then none of the batch is saved.

@@ -4,6 +4,8 @@
 [Home](Home.md) · **Getting started** · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
+Write a short piano score, check it and open it in your notation editor.
+
 Clefcore needs Python 3.10 or later. It is in beta.
 
 ```bash

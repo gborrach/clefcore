@@ -4,7 +4,7 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-How to use Clefcore inside another program: a complete example, what happens when several programs work on one score, and what may still change.
+Use Clefcore inside your own program, from a first example to several programs on one score.
 
 ## Which interface
 

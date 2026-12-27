@@ -4,7 +4,7 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
-How to give Clefcore to the agent that you use. The folder [`plugin`](https://github.com/gborrach/clefcore/tree/main/plugin) of the repository has the
+Set up Clefcore in the agent that you use. The folder [`plugin`](https://github.com/gborrach/clefcore/tree/main/plugin) of the repository has the
 [MCP server](MCP.md) and a short skill, which says when to use it and sends the agent to the built-in guide. Every agent gets the same tools and the same instructions.
 
 ## Before you start

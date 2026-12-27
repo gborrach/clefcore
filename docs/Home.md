@@ -6,9 +6,8 @@
 
 <p align="center"><img src="assets/figures/logo-card.png" alt="clefcore" width="480"></p>
 
-Clefcore is an engine for programs and agents, and not a notation application. It applies a batch of edits whole or not at all, shows
-what changed in each bar with `diff`, and checks a score against another one with `compare`. The score and its history are in one
-`.clef` file, or in memory. Music is written in plain text, in the same way from the command line, Python or an agent.
+Write music in plain text, validate each change and keep the score and its history. See what changed in each bar with `diff`, and check
+a score against another with `compare`. Use the same editing language from the command line, Python or an agent.
 
 ```
 R1 b1: F#5/4 A5 D6
@@ -17,8 +16,18 @@ L1 b1: D3/4 A3+D4+F#4/2
 
 <p align="center"><img src="assets/figures/bar-text.png" width="560" alt="A bar for piano, with the name and length of each note at its beat. Right hand: F sharp 5, A5 and D6, a quarter note each. Left hand: D3, a quarter note, and the chord A3, D4, F sharp 4, a half note."></p>
 
-New here? Read [Getting started](Getting-started.md), then [Bar text](Bar-text.md), and keep [Commands](Commands.md) open
-while you edit.
+## Start here
+
+<div align="center">
+
+| I want to | Start from |
+|:---|:---|
+| Let an agent work on my scores | [Agents](Agents.md) |
+| Use Clefcore in my program | [Build on Clefcore](Embedding.md) |
+| Correct a MusicXML file | [Workflows](Workflows.md#correct-a-score) |
+| Write a first score | [Getting started](Getting-started.md), then [Bar text](Bar-text.md) |
+
+</div>
 
 These pages describe the `main` branch. The [changelog](../CHANGELOG.md) lists under *Unreleased* what is not on PyPI yet.
 
@@ -59,10 +68,10 @@ These pages describe the `main` branch. The [changelog](../CHANGELOG.md) lists u
 |:---|:---|
 | [CLI](CLI.md) | A terminal or a shell script, with JSON output and exit codes |
 | [Python API](Python-API.md) | Scripts that work with project files |
-| [Agents](Agents.md) | The agent that you use: the steps for each one, and which were tried |
+| [Agents](Agents.md) | Setup steps for each agent |
 | [MCP](MCP.md) | An agent, through a local server |
 | [Tool calling](Tool-calling.md) | A program that calls a model through its API, without MCP |
-| [Build on Clefcore](Embedding.md) | A program of your own: a complete example, several programs on one score, and the names in Python, the command line and MCP |
+| [Build on Clefcore](Embedding.md) | A program of your own, with a complete example |
 | [Answers](Answers.md) | The fields of every answer, for a program that reads them |
 
 </div>
@@ -75,7 +84,28 @@ These pages describe the `main` branch. The [changelog](../CHANGELOG.md) lists u
 |:---|:---|
 | [Model](Model.md) | The immutable score: ticks, events, note heads, ids and indexes |
 | [Files](Files.md) | The project archive, its history of patches and the compatibility rules |
-| [Performance](Performance.md) | The benchmarks and how to repeat them |
+| [Performance](Performance.md) | The timings, and how to measure them again |
+
+</div>
+
+## Features
+
+<div align="center">
+
+| Area | Capabilities |
+|:---|:---|
+| Editing | A batch applies whole or not at all, and can be tried first. Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
+| History | `diff` shows what changed between two versions of a project. Blame, tags, restore, undo, redo, revert and merge |
+| Verification | `compare` shows where two scores differ, bar by bar: notes, signs and texts. `check` lists what breaks a rule of notation |
+| Notation | Multiple parts, up to four voices per staff, chords, tuplets, grace notes, ties and slurs |
+| Expression | Dynamics, hairpins, ornaments, articulations, bowings, pedal, fingering, chord symbols, figured bass and lyrics |
+| Look | Sides of signs, stems, lines, colours, small notes, hidden rests, notes on the other staff, bold, italic and framed words, tuplet numbers, title-page texts |
+| Structure | Pickups, meter and key changes, music without a meter and cadenzas, repeats, voltas, jumps, system and page breaks |
+| Views | What is written, seen and heard, as JSON with shared note ids that edit commands accept |
+| Playback | Repeats, dynamics, tempo lines, fermatas, grace notes, trills, mordents, turns, tremolos, arpeggios, glissandos and harmonics in MIDI |
+| Combining | Join scores end to end or overlay them as separate parts |
+| Percussion | Drum sets and single instruments, written by the name of each sound |
+| Formats | MusicXML and MXL, MIDI, Humdrum `**kern` export and lossless `.cleft` text |
 
 </div>
 

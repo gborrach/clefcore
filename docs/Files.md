@@ -4,6 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
+What a `.clef` file holds and how it is saved.
+
 ## Project file (`.clef`)
 
 The project is a ZIP archive written atomically. A batch that changes the score creates one
