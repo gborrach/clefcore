@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "benchmarks" / "readme_table.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "benchmarks" / "performance_table.py"
 
 
 def test_print_matches_the_block_of_the_page_and_preserves_manual_details(tmp_path, monkeypatch, capsys):
