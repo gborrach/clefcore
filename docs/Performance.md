@@ -50,7 +50,7 @@ The repository includes synthetic piano and orchestral benchmarks in
 python benchmarks/run.py
 python benchmarks/run.py --check
 python benchmarks/run.py --analysis
-python benchmarks/readme_table.py
+python benchmarks/performance_table.py
 python benchmarks/scenarios.py --scores piano --bars 150
 ```
 
@@ -88,7 +88,7 @@ project serialization separately.
 
 ## Table of results
 
-`python benchmarks/readme_table.py` prints the table of [Results](#results) from analysis
+`python benchmarks/performance_table.py` prints the table of [Results](#results) from analysis
 results for the synthetic piano score. Add `--update` to replace it in this page. The table reports median times and peak Python allocations.
 These measurements describe the benchmark workload and environment.
 

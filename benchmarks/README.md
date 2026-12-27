@@ -8,7 +8,7 @@ filesystem and power settings. Compare median and median absolute deviation
 For complex optimizations aim for at least 10% lower median time or 20% lower
 peak allocations on the target workload.
 
-Run `python benchmarks/readme_table.py` to print the README table or
+Run `python benchmarks/performance_table.py` to print the table of `docs/Performance.md`, or
 add `--update` to replace only the marked block. Keep machine details outside
 the markers. The script runs seven samples per phase on a seeded 800-bar
 piano score with 14,400 events. The table shows a selection of the phases below, with the median
