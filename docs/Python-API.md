@@ -4,6 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · **Python API** · [MCP](MCP.md)
 <!-- /nav -->
 
+Write, edit, check and export scores from Python.
+
 [Getting started](Getting-started.md) says how to install Clefcore. Import
 `Project` from `clefcore` to work with a project, in a file or [in memory](#in-memory). Each operation reads
 the project as needed. The constructors return a Project. Instance methods return JSON-ready dictionaries.

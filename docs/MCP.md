@@ -4,6 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · **MCP**
 <!-- /nav -->
 
+Give an agent the tools to write, edit and check scores, through a local server.
+
 [Agents](Agents.md) has the steps for the client that you use. This page describes the server.
 
 Run `clefcore mcp` as a local stdio server. The server exchanges JSON-RPC

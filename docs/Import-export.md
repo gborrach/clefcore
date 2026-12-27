@@ -4,6 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · [MCP](MCP.md)
 <!-- /nav -->
 
+Bring a score in from another program and take it out again. The import report names the notes and signs that were changed or left out.
+
 Create a project with `clefcore import SOURCE PROJECT`. MusicXML, compressed
 MusicXML (MXL), MIDI and cleftext (`.cleft`) are handled by the core.
 Other notation formats use the optional music21 import adapter. Printed
