@@ -363,7 +363,7 @@ def show_settings(score: Score) -> str:
     as comments. With the other two, a line changes whenever the music or its look does."""
     def bar(index: int) -> str:
         return f"b{score.bars[index].number}"
-    lines = [f"meta {name} {_quote(value)}" for name, value in score.meta]
+    lines = [f"meta {name} {_quote(value)}" for name, value in score.meta] + ["concert-pitch on"] * score.concert
     lines += [f"barline b{b.number} {b.barline}" for b in score.bars if b.barline != "regular"]
     lines += [f"meter {bar(i)} {m.command}" for i, m in score.meters] + [f"key {bar(i)} {k.command}" for i, k in score.keys]
     lines += [f"bar b{b.number} length {format_whole(score.quarters(b.length))}" for i, b in enumerate(score.bars)

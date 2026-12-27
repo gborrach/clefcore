@@ -19,6 +19,7 @@ from ..editing.cleftext import _bare, address_text, kept_address, tie_text
 from ..formats.midi import sounding, sounding_pitch, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _beam_groups, needed_accidentals
 from ..score.harmony import transpose_symbol, inversion
+from ..score.concert import at_concert
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.look import drawn_staff, ORNAMENT_ACCIDENTALS, chosen, head_look, is_side, unseen
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Event, Score, event_id, id_text, lane_rank, sound_dict
@@ -186,10 +187,12 @@ def _in_force(changes, lo: int, hi: int, row) -> list[dict]:
 # ---- graphics ----------------------------------------------------------------------------------
 
 def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
+    concert, score = score.concert, at_concert(score)
+    parts = [score.part(p.id) for p in parts]
     bars, printed = score.bars, score.printed_numbers()
     number = lambda i: bars[i].number  # noqa: E731
     out = {
-        "heading": {k: v for k, v in score.meta if k in PRINTED_META} if lo == 0 else {},
+        "heading": {k: v for k, v in score.meta if k in PRINTED_META} if lo == 0 else {}, **_given(concert_pitch=concert),
         "bars": [{"bar": b.number, "printed_number": printed[lo + k], "barline": b.barline,
                   **_given(repeat_start=b.repeat_start, repeat_end=b.repeat_end, system_break=b.system_break,
                            page_break=b.page_break)} for k, b in enumerate(bars[lo:hi + 1])],

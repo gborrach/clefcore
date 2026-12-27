@@ -213,7 +213,7 @@ OTHER = {
                      sounds=((0, model.Sound(49)),), kit=None, lines=1, written_keys=None, _lanes=None),
     model.Score: dict(meta=(("title", "Other"),), parts=None, bars=None, meters=((0, parse_meter("2/2")),),
                       keys=((0, Key(3)),), tempos=None, rehearsal=((0, "Z"),), next_id=None, groups=None, voltas=None,
-                      jumps=None, tpq=None, movements=None),
+                      jumps=None, tpq=None, movements=None, concert=True),
 }
 
 

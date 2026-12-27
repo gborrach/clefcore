@@ -22,7 +22,7 @@ PLAYBACK = "playback: programs, volume, pan and velocities"
 GRAPHICS = "graphics: stems, sides, beams, colours, fonts, hidden rests, line breaks and bar numbers"
 WRITING = "writing: voices, staves, rests and tied values of the same notes"
 _LOOKS = {name for known in (EVENT_LOOK, HEAD_LOOK, MARK_LOOK) for name in known if not is_side(name) and name not in ORNAMENT_ACCIDENTALS}
-_LOOKS |= {"place", "beam", "written-key"}
+_LOOKS |= {"place", "beam", "written-key", "concert-pitch"}
 _VELOCITY = re.compile(r"=(\d+)$| --velocity (\d+)$")
 Facets = dict[str, object]              # what a line or a voice says of each kind
 _SILENT: Facets = {"notes": "", "notation": [], "playback": [], "graphics": []}

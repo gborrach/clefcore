@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ..collector import resume
 from ..adapters.extras import MissingComponent
+from ..score.concert import at_concert
 from ..score.look import unseen
 from ..score.model import NOTE_SPANS, Part, Score, excerpt, only_parts
 from ..score.notation import lane_groups
@@ -76,7 +77,8 @@ def _load(score: Score, parts: list[str] | None, pages: bool = False, size: floa
 
 
 def _to_draw(score: Score, hidden: bool = False) -> Score:
-    """The score without what a page does not show: hidden notes with their beams, ties and tuplet numbers, unless `hidden`, and the keys of percussion that stands alone."""
+    """The score at the pitch it is drawn at, without what a page does not show: hidden notes with their beams, ties and tuplet numbers, unless `hidden`, and the keys of percussion that stands alone."""
+    score = at_concert(score)
     if not hidden and any(h.look and unseen(h) for p in score.parts for e in p.events for h in e.heads):
         score = score.derive(parts=tuple(_without_hidden(score, p) for p in score.parts))
     if not score.parts or not all(p.unpitched for p in score.parts):

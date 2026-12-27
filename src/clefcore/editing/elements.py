@@ -57,6 +57,7 @@ KINDS: dict[str, str] = {
     "instrument": "a part, or a change of its instrument", "transposition": "a transposition set by hand",
     "sound": "a program, volume or pan set by hand", "group": "a bracket or brace over parts",
     "kit": "where a percussion sound of a part is written, and its note head", "staff-lines": "staves with another number of lines",
+    "concert-pitch": "a score that is drawn as it sounds",
     "written-key": "the keys a part is written in where two sound alike",
     "position": "a place on the staff chosen for one percussion note, or for a rest",
     **dict.fromkeys(META_FIELDS, "a text of the title page or about the work"),
@@ -94,6 +95,7 @@ def elements(score: Score, part: str = "", within: tuple[int, int] | None = None
     lines of the parts outside it; the few elements of other kinds are always there."""
     out = [Element(name, "", value) for name, value in score.meta if name in KINDS]
     out += [Element("group", g.first, f"{g.symbol} to {g.last}" + (f" {g.name}" if g.name else "")) for g in score.groups]
+    out += [Element("concert-pitch", "", "on")] * score.concert
     out += list(_of_score(score))
     for p in score.parts:
         if not part or p.id == part:
@@ -242,6 +244,10 @@ def remove(score: Score, args: list[str]) -> Score:
         if not score.meta_value(args[0]):
             raise MusicError(f"the score has no {args[0]}")
         return COMMANDS["meta"](score, args)
+    if args == ["concert-pitch"]:
+        if not score.concert:
+            raise MusicError("the score is not at concert pitch")
+        return COMMANDS["concert-pitch"](score, ["off"])
     if len(args) < 2:
         return cmd_remove(score, args)
     name, rest = args[0], args[1:]

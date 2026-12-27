@@ -153,6 +153,9 @@ says so. A meter or a key that is not printed, as after an import, is left out t
 that were repeated inside a score before stay, because an edition may print them on purpose.
 `clefcore repair long.clef repeated-sign` removes those too, but not a meter or a key written with `--force`.
 
+A score at concert pitch (`concert-pitch on`) is a choice of the whole score: after a `join` or an `overlay`, that of the first score holds. No note
+changes its sound.
+
 ## Make the file smaller
 
 `compact` joins old versions into one record. It keeps version 0, the tagged versions and the latest ones, 20 unless

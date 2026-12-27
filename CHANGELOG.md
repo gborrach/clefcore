@@ -45,6 +45,9 @@
 - Notes can be hidden: `hide violin/b3.1`, one note of a chord with `hide b3.1:E5`, or a passage, and `hide ... off`. They are not printed, and are still played, checked and counted.
   `show` writes them with a low line, `E5_/4`, which `write` reads. MusicXML import and export keep them; import printed them like the others
   ([#211](https://github.com/gborrach/clefcore/issues/211)).
+- A score can be drawn at concert pitch, for a conductor: `concert-pitch on`. The drawing, the graphics view and the exported score are then as the instruments sound. The sound, the commands
+  and the bar text do not change, and `export --parts clarinet` still gives the part that the player reads. MusicXML import and export keep the choice, with the transposition and the clef
+  of each part; it was reported as `concert-score` ([#213](https://github.com/gborrach/clefcore/issues/213)).
 
 ## 0.4.0b1
 

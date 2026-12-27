@@ -241,3 +241,6 @@ B flat reads C sharp major; `written-key clarinet Db` gives it D flat.
 
 A part sounds as it is written, unless its instrument transposes. `transposition trumpet Eb` says so for one
 the table does not have: a written C then sounds E♭. `clefcore info FILE` tells how each part sounds.
+
+`concert-pitch on` draws and exports the whole score as it sounds, for a conductor. Go on writing in written pitch: the commands, the bar text and
+`export --parts clarinet`, the part for the player, do not change.

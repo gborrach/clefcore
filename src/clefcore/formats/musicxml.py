@@ -1,6 +1,7 @@
 """MusicXML 4.0 partwise writer. Standard library only; deterministic output."""
 from __future__ import annotations
 
+import re
 import os
 import zipfile
 from bisect import bisect_right
@@ -20,6 +21,7 @@ from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
 from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, Stroke, clef_place
+from ..score.concert import at_concert, octaves_only
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
 from ..score.look import drawn_staff, LINED_SPANS, ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, unseen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
@@ -84,6 +86,18 @@ def _transpose_element(transposition: tuple[int, int]) -> str:
     out = (f"<transpose><diatonic>{steps - 7 * octave}</diatonic><chromatic>{semis - 12 * octave}</chromatic>"
            + (f"<octave-change>{octave}</octave-change>" if octave else "") + "</transpose>")
     return out
+
+
+def _heard(part: Part, player: Part, at: int) -> str:
+    """How a part sounds from a position on. In a score at concert pitch, `player` is the part as it is read by its player,
+    and <for-part> says its transposition and its clefs, where they are not those of the score."""
+    transposition = player.transposition_at(at)
+    if part is player or octaves_only(transposition):
+        return _transpose_element(transposition) or NO_TRANSPOSITION
+    sound = _transpose_element(transposition).replace("transpose>", "part-transpose>")
+    clefs = [re.sub("<(/?)clef[^>]*>", r"<\1part-clef>", _clef(s, player.clef_at(s, at))) if player.clefs != part.clefs else ""
+             for s in range(1, part.staves + 1)]
+    return "".join(f"<for-part{f' number={chr(34)}{s}{chr(34)}' if len(clefs) > 1 else ''}>{clef}{sound}</for-part>" for s, clef in enumerate(clefs, 1))
 
 
 def _clef(number: int, name: str) -> str:
@@ -221,7 +235,10 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
     Ids stay the same across edits that keep the events. `movement_number` and `movement_title`
     name one movement of an opus, in place of the movement number and title of the score.
     The title of each movement is written as words over its first bar, whose id says what they are.
-    `drawing` adds what only a page needs: the naturals that cancel an earlier key signature."""
+    `drawing` adds what only a page needs: the naturals that cancel an earlier key signature.
+    A score at concert pitch is written as it sounds, and says how the player of each part reads it."""
+    players = {p.id: p for p in score.parts}
+    at_pitch, score = score.concert, at_concert(score)
     div = _divisions(score)
     tpq = score.tpq
     dur = lambda t: t * div // tpq  # noqa: E731   (exact: div holds every denominator of t / tpq)
@@ -250,6 +267,8 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
                + (f"<source>{escape(meta['source'])}</source>" if meta.get("source") else "")
                + ('<miscellaneous><miscellaneous-field name="subtitle">' + escape(meta["subtitle"]) + "</miscellaneous-field></miscellaneous>"
                   if meta.get("subtitle") else "") + "</identification>")
+    if at_pitch:
+        out.append("<defaults><concert-score/></defaults>")
     out += _credits(meta)
     out.append("<part-list>")
     numbers = {id(g): n for n, g in enumerate(score.groups, 1)}
@@ -278,7 +297,7 @@ def to_musicxml(score: Score, ids: bool = True, movement_number: int | None = No
     out.append("</part-list>")
     for k, p in enumerate(score.parts, 1):
         out.append(f'<part id="{p.id}">')
-        out += _part(score, p, k == 1, div, dur, ids, drawing)
+        out += _part(score, p, k == 1, div, dur, ids, drawing, players[p.id])
         out.append("</part>")
     out.append("</score-partwise>")
     return "\n".join(out) + "\n"
@@ -353,9 +372,9 @@ def _sound_changes(part: Part) -> list[tuple[int, str]]:
     return out
 
 
-def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool = True, drawing: bool = False) -> list[str]:
-    transposition = part.transposition_at(0)
-    sound_changes = _sound_changes(part)
+def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool, drawing: bool, player: Part) -> list[str]:
+    transposition = player.transposition_at(0)
+    sound_changes = _sound_changes(player)
     out: list[str] = []
     directions_by_bar = defaultdict(list)
     for direction in part.directions:
@@ -445,7 +464,8 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
     numbers = _kept_numbers(part, other_spans, kept_slurs) if has_kept(part) else {}
     printed_numbers = score.printed_numbers()
     instruments = dict(part.changes)
-    played = _instruments(part)
+    played = _instruments(player)
+    own_clefs = {at for at, _, _ in player.clefs} if player.clefs != part.clefs else set()
     arpeggios = _arpeggios(part)
     key_changes = {i for i, _ in score.keys_of(part)}
     keyless = part.unpitched and not all(p.unpitched for p in score.parts)      # a percussion staff has no key signature
@@ -455,12 +475,12 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
         if index == 0:
             attrs.append(f"<divisions>{div}</divisions>")
         changed = instruments.get(bar.start)
-        before, transposition = transposition, part.transposition_at(bar.start)
+        before, transposition = transposition, player.transposition_at(bar.start)
         moved = changed or transposition != before
         wk = score.written_key(part, index)
         m = score.meter_at(index)
         short = bar.length < score.full_bar(index)
-        if not keyless and (index == 0 or index in key_changes or transposition != before):
+        if not keyless and (index == 0 or index in key_changes or moved and part is player and transposition != before):
             old = score.written_key(part, index - 1).fifths if drawing and index else 0
             cancel = f"<cancel>{old}</cancel>" if old * wk.fifths < 0 or abs(old) > abs(wk.fifths) else ""
             attrs.append(f"<key{' print-object=' + chr(34) + 'no' + chr(34) if wk.hidden else ''}>{cancel}<fifths>{wk.fifths}</fifths><mode>{wk.mode}</mode></key>")
@@ -478,13 +498,13 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                 attrs += [f'<staff-details number="{s}"><staff-lines>{part.staff_lines}</staff-lines></staff-details>'
                           if part.staves > 1 else f"<staff-details><staff-lines>{part.staff_lines}</staff-lines></staff-details>"
                           for s in range(1, part.staves + 1)]
-            t = _transpose_element(transposition)
-            if t:
+            t = _heard(part, player, bar.start)
+            if t != NO_TRANSPOSITION:
                 attrs.append(t)
         else:
             attrs += [_clef(s, c) for at, s, c in part.clefs if at == bar.start and at > 0]
-            if moved:
-                attrs.append(_transpose_element(transposition) or NO_TRANSPOSITION)
+            if moved or bar.start in own_clefs:
+                attrs.append(_heard(part, player, bar.start))
         for a, n in part.repeats:       # a measure-repeat sign: visual only, the music stays written out
             if index == a:
                 attrs.append(f'<measure-style><measure-repeat type="start">{n}</measure-repeat></measure-style>')
@@ -616,10 +636,10 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                                   f"{escape(text)}</rehearsal></direction-type><staff>1</staff></direction>"))
         for at, s, c in part.clefs:
             if bar.start < at < bar.end:
-                timed.append((at, s, f"<attributes>{_clef(s, c)}</attributes>"))
-        for at in sorted({at for at, _ in (*part.changes, *part.transpositions) if bar.start < at < bar.end}):
-            now, transposition = part.instrument_at(at), part.transposition_at(at)
-            timed.append((at, 1, "<attributes>" + (_transpose_element(transposition) or NO_TRANSPOSITION) + "</attributes>"
+                timed.append((at, s, f"<attributes>{_clef(s, c)}{_heard(part, player, at) if at in own_clefs else ''}</attributes>"))
+        for at in sorted({at for at, _ in (*player.changes, *player.transpositions) if bar.start < at < bar.end}):
+            now, transposition = player.instrument_at(at), player.transposition_at(at)
+            timed.append((at, 1, "<attributes>" + _heard(part, player, at) + "</attributes>"
                           + _instrument_change(now, played[now, transposition][0])))
         # notes, lane by lane; the directions of a staff go in line with its first lane, each just
         # before the note at its position (readers that attach a direction to the next note in the
@@ -659,7 +679,7 @@ def _part(score: Score, part: Part, first_part: bool, div: int, dur, ids: bool =
                     e = replace(e, whole_bar=False)
                 out += _note_xml(e, score.tpq, mvoice, part.staves > 1, dur, tuplet_of.get(e.id), beams.get(e.id), ids,
                                  starts.get(e.id, []), tied_into, accidentals, lines.get(e.id, []),
-                                 played[part.instrument_at(e.onset), part.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers, part, arpeggios.get(e.id, ()))
+                                 played[player.instrument_at(e.onset), player.transposition_at(e.onset)][0] if len(played) > 1 else "", numbers, part, arpeggios.get(e.id, ()))
                 cursor = max(cursor, e.end)
             if host:
                 cursor = flush(cursor, staff, None)

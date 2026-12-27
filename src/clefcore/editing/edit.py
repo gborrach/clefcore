@@ -1899,6 +1899,13 @@ def cmd_movement(score: Score, args: list[str]) -> Score:
     return replace(score, movements=tuple(sorted(movements, key=lambda m: m.first)))
 
 
+def cmd_concert_pitch(score: Score, args: list[str]) -> Score:
+    """concert-pitch on|off: whether the whole score is drawn and exported as it sounds. The parts stay as their players read them."""
+    if args not in (["on"], ["off"]):
+        raise MusicError("concert-pitch on or off; it is for the whole score")
+    return replace(score, concert=args == ["on"])
+
+
 def remove_movement(score: Score, args: list[str]) -> Score:
     _need(args, 1, "remove movement bN")
     i = _bar_of(score, args[0], "a movement begins")
@@ -2418,7 +2425,7 @@ COMMANDS = {
     "lv": _mark_alias("lv", usage="lv ADDRESS, e.g. lv b2.1 (let ring: a tie into nothing)"),
     "let-ring": _mark_alias("lv", usage="let-ring ADDRESS, e.g. let-ring b2.1 (a tie into nothing)"),
     "meter": cmd_meter, "key": cmd_key, "clef": cmd_clef, "tempo": cmd_tempo, "rehearsal": cmd_rehearsal,
-    "movement": cmd_movement,
+    "movement": cmd_movement, "concert-pitch": cmd_concert_pitch,
     "barline": cmd_barline, "bar": cmd_bar, "meta": cmd_meta, "transpose": cmd_transpose,
     "insert": cmd_insert, "copy": cmd_copy, "remove": cmd_remove,
     "lyrics": lambda s, a: cmd_lyrics(s, a), "group": lambda s, a: cmd_group(s, a),
@@ -2837,7 +2844,7 @@ def _forced(rows) -> tuple[int, ...]:
 
 def _score_head(s: Score) -> tuple:
     return (s.meta, s.bars, s.meters, s.keys, s.tempos, s.rehearsal, s.groups, s.voltas, s.jumps,
-            s.movements, len(s.parts), _forced(s.meters), _forced(s.keys))
+            s.movements, s.concert, len(s.parts), _forced(s.meters), _forced(s.keys))
 
 
 def _musical(score: Score) -> tuple:
@@ -2918,6 +2925,8 @@ def _settings(score: Score) -> dict[int, list]:
         put("jump", j.bar, j.kind, j.name)
     for m in score.movements:
         put("movement", m.first, m.title)
+    if score.concert:                                                # a setting of the whole score: said at its first bar
+        put("concert-pitch", 0, "on")
     for p in score.parts:
         for at, *x in (*p.clefs, *p.changes, *p.transpositions, *p.sounds):
             at_tick(p.id, at, *x)

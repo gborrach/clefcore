@@ -33,7 +33,7 @@ identification	source			notation
 identification	relation			reported
 identification	miscellaneous			metadata
 defaults	scaling			layout
-defaults	concert-score			reported
+defaults	concert-score			graphics
 defaults	page-layout			layout
 defaults	system-layout			layout
 defaults	staff-layout			layout
@@ -353,7 +353,10 @@ attributes	staff-details			usual
 *	staff-details	show-frets		layout
 attributes	transpose			notation+graphics+playback
 *	transpose	number		usual	the staff; staves that differ are reported
-attributes	for-part			reported
+attributes	for-part			notation+graphics
+attributes	for-part	number		usual	the staff
+for-part	part-clef			usual
+for-part	part-transpose			notation+graphics
 attributes	directive			reported
 attributes	measure-style			usual
 *	measure-style	number		usual	the staff
@@ -583,6 +586,11 @@ clef	sign		TAB|jianpu|none	reported
 clef	sign		F|C|percussion	graphics
 clef	line			usual
 clef	clef-octave-change			graphics
+part-clef	sign			usual
+part-clef	sign		TAB|jianpu|none	reported
+part-clef	sign		F|C|percussion	graphics
+part-clef	line			usual
+part-clef	clef-octave-change			graphics
 staff-details	staff-type			kept
 staff-details	staff-lines			kept
 staff-details	line-detail			kept
@@ -594,6 +602,10 @@ transpose	diatonic			usual	without it the steps follow from the semitones
 transpose	chromatic			notation+graphics+playback
 transpose	octave-change			notation+playback
 transpose	double			reported
+part-transpose	diatonic			usual	as in a transpose
+part-transpose	chromatic			notation+graphics
+part-transpose	octave-change			notation
+part-transpose	double			reported
 measure-style	multiple-rest			usual	reported when it counts more than one bar: they are written out
 *	multiple-rest	use-symbols		layout
 measure-style	measure-repeat			graphics
