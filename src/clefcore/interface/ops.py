@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .. import __version__
+from .. import files as disk
+from ..files import InMemory
 from ..editing.edit import EditError, apply_batch, apply_command
 from ..adapters.extras import MissingComponent
 from ..score.instruments import TABLE as INSTRUMENTS
@@ -240,7 +242,7 @@ def import_file(source: str, path: str, strict: bool = False, author: str = "use
     def read_cleft(name):
         from ..formats.musicxml_reader import ImportReport
         from ..formats.textformat import loads
-        return loads(Path(name).read_text(encoding="utf-8")), ImportReport()
+        return loads(disk.text_of(name)), ImportReport()
     from ..adapters.omr import is_scan, read_scan
     reader = read_midi if low.endswith((".mid", ".midi")) else read_cleft if low.endswith(".cleft") \
         else read_scan if is_scan(low) else read_other if Path(low).suffix in FORMATS else read_musicxml
@@ -465,7 +467,7 @@ def reference(path: str, source: str = "", clear: bool = False) -> answers.Refer
             project.set_reference(None)
         elif source:
             score, spelled = load_reference(source, notes)
-            project.set_reference(score, Path(source).name, hashlib.sha256(Path(source).read_bytes()).hexdigest(), spelled)
+            project.set_reference(score, Path(source).name, hashlib.sha256(disk.read_bytes(source)).hexdigest(), spelled)
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except FileNotFoundError:
@@ -519,7 +521,7 @@ def compare(path: str, reference: str = "", version: int | None = None, kind: st
     file, the reference stored in the project. `kind` says what is compared beside the notes.
     The score can be such a file as well, and then no project is needed."""
     from ..review.compare import Source
-    if Path(path).is_file() and not path.lower().endswith(".clef") and not is_project(path):
+    if disk.is_file(path) and not path.lower().endswith(".clef") and not is_project(path):
         if version is not None:
             raise ClefcoreError(2, f"{path} is not a project, so it has no versions")
         if not reference:
@@ -736,13 +738,13 @@ def export(path: str, output: str, format: str = "", parts: str = "", each: bool
     try:
         if format == "cleft":
             from ..formats.textformat import dumps, to_document
-            Path(output).write_text(dumps(to_document(score)), encoding="utf-8")
+            disk.put_text(output, dumps(to_document(score)))
         elif format == "mei":
             from ..review.render import to_mei
-            Path(output).write_text(to_mei(score), encoding="utf-8")
+            disk.put_text(output, to_mei(score))
         elif format == "kern":
             from ..formats.kern import to_kern
-            Path(output).write_text(to_kern(score), encoding="utf-8")
+            disk.put_text(output, to_kern(score))
         elif format == "midi":
             from ..formats.midi import write_midi
             write_midi(score, output, unfold=not as_written, ornaments=not without_ornaments,
@@ -760,6 +762,78 @@ def export(path: str, output: str, format: str = "", parts: str = "", each: bool
     except OSError as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
     return _ok(version=project.version, files=[str(output)], format=format)
+
+
+EXTENSIONS = {"musicxml": ".musicxml", "mxl": ".mxl", "midi": ".mid", "kern": ".krn", "mei": ".mei", "cleft": ".cleft"}
+
+
+def content(data: bytes) -> InMemory:
+    """The content of a file, in memory under a name that says what it is."""
+    if not isinstance(data, bytes):
+        raise ClefcoreError(2, f"the content of a file is bytes, not {type(data).__name__}")
+    place = InMemory("in-memory", data)
+    start = data[:512].lstrip(b"\xef\xbb\xbf \r\n\t")
+    if is_project(place):
+        return InMemory("in-memory.clef", data)
+    if data[:4] == b"MThd":
+        return InMemory("in-memory.mid", data)
+    if data[:2] == b"PK" and b"manifest.json" in data:
+        return InMemory("in-memory.clef", data)          # a damaged project: opening it says so
+    if data[:2] == b"PK":
+        return InMemory("in-memory.mxl", data)
+    if start[:1] == b"<" or data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return InMemory("in-memory.musicxml", data)
+    if start[:1] == b"{":
+        return InMemory("in-memory.cleft", data)
+    raise ClefcoreError(2, "these bytes are not a score that is read from memory: MusicXML, MXL, MIDI, .cleft or .clef",
+                        suggestion="give any other kind as a file")
+
+
+def place(given: Any, content_too: bool = True) -> str:
+    """Where a score is, or goes: a path, the content of a file, or None for an empty place in memory. Anything else is refused by the operation."""
+    if given is None:
+        return InMemory()
+    if isinstance(given, (bytes, bytearray, memoryview)):
+        if not content_too:
+            raise ClefcoreError(2, "a project is named here; `Project.from_bytes(data)` makes one from the content of a file")
+        return content(bytes(given))
+    return str(given) if isinstance(given, os.PathLike) else given
+
+
+def from_bytes(data: bytes, strict: bool = False, quantize: str = "auto", author: str = "user") -> tuple[str, answers.ImportAnswer | None]:
+    """A project in memory from the content of a file, and what import said. A .clef needs no import, and keeps its history."""
+    found = content(data)
+    if found.endswith(".clef"):
+        info(found)                                     # a damaged project is refused here
+        return found, None
+    made = InMemory()
+    return made, import_file(found, made, strict=strict, quantize=quantize, author=author)
+
+
+def to_bytes(path: str, format: str = "clef", **options: Any) -> bytes:
+    """The content of the file that `export` would write, or of the project itself."""
+    if format == "clef":
+        if given := [name for name, value in options.items() if value]:
+            raise ClefcoreError(2, f"a project is given whole: {', '.join(given)} belongs to the other formats")
+        _open(path)                                     # a damaged one is an error, as anywhere
+        return disk.read_bytes(path)
+    if format not in EXTENSIONS:
+        raise ClefcoreError(2, f"unknown format {format!r}; choose from: clef, {', '.join(EXTENSIONS)}")
+    place = InMemory("in-memory" + EXTENSIONS[format])
+    export(path, place, format=format, **options)
+    return place.data or b""
+
+
+def save(path: str, output: str | os.PathLike[str]) -> None:
+    """The project with its history in a new file."""
+    data, target = to_bytes(path), os.fspath(output)
+    if disk.exists(target):
+        raise ClefcoreError(6, f"{target} exists already; choose another name or remove it")
+    try:
+        with disk.writing(target) as f:
+            f.write(data)
+    except OSError as exc:
+        raise ClefcoreError(6, _file_error(exc)) from None
 
 
 def _pages_out(out: str, pages: list[str]) -> list[str]:
@@ -937,7 +1011,7 @@ def merge(base: str, a: str, b: str, output: str = "", dry_run: bool = False, st
         project = Project.create(output, result.score, author, message or "merge")
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
-    return _ok(file=output, version=project.version, clean=result.clean, conflicts=conflicts, bars=bars,
+    return _ok(file=str(output), version=project.version, clean=result.clean, conflicts=conflicts, bars=bars,
                dropped=list(result.dropped), left_out=list(result.left_out))
 
 
@@ -969,7 +1043,7 @@ def revert(path: str, version: int, output: str = "", dry_run: bool = False, aut
             new = Project.create(output, reverted, author, msg)
         except (ProjectError, OSError) as exc:
             raise ClefcoreError(6, _file_error(exc)) from None
-        return _ok(file=output, version=new.version, state_of=version, bars=bars)
+        return _ok(file=str(output), version=new.version, state_of=version, bars=bars)
     try:
         n = project.commit(reverted, author, msg, [f"# revert to {version}"], bars)
     except (ProjectError, OSError) as exc:
@@ -1006,7 +1080,7 @@ def join(a: str, b: str, more: list[str] | None = None, output: str = "", dry_ru
         project = Project.create(output, last.score, author, message or "join " + ", ".join(Path(x).name for x in paths[1:]))
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
-    return _ok(file=output, version=project.version, valid=True, **said, bar_count=len(last.score.bars))
+    return _ok(file=str(output), version=project.version, valid=True, **said, bar_count=len(last.score.bars))
 
 
 @_operation
@@ -1039,7 +1113,7 @@ def overlay(a: str, b: str, output: str = "", dry_run: bool = False, align: str 
         project = Project.create(output, result.score, author, message or f"overlay {Path(b).name}")
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
-    return _ok(file=output, version=project.version, valid=True, bar_count=result.bars, notes=list(result.notes),
+    return _ok(file=str(output), version=project.version, valid=True, bar_count=result.bars, notes=list(result.notes),
                instrumentation=instrumentation)
 
 
@@ -1183,7 +1257,7 @@ def performance(path: str, source: str = "", clear: bool = False) -> answers.Per
             project.set_performance(None)
         elif source:
             notes = to_stored(load_performance(source)[0])
-            project.set_performance(notes, Path(source).name, hashlib.sha256(Path(source).read_bytes()).hexdigest())
+            project.set_performance(notes, Path(source).name, hashlib.sha256(disk.read_bytes(source)).hexdigest())
     except MissingComponent as exc:
         raise ClefcoreError(4, str(exc)) from None
     except FileNotFoundError:
@@ -1219,7 +1293,7 @@ def flatten(path: str, output: str, author: str = "user") -> answers.FlattenAnsw
         copy = Project.create(output, project.score, author, f"clean copy of {Path(path).name} version {project.version}")
     except (ProjectError, OSError) as exc:
         raise ClefcoreError(6, _file_error(exc)) from None
-    return _ok(file=output, version=copy.version, from_version=project.version)
+    return _ok(file=str(output), version=copy.version, from_version=project.version)
 
 
 @_operation

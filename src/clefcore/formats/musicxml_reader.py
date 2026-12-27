@@ -27,6 +27,7 @@ from typing import NamedTuple
 from .coverage import SIMPLIFIED, element_class, note_values, represented
 from .musicxml import MOVEMENT_ID, needed_accidentals
 from .musicxml_kept import of_chord_note, of_harmony, of_measure, of_note, ornament_accidentals
+from ..files import opened, size
 from ..score.concert import from_concert, octaves_only
 from ..score.kept import KEPT, facts, items, one_piece
 from ..score.harmony import KINDS, SYMBOLS, figures_text, inversion, parse_symbol, read_symbol, symbol_text
@@ -106,27 +107,26 @@ def _package_root(archive: zipfile.ZipFile) -> str:
 
 
 @contextmanager
-def _opened(path: Path):
+def _opened(path: str | Path):
     """The MusicXML document of a file, compressed or not, as a stream."""
-    if path.stat().st_size > MAX_BYTES:
-        raise MusicError(f"{path.name} is larger than {MAX_BYTES // 2**20} MB")
-    archive = None
+    name = Path(path).name
+    if size(path) > MAX_BYTES:
+        raise MusicError(f"{name} is larger than {MAX_BYTES // 2**20} MB")
     try:
-        if zipfile.is_zipfile(path):
-            archive = zipfile.ZipFile(path)
-            try:
-                stream = archive.open(_package_root(archive))
-            except (KeyError, StopIteration):
-                raise MusicError(f"cannot read {path.name} as MusicXML: the archive holds no score") from None
-        else:
-            stream = open(path, "rb")
-        with stream:
-            yield stream
+        with opened(path) as file:
+            if not zipfile.is_zipfile(file):
+                file.seek(0)
+                yield file
+                return
+            with zipfile.ZipFile(file) as archive:
+                try:
+                    stream = archive.open(_package_root(archive))
+                except (KeyError, StopIteration):
+                    raise MusicError(f"cannot read {name} as MusicXML: the archive holds no score") from None
+                with stream:
+                    yield stream
     except (ET.ParseError, zipfile.BadZipFile) as exc:
-        raise MusicError(f"cannot read {path.name} as MusicXML: {exc}") from None
-    finally:
-        if archive is not None:
-            archive.close()
+        raise MusicError(f"cannot read {name} as MusicXML: {exc}") from None
 
 
 def _root_tag(stream) -> str:
@@ -1020,7 +1020,6 @@ def _plain_accidentals(score: Score) -> Score:
 
 
 def read_musicxml(path: str | Path) -> tuple[Score, ImportReport]:
-    path = Path(path)
     with _opened(path) as stream:
         if _root_tag(stream) == "score-partwise":
             try:
@@ -1032,14 +1031,16 @@ def read_musicxml(path: str | Path) -> tuple[Score, ImportReport]:
         root = ET.parse(stream).getroot()
     if root.tag == "opus":
         return _read_opus(path, root)
-    return _read_score(root, path.name)
+    return _read_score(root, Path(path).name)
 
 
 def _read_opus(path, root):
     """Read score members only from the same package, in manifest order."""
     from ..score.join import join
 
-    if not zipfile.is_zipfile(path) or not root.findall("score"):
+    with opened(path) as f:
+        packaged = zipfile.is_zipfile(f)
+    if not packaged or not root.findall("score"):
         raise MusicError("an opus needs packaged score members")
     if any(x.tag not in ("title", "score") for x in root):
         raise MusicError("nested or linked opus documents are not supported")
@@ -1048,7 +1049,7 @@ def _read_opus(path, root):
     used = set()
     total = 0
     try:
-        with zipfile.ZipFile(path) as archive:
+        with opened(path) as f, zipfile.ZipFile(f) as archive:
             manifest = _package_root(archive)
             for link in root.findall("score"):
                 href = link.get("{http://www.w3.org/1999/xlink}href", "")

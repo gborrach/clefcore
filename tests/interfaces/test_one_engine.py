@@ -92,4 +92,4 @@ def test_a_method_of_python_is_one_call():
         if isinstance(f, ast.FunctionDef) and f.name != "__init__":
             calls = [n for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                      and isinstance(n.func.value, ast.Name) and n.func.value.id == "ops"]
-            assert len(calls) == 1 and len(f.body) <= 2, f.name
+            assert len(calls) == 1 and len(f.body) - bool(ast.get_docstring(f)) <= 3, f.name       # a new project, the call, and the project given back

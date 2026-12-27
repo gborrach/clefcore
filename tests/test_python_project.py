@@ -32,7 +32,7 @@ def test_the_order_of_arguments_is_the_order_of_the_operation():
         method = getattr(Project, METHODS.get(operation.name, operation.name.replace("-", "_")))
         mine, theirs = inspect.signature(method).parameters, inspect.signature(operation.fn).parameters
         for name in mine.keys() & theirs.keys():
-            if mine[name].default is not inspect.Parameter.empty:
+            if mine[name].default is not inspect.Parameter.empty and not (name == "path" and mine[name].default is None):       # None: in memory
                 assert mine[name].default == theirs[name].default, (operation.name, name)
 
 

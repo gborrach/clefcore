@@ -13,7 +13,7 @@ from math import gcd
 from pathlib import Path
 
 from .. import __version__
-from ..files import replacing
+from ..files import InMemory, replacing, writing
 from ..score.harmony import figured_bass_xml, harmony_xml
 from ..score.instruments import TABLE as INSTRUMENTS, transposed_name
 from ..score.model import (AUTOMATIC, BARLINES, BREATHS, CAESURAS, Sound, TEMPO_LINES, WORD_LINES, JUMP_TEXT, META_FIELDS, OCTAVE_LINES, Event, Part, Score, event_id,
@@ -990,7 +990,9 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
 
 def write_musicxml(score: Score, path: str | Path) -> None:
     text = to_musicxml(score)
-    path = Path(path)
+    if isinstance(path, InMemory):
+        path.put(text.encode("utf-8"))
+        return
     with replacing(path) as new, open(new, "w", encoding="utf-8") as f:
         f.write(text)
 
@@ -1031,8 +1033,7 @@ def write_mxl(score: Score, path: str | Path) -> None:
                                        f'    <rootfile full-path="{root}" '
                                        'media-type="application/vnd.recordare.musicxml+xml"/>\n'
                                        '  </rootfiles>\n</container>\n').encode("utf-8")
-    path = Path(path)
-    with replacing(path) as new, zipfile.ZipFile(new, "w", zipfile.ZIP_DEFLATED) as z:
+    with writing(path) as f, zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
         info = zipfile.ZipInfo("mimetype", date_time=(2026, 1, 1, 0, 0, 0))
         info.compress_type = zipfile.ZIP_STORED
         z.writestr(info, "application/vnd.recordare.musicxml")

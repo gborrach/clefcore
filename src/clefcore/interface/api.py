@@ -7,6 +7,12 @@ returning the same JSON-ready dicts (schema clefcore-answer/1, whose fields are 
     song.edit(["dyn b1.1 p"])
     print(song.show()["text"])
     song.export("song.musicxml")
+
+Without a path the project is in memory, and no file is made:
+
+    song = Project.from_bytes(data)              # MusicXML, MXL, MIDI, .cleft or .clef
+    song.edit(["dyn b1.1 p"])
+    data = song.to_bytes("musicxml")
 """
 from __future__ import annotations
 
@@ -17,29 +23,32 @@ from . import ops
 from .. import answers
 
 File = Union[str, "os.PathLike[str]"]
-Score = Union["Project", File]          # a project, given as such or by its path
+Score = Union["Project", File, bytes]   # a project, or a file by its path or its content
+Place = Union["Project", File]          # where a new project goes: a path, or an empty Project() in memory
 
 
-def _path(score: Score) -> str:
-    """The path of a project given as a Project or as a path."""
-    return score.path if isinstance(score, Project) else str(score)
+def _path(score: Score | None) -> str:
+    """A project or a file as the operations take it: its path, or the place in memory that holds it."""
+    return score.path if isinstance(score, Project) else ops.place(score)
 
 
 class Project:
-    """A project file. What a method works on can be given by position, every option by its name."""
+    """A project, in a file or in memory: `Project()` is an empty place in memory. What a method works on can be given by position, every option by its name."""
 
-    def __init__(self, path: File, author: str = "user") -> None:
-        self.path: str = str(path)
+    def __init__(self, path: File | None = None, author: str = "user") -> None:
+        self.path: str = ops.place(path, content_too=False)
         self.author: str = author
+        self.imported: answers.ImportAnswer | None = None        # what import said, for a project that `import_file` or `from_bytes` made
 
     @classmethod
-    def new(cls, path: File, *, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str = "piano", pickup: str = "",
+    def new(cls, path: File | None = None, *, meter: str = "4/4", key: str = "C", bars: int = 4, parts: str = "piano", pickup: str = "",
             tempo: str = "", title: str = "", subtitle: str = "", composer: str = "", arranger: str = "", lyricist: str = "",
             poet: str = "", translator: str = "", copyright: str = "", author: str = "user") -> "Project":
-        ops.new(path, meter=meter, key=key, bars=bars, parts=parts, pickup=pickup, tempo=tempo, title=title, subtitle=subtitle,
+        song = cls(path, author)
+        ops.new(song.path, meter=meter, key=key, bars=bars, parts=parts, pickup=pickup, tempo=tempo, title=title, subtitle=subtitle,
                 composer=composer, arranger=arranger, lyricist=lyricist, poet=poet, translator=translator, copyright=copyright,
                 author=author)
-        return cls(path, author)
+        return song
 
     @classmethod
     def open(cls, path: File, *, author: str = "user") -> "Project":
@@ -47,14 +56,33 @@ class Project:
         return cls(path, author)
 
     @classmethod
-    def import_file(cls, source: File, path: File, *, strict: bool = False, quantize: str = "auto", author: str = "user") -> "Project":
-        ops.import_file(source, path, strict=strict, quantize=quantize, author=author)
-        return cls(path, author)
+    def import_file(cls, source: File, path: File | None = None, *, strict: bool = False, quantize: str = "auto", author: str = "user") -> "Project":
+        song = cls(path, author)
+        song.imported = ops.import_file(source, song.path, strict=strict, quantize=quantize, author=author)
+        return song
+
+    @classmethod
+    def from_bytes(cls, data: bytes, *, strict: bool = False, quantize: str = "auto", author: str = "user") -> "Project":
+        """A project in memory from the content of a file: MusicXML, MXL, MIDI, .cleft, or .clef with its history."""
+        song = cls(author=author)
+        song.path, song.imported = ops.from_bytes(data, strict=strict, quantize=quantize, author=author)
+        return song
+
+    def to_bytes(self, format: str = "clef", *, parts: str = "", unfold: bool = False, as_written: bool = False, without_ornaments: bool = False,
+                 without_fermatas: bool = False, bars: str = "", ties: bool = False) -> bytes:
+        """The content of the file that `export` would write; with `clef`, of the project with its history."""
+        return ops.to_bytes(self.path, format, parts=parts, unfold=unfold, as_written=as_written, without_ornaments=without_ornaments,
+                            without_fermatas=without_fermatas, bars=bars, ties=ties)
+
+    def save(self, path: File) -> "Project":
+        """Write the project with its history to a new file, and return the project in that file. This one stays where it is."""
+        ops.save(self.path, path)
+        return type(self)(path, self.author)
 
     @staticmethod
-    def merge(base: Score, a: Score, b: Score, *, output: File = "", dry_run: bool = False, strict: bool = False, keep_signs: bool = False,
+    def merge(base: Score, a: Score, b: Score, *, output: Place = "", dry_run: bool = False, strict: bool = False, keep_signs: bool = False,
               message: str = "", author: str = "user") -> answers.MergeAnswer:
-        return ops.merge(_path(base), _path(a), _path(b), output=output, dry_run=dry_run, strict=strict, keep_signs=keep_signs,
+        return ops.merge(_path(base), _path(a), _path(b), output=_path(output), dry_run=dry_run, strict=strict, keep_signs=keep_signs,
                          message=message, author=author)
 
     @staticmethod
@@ -62,14 +90,14 @@ class Project:
         return ops.compare_files(_path(score), _path(reference), kind=kind)
 
     @staticmethod
-    def join(a: Score, b: Score, more: list[Score] | None = None, *, output: File = "", dry_run: bool = False, keep_signs: bool = False, message: str = "",
+    def join(a: Score, b: Score, more: list[Score] | None = None, *, output: Place = "", dry_run: bool = False, keep_signs: bool = False, message: str = "",
              author: str = "user") -> answers.JoinAnswer:
-        return ops.join(_path(a), _path(b), None if more is None else [_path(x) for x in more], output=output, dry_run=dry_run, keep_signs=keep_signs, message=message, author=author)
+        return ops.join(_path(a), _path(b), None if more is None else [_path(x) for x in more], output=_path(output), dry_run=dry_run, keep_signs=keep_signs, message=message, author=author)
 
     @staticmethod
-    def overlay(a: Score, b: Score, *, output: File = "", align: str = "downbeat", dry_run: bool = False, message: str = "",
+    def overlay(a: Score, b: Score, *, output: Place = "", align: str = "downbeat", dry_run: bool = False, message: str = "",
                 author: str = "user") -> answers.OverlayAnswer:
-        return ops.overlay(_path(a), _path(b), output=output, align=align, dry_run=dry_run, message=message, author=author)
+        return ops.overlay(_path(a), _path(b), output=_path(output), align=align, dry_run=dry_run, message=message, author=author)
 
     @staticmethod
     def guide(topic: str = "", *, list: bool = False) -> answers.GuideAnswer:
@@ -126,24 +154,24 @@ class Project:
     def repair(self, codes: str = "", *, dry_run: bool = False, message: str = "") -> answers.RepairAnswer:
         return ops.repair(self.path, codes, dry_run=dry_run, message=message, author=self.author)
 
-    def align(self, performance: File = "", *, parts: str = "", version: int | None = None, match: File = "",
+    def align(self, performance: File | bytes = "", *, parts: str = "", version: int | None = None, match: File = "",
               unfold: bool = False) -> answers.AlignAnswer:
-        return ops.align(self.path, performance, parts=parts, version=version, match=match, unfold=unfold)
+        return ops.align(self.path, _path(performance), parts=parts, version=version, match=match, unfold=unfold)
 
-    def fit(self, performance: File = "", *, parts: str = "", version: int | None = None, unfold: bool = False) -> answers.FitAnswer:
-        return ops.fit(self.path, performance, parts=parts, version=version, unfold=unfold)
+    def fit(self, performance: File | bytes = "", *, parts: str = "", version: int | None = None, unfold: bool = False) -> answers.FitAnswer:
+        return ops.fit(self.path, _path(performance), parts=parts, version=version, unfold=unfold)
 
-    def performance(self, source: File = "", *, clear: bool = False) -> answers.PerformanceAnswer:
-        return ops.performance(self.path, source, clear=clear)
+    def performance(self, source: File | bytes = "", *, clear: bool = False) -> answers.PerformanceAnswer:
+        return ops.performance(self.path, _path(source), clear=clear)
 
-    def reference(self, source: File = "", *, clear: bool = False) -> answers.ReferenceAnswer:
-        return ops.reference(self.path, source, clear=clear)
+    def reference(self, source: Score = "", *, clear: bool = False) -> answers.ReferenceAnswer:
+        return ops.reference(self.path, _path(source), clear=clear)
 
-    def compare(self, reference: File = "", *, version: int | None = None, kind: str = "notation") -> answers.CompareAnswer:
-        return ops.compare(self.path, reference, version=version, kind=kind)
+    def compare(self, reference: Score = "", *, version: int | None = None, kind: str = "notation") -> answers.CompareAnswer:
+        return ops.compare(self.path, _path(reference), version=version, kind=kind)
 
-    def apply_structure(self, reference: File = "", *, dry_run: bool = False) -> answers.ApplyStructureAnswer:
-        return ops.apply_structure(self.path, reference, dry_run=dry_run, author=self.author)
+    def apply_structure(self, reference: Score = "", *, dry_run: bool = False) -> answers.ApplyStructureAnswer:
+        return ops.apply_structure(self.path, _path(reference), dry_run=dry_run, author=self.author)
 
     def export(self, output: File, *, format: str = "", parts: str = "", each: bool = False, unfold: bool = False,
                as_written: bool = False, without_ornaments: bool = False, without_fermatas: bool = False, bars: str = "",
@@ -173,8 +201,8 @@ class Project:
     def redo(self) -> answers.RedoAnswer:
         return ops.redo(self.path, author=self.author)
 
-    def revert(self, version: int, *, output: File = "", dry_run: bool = False, message: str = "") -> answers.RevertAnswer:
-        return ops.revert(self.path, version, output=output, dry_run=dry_run, message=message, author=self.author)
+    def revert(self, version: int, *, output: Place = "", dry_run: bool = False, message: str = "") -> answers.RevertAnswer:
+        return ops.revert(self.path, version, output=_path(output), dry_run=dry_run, message=message, author=self.author)
 
     def tag(self, name: str, version: int | None = None) -> answers.TagAnswer:
         return ops.tag(self.path, name, version)
@@ -188,5 +216,5 @@ class Project:
     def upgrade(self) -> answers.UpgradeAnswer:
         return ops.upgrade(self.path)
 
-    def flatten(self, output: File) -> answers.FlattenAnswer:
-        return ops.flatten(self.path, output, author=self.author)
+    def flatten(self, output: Place) -> answers.FlattenAnswer:
+        return ops.flatten(self.path, _path(output), author=self.author)

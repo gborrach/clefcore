@@ -5,7 +5,7 @@
 <!-- /nav -->
 
 [Getting started](Getting-started.md) says how to install Clefcore. Import
-`Project` from `clefcore` to work with a project file. Each operation reads
+`Project` from `clefcore` to work with a project, in a file or [in memory](#in-memory). Each operation reads
 the project as needed. The constructors return a Project. Instance methods return JSON-ready dictionaries.
 [Answers](Answers.md) lists the fields of each, and `clefcore.answers` has their types.
 
@@ -70,6 +70,38 @@ both.undo()
 both.export("first-bar.musicxml", bars="1-1")
 ```
 
+## In memory
+
+Without a path a project is in memory, and no file is made. It has the same methods, history and errors as one in a file. `from_bytes` makes one from the
+content of a MusicXML, MXL, MIDI, `.cleft` or `.clef` file, and `to_bytes` gives the content of an export. `Project()` is an empty place in memory, for the
+result of `join`, `merge`, `overlay` or `flatten`.
+
+```python
+from clefcore import Project
+
+def with_a_dynamic(data: bytes) -> tuple[bytes, list[str]]:
+    """The score with a new dynamic, and the signs that were added."""
+    song = Project.from_bytes(data)
+    song.edit(["dyn b1.1 p"])
+    return song.to_bytes("musicxml"), song.diff(0)["marks_added"]
+
+tune = Project.new(bars=2, parts="violin")
+tune.write("11 b1: C5/4 D5 E5 F5")
+print(with_a_dynamic(tune.to_bytes("musicxml"))[1])
+
+twice = Project()
+Project.join(tune, tune, output=twice)
+print(twice.info()["bar_count"])
+twice.save("twice.clef")                                  # with its history, when a file is wanted after all
+```
+
+- `imported` holds the answer of `import` for a project made by `from_bytes` or `import_file`: `song.imported["report"]` says what was lost.
+- A score to compare with, a reference and a MIDI performance can be given as bytes too. A PDF, an image, a match file and the formats that music21 reads
+  are given as files.
+- Two projects never share anything. Several threads can edit one: each edit is applied whole, on the score as it is at that time.
+- `export`, `render` and `proof` write the file that you name. With MuseScore, and for a scan, the program outside needs temporary files, which are removed
+  after it, also when it fails.
+
 ## Types
 
 `Project` and `ClefcoreError` declare the types of all their arguments and answers, and the package has a `py.typed` file, so a type checker
@@ -95,9 +127,12 @@ See [CLI](CLI.md) and [Files](Files.md).
 
 | Method | Purpose |
 |:---|:---|
-| `new(path, *, meter='4/4', key='C', bars=4, parts='piano', pickup='', tempo='', title='', subtitle='', composer='', arranger='', lyricist='', poet='', translator='', copyright='', author='user')` | create a project file (.clef) with empty bars |
+| `new(path=None, *, meter='4/4', key='C', bars=4, parts='piano', pickup='', tempo='', title='', subtitle='', composer='', arranger='', lyricist='', poet='', translator='', copyright='', author='user')` | create a project file (.clef) with empty bars |
 | `open(path, *, author='user')` | open an existing project |
-| `import_file(source, path, *, strict=False, quantize='auto', author='user')` | create a project by importing a score |
+| `import_file(source, path=None, *, strict=False, quantize='auto', author='user')` | create a project by importing a score |
+| `from_bytes(data, *, strict=False, quantize='auto', author='user')` | create a project in memory from the content of a file: MusicXML, MXL, MIDI, .cleft, or .clef with its history |
+| `to_bytes(format='clef', *, parts='', unfold=False, as_written=False, without_ornaments=False, without_fermatas=False, bars='', ties=False)` | the content of the file that `export` would write, or with `clef` of the project with its history |
+| `save(path)` | write the project with its history to a new file, and return the project in that file |
 | `merge(base, a, b, *, output='', dry_run=False, strict=False, keep_signs=False, message='', author='user')` | merge two descendants of one score bar by bar, reporting conflicts |
 | `compare_files(score, reference, *, kind='notation')` | what is missing or extra in a score against a reference, both files of any kind that `import` reads or .clef projects |
 | `join(a, b, more=None, *, output='', dry_run=False, keep_signs=False, message='', author='user')` | join independent scores end to end, each following the one before |
