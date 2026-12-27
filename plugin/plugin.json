@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "clefcore",
+  "version": "0.4.0b1",
+  "description": "Write, edit and check music scores: MusicXML, MIDI, page images and a history of every change",
+  "displayName": "Clefcore",
+  "author": {
+    "name": "The clefcore authors",
+    "url": "https://github.com/gborrach/clefcore"
+  },
+  "homepage": "https://github.com/gborrach/clefcore",
+  "repository": "https://github.com/gborrach/clefcore",
+  "license": "MIT",
+  "keywords": [
+    "music",
+    "score",
+    "musicxml",
+    "midi",
+    "mcp"
+  ]
+}

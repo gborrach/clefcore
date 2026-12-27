@@ -226,6 +226,10 @@ it to the GitHub release only after the version is on PyPI, and open it once to 
 starts. To try a version before, put its package inside:
 `python tools/build_bundle.py FOLDER --wheel dist/clefcore-VERSION-py3-none-any.whl`.
 
+When the version of the package changes, run `python tools/generate_plugin.py`: the files in
+`plugin/` start that version. They work once it is on PyPI, so publish it soon after the merge,
+then follow the steps of `docs/Agents.md` once and update its table.
+
 After publishing a version, generate its compatibility fixtures with
 `tools/make_compatibility_fixtures.py` from the tagged source and add them to
 `tests/fixtures/compatibility`. Never regenerate the fixtures of an earlier version.

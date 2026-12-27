@@ -4,6 +4,8 @@
 [Home](Home.md) · [Getting started](Getting-started.md) · [Bar text](Bar-text.md) · [Commands](Commands.md) · [CLI](CLI.md) · [Python API](Python-API.md) · **MCP**
 <!-- /nav -->
 
+[Agents](Agents.md) has the steps for the client that you use. This page describes the server.
+
 Run `clefcore mcp` as a local stdio server. The server exchanges JSON-RPC
 messages, one JSON object per line in UTF-8 on every system. Install clefcore in the environment used
 by the client. Use this entry in the client configuration.
@@ -171,4 +173,4 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 
 ---
 
-← [Python API](Python-API.md) · [Documentation](Home.md) · [Tool calling](Tool-calling.md) →
+← [Python API](Python-API.md) · [Documentation](Home.md) · [Agents](Agents.md) →
