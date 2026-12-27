@@ -13,7 +13,7 @@ The server is started by [uv](https://docs.astral.sh/uv/), which gets Python and
 downloads what is needed, so that the first start is not too slow for the agent.
 
 ```sh
-uvx --from "clefcore[render]==0.4.0b1" clefcore --version
+uvx --from "clefcore[render]==0.4.0b2" clefcore --version
 ```
 
 If it prints a version, the server can start. If `uvx` is not found, uv is missing or not on the PATH. Any other message says what could not be downloaded.
@@ -48,13 +48,13 @@ Add this server where the client keeps its configuration. Its documentation says
   "mcpServers": {
     "clefcore": {
       "command": "uvx",
-      "args": ["--from", "clefcore[render]==0.4.0b1", "clefcore", "mcp"]
+      "args": ["--from", "clefcore[render]==0.4.0b2", "clefcore", "mcp"]
     }
   }
 }
 ```
 
-To hold the server to one folder, add `"--folder", "/path/to/scores"` at the end of `args`; this needs a version after 0.4.0b1. The server gives its instructions as it connects. If the client reads skills, copy
+To hold the server to one folder, add `"--folder", "/path/to/scores"` at the end of `args`. The server gives its instructions as it connects. If the client reads skills, copy
 [`plugin/skills/clefcore`](https://github.com/gborrach/clefcore/tree/main/plugin/skills/clefcore) where it keeps them.
 
 ## Desktop applications
@@ -72,7 +72,7 @@ A model that runs on your computer works in two ways: in a client of MCP that ca
 
 | Client | Version | Date | Result |
 |:---|:---|:---|:---|
-| Claude Code | 2.1.329 | 2026-12-26 | The files are valid. With the package of the `main` branch, the server and the skill load, and the agent does the example below |
+| Claude Code | 2.1.329 | 2026-12-26 | The files are valid. With the package of the `main` branch before 0.4.0b2, the server and the skill load, and the agent does the example below |
 | Gemini CLI | — | — | Not tried. The files follow its documentation |
 | Agent Plugins | — | — | Not tried in a client. The files follow version 1.1.0 of the format |
 

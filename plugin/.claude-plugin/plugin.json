@@ -1,6 +1,6 @@
 {
   "name": "clefcore",
-  "version": "0.4.0b1",
+  "version": "0.4.0b2",
   "description": "Write, edit and check music scores: MusicXML, MIDI, page images and a history of every change",
   "displayName": "Clefcore",
   "author": {
@@ -22,7 +22,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "clefcore[render]==0.4.0b1",
+        "clefcore[render]==0.4.0b2",
         "clefcore",
         "mcp"
       ]

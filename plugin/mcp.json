@@ -6,7 +6,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "clefcore[render]==0.4.0b1",
+        "clefcore[render]==0.4.0b2",
         "clefcore",
         "mcp"
       ]
