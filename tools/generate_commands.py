@@ -82,6 +82,22 @@ def python_api() -> str:
     return centred(lines)
 
 
+def names() -> str:
+    """Each operation in the three interfaces, and the arguments that the command line calls differently."""
+    methods = {"import": "import_file"}
+    elsewhere = {"compare-files": "`compare`, with two files", "open": "each command names the project"}
+    lines = ["| Python | Command line | MCP | Another name on the command line |", "|:---|:---|:---|:---|"]
+    found = set()
+    for op in OPERATIONS:
+        python = methods.get(op.name, op.name.replace("-", "_"))
+        found.add(python)
+        other = [f"`{p.arg}`: `{p.cli}`" for p in op.params if p.cli and p.cli.lstrip("-").replace("-", "_") != p.arg]
+        lines.append(f"| `{python}` | {f'`{op.name}`' if op.cli else elsewhere.get(op.name, '—')} | {f'`{op.tool_name}`' if op.tool_name else '—'} | {', '.join(other) or '—'} |")
+    lines += [f"| `{name}` | — | — | — |" for name in vars(Project) if not name.startswith("_") and name not in found]
+    lines += ["| — | `help` | — | — |", "| — | `mcp` | — | — |", "| `Tools` calls every tool | — | `run_read`, `run_write` | — |"]
+    return centred(lines)
+
+
 def mcp() -> str:
     lines = ["| Tool | Required | Optional |", "|:---|:---|:---|"]
     for tool in TOOLS:
@@ -122,7 +138,7 @@ def main() -> int:
     return int(stale)
 
 
-REFERENCES = {"Commands.md": commands, "CLI.md": cli, "Python-API.md": python_api, "MCP.md": mcp}
+REFERENCES = {"Commands.md": commands, "CLI.md": cli, "Python-API.md": python_api, "MCP.md": mcp, "Embedding.md": names}
 
 if __name__ == "__main__":
     sys.exit(main())

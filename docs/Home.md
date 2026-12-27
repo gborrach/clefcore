@@ -61,6 +61,7 @@ These pages describe the `main` branch. The [changelog](../CHANGELOG.md) lists u
 | [Agents](Agents.md) | The agent that you use: the steps for each one, and which were tried |
 | [MCP](MCP.md) | An agent, through a local server |
 | [Tool calling](Tool-calling.md) | A program that calls a model through its API, without MCP |
+| [Build on Clefcore](Embedding.md) | A program of your own: a complete example, several programs on one score, and the names in Python, the command line and MCP |
 | [Answers](Answers.md) | The fields of every answer, for a program that reads them |
 
 </div>

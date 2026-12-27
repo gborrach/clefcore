@@ -55,7 +55,7 @@ def test_protocol_example(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("page", ["Commands", "CLI", "Import-export",
-                                  "Python-API", "Examples"])
+                                  "Python-API", "Examples", "Embedding"])
 def test_documented_workflows(page, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     path = DOCS / f"{page}.md"
