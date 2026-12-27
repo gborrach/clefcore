@@ -12,13 +12,18 @@ from . import ops
 from . import topics as _topics             # the name `topics` reads better in the code below
 from .operations import BY_NAME, LISTED, OPERATIONS, Operation
 
-THROUGH = " (through `run`)"      # after the name of a tool that is not in the tool list
+THROUGH = {name: f" (through `{name}`)" for name in ("run_read", "run_write")}      # after the name of a tool that is not in the tool list
 LIMIT = 50_000              # characters of a result, about as much as clients accept in one reply
 NOTE = """Examples in this guide show the command line. Over MCP, `clefcore NAME FILE ...` is the tool NAME (`_`
 for `-`) without FILE, because the session's project is used. An option such as `--fill` is the
 argument `fill`: true. `--from` is `start`, `--at` is `version`, `--in` is `range` and an output file is
 `output`. Edit commands are the items of `commands` in `edit` and keep their own options. `guide` with
 `topic` gives the arguments of one tool."""
+
+
+def caller(op: Operation) -> str:
+    """The tool that calls an operation which is not in the tool list."""
+    return "run_read" if op.effect == "reads" else "run_write"
 
 
 def for_mcp(text: str, op: Operation | None = None) -> str:
@@ -30,7 +35,7 @@ def for_mcp(text: str, op: Operation | None = None) -> str:
         found = BY_NAME.get(words[0])
         if not found or not found.tool_name:
             return m[0]
-        return f"the `{found.tool_name}` tool" + ("" if found.tool_name in LISTED else THROUGH)
+        return f"the `{found.tool_name}` tool" + ("" if found.tool_name in LISTED else THROUGH[caller(found)])
     text = re.sub(r"`clefcore ([^`]+)`", command, text)
     for p in op.params if op else ():
         flag = p.cli if p.cli.startswith("--") else "" if p.positional else "--" + p.arg.replace("_", "-")
@@ -178,7 +183,9 @@ def _listing(all_tools: bool = False) -> str:
     tools = [op for op in OPERATIONS if op.tool_name]
     lines += ["", "Tools"] + rows((op.tool_name, for_mcp(op.summary, op)) for op in tools if all_tools or op.tool_name in LISTED)
     if not all_tools:
-        lines += ["", "More tools, called with `run`"] + rows((op.tool_name, for_mcp(op.summary, op)) for op in tools if op.tool_name not in LISTED)
+        for name, what in (("run_read", "only read"), ("run_write", "can write")):
+            lines += ["", f"More tools that {what}, called with `{name}`"] + rows((op.tool_name, for_mcp(op.summary, op)) for op in tools
+                                                                                  if op.tool_name not in LISTED and caller(op) == name)
     lines += ["", "Edit commands (items of `commands` in `edit`)"]
     return "\n".join(lines + rows((c.name, c.summary) for c in _topics.ENTRIES.values()))
 
@@ -197,7 +204,7 @@ def _entry(e: dict, all_tools: bool = False) -> str:
     from .mcp import TOOLS
     schema = next(t for t in TOOLS if t["name"] == op.tool_name)
     listed = all_tools or op.tool_name in LISTED
-    lines = [f"{op.tool_name} (tool{'' if listed else ', called with `run`'}): {schema['description']}"]
+    lines = [f"{op.tool_name} (tool{'' if listed else f', called with `{caller(op)}`'}): {schema['description']}"]
     fields = schema["inputSchema"]
     if fields["properties"]:
         lines.append("arguments:")
@@ -207,7 +214,7 @@ def _entry(e: dict, all_tools: bool = False) -> str:
         lines.append(f"  {p.arg} ({kind}{', required' if p.required else ''}): {for_mcp(p.describe(p.mcp_help or p.help), op)}")
     calls = [x for x in (_as_call(op, line) for line in op.examples) if x is not None]
     if calls:
-        lines += ["examples:"] + [f"  {op.tool_name} {json.dumps(x, ensure_ascii=False)}" if listed else f"  run {json.dumps({'tool': op.tool_name, 'arguments': x}, ensure_ascii=False)}"
+        lines += ["examples:"] + [f"  {op.tool_name} {json.dumps(x, ensure_ascii=False)}" if listed else f"  {caller(op)} {json.dumps({'tool': op.tool_name, 'arguments': x}, ensure_ascii=False)}"
                                     for x in calls]
     return "\n".join(lines)
 

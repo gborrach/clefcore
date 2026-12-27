@@ -68,7 +68,7 @@ def test_mcp_matches_cli(tmp_path):
     serve(io.StringIO("\n".join(lines) + "\n"), out)
     replies = [json.loads(x) for x in out.getvalue().splitlines()]
     assert [r["id"] for r in replies] == [1, 2, 3, 4, 5, 6, 7]
-    assert {t["name"] for t in replies[1]["result"]["tools"]} == {*LISTED, "run"}
+    assert {t["name"] for t in replies[1]["result"]["tools"]} == {*LISTED, "run_read", "run_write"}
     body = lambda r: json.loads(r["result"]["content"][0]["text"])  # noqa: E731
     assert body(replies[3])["version"] == 1
     assert replies[4]["result"]["isError"] and body(replies[4])["exit_code"] == 2

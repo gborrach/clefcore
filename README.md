@@ -234,7 +234,7 @@ Measured on an Apple M5 with 16 GB of RAM, macOS 27.3.1 and Python 3.15.3. Repro
 }
 ```
 
-The list has the 14 common tools, and `run`, which calls any other. `guide` with `topic` explains a command or a tool, by its name or
+The list has the 14 common tools, and `run_read` and `run_write`, which call any other: a client can allow the first without asking. `guide` with `topic` explains a command or a tool, by its name or
 by a word such as `staccato`, and `list` names them all. Use `new`, `open` or `import` to select a project. Tools return JSON using the `clefcore-answer/1` schema.
 
 ## Scope

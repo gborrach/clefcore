@@ -400,7 +400,17 @@ REPLACES = {"performance", "reference", "align", "render", "proof", "export", "t
 OPERATIONS = tuple(replace(op, examples=op.examples or EXAMPLES.get(op.name, ()),
                            effect="reads" if op.name in READS else "replaces" if op.name in REPLACES else "adds")
                    for op in OPERATIONS)
-# the tools that an agent reads at once; `guide` finds the others and the tool `run` calls them
+# the names of the MCP tools for people, as a client shows them when it asks for permission
+TITLES = {"guide": "Look up how to do something", "new": "Create a score", "open": "Open a score", "import": "Import a score", "info": "Read the outline of the score",
+          "show": "Read bars", "describe": "Read the score in sentences", "view": "Read the data of the score", "write": "Write bars", "append": "Continue a voice",
+          "edit": "Edit the score", "unfold": "Write out the repeats", "performance": "Store or show a performance", "align": "Align a performance",
+          "fit": "Rate the rhythm against a performance", "reference": "Store or show a reference", "compare": "Compare with another score",
+          "compare_files": "Compare two files", "apply_structure": "Copy the structure of a reference", "check": "Check the score", "repair": "Repair the score",
+          "render": "Draw bars", "proof": "Draw all pages", "export": "Export the score", "log": "Read the versions", "diff": "Read what changed between versions",
+          "restore": "Go back to a version", "undo": "Undo", "redo": "Redo", "merge": "Merge two scores", "revert": "Undo what came after a version",
+          "join": "Join scores end to end", "overlay": "Put two scores together", "find": "Find in the score", "summary": "Read range and note counts",
+          "tag": "Name a version", "blame": "Read who changed each bar", "compact": "Merge old versions", "instruments": "Read the names of instruments"}
+# the tools that an agent reads at once; `guide` finds the others, and `run_read` or `run_write` calls them
 LISTED = ("guide", "new", "open", "import", "info", "show", "find", "write", "append", "edit", "check", "render", "export", "undo")
 BY_NAME = {op.name: op for op in OPERATIONS}
 BY_TOOL = {op.tool_name: op for op in OPERATIONS if op.tool_name}
