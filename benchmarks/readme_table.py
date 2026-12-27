@@ -1,4 +1,4 @@
-"""Print the README performance table. Add --update to refresh just its marked block."""
+"""Print the table of results of docs/Performance.md. Add --update to refresh just its marked block."""
 from __future__ import annotations
 
 import argparse
@@ -43,13 +43,13 @@ def update(path: Path, table: str) -> None:
     before, _, rest = text.partition(START)
     _, end, after = rest.partition(END)
     if not end or text.count(START) != 1 or text.count(END) != 1:
-        raise ValueError("Expected one pair of ordered performance markers in README.md")
+        raise ValueError("Expected one pair of ordered performance markers in the page")
     path.write_text(f"{before}{START}\n{table}\n{END}{after}", encoding="utf-8")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--update", action="store_true", help="also update README.md")
+    parser.add_argument("--update", action="store_true", help="also update docs/Performance.md")
     args = parser.parse_args()
     output = subprocess.check_output([
         sys.executable, str(HERE / "run.py"), "--analysis", "--sizes", str(BARS),
@@ -57,7 +57,7 @@ def main() -> None:
     ], text=True, encoding="utf-8")
     table = render(json.loads(output)[f"piano-{BARS}"])
     if args.update:
-        update(HERE.parent / "README.md", table)
+        update(HERE.parent / "docs" / "Performance.md", table)
     print(table)
 
 

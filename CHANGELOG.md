@@ -75,8 +75,8 @@
 - The new page [Build on Clefcore](docs/Embedding.md) shows how to use it inside another program: a complete example, errors that a person or an agent can correct, several programs on one
   project, and what may change during the beta. A table made from the source has the name of each operation in Python, the command line and MCP
   ([#227](https://github.com/gborrach/clefcore/issues/227)).
-- The README begins with what sets Clefcore apart: an edit applied whole or not at all, what it changed in each bar, and the check against another score. It lists the ways to use Clefcore and
-  the clients that were tried ([#226](https://github.com/gborrach/clefcore/issues/226)).
+- The README says why Clefcore exists and shows a score as text, an edit and what it changed. Then it explains how to use Clefcore from an agent, Python or the
+  command line, why an edit can be trusted, and what is covered or lost ([#226](https://github.com/gborrach/clefcore/issues/226)). The timings are in the Performance page.
 - A project opened through a symbolic link is saved in the file that the link leads to. The link was replaced by a separate file, and the project itself stayed at the version
   before. An export to a link is written in the same way.
 - PNG and PDF images show the words beside a music sign with resvg-py 0.6: the number of a metronome mark, the letters of a chord symbol such as Bb7, and words with a dynamic
