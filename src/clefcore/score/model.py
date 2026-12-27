@@ -572,6 +572,11 @@ class Score:
         return dict(self.meta).get(name, "")
 
     @cached_property
+    def returns(self) -> tuple[tuple[int, int], ...]:
+        """In a score with its repeats written out by `unfold`, where the music goes back: (time, the time that bar was first played). Not saved."""
+        return ()
+
+    @cached_property
     def _meter_positions(self) -> tuple[int, ...] | None:
         return _change_positions(self.meters)
 
@@ -737,7 +742,7 @@ class Score:
                 theirs[name] = mine[name]
         same_bars = new.bars is self.bars
         if same_bars:
-            for name in ("_bar_numbers", "bar_index_"):
+            for name in ("_bar_numbers", "bar_index_", *(("returns",) if new.tpq == self.tpq else ())):
                 if name in mine:
                     theirs[name] = mine[name]
         if same_bars and new.tpq == self.tpq and mine.get("part_checks_"):

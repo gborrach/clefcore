@@ -110,26 +110,72 @@ def _to_ticks(tpq: int, score_tpq: int):
 
 
 TEMPO_LINES = ("rit", "rall", "accel")
+OPEN_TEMPO = {"rit": Q(3, 4), "rall": Q(3, 4), "accel": Q(4, 3)}         # what a line with no tempo mark after it makes of the tempo
+OPEN_HAIRPIN = {"cresc": 16, "dim": -16}                                 # and a hairpin with no dynamic after it of the velocity: one dynamic
 FERMATA_LENGTH = {"fermata-short": Q(3, 2), "fermata": Q(2), "fermata-long": Q(3)}
 
 
 def tempo_points(score: Score, fermatas: bool = True) -> list[tuple[Q, Q]]:
     """(position, quarters per minute) as played: the tempo marks, the rit., rall. and accel.
-    lines between two tempo marks, and the fermatas, unless they are left out. A line changes the tempo from the one where it starts to the
+    lines, and the fermatas, unless they are left out. A line changes the tempo from the one where it starts to the
     first tempo mark after its start, by even steps on every beat, and reaches it on that mark's
-    beat. A line with no tempo mark after it changes nothing."""
+    beat. With no tempo mark after it, it reaches three quarters of the last mark (four thirds for accel.) at its end, and stays there."""
     marks = sorted((t.at, t.bpm * t.unit) for t in (score.tempos or (Tempo(0, Q(120)),)))
-    lines = sorted({(s.start, s.end) for p in score.parts for s in p.spans if s.kind in TEMPO_LINES})
-    points = dict(marks)
-    for start, _ in lines:
-        begin = max(((t, v) for t, v in points.items() if t <= start), default=(Q(0), Q(120)))[1]
-        target = next(((t, v) for t, v in marks if t > start), None)
-        if target is None:
-            continue
-        arrive, goal = target
+    lines = sorted({(s.start, s.end, OPEN_TEMPO[s.kind]) for p in score.parts for s in p.spans if s.kind in TEMPO_LINES})
+    points, given = dict(marks), dict(marks)
+    led, alone = _targets(score, lines, marks, lambda t, start, end: t > start)
+    after = _back_to_the_marks(points, score, alone, Q(120))
+    for start, end, (arrive, goal, factor) in sorted(led + alone, key=lambda x: x[:2]):
+        after(start)
+        begin = _at(points, start, Q(120))
+        if factor is not None:                      # no mark after it
+            arrive, goal = end, _at(given, start, Q(120)) * factor        # of the mark: one rit. after another does not add up
+            if end < score.end and end not in given:
+                points[end] = goal
         for pos in _beats(score, start, arrive):
             points[pos] = begin + (goal - begin) * (pos - start) / (arrive - start)
+    after(score.end)
     return _hold(score, sorted(points.items())) if fermatas else sorted(points.items())
+
+
+def _at(points: dict, at, default):
+    """The value in force at a position."""
+    return max(((t, v) for t, v in points.items() if t <= at), default=(0, default))[1]
+
+
+def _targets(score: Score, lines: list[tuple], marks: list[tuple], follows) -> tuple[list[tuple], list[tuple]]:
+    """The lines (start, end, change) that lead to a mark, as (start, end, (position, value, None)), and those with no mark after them, as (start, end,
+    (None, None, change)). The mark after a place where a repeat goes back stands before the line in the score, and is not its end. Open lines of
+    one kind that overlap, as the same rit. written in two parts, are one."""
+    led: list[tuple] = []
+    alone: list[tuple] = []
+    for start, end, change in lines:
+        back = next((at for at, _ in score.returns if at > start), None)
+        found = next(((t, v) for t, v in marks if follows(t, start, end) and (back is None or t < back)), None)
+        if found:
+            led.append((start, end, (*found, None)))
+            continue
+        k = next((k for k, x in enumerate(alone) if x[2][2] == change and start < x[1]), None)
+        if k is None:
+            alone.append((start, end, (None, None, change)))
+        else:
+            alone[k] = (alone[k][0], max(alone[k][1], end), alone[k][2])
+    return led, alone
+
+
+def _back_to_the_marks(points: dict, score: Score, lines: list[tuple], default):
+    """A function that takes the places up to a position where a repeat or a jump goes back. After an open line the music goes on there
+    as it did the first time, so that a repeated rit. does not start from the end of the one before."""
+    marks, begins = dict(points), min((x[0] for x in lines), default=None)
+    waiting = [x for x in score.returns if begins is not None and x[0] > begins]
+
+    def up_to(position) -> None:
+        while waiting and waiting[0][0] <= position:
+            at, first = waiting.pop(0)
+            if at not in marks:
+                changed = any(first < t < at for t in marks)             # a mark in between holds on, as it does without open lines
+                points[at] = _at(marks, at, default) if changed else _at(points, first, default)
+    return up_to
 
 
 def _hold(score: Score, points: list[tuple[Q, Q]]) -> list[tuple[Q, Q]]:
@@ -172,7 +218,8 @@ def dynamic_points(score: Score, part: Part, staff: int) -> tuple[list[tuple[Q, 
     other staves. A hairpin changes the velocity from the dynamic where it starts to the first
     dynamic at or after its end (accents left aside), spread evenly over the notes in between by
     their position, and reaches it there. A dynamic inside the hairpin takes over from where it
-    stands; a hairpin with no dynamic after it changes nothing."""
+    stands. A hairpin with no dynamic after it goes one dynamic louder or softer up to its end, and the notes stay there; with no
+    dynamic before it either, it changes nothing."""
     own = [d for d in part.directions if _loud(d) and d.staff == staff]
     own_hairpins = [x for x in part.spans if x.kind in ("cresc", "dim") and x.staff == staff]
     dynamics = own if own or own_hairpins else [d for d in part.directions if _loud(d)]
@@ -192,15 +239,21 @@ def dynamic_points(score: Score, part: Part, staff: int) -> tuple[list[tuple[Q, 
             arrivals.append(levels[-1])
     onsets = sorted({e.onset for e in part.events if e.heads and not e.grace and e.staff == staff})
     points = dict(levels)
-    for start, end in sorted({(x.start, x.end) for x in hairpins}):
-        begin = max(((t, v) for t, v in points.items() if t <= start), default=(Q(0), Q(80)))[1]
-        target = next(((t, v) for t, v in arrivals if t >= end and t > start), None)
-        if target is None:
-            continue
-        arrive, goal = target
-        for pos in onsets[bisect_right(onsets, start):bisect_left(onsets, arrive)]:
+    lines = sorted({(x.start, x.end, OPEN_HAIRPIN[x.kind]) for x in hairpins})
+    led, alone = _targets(score, lines, arrivals, lambda t, start, end: t >= end and t > start)
+    alone = [x for x in alone if any(t <= x[0] for t, _ in levels)]
+    after = _back_to_the_marks(points, score, alone, Q(80))
+    for start, end, (arrive, goal, change) in sorted(led + alone, key=lambda x: x[:2]):
+        after(start)
+        begin = _at(points, start, Q(80))
+        places = onsets[bisect_right(onsets, start):bisect_left(onsets, end if arrive is None else arrive)]
+        if change is not None:                      # no dynamic after it
+            arrive, goal = end, min(Q(127), max(Q(1), begin + change))
+            places.append(end)
+        for pos in places:
             if not any(start < t <= pos for t, _ in levels):      # a dynamic inside the hairpin takes over
-                points[pos] = begin + (goal - begin) * (pos - start) / (arrive - start)
+                points[pos] = begin + (goal - begin) * Q(pos - start) / (arrive - start)
+    after(score.end)
     return [(t, int(round(v))) for t, v in sorted(points.items())], accents
 
 

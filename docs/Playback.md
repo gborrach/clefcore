@@ -40,8 +40,9 @@ it is played; each bar of the report names the `written_bar` it plays.
 A `rit`, `rall` or `accel` line works between two tempo marks: MIDI export changes the tempo
 by even steps on every beat (the dotted beat in 6/8, 9/8 and 12/8), from the tempo where the line
 starts to the first tempo mark after its start, which it reaches on that mark's beat
-(`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`). A line with no tempo mark after it changes
-nothing. Tempo marks may also stand inside a bar (`tempo b2.3 100`).
+(`tempo b15 96`, `rit b15.1 b16.4`, `tempo b17 60`). A line with no tempo mark after it goes by the same
+steps to three quarters of the last tempo mark at its end, or to four thirds for `accel`, and the music stays there. For an *a tempo*
+after it, write the tempo again, printed or not: `tempo b18 96 --hidden`. Tempo marks may also stand inside a bar (`tempo b2.3 100`).
 
 The number of the command is the one that is played. `tempo b1 96 --shown "c. 96"` prints other words after the note value, or another
 number, and `tempo b1 96 --hidden` prints no mark.
@@ -58,8 +59,12 @@ Hairpins also work between two dynamics: MIDI export spreads the change of loudn
 evenly over the notes, by their position, from the dynamic where the hairpin starts to the first
 dynamic at or after the hairpin's end, which the note there reaches. The hairpin may end wherever
 the score shows it (`dyn b1.1 p`, `cresc b1.1 b1.3`, `dyn b2.1 f`). A dynamic inside the hairpin
-takes over from where it stands. A hairpin with no dynamic after it changes nothing. A crescendo in words
+takes over from where it stands. A hairpin with no dynamic after it makes the notes one dynamic louder or softer by its end
+(16 steps of velocity: from *p*, 49, to 65), and they stay there. With no dynamic before it either, nothing changes. A crescendo in words
 (`cresc b1.1 b1.3 "cresc."`) is played as a hairpin; `dashes` changes nothing.
+
+Where a repeat goes back, the music goes on as loud and as fast as the first time it came there, so a repeated *rit.* starts again from
+the full tempo. A mark at the place the repeat goes back to is not the end of a line before it.
 
 ## Dynamics by staff
 

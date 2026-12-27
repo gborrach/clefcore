@@ -319,7 +319,10 @@ def unfold(score: Score, sources: dict[int, int] | None = None) -> tuple[Score, 
     out = Score(score.meta, tuple(parts), tuple(bars), tuple(meters), tuple(keys),
                 tuple(sorted(tempos, key=lambda x: x.at)), tuple(rehearsal), counter[0], score.groups, (), (),
                 score.tpq, movements=tuple(replace(m, first=order.index(m.first)) for m in score.movements if m.first in order))
-    return settle(score, fix_ties(out), pieces=False)[0], order
+    done = settle(score, fix_ties(out), pieces=False)[0]
+    first = {i: starts[k] for k, i in reversed(list(enumerate(order)))}
+    done.__dict__["returns"] = tuple((starts[a], first[order[a]]) for a, _ in segments if first[order[a]] < starts[a])
+    return done, order
 
 
 def _verse_for_pass(e: Event, pass_n: int) -> tuple:

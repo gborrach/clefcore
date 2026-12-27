@@ -70,13 +70,13 @@ def test_tempo_lines_change_the_tempo_beat_by_beat_between_two_marks(tmp_path):
     score = Project.open(path).score
     points = tempo_points(score)
     # from 120 where the line starts to 60 on the beat of the next mark, one step a beat
-    assert [(float(score.quarters(a)), float(v)) for a, v in points] == [(0, 120), (5, 105), (6, 90), (7, 75), (8, 60)]
-    # the accel. has no tempo mark after it: it changes nothing
+    # the accel. has no tempo mark after it: it goes to four thirds of the tempo by its end
+    expected = [(0, 120), (5, 105), (6, 90), (7, 75), (8, 60), (13, 70), (14, 80)]
+    assert [(float(score.quarters(a)), float(v)) for a, v in points] == expected
     midi = tmp_path / "t.mid"
     midi.write_bytes(to_midi(score))
     played, _ = read_midi(str(midi))
-    assert [(float(t.at), float(t.bpm * t.unit)) for t in played.tempos] == [(0, 120), (5, 105), (6, 90), (7, 75),
-                                                                            (8, 60)]
+    assert [(float(t.at), float(t.bpm * t.unit)) for t in played.tempos] == expected
 
 
 def test_tempo_lines_count_dotted_beats_in_compound_meters(tmp_path):
@@ -102,11 +102,11 @@ def test_hairpins_spread_the_change_over_the_notes_up_to_the_next_dynamic(tmp_pa
     onsets = [Q(0), Q(1, 2), Q(1), Q(3, 2), Q(2), Q(3)]
     expected = [(t, round(49 + 47 * t / 4)) for t in onsets]
     levels, accents = dynamic_points(score, score.parts[0], 1)
-    assert ([(score.quarters(t), v) for t, v in levels], accents) == (expected + [(Q(4), 96)], {})
+    assert ([(score.quarters(t), v) for t, v in levels], accents) == (expected + [(Q(4), 96), (Q(11), 80)], {})
     _, tracks, _ = parse_smf(to_midi(score))
     velocities = [v for _, _, _, _, v in sorted(tracks[1].notes)]
-    # the tied B5 sounds once, at the velocity of its start; the dim. has no dynamic after it
-    assert velocities == [v for _, v in expected] + [96, 96, 96]
+    # the tied B5 sounds once, at the velocity of its start; the dim. has no dynamic after it: the last note is one dynamic softer
+    assert velocities == [v for _, v in expected] + [96, 96, 80]
 
 
 def test_dynamics_per_instrument_and_per_staff(tmp_path):
@@ -123,7 +123,7 @@ def test_dynamics_per_instrument_and_per_staff(tmp_path):
     right = [v for _, _, pitch, _, v in piano if pitch >= 60]
     left = [v for _, _, pitch, _, v in piano if pitch < 60]
     assert right == [96, 96, 96, 49]          # fp: loud on its note, then p
-    assert left == [49, 112, 49, 49]          # sfz on its note only; the cresc. has no dynamic after it
+    assert left == [49, 112, 49, 65]          # sfz on its note only; the cresc. has no dynamic after it: one dynamic louder
 
 
 def test_a_staff_without_dynamics_follows_the_other(tmp_path):
