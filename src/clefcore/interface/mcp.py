@@ -13,7 +13,7 @@ from typing import Any
 from .. import __version__
 from . import ops
 from .mcp_text import THROUGH, caller, dump, for_mcp, for_mcp_error, guide, lean, shorten
-from .operations import BY_TOOL, LISTED, OPERATIONS, TITLES, Operation, call
+from .operations import BY_TOOL, DIFF, LISTED, ONLY, OPERATIONS, TITLES, Operation, call
 
 # What an agent gets as it connects. Some clients cut it at 2,000 characters, so it stays below; the rest is in `guide`.
 INSTRUCTIONS = """\
@@ -62,6 +62,8 @@ def _tool(op: Operation) -> dict:
     for p in op.params:
         name = p.arg
         text = p.mcp_help or p.help
+        if op.name in ("write", "append") and p in (DIFF, *ONLY):    # an agent reads the whole list as it connects
+            text = "as in edit"
         props[name] = {**SCHEMA_TYPES[p.kind], "description": for_mcp(text if p.required else _brief(text), op)}
         if p.values:
             props[name]["enum"] = list(p.values)

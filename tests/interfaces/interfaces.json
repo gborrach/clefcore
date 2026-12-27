@@ -66,6 +66,16 @@
      "by": "name",
      "default": false,
      "type": "bool"
+    },
+    "only_bars": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "only_parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
     }
    },
    "apply_structure": {
@@ -184,6 +194,16 @@
      "by": "name",
      "default": false,
      "type": "bool"
+    },
+    "only_bars": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "only_parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
     }
    },
    "export": {
@@ -839,6 +859,16 @@
      "by": "name",
      "default": false,
      "type": "bool"
+    },
+    "only_bars": {
+     "by": "name",
+     "default": "",
+     "type": "str"
+    },
+    "only_parts": {
+     "by": "name",
+     "default": "",
+     "type": "str"
     }
    }
   }
@@ -929,6 +959,8 @@
    "--dry-run": {},
    "--message -m": {},
    "--diff": {},
+   "--only-bars": {},
+   "--only-parts": {},
    "--author": {}
   },
   "append": {
@@ -943,6 +975,8 @@
    "--dry-run": {},
    "--message -m": {},
    "--diff": {},
+   "--only-bars": {},
+   "--only-parts": {},
    "--author": {}
   },
   "edit": {
@@ -954,6 +988,8 @@
    "--dry-run": {},
    "--message -m": {},
    "--diff": {},
+   "--only-bars": {},
+   "--only-parts": {},
    "--file": {},
    "--author": {}
   },
@@ -1399,6 +1435,12 @@
     },
     "diff": {
      "type": "boolean"
+    },
+    "only_bars": {
+     "type": "string"
+    },
+    "only_parts": {
+     "type": "string"
     }
    }
   },
@@ -1428,6 +1470,12 @@
     },
     "diff": {
      "type": "boolean"
+    },
+    "only_bars": {
+     "type": "string"
+    },
+    "only_parts": {
+     "type": "string"
     }
    }
   },
@@ -1450,6 +1498,12 @@
     },
     "diff": {
      "type": "boolean"
+    },
+    "only_bars": {
+     "type": "string"
+    },
+    "only_parts": {
+     "type": "string"
     }
    }
   },
@@ -3302,6 +3356,7 @@
    "notes": "list",
    "ok": "bool",
    "preview": "str",
+   "reason": "str",
    "schema": "str",
    "version": "number",
    "warnings": "list"
