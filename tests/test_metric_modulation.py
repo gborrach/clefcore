@@ -173,7 +173,9 @@ def test_marks_of_files(tmp_path, text, expected, label, lost, notes):
 def test_what_is_no_modulation_is_reported(tmp_path):
     path = tmp_path / "a.musicxml"
     for inside, name in (("<beat-unit>quarter</beat-unit><beat-unit-tied><beat-unit>eighth</beat-unit></beat-unit-tied><beat-unit>half</beat-unit>", "metronome with two note values"),
+                         ("<beat-unit>long</beat-unit><beat-unit>32nd</beat-unit><beat-unit-dot/>", "metronome with two note values"),
+                         ("<beat-unit>quarter</beat-unit><beat-unit>256th</beat-unit>", "metronome with two note values"),
                          ("<metronome-note><metronome-type>eighth</metronome-type></metronome-note>", "metronome-note (unknown)")):
         path.write_text(file(f"<metronome>{inside}</metronome>"), encoding="utf-8")
         score, report = read_musicxml(path)
-        assert len(score.tempos) == 1 and name in report.not_represented
+        assert len(score.tempos) == 1 and name in report.not_represented and not errors(validate(score))
