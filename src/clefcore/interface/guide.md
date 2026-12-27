@@ -167,6 +167,7 @@ reads the score in full sentences, one paragraph a bar, for screen readers.
     `E5^2` has the fingering 2 (0 to 5).
     `E5=100` plays that note at velocity 100 (1 to 127), whatever the dynamics; `velocity
     b3.1:E5 100` sets it on a written note.
+    `E5_` is a note that is not printed, and is still played and counted; `hide b3.1:E5` hides a written note, and `hide b3.1:E5 off` prints it again.
     Grace notes: `g` (acciaccatura) or `G`
     (appoggiatura) before the pitch, as in `gD5` (an eighth) or `gD5/16`; they come
     before the next note. `a` marks a grace note written after the note before it, as in `C5/2 aD5/16`. MIDI export skips cue notes.

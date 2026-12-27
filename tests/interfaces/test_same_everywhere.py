@@ -30,7 +30,7 @@ CALLS = [
     ("edit", {"commands": ["dyn violin/b1.1 f"], "dry_run": True, "diff": True}), ("edit", {"commands": ["dyn violin/b1.1 f", "slur violin.11/b99.1 b99.2"]}),
     ("edit", {"commands": ["dyn violin/b1.1 mf"], "only_bars": "b1", "only_parts": "violin"}), ("edit", {"commands": ["tempo b2 1/4=1/8 \"L'istesso\""], "dry_run": True, "diff": True}), ("edit", {"commands": ["dyn violin/b2.1 mf"], "only_bars": "b1"}),
     ("write", {"text": "violin.11 b3: C5/4", "fill": True, "only_bars": "b1-b2", "only_parts": "violin"}), ("append", {"lane": "viola.11", "text": "D5/4", "only_bars": "b1", "only_parts": "clarinet"}),
-    ("edit", {"commands": ["copy violin/b1"]}), ("edit", {"commands": ["paste b3"]}),
+    ("edit", {"commands": ["hide violin/b1.2", "hide clarinet/b1"], "dry_run": True}), ("edit", {"commands": ["copy violin/b1"]}), ("edit", {"commands": ["paste b3"]}),
     ("info", {}), ("check", {}), ("instruments", {}),
     ("show", {}), ("show", {"bars": "b1,b3", "part": "violin", "ids": True, "marks": True}), ("show", {"version": 1, "concert": True, "long": True}),
     ("describe", {"bars": "b1-b2", "part": "clarinet", "concert": True}), ("describe", {"version": 1}),

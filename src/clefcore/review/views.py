@@ -20,7 +20,7 @@ from ..formats.midi import sounding, sounding_pitch, tempo_points
 from ..formats.musicxml import ACCIDENTAL_NAMES, _beam_groups, needed_accidentals
 from ..score.harmony import transpose_symbol, inversion
 from ..score.kept import KEPT, facts, has_kept, home, items_of
-from ..score.look import drawn_staff, ORNAMENT_ACCIDENTALS, chosen, head_look, is_side
+from ..score.look import drawn_staff, ORNAMENT_ACCIDENTALS, chosen, head_look, is_side, unseen
 from ..score.model import NOTE_SPANS, OCTAVE_LINES, PRINTED_META, Part, Event, Score, event_id, id_text, lane_rank, sound_dict
 from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.pitch import STEPS, MusicError, Pitch, clef_place
@@ -139,7 +139,7 @@ def _notation(score: Score, parts: list[Part], lo: int, hi: int, written: bool) 
                 notes.append({"id": id_text("n", h.id), "event": event_id(e), **place,
                               "pitch": h.pitch.name if written else sounding_pitch(score, p, e.onset, h.pitch).name,
                               **_given(**_ornament_accidentals(e), tie=h.tie, tie_to=tie_text(e, h, p.keyboard)[1:], tie_from_before=h.tie_stop,
-                                       tie_past_end=h.tie_open, grace=e.grace, marks=list(e.marks), lyrics=lyrics if not k else [])})
+                                       tie_past_end=h.tie_open, hidden=unseen(h), grace=e.grace, marks=list(e.marks), lyrics=lyrics if not k else [])})
         at = lambda staff, pos, voice=None: address_text(score, p.id, staff, pos, voice)  # noqa: E731, B023
         out["parts"].append({
             "id": p.id, "name": p.name, "instrument": p.instrument,
@@ -233,7 +233,7 @@ def _graphics(score: Score, parts: list[Part], lo: int, hi: int) -> dict:
                         rests.append({"id": event_id(e), **place, **_given(signs=list(e.marks), position=chosen(e.look, "position"), small=bool(chosen(e.look, "size")))})
                     continue
                 staff_place, part_place = _staff_place(p, on, e.onset), p.place
-                for k, h in enumerate(e.heads):
+                for k, h in enumerate(h for h in e.heads if not unseen(h)):
                     notes.append({"id": id_text("n", h.id), **place, "pitch": h.pitch.name,
                                   "staff_position": staff_place(part_place(h)), **_given(
                         beam=beams.get(e.id) if not k else "", small=bool(e.grace) or "cue" in e.marks or bool(chosen(e.look, "size")),

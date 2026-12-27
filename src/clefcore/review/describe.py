@@ -22,7 +22,7 @@ from ..editing.cleftext import bar_shift
 from ..score.kept import KEPT, home, names as kept_names
 from ..formats.midi import sounding_pitch
 from ..score.harmony import NO_CHORD, inversion, transpose_symbol
-from ..score.look import ORNAMENT_ACCIDENTALS, chosen
+from ..score.look import ORNAMENT_ACCIDENTALS, chosen, unseen
 from ..score.model import BREATHS, CAESURAS, Event, Score
 from ..score.notation import explicit, lane_groups, notate
 from ..score.pitch import Pitch
@@ -173,6 +173,8 @@ def _event_words(e: Event, tpq: int, tuplets: tuple[tuple[int, int], ...] = ()) 
             w += " tied to the next"
         if h.tie_stop:
             w += " (tied from before)"
+        if unseen(h):
+            w += " (not printed)"
         heads.append(w)
     notes = heads[0] if len(heads) == 1 else "chord of " + ", ".join(heads[:-1]) + " and " + heads[-1]
     if e.grace:

@@ -2141,6 +2141,12 @@
    "harmonic ADDRESS artificial",
    "harmonic ADDRESS off"
   ],
+  "hide": [
+   "hide ADDRESS[:PITCH]",
+   "hide PASSAGE",
+   "hide BAR",
+   "hide ... off"
+  ],
   "insert": [
    "insert notes [VOICE] before|after ADDRESS: ITEMS",
    "insert bars COUNT after bN",
@@ -2464,6 +2470,7 @@
   "grace",
   "group",
   "harmonic",
+  "hidden",
   "instrument",
   "inverted-turn",
   "jump",

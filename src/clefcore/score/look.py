@@ -55,7 +55,8 @@ def choose(look: Look, name: str, value: str) -> Look:
 # "tuplet" is the side of its number; "point" is where a marcato points; "position" of a rest is in steps from the middle line
 EVENT_LOOK = {"stem": STEMS, "bracket": BRACKETS, "tuplet": SIDES, "tuplet-number": TUPLET_NUMBERS, "tuplet-note": TUPLET_NOTES,
               "point": ("down",), **dict.fromkeys(ORNAMENT_ACCIDENTALS, tuple(ACCIDENTALS)), "size": SIZES, "cross-staff": CROSS, "position": (), **dict.fromkeys(SIDED_MARKS, SIDES)}
-HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "position": (), **dict.fromkeys(HEAD_SIDES, SIDES)}      # position: of one percussion note
+HIDDEN = ("yes",)                                       # not printed, and played: a note head
+HEAD_LOOK: dict[str, tuple[str, ...]] = {"color": (), "hidden": HIDDEN, "position": (), **dict.fromkeys(HEAD_SIDES, SIDES)}      # position: of one percussion note
 MARK_LOOK = {"color": (), "spelling": (), "placement": SIDES, "line": LINES, "font": FONTS, "frame": FRAMES}
 PEDAL_LOOK = {**MARK_LOOK, "line": PEDALS}
 
@@ -63,6 +64,13 @@ PEDAL_LOOK = {**MARK_LOOK, "line": PEDALS}
 def is_side(name: str) -> bool:
     """Whether a choice about a note is a side, which `place` sets; the others have a command of their name."""
     return name in SIDED_MARKS or name in HEAD_SIDES or name == "tuplet"
+
+
+def unseen(x) -> bool:
+    """Whether a note head, or every head of a chord, or a rest is there and not printed."""
+    if hasattr(x, "heads"):
+        return all(chosen(h.look, "hidden") for h in x.heads) if x.heads else x.hidden
+    return bool(x.look and chosen(x.look, "hidden"))
 
 
 def drawn_staff(part: Part, e) -> int:

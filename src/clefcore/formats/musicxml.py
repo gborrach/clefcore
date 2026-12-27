@@ -21,7 +21,7 @@ from ..score.notation import explicit, lane_groups, notate_ticks, plain
 from ..score.drums import drum_name
 from ..score.pitch import CLEFS, STEPS, Key, MusicError, Pitch, Stroke, clef_place
 from ..score.kept import KEPT, facts, has_kept, home, line_numbers, on_bar_line, slur_pairs
-from ..score.look import drawn_staff, LINED_SPANS, ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, usual_side
+from ..score.look import drawn_staff, LINED_SPANS, ORNAMENT_ACCIDENTALS, SIDED_MARKS, chosen, unseen, usual_side
 from .musicxml_kept import in_bar_line, in_harmony, in_measure, in_note
 from ..score.sound import USUAL_VOLUME, sounds_of
 
@@ -784,7 +784,7 @@ def needed_accidentals(part: Part, key: Key, events: list[Event]) -> dict[int, s
         count += 1
         if not e.grace:
             ends = e.end
-        if e.heads:                                # grace notes sound one after the other: after a note, before a note, the note
+        if e.heads and not unseen(e):              # grace notes sound one after the other: after a note, before a note, the note
             when = (ends, 0, count) if e.grace == "after" else (e.onset, 1, count) if e.grace else (e.onset, 2, 0)
             staves[drawn_staff(part, e)].append((when, e))
     needed = {}
@@ -792,7 +792,7 @@ def needed_accidentals(part: Part, key: Key, events: list[Event]) -> dict[int, s
         rows.sort(key=lambda row: row[0])
         said: dict[tuple[str, int], int | None] = {}
         for _, moment in groupby(rows, key=lambda row: row[0]):
-            heads = [h for _, e in moment for h in e.heads if not h.pitch.drum]
+            heads = [h for _, e in moment for h in e.heads if not h.pitch.drum and not unseen(h)]
             there: dict[tuple[str, int], set] = {}
             for h in heads:
                 there.setdefault((h.pitch.step, h.pitch.octave), set()).add(h.pitch.alter)
@@ -850,10 +850,13 @@ def _note_xml(e: Event, tpq: int, voice: int, multi_staff: bool, dur, tuplet, be
         n = n or notate_ticks(e.duration, tpq)
         type_, dots, mod = n.type, n.dots, (n.actual, n.normal) if n.tuplet else None
     heads = e.heads or (None,)
+    if e.heads and unseen(heads[0]) and not unseen(e):       # what belongs to the chord goes with a note that is printed
+        order = sorted(range(len(heads)), key=lambda k: unseen(heads[k]))
+        heads, arpeggio = tuple(heads[k] for k in order), arpeggio and [arpeggio[k] for k in order]
     sides = {name: value for name, value in e.look if name in SIDED_MARKS} if e.look else {}
     for k, h in enumerate(heads):
         drum = h is not None and type(h.pitch) is Stroke
-        hide = ' print-object="no"' if e.hidden and h is None else ""     # a hidden rest
+        hide = ' print-object="no"' if (e.hidden if h is None else unseen(h)) else ""
         if h is not None and h.velocity:                                   # a percentage of forte (velocity 90)
             hide += f' dynamics="{float(round(Fraction(h.velocity * 100, 90), 2)):g}"'
         if h is not None and h.look:

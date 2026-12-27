@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from ..score.drums import drum_name
-from ..score.look import ORNAMENT_ACCIDENTALS, chosen, is_side
+from ..score.look import ORNAMENT_ACCIDENTALS, chosen, is_side, unseen
 from ..score.kept import KEPT, facts, has_kept, home, items_of
 from ..score.model import id_text, ordered_marks, MARKS, NOTEHEADS, NOTE_SPANS, WORD_LINES, WRITTEN_ON, Event, Score, sound_dict
 from ..score.notation import nesting
@@ -24,10 +24,10 @@ Q = Fraction
 _LANE = re.compile(r"^(?:([a-z][a-z0-9-]*)\.)?(R|L|[1-9])([1-4])$")
 _TIE = r"(~(?:[RL1-9][1-4])?)?"
 # after the pitch: ? a cautionary accidental (?? editorial, ! plain), /HEAD a notehead, ^N a finger, =N a velocity
-_COURTESY = rf"(?:\?\??|!)?(?:/(?:{'|'.join(NOTEHEADS)}))?(?:\^[0-5])?(?:=\d{{1,3}})?"
+_COURTESY = rf"(?:\?\??|!)?(?:/(?:{'|'.join(NOTEHEADS)}))?(?:\^[0-5])?(?:=\d{{1,3}})?_?"
 _PITCHES = re.compile(rf"^{PITCH_PATTERN}" + _COURTESY + _TIE + rf"(?:\+{PITCH_PATTERN}"
                       + _COURTESY + _TIE + r")*$")
-_DECOR = re.compile(r"^([^?!/^=~]+)(\?\??|!)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1,3}))?(.*)$")
+_DECOR = re.compile(r"^([^?!/^=~_]+)(\?\??|!)?(?:/([a-z-]+))?(?:\^([0-5]))?(?:=(\d{1,3}))?(_)?(.*)$")
 _BEAT = re.compile(r"^(\d+)(?:\+(\d+/\d+|\d+))?$")
 _ADDRESS = re.compile(
     r"^(?:(?P<prefix>[A-Za-z0-9.-]+)/)?b(?P<bar>\d+)(?:\.(?P<beat>\d+|end)(?:\+(?P<frac>\d+/\d+|\d+))?)?"
@@ -57,7 +57,7 @@ class Item:
     duration: Q                      # sounding, in quarters
     display: Q | None
     marks: tuple[str, ...]
-    decor: tuple[tuple[str, str, str, int], ...] = ()   # per pitch: (courtesy, notehead, fingering, velocity)
+    decor: tuple[tuple[str, str, str, int, bool], ...] = ()   # per pitch: (courtesy, notehead, fingering, velocity, hidden)
     hidden: bool = False             # a rest that is not printed
 
 
@@ -164,13 +164,13 @@ def parse_item(text: str, with_beat: bool) -> tuple[tuple[int, Q] | None, Item]:
 
 
 def _decorated(text: str) -> tuple:
-    """'C#5?/diamond^2=100~' -> ((C#5, True), ('cautionary', 'diamond', '2', 100))."""
+    """'C#5?/diamond^2=100~' -> ((C#5, True), ('cautionary', 'diamond', '2', 100, False)); a _ hides the note."""
     m = _DECOR.match(text)
     courtesy = COURTESY[m.group(2) or ""]
     velocity = int(m.group(5) or 0)
     if m.group(5) and not 1 <= velocity <= 127:
         raise MusicError(f"velocity {velocity} in {text!r}: use 1 to 127")
-    return _head(m.group(1) + m.group(6)), (courtesy, m.group(3) or "", m.group(4) or "", velocity)
+    return _head(m.group(1) + m.group(7)), (courtesy, m.group(3) or "", m.group(4) or "", velocity, bool(m.group(6)))
 
 
 def _head(text: str) -> tuple:
@@ -283,7 +283,7 @@ def event_text(score: Score, e: Event, ids: bool = False, keyboard: bool = False
     else:
         heads = []
         for h in e.heads:
-            t = h.pitch.name + decor_text(h) + tie_text(e, h, keyboard)
+            t = h.pitch.name + decor_text(h) + "_" * unseen(h) + tie_text(e, h, keyboard)
             heads.append(f"{t}@{id_text('n', h.id)}" if ids else t)
         content = GRACE_TEXT.get(e.grace, "") + "+".join(heads)
     length = format_whole(score.quarters(e.display if e.grace else e.duration))

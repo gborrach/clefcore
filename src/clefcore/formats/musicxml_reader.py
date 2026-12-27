@@ -2275,7 +2275,7 @@ class _Reader:
                      kept=kept)
 
     def _head_look(self, e: ET.Element, tint: str, pitch: Pitch | None, tied: list, fingered: bool) -> Look:
-        look = (*((("color", tint),) if tint else ()), *self._position(e, pitch))
+        look = (*((("color", tint),) if tint else ()), *((("hidden", "yes"),) if e.get("print-object") == "no" else ()), *self._position(e, pitch))
         for x in tied:
             side = {"over": "above", "under": "below"}.get(x.get("orientation", ""), x.get("placement"))
             if x.get("type") in ("start", "continue") and side in SIDES:
@@ -2332,8 +2332,6 @@ class _Reader:
         """Details of a note that the score cannot hold and that change how it is read or played."""
         report, kind = self.report, kid.get("type")
         if e.keys():
-            if e.get("print-object") == "no":
-                report.missing("hidden note", bar)
             if e.get("pizzicato") == "yes":
                 report.missing("note pizzicato", bar)
             if e.get("time-only"):
@@ -2342,7 +2340,7 @@ class _Reader:
                 if e.get(name):
                     report.missing(f"note {name}", bar)
         notations = kid.get("notations")
-        if notations is not None and notations.get("print-object") == "no":
+        if notations is not None and notations.get("print-object") == "no" and e.get("print-object") != "no":
             report.missing("hidden notations", bar)
         size = kind.get("size", "full") if kind is not None else "full"
         if size not in ("full", "cue") and not grace and kid.get("cue") is None:       # grace notes and cues are small anyway

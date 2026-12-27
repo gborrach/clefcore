@@ -71,7 +71,8 @@ def example(entry, word: str) -> str:
 def search(query: str, entries: Iterable[Entry], most: int = 6) -> list[Match]:
     """The entries that speak of every word of the query, or of most of them, the best first."""
     words = re.findall(r"[a-z0-9#*]+", query.lower())
-    patterns = [_pattern(w) for w in ([w for w in words if w not in SMALL] or words)]
+    words = [w for w in words if w not in SMALL] or words
+    patterns, shared = [_pattern(w) for w in words], any(w in SAME for w in words)      # many entries hide something: `hide` is not the only one
     found = []
     for k, entry in enumerate(entries):
         lines = ((NAME, entry.name.replace("-", " ")), (NAME, WORDS.get(entry.name, "")), (SUMMARY, entry.summary), *entry.lines)
@@ -84,11 +85,11 @@ def search(query: str, entries: Iterable[Entry], most: int = 6) -> list[Match]:
                 if top[0] < SUMMARY and top[0] > best[0]:
                     best = top[0], _around(top[1], p)
         if seen:
-            found.append((-seen, -score, k, Match(entry, best[1], score == NAME * len(patterns))))
+            found.append((-seen, -score, k, Match(entry, best[1], score == NAME * len(patterns) and not (shared and entry.name in SAME))))
     if not found:
         return []
     found.sort(key=lambda x: x[:3])
-    return [m for seen, _, _, m in found if seen == found[0][0]][:most]
+    return [m for seen, _, _, m in found if seen == found[0][0]][:most + 2 * shared]
 
 
 def meant(word: str) -> str:

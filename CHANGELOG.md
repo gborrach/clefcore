@@ -42,6 +42,9 @@
 - A hairpin with no dynamic after it is played: the notes get one dynamic louder or softer (16 steps of velocity) by its end and stay there. A *rit.*, *rall.* or *accel.* with no tempo
   mark after it goes to three quarters or four thirds of the last tempo mark. Both changed nothing. Where a mark follows, it is still the end of the line
   ([#218](https://github.com/gborrach/clefcore/issues/218)).
+- Notes can be hidden: `hide violin/b3.1`, one note of a chord with `hide b3.1:E5`, or a passage, and `hide ... off`. They are not printed, and are still played, checked and counted.
+  `show` writes them with a low line, `E5_/4`, which `write` reads. MusicXML import and export keep them; import printed them like the others
+  ([#211](https://github.com/gborrach/clefcore/issues/211)).
 
 ## 0.4.0b1
 
