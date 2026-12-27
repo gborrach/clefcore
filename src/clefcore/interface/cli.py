@@ -137,6 +137,14 @@ def _sound_text(x: dict) -> str:
     return f"b{x['bar']} " + (" ".join(f"{k} {v}" for k, v in x.items() if k != "bar") or "auto")
 
 
+def _changes(r: dict) -> list[str]:
+    """The lines of `diff`: what went with a minus, what came with a plus."""
+    out = []
+    for b in r["bars"]:
+        out += [f"- {x}" for x in b["before"].splitlines()] + [f"+ {x}" for x in b["after"].splitlines()]
+    return out + [f"+ {m}" for m in r["marks_added"]] + [f"- {m}" for m in r["marks_removed"]]
+
+
 def human(command: str, r: dict) -> str:
     if command == "show":
         return r["text"] + (("\n" + r["marks"]) if r.get("marks") else "")
@@ -169,8 +177,10 @@ def human(command: str, r: dict) -> str:
         if not r["changed"]:
             return "\n".join(["nothing changed: " + r.get("reason", "")] + [f"left out {x}: already in force" for x in r["left_out"]] + r.get("notes", []))
         where = f"bars {_ranges(r['bars'])}" if r["bars"] else "marks"
-        head = f"would change {where}:\n{r['preview']}" if r.get("dry_run") else f"version {r['version']}: changed {where}"
-        return "\n".join([head] + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r.get("notes", []) + r["warnings"])
+        shown = _changes(r["diff"]) if "diff" in r else []
+        text = "\n".join(shown) if shown else r.get("preview", "")
+        head = f"would change {where}:\n{text}" if r.get("dry_run") else f"version {r['version']}: changed {where}"
+        return "\n".join([head] + ([] if r.get("dry_run") else shown) + [f"left out {x}: already in force" for x in r["left_out"]] + [f"dropped {x}" for x in r["dropped"]] + r.get("notes", []) + r["warnings"])
     if command == "compare":
         lines = list(r["structure"])
         for key, where in (("bars_missing", " of the reference"), ("bars_extra", "")):
@@ -245,11 +255,7 @@ def human(command: str, r: dict) -> str:
     if command == "log":
         return "\n".join(f"{v['version']:>4}  {v['time']}  {v['author']:<12} {v['message']}" for v in r["versions"])
     if command == "diff":
-        out = []
-        for b in r["bars"]:
-            out += [f"- {x}" for x in b["before"].splitlines()] + [f"+ {x}" for x in b["after"].splitlines()]
-        out += [f"+ {m}" for m in r["marks_added"]] + [f"- {m}" for m in r["marks_removed"]]
-        out = [x for x in out if x] or ["no differences" + (" in what was compared" if r["not_compared"] else "")]
+        out = _changes(r) or ["no differences" + (" in what was compared" if r["not_compared"] else "")]
         return "\n".join(out + [f"not compared: {x}" for x in r["not_compared"]])
     if command == "restore":
         return f"version {r['version']}: restored version {r['restored']}"

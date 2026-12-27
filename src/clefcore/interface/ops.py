@@ -354,28 +354,28 @@ def info(path: str) -> dict:
 
 @_operation
 def write(path: str, text: str, fill: bool = False, dry_run: bool = False, author: str = "user",
-          message: str = "") -> dict:
+          message: str = "", diff: bool = False) -> dict:
     lines = score_bars(text)
     if not lines:
         raise ClefcoreError(2, "give a line for each voice, e.g. `11 b1: C4/4 D4 E4/2 | F4/1`")
     prefix = "write --fill " if fill else "write "
-    return edit(path, [prefix + line for line in lines], dry_run, author, message)
+    return edit(path, [prefix + line for line in lines], dry_run, author, message, diff)
 
 
 @_operation
 def append(path: str, lane: str, text: str, start: str = "", dry_run: bool = False, author: str = "user",
-           message: str = "", bar: str = "") -> dict:
+           message: str = "", bar: str = "", diff: bool = False) -> dict:
     if start and bar:
         raise ClefcoreError(2, "give `from` an address or `in` a bar, not both: an address names its bar")
     where = f" from {start}" if start else f" in b{str(bar).removeprefix('b')}" if bar else ""
     items = " ".join(score_bars(text))
     if not items:
         raise ClefcoreError(2, "give notes one after the other, e.g. `C4/4 D4/8 E4`")
-    return edit(path, [f"append {lane}{where}: {items}"], dry_run, author, message)
+    return edit(path, [f"append {lane}{where}: {items}"], dry_run, author, message, diff)
 
 
 @_operation
-def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "user", message: str = "") -> dict:
+def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "user", message: str = "", diff: bool = False) -> dict:
     # a string of several lines holds a command on each, as a file does; a text in double quotes may have lines of its own
     commands = [c.strip() for text in commands for c in re.findall(r'(?:"(?:\\.|[^"\\])*"|[^\r\n])+', text)]
     commands = [c for c in commands if c and not c.startswith("#")]
@@ -405,6 +405,9 @@ def edit(path: str, commands: list[str], dry_run: bool = False, author: str = "u
     data = {"changed": result.changed, "bars": result.bars, "warnings": [str(w) for w in result.warnings],
             "dropped": list(result.dropped), "left_out": list(result.left_out),
             "notes": list(result.notes) + [f"to print it all the same: {x} --force" for x in result.left_out if x.startswith(("meter ", "key "))]}
+    if diff:
+        from ..review.changes import changes
+        data["diff"] = {k: v for k, v in changes(project.score, result.score).items() if k not in ("same", "not_compared")}
     clip_changed = result.clipboard != project.clipboard
     if clip_changed and not dry_run:
         project.clipboard = result.clipboard
