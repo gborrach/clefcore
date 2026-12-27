@@ -48,6 +48,8 @@
 - A score can be drawn at concert pitch, for a conductor: `concert-pitch on`. The drawing, the graphics view and the exported score are then as the instruments sound. The sound, the commands
   and the bar text do not change, and `export --parts clarinet` still gives the part that the player reads. MusicXML import and export keep the choice, with the transposition and the clef
   of each part; it was reported as `concert-score` ([#213](https://github.com/gborrach/clefcore/issues/213)).
+- A MIDI file with a tempo after its last note is read. It was refused, also when Clefcore had written it from a score that ends with empty bars. Such a tempo, and a
+  key or a meter there, is left out and named in the report: the file does not say how many empty bars follow.
 
 ## 0.4.0b1
 

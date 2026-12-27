@@ -838,6 +838,9 @@ def read_midi(path: str | Path, quantize: str = "auto"):
         start += current.length
         if len(bars) > 10000:
             raise MusicError("the MIDI file is longer than 10000 bars")
+    for what, changes in (("meter", meters_t), ("key", keys_t), ("tempo", tempos_t)):
+        if late := sum(q(t) >= start for t, _ in changes):
+            report.alter(f"{what} changes after the last note: {late} left out, because no bar is there")
     keys = [(0, keys_t[0][1] if keys_t and keys_t[0][0] == 0 else Key(0))]
     for t, key in keys_t:
         index = next((i for i, b in enumerate(bars) if b.start <= q(t) < b.end), None)
@@ -905,7 +908,7 @@ def read_midi(path: str | Path, quantize: str = "auto"):
         parts += (part,)
     if not parts:
         raise MusicError("the MIDI file has no notes")
-    tempos = tuple(Tempo(q(t), (Q(60_000_000) / us).limit_denominator(100), Q(1)) for t, us in tempos_t)
+    tempos = tuple(Tempo(q(t), (Q(60_000_000) / us).limit_denominator(100), Q(1)) for t, us in tempos_t if q(t) < start)
     if any(t.at % 1 for t in tempos):
         report.notes.append("tempo changes inside beats are kept at their exact positions")
     score = from_quarters(Score((), parts, tuple(bars), tuple(meters), tuple(keys), tempos, (), counter[0]))

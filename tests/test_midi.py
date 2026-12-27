@@ -1,6 +1,8 @@
 """MIDI of the notes as written, there and back."""
 import pytest
 
+from clefcore.interface import ops
+
 from helpers import piece, score_of
 
 
@@ -41,3 +43,20 @@ def test_midi_import_splits_the_hands_note_by_note(tmp_path):
     s = score_of("write b1 | R1: 1 F#5 1 | L1: 1 B2 1", bars=1, parts=("piano",))
     (tmp_path / "m.mid").write_bytes(to_midi(s))
     assert show(read_midi(tmp_path / "m.mid")[0]) == "b1 | R1: 1 F#5 1 | L1: 1 B2 1"
+
+
+@pytest.mark.parametrize("commands, left_out", [
+    (["tempo b2 90"], ["tempo"]), (["tempo b5 90", "tempo b6 100"], ["tempo", "tempo"]), (["key b5 D"], ["key"]), (["meter b5 3/4"], ["meter"]),
+    (["tempo b5 90", "key b5 D", "meter b5 3/4"], ["meter", "key", "tempo"]), (["tempo b1.4 90", "tempo b1 80"], [])])
+def test_signs_in_the_empty_bars_at_the_end_are_reported(tmp_path, commands, left_out):
+    """A MIDI file does not say how many empty bars follow the last note, so a sign there has no bar. The file was refused for a tempo."""
+    source, midi, back = (str(tmp_path / name) for name in ("a.clef", "a.mid", "b.clef"))
+    ops.new(source, bars=6, parts="violin")
+    ops.write(source, "11 b1: C5/1")
+    ops.edit(source, commands)
+    ops.export(source, midi)
+    answer = ops.import_file(midi, back)
+    assert answer["bar_count"] == 1 and ops.check(back)["valid"]
+    said = [x for x in answer["report"]["altered"] if "after the last note" in x]
+    assert [x.split()[0] for x in said] == list(dict.fromkeys(left_out))
+    assert answer["lossless"] == (not left_out)
