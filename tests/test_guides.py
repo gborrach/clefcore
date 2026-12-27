@@ -109,12 +109,17 @@ def test_every_section_with_code_is_run():
 
 def test_readme(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    assert run((ROOT / "README.md").read_text(encoding="utf-8"))
-    assert Project.open("song.clef").log()["version"] == 2                 # the refused batch left no version
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    source = (DOCS / "assets/examples/waltz.musicxml").read_text(encoding="utf-8")
+    Path("waltz.musicxml").write_text(source, encoding="utf-8")
+    assert run(readme)
+    assert Project.open("waltz.clef").log()["version"] == 1                # the refused batch left no version
+    shown = re.search(r"--marks\n```\n\n```\n(.*?)```", readme, re.S)[1]
+    assert f"take {len(shown)} characters" in readme and f"takes {len(source):,}." in readme
 
 
 def test_the_readme_and_the_home_page_say_the_same_about_other_programs():
-    title = "Scope"
+    title = "Built-in features and integrations"
     readme, home = (page.read_text(encoding="utf-8").partition(f"## {title}\n")[2].partition("## ")[0]
                     for page in (ROOT / "README.md", DOCS / "Home.md"))
     table = [line for line in readme.splitlines() if line.startswith("|")]

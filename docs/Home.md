@@ -79,7 +79,7 @@ These pages describe the `main` branch. The [changelog](../CHANGELOG.md) lists u
 
 </div>
 
-## Scope
+## Built-in features and integrations
 
 <div align="center">
 
