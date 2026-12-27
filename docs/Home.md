@@ -6,8 +6,9 @@
 
 <p align="center"><img src="assets/figures/logo-card.png" alt="clefcore" width="480"></p>
 
-Write music in plain text, validate each change and keep the score and its history in one
-`.clef` file. Use the same editing language from the command line, Python or an MCP client.
+Clefcore is an engine for programs and agents, and not a notation application. It applies a batch of edits whole or not at all, shows
+what changed in each bar with `diff`, and checks a score against another one with `compare`. The score and its history are in one
+`.clef` file, or in memory. Music is written in plain text, in the same way from the command line, Python or an agent.
 
 ```
 R1 b1: F#5/4 A5 D6

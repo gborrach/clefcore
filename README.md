@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/assets/figures/logo-card.png" alt="clefcore" width="480"></h1>
 
-<p align="center"><strong>Write, edit and verify music scores from code.</strong><br>
-A lightweight music notation engine with version history for agents and programs.</p>
+<p align="center"><strong>Edit music scores from code, see what changed in each bar, and check the result.</strong><br>
+An engine for any program or agent, not a notation application.</p>
 
 <p align="center">
   <a href="https://pypi.org/project/clefcore/"><img src="https://img.shields.io/pypi/v/clefcore" alt="PyPI version"></a>
@@ -16,17 +16,51 @@ A lightweight music notation engine with version history for agents and programs
   <a href="#install">Install</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
+  <a href="#ways-to-use-it">Ways to use it</a> ·
   <a href="#performance">Performance</a> ·
   <a href="#mcp-server">MCP</a> ·
   <a href="#scope">Scope</a> ·
   <a href="#documentation">Docs</a>
 </p>
 
-- **Zero core dependencies.** Write, edit and export scores using the Python standard library.
-- **Atomic edits.** Clefcore validates each batch. If a command fails, the score stays unchanged.
-- **Version history.** Inspect changes by bar, tag versions and undo edits in one `.clef` file.
+- **Atomic edits.** Clefcore validates each batch. If a command fails or the result breaks a rule of notation, the score stays unchanged.
+- **History and differences.** Every batch is a version in one `.clef` file. `diff` shows what your edits changed, bar by bar, and `undo` takes them back.
+- **Verification.** `compare` checks the score against another one, such as the original or a second source, in its notes, signs and texts.
+- **Zero core dependencies.** Reading, editing and writing MusicXML and MIDI need only the Python standard library.
 
 <p align="center"><img src="docs/assets/figures/demo.gif" alt="Demo without sound, in five requests to an agent that runs clefcore. It writes the opening theme of Haydn's Trumpet Concerto, adds the string parts on a piano, then dynamics, slurs and staccato, and changes the trumpet in C into a trumpet in E flat. Each command prints the version it made, and the score below changes. At the end clefcore exports a MusicXML and a MIDI file, which other applications draw and play." width="700"></p>
+
+### An edit, and what it changed
+
+The first two lines make a score with two bars. To edit a score of yours, write `clefcore import FILE.musicxml minuet.clef` in their place.
+
+```bash
+clefcore new minuet.clef --parts violin --meter 3/4 --key G --bars 2
+clefcore write minuet.clef '11 b1: D5/4 G4/8 A4 B4 C5 | D5/4 G4 G4'
+clefcore edit minuet.clef 'pitch b2.3:G4 A4' 'dyn b2.1 f'
+```
+
+```bash
+clefcore diff minuet.clef 1 2
+```
+
+```
+- 11 b2: D5/4 G4 G4
++ 11 b2: D5/4 G4 A4
++ dyn b2.1 f
+```
+
+An edit that breaks the score is refused as a whole, and the error says which command to correct:
+
+```bash
+clefcore edit minuet.clef 'dyn b1.1 p' 'tie b2.2'
+```
+
+```
+error: the result is not valid: violin.11 b2: the tie on G4 does not reach the same pitch in the next chord: A4 follows in b2
+  command 2: tie b2.2
+  suggestion: write both notes in one call, e.g. `write R1 b1: C5/2 D5~ | D5/2 r`, or add `tie R1/b1.3:D5` when the next note is there
+```
 
 ## Install
 
@@ -131,7 +165,7 @@ notation program to finish the engraving.
 
 ### Rejected edits
 
-Take the violin score from the first example. Send a valid dynamic and a broken tie, from a B to a C, in the same batch.
+Take `song.clef`, the violin score of the [Python example](#from-python). Send a valid dynamic and a broken tie, from a B to a C, in the same batch.
 
 ```python
 from clefcore import ClefcoreError, Project
@@ -160,18 +194,34 @@ data.
 
 | Area | Capabilities |
 |:---|:---|
+| Editing | A batch applies whole or not at all, and can be tried first. Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
+| History | `diff` shows what changed between two versions of a project. Blame, tags, restore, undo, redo, revert and merge |
+| Verification | `compare` shows where two scores differ, bar by bar: notes, signs and texts. `check` lists what breaks a rule of notation |
 | Notation | Multiple parts, up to four voices per staff, chords, tuplets, grace notes, ties and slurs |
 | Expression | Dynamics, hairpins, ornaments, articulations, bowings, pedal, fingering, chord symbols, figured bass and lyrics |
 | Look | Sides of signs, stems, lines, colours, small notes, hidden rests, notes on the other staff, bold, italic and framed words, tuplet numbers, title-page texts |
 | Structure | Pickups, meter and key changes, music without a meter and cadenzas, repeats, voltas, jumps, system and page breaks |
-| Editing | Transpose, copy between instruments, replace pitches, regroup durations and unfold repeats |
 | Views | What is written, seen and heard, as JSON with shared note ids that edit commands accept |
 | Playback | Repeats, dynamics, tempo lines, fermatas, grace notes, trills, mordents, turns, tremolos, arpeggios, glissandos and harmonics in MIDI |
-| History | Diff, blame, tags, restore, undo, redo, revert and merge |
 | Combining | Join scores end to end or overlay them as separate parts |
-| Verification | Validate edits and compare notes, signs and texts against a reference, bar by bar |
 | Percussion | Drum sets and single instruments, written by the name of each sound |
 | Formats | MusicXML and MXL, MIDI, Humdrum `**kern` export and lossless `.cleft` text |
+
+</div>
+
+## Ways to use it
+
+The same operations, checks and messages in each of them. [Build on Clefcore](docs/Embedding.md) helps you choose, with a complete program.
+
+<div align="center">
+
+| From | With |
+|:---|:---|
+| A Python program | [`Project`](docs/Python-API.md), with the score in a file or in memory |
+| A terminal, a script or another language | The [command line](docs/CLI.md), with `--json` for answers in a fixed format |
+| An agent | The [MCP server](docs/MCP.md) and a skill. [Agents](docs/Agents.md) has the steps for each client and says which were tried: so far, Claude Code |
+| A program that calls a model itself | [`Tools`](docs/Tool-calling.md), the functions for the model in the forms of the usual APIs |
+| A desktop application | [One file](docs/MCP.md#desktop-applications) to open, where the application supports it |
 
 </div>
 
@@ -271,7 +321,7 @@ refuses a file that loses any of them. Fonts and page positions are left out wit
 |:---|:---|
 | Learning | [Getting started](docs/Getting-started.md) · [Bar text](docs/Bar-text.md) · [Illustrated examples](docs/Examples.md) · [Workflows](docs/Workflows.md) |
 | Looking things up | [Commands](docs/Commands.md) · [Invariants](docs/Invariants.md) · [Playback](docs/Playback.md) · [History](docs/History.md) · [Views](docs/Views.md) |
-| Interfaces | [CLI](docs/CLI.md) · [Python API](docs/Python-API.md) · [MCP](docs/MCP.md) · [Agents](docs/Agents.md) · [Tool calling](docs/Tool-calling.md) · [Answers](docs/Answers.md) |
+| Interfaces | [CLI](docs/CLI.md) · [Python API](docs/Python-API.md) · [MCP](docs/MCP.md) · [Agents](docs/Agents.md) · [Tool calling](docs/Tool-calling.md) · [Answers](docs/Answers.md) · [Build on Clefcore](docs/Embedding.md) |
 | Exchanging scores | [Import and export](docs/Import-export.md) · [music21, Verovio and partitura](docs/Other-libraries.md) |
 | Internals | [Model](docs/Model.md) · [Files](docs/Files.md) · [Performance](docs/Performance.md) |
 
