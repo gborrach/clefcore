@@ -23,6 +23,12 @@ by the client. Use this entry in the client configuration.
 Use the absolute path to the executable if it is absent from the client's
 PATH. The default author is `agent:mcp`.
 
+`--folder` names the only folder that the server reads and writes, for a client that you do not want to let near other files:
+`"args": ["mcp", "--folder", "/path/to/scores"]`. File names are then relative to it, and a name outside it is refused, also through a link. Without it the
+server uses any file that you can use yourself.
+
+A program that calls a model itself, without MCP, gets the same tools from [Python](Tool-calling.md).
+
 ## Workflow
 
 The answer to `initialize` has `instructions`: the workflow, the bar text and the addresses in short, for the agent to read as it
@@ -153,4 +159,4 @@ See [CLI](CLI.md), [Commands](Commands.md) and [Bar text](Bar-text.md).
 
 ---
 
-← [Python API](Python-API.md) · [Documentation](Home.md) · [Answers](Answers.md) →
+← [Python API](Python-API.md) · [Documentation](Home.md) · [Tool calling](Tool-calling.md) →

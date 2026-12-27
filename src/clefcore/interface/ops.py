@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import __version__
 from .. import files as disk
-from ..files import InMemory
+from ..files import Folder, InMemory
 from ..editing.edit import EditError, apply_batch, apply_command
 from ..adapters.extras import MissingComponent
 from ..score.instruments import TABLE as INSTRUMENTS
@@ -100,6 +100,31 @@ class Session:
 
 
 SESSION: ContextVar[Session | None] = ContextVar("session", default=None)
+
+
+def folder(path: str | os.PathLike[str]) -> Folder:
+    """The only folder whose files a model may use."""
+    if not Path(path).is_dir():
+        raise ClefcoreError(6, f"no folder {path}")
+    return Folder(path)
+
+
+def places(only: Folder, names: dict[str, Any]) -> dict[str, Any]:
+    """The full path of each file that a call names, or of each in a list, when all are in the folder."""
+    try:
+        return {k: [only.place(x) for x in v] if isinstance(v, list) else only.place(v) for k, v in names.items()}
+    except disk.Outside as exc:
+        raise ClefcoreError(6, str(exc)) from None
+
+
+@contextmanager
+def only_in(only: Folder | None):
+    """Hold the operations inside to the files of a folder."""
+    token = disk.ONLY_IN.set(only)
+    try:
+        yield
+    finally:
+        disk.ONLY_IN.reset(token)
 
 
 def _open(path: str) -> Project:
@@ -196,9 +221,18 @@ def _operation(fn):
     return run
 
 
+def _allowed(name: str) -> None:
+    """Refuse a name that the operation made up, such as that of a page, when a model may not use that file."""
+    try:
+        disk.allow(name)
+    except disk.Outside as exc:
+        raise ClefcoreError(6, str(exc)) from None
+
+
 def _protect(*files: str) -> None:
     """Refuse to write an exported, drawn or aligned file over a project, whose history would be lost."""
     for name in files:
+        _allowed(name)
         if name.lower().endswith(".clef"):
             raise ClefcoreError(6, f"{name} names a project (.clef), which only project operations write; "
                                    "choose another file name, or copy the .clef file to keep a duplicate")

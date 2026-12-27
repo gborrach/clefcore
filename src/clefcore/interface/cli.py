@@ -68,6 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
         "topic", nargs="?", default="", help="a command, e.g. export or slur (default: this overview)")
     server = sub.add_parser("mcp", help="run the MCP server on standard input and output")
     server.add_argument("--all-tools", action="store_true", help="list every tool from the start, not only the common ones")
+    server.add_argument("--folder", default="", help="the only folder to read and write; file names are relative to it (default: any file)")
     return parser
 
 
@@ -374,7 +375,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "mcp":
         from .mcp import serve
-        return serve(all_tools=args.all_tools)
+        try:
+            return serve(all_tools=args.all_tools, folder=args.folder)
+        except ops.ClefcoreError as exc:                  # no such folder
+            return _fail(exc, False)
     try:
         result = run(args)
     except ops.ClefcoreError as exc:

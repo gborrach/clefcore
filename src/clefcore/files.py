@@ -9,6 +9,7 @@ import secrets
 import stat
 import threading
 from collections.abc import Iterator
+from contextvars import ContextVar
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import IO
@@ -39,6 +40,42 @@ class InMemory(str):
 
     def put(self, data: bytes) -> None:
         self.data, self.state = data, self.state + 1
+
+
+class Outside(Exception):
+    """A file that may not be used, with the reason."""
+
+
+class Folder:
+    """The only folder whose files may be read and written, also through links; without one, no file may."""
+
+    def __init__(self, root: str | Path | None) -> None:
+        self.root = None if root is None else Path(root).resolve()
+
+    def place(self, name: str) -> str:
+        """The full path of a file, whose name is relative to the folder."""
+        if self.root is None:
+            raise Outside(f"{name}: no file can be read or written here; the tools work on the score in memory")
+        try:
+            found = (self.root / name).resolve()                 # follows links, also in a name with ..
+            if "\0" not in name and found.is_relative_to(self.root):       # Windows resolves such a name too
+                return str(found)
+        except (OSError, RuntimeError, ValueError):             # a loop of links, or a name that no file can have
+            pass
+        raise Outside(f"{name} is outside the folder of the scores; give a name in that folder, such as song.clef")
+
+    def short(self, text: str) -> str:
+        """A text with the files named as in `place`."""
+        return text if self.root is None else text.replace(os.path.join(self.root, ""), "")
+
+
+ONLY_IN: ContextVar[Folder | None] = ContextVar("only_in", default=None)       # what `place` checks for the operation that runs; None: no limit
+
+
+def allow(path: str | Path) -> None:
+    """Refuse a file that the operation that runs may not write. It is for the names that an operation makes up, such as those of pages."""
+    if (folder := ONLY_IN.get()) is not None and not isinstance(path, InMemory):
+        folder.place(str(path))
 
 
 def exists(path: str | Path) -> bool:

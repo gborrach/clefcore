@@ -123,8 +123,25 @@ def _error(mid: Any, code: int, message: str) -> dict:
     return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
 
 
+def instructions(all_tools: bool = False, folder: ops.Folder | None = None, opened: bool = False) -> str:
+    """What an agent should read before its first call; `opened`: the project is chosen already."""
+    text = INSTRUCTIONS.replace(FINDS_TOOLS, "") if all_tools else INSTRUCTIONS
+    if opened:
+        text = re.sub(r"1\. First .*? work on it\. Then `info`", "1. The project is open already. `info`", text)
+    if folder is not None and folder.root is None:
+        text = re.sub(r"\n4\. `export` to \S+ or \S+\. ", "\n4. ", text).replace(" `render` draws the bars.", "")
+    elif folder is not None:
+        text = text.replace("(MusicXML, MIDI): the other tools work on it.", "(MusicXML, MIDI), all in one folder.")
+    return text
+
+
+class NotCalled(Exception):
+    """A call that names no tool."""
+
+
 class Server:
-    def __init__(self, author: str = "", all_tools: bool = False) -> None:
+    def __init__(self, author: str = "", all_tools: bool = False, folder: ops.Folder | None = None) -> None:
+        self.folder = folder                                     # the only one whose files the calls may use; None: any
         self.all_tools = all_tools                               # list them all; otherwise two tools call those that are not listed
         self.project: str | None = None
         self.session = ops.Session()
@@ -140,16 +157,58 @@ class Server:
         if op is None:
             raise ops.ClefcoreError(2, f"unknown tool {name}")
         values = {p.arg: a[p.arg] for p in op.params if p.arg in a}
+        if self.folder is not None:
+            values.update(ops.places(self.folder, {p.arg: values[p.arg] for p in op.params if p.file and values.get(p.arg)}))
         if op.name == "guide":
             return guide(**values, all_tools=self.all_tools)
         path = self._need() if op.project else None
         # reading never changes a project, not even when it fails; `export` and the images write other files
         reads = op.effect == "reads" or op.name in ("export", "render", "proof")
-        with self.session.call(path or str(values.get(op.opens) or ""), reads):
+        with ops.only_in(self.folder), self.session.call(path or str(values.get(op.opens) or ""), reads):
             result = call(op, path, values, self.author)
         if op.opens:
             self.project = values[op.opens]
         return result
+
+    def answer(self, name: Any, args: dict) -> tuple[str, bool]:
+        """The answer of a tool as text, and whether it is an error."""
+        problems = []
+        if isinstance(name, str) and name in THROUGH:
+            problems, through = _type_errors(RUN["inputSchema"], args), name
+            if not problems:
+                name, args = args["tool"], args.get("arguments", {})
+                if name not in BY_TOOL:
+                    problems = [f"no tool is called {name}; call `guide` with a word for what you want as `topic`"]
+                elif caller(BY_TOOL[name]) != through:       # a client may allow every call that only reads
+                    what = "only reads" if through == "run_write" else "can write"
+                    problems = [f"{name} {what}, so {through} does not call it; call it with `{caller(BY_TOOL[name])}`"]
+        elif name == "run":                                  # its name until 0.4.0b1
+            raise NotCalled("run is now two tools: run_read for those that only read, such as diff, and run_write for the others")
+        elif not isinstance(name, str) or name not in BY_TOOL:
+            raise NotCalled(f"unknown tool {name}")
+        tool = next((t for t in TOOLS if t["name"] == name), None)
+        problems = problems or _type_errors(tool["inputSchema"], args)
+        if problems:
+            data, is_error = ops.ClefcoreError(2, "; ".join(problems)).to_dict(), True
+        else:
+            try:
+                data, is_error = shorten(self._named(lean(self.call(name, args), BY_TOOL[name])), BY_TOOL[name]), False
+            except ops.ClefcoreError as exc:
+                data, is_error = self._named(for_mcp_error(exc.to_dict(), BY_TOOL[name])), True
+            except Exception as exc:  # a server must survive a failing call
+                data, is_error = ops.ClefcoreError(3, f"internal error: {type(exc).__name__}: {exc}").to_dict(), True
+        text = dump(data)
+        for way in THROUGH.values() if self.all_tools else ():
+            text = text.replace(way, "")
+        return text, is_error
+
+    def _named(self, value: Any) -> Any:
+        """An answer with the files named as the calls name them, relative to the folder."""
+        if self.folder is None:
+            return value
+        if isinstance(value, dict):
+            return {k: self._named(v) for k, v in value.items()}
+        return [self._named(v) for v in value] if isinstance(value, list) else self.folder.short(value) if isinstance(value, str) else value
 
     def handle(self, msg: dict) -> dict | None:
         method, mid = msg.get("method"), msg.get("id")
@@ -160,7 +219,7 @@ class Server:
         if method == "initialize":
             result: Any = {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
                            "serverInfo": {"name": "clefcore", "version": __version__},
-                           "instructions": INSTRUCTIONS.replace(FINDS_TOOLS, "") if self.all_tools else INSTRUCTIONS}
+                           "instructions": instructions(self.all_tools, self.folder)}
         elif method == "ping":
             result = {}
         elif method == "tools/list":
@@ -173,35 +232,10 @@ class Server:
             args = {} if args is None else args
             if not isinstance(args, dict):
                 return _error(mid, -32602, "arguments must be an object")
-            problems = []
-            if isinstance(name, str) and name in THROUGH:
-                problems, through = _type_errors(RUN["inputSchema"], args), name
-                if not problems:
-                    name, args = args["tool"], args.get("arguments", {})
-                    if name not in BY_TOOL:
-                        problems = [f"no tool is called {name}; call `guide` with a word for what you want as `topic`"]
-                    elif caller(BY_TOOL[name]) != through:       # a client may allow every call that only reads
-                        what = "only reads" if through == "run_write" else "can write"
-                        problems = [f"{name} {what}, so {through} does not call it; call it with `{caller(BY_TOOL[name])}`"]
-            elif name == "run":                                  # its name until 0.4.0b1
-                return _error(mid, -32602, "run is now two tools: run_read for those that only read, such as diff, and run_write for the others")
-            elif not isinstance(name, str) or name not in BY_TOOL:
-                return _error(mid, -32602, f"unknown tool {name}")
-            tool = next((t for t in TOOLS if t["name"] == name), None)
-            problems = problems or _type_errors(tool["inputSchema"], args)
-            if problems:
-                data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": "; ".join(problems), "exit_code": 2}, True
-            else:
-                try:
-                    data, is_error = shorten(lean(self.call(name, args), BY_TOOL[name]), BY_TOOL[name]), False
-                except ops.ClefcoreError as exc:
-                    data, is_error = for_mcp_error(exc.to_dict(), BY_TOOL[name]), True
-                except Exception as exc:  # a server must survive a failing call
-                    data, is_error = {"schema": ops.SCHEMA, "ok": False, "error": f"internal error: {type(exc).__name__}: {exc}",
-                                      "exit_code": 3}, True
-            text = dump(data)
-            for way in THROUGH.values() if self.all_tools else ():
-                text = text.replace(way, "")
+            try:
+                text, is_error = self.answer(name, args)
+            except NotCalled as exc:
+                return _error(mid, -32602, str(exc))
             result = {"content": [{"type": "text", "text": text}], "isError": is_error}
         else:
             return _error(mid, -32601, f"unknown method {method}")
@@ -223,8 +257,8 @@ def _answer(server: Server, line: str | bytes) -> dict | None:
         return _error(msg.get("id"), -32603, f"internal error: {exc}")
 
 
-def _run(lines, send, all_tools: bool = False) -> None:
-    server = Server(all_tools=all_tools)
+def _run(lines, send, all_tools: bool = False, folder: ops.Folder | None = None) -> None:
+    server = Server(all_tools=all_tools, folder=folder)
     for line in lines:
         line = line.strip()
         reply = _answer(server, line) if line else None
@@ -232,17 +266,18 @@ def _run(lines, send, all_tools: bool = False) -> None:
             send(dump(reply) + "\n")
 
 
-def serve(stdin=None, stdout=None, all_tools: bool = False) -> int:
+def serve(stdin=None, stdout=None, all_tools: bool = False, folder: str = "") -> int:
     """Answer the messages of standard input until it ends. The protocol uses the streams' bytes, in
     UTF-8 whatever the locale, and keeps standard output for itself: anything a library prints
     goes to standard error."""
+    only = ops.folder(folder) if folder else None
     if stdin is not None or stdout is not None:                  # streams of text, for embedding
         target = stdout or sys.stdout
 
         def send_text(text: str) -> None:
             target.write(text)
             target.flush()
-        _run(stdin or sys.stdin, send_text, all_tools)
+        _run(stdin or sys.stdin, send_text, all_tools, only)
         return 0
     sys.stdout.flush()
     protocol = os.dup(1)
@@ -253,7 +288,7 @@ def serve(stdin=None, stdout=None, all_tools: bool = False) -> int:
         while data:
             data = data[os.write(protocol, data):]
     try:
-        _run(sys.stdin.buffer, send, all_tools)
+        _run(sys.stdin.buffer, send, all_tools, only)
     except (BrokenPipeError, KeyboardInterrupt):
         pass                                                     # the client has gone
     finally:

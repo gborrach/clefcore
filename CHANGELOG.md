@@ -62,6 +62,11 @@
 - A batch that fails says every command that failed, not only the first: `failed` has the number, the text, the error and the suggestion of each, up to 20, and `may_follow` marks an
   error that may be there only because an earlier command failed. It is the same for `edit` and `write`, with `--dry-run`, and from the command line, Python and MCP. The exit code and
   the fields of the first error are as before ([#239](https://github.com/gborrach/clefcore/issues/239)).
+- `Tools` gives the tools of the MCP server to a program that calls a model itself, without MCP: `definitions` lists them in the forms that the APIs of models expect, and `call` runs one and
+  returns the same answer as the server, errors included. A call can read and write only in the folder that the program gives, and without one it works on a project in memory. The new page
+  [Tool calling](docs/Tool-calling.md) has a complete program ([#232](https://github.com/gborrach/clefcore/issues/232)).
+- `clefcore mcp --folder DIR` holds the server to one folder: names are relative to it, and a file outside it is refused, also through a link
+  ([#232](https://github.com/gborrach/clefcore/issues/232)).
 
 ## 0.4.0b1
 
