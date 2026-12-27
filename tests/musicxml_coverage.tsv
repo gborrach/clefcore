@@ -42,6 +42,7 @@ defaults	appearance			layout
 defaults	music-font			layout
 defaults	word-font			layout
 defaults	lyric-font			layout
+*	lyric-font	font-style	italic	reported
 *	lyric-font	name		layout
 *	lyric-font	number		layout
 defaults	lyric-language			layout
@@ -275,7 +276,7 @@ note	notehead		none	graphics
 note	notehead		normal	usual
 *	notehead	color		graphics
 *	notehead	filled	yes	reported
-*	notehead	filled	no	usual
+*	notehead	filled	no	usual	reported on a quarter note or shorter
 *	notehead	parentheses	yes	reported	with a normal note head they are kept
 *	notehead	parentheses	no	usual
 note	notehead-text			kept
@@ -290,7 +291,7 @@ note	notations			usual
 *	notations	print-object	yes	usual
 *	notations	print-object	no	reported
 note	lyric			notation+graphics
-*	lyric	name		layout
+*	lyric	name		reported	a name that is not a number
 *	lyric	number		notation+graphics
 *	lyric	print-object	no	reported
 *	lyric	print-object	yes	usual
@@ -420,7 +421,8 @@ barline	repeat			notation+graphics+playback
 *	repeat	direction	backward	usual
 *	repeat	direction	forward	notation+graphics+playback
 *	repeat	times		notation+graphics+playback
-*	repeat	winged		layout
+*	repeat	winged		reported
+*	repeat	winged	none	usual
 virtual-instrument	virtual-library			metadata
 virtual-instrument	virtual-name			metadata
 pitch	step			notation+graphics+playback
@@ -496,6 +498,7 @@ lyric	syllabic			notation+graphics
 lyric	syllabic		single	usual
 lyric	syllabic		end	notation
 lyric	text			notation+graphics
+lyric	text	font-style	italic	reported
 lyric	elision			usual
 lyric	extend			notation+graphics
 lyric	laughing			reported
@@ -505,8 +508,12 @@ lyric	end-paragraph			reported
 lyric	footnote			reported
 lyric	level			reported
 direction-type	rehearsal			notation+graphics
+*	rehearsal	enclosure		reported
+*	rehearsal	enclosure	square|rectangle	usual
 direction-type	segno			notation+graphics
+*	segno	smufl		reported	another drawing
 direction-type	coda			notation+graphics
+*	coda	smufl		reported	another drawing
 direction-type	words			notation+graphics
 *	words	color		graphics
 *	words	font-weight	bold	graphics
@@ -587,7 +594,7 @@ transpose	diatonic			usual	without it the steps follow from the semitones
 transpose	chromatic			notation+graphics+playback
 transpose	octave-change			notation+playback
 transpose	double			reported
-measure-style	multiple-rest			layout
+measure-style	multiple-rest			usual	reported when it counts more than one bar: they are written out
 *	multiple-rest	use-symbols		layout
 measure-style	measure-repeat			graphics
 *	measure-repeat	slashes		layout

@@ -142,9 +142,9 @@ def contexts() -> dict[tuple[str, str], tuple[tuple[str, ...], object]]:
 _TEXT = {"step": "C", "xs:date": "2020-01-01", "yyyy-mm-dd": "2020-01-01", "beats": "4", "percent": "50", "color": "#FF0000",
          "staff-line": "2", "staff-line-position": "2", "octave": "4", "trill-beats": "8", "xs:ID": "x1", "xs:IDREF": "P1",
          "xs:anyURI": "x.png", "xlink:href": "http://x.example/", "xml:lang": "it", "xml:space": "preserve",
-         "accordion-middle": "2", "tremolo-marks": "3", "smufl-glyph-name": "segno", "smufl-coda-glyph-name": "coda",
+         "accordion-middle": "2", "tremolo-marks": "3", "smufl-glyph-name": "segno", "smufl-coda-glyph-name": "codaSquare",
          "smufl-accidental-glyph-name": "accidentalSharp", "smufl-lyrics-glyph-name": "lyricsElision",
-         "smufl-pictogram-glyph-name": "pictGlsp", "smufl-segno-glyph-name": "segno", "smufl-wavy-line-glyph-name": "wiggleTrill",
+         "smufl-pictogram-glyph-name": "pictGlsp", "smufl-segno-glyph-name": "segnoSerpent1", "smufl-wavy-line-glyph-name": "wiggleTrill",
          "xs:token": "x", "xs:string": "text", "xs:NMTOKEN": "x", "comma-separated-text": "x", "non-negative-decimal": "20",
          "positive-decimal": "20", "midi-128": "9", "rotation-degrees": "30", "distance-type": "beam", "line-width-type": "beam",
          "glyph-type": "quarter-rest", "font-size": "12", "tenths": "10"}
