@@ -1,9 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.4.0b2
 
-- Import keeps the rhythm of a tuplet that does not last a power of two, such as five dotted 16ths in the time of four or a syncopated triplet over three
-  quarters. It rounded the notes to 64ths ([#206](https://github.com/gborrach/clefcore/issues/206)).
+### What to change when you upgrade
+
+Projects of every earlier version open as before.
+
+- **`compare` looks at the signs too**, so `same` can be false where it was true. `--kind notes`, or `kind="notes"`, compares as before.
+- **Over MCP, `run_read` and `run_write` take the place of `run`.** Each refuses the tools of the other and names the right one.
+- **Some MIDI files change**: a hairpin with no dynamic after it, and a *rit.*, *rall.* or *accel.* with no tempo mark after it, are now played.
+- **`import --strict` refuses more files**, since the report names details that were left out in silence.
+- **Upgrade every program that shares a project.** 0.4.0b1 refuses to edit a score with hidden notes, and the file is intact. When it edits one with a metric modulation or at
+  concert pitch, it keeps the tempo as a number and leaves out the sign and the choice, without a word.
+
+### New
+
 - `compare` lists the signs that are missing or extra, such as slurs, dynamics, articulations, lyrics, chord symbols, grace notes, tempos and clefs, and the
   texts, names and instruments that differ. It looked at notes, bars, meters and keys only, and said "same as the reference" when a slur was
   missing. The answer has two new fields: `signs`, by bar and part, and `not_compared`, which names what may still differ. `same` is
@@ -18,11 +29,6 @@
   ([#221](https://github.com/gborrach/clefcore/issues/221)).
 - A type checker reads the types of `Project` and `ClefcoreError` in the programs that use them: the package has `py.typed`, and both are typed in full. Files are given
   as text or as a `pathlib.Path` ([#222](https://github.com/gborrach/clefcore/issues/222)).
-- A plain MusicXML file has the title of each movement, as words over its first bar, and import reads them back as movements. They were left out, so a score with
-  movements differed from its own export.
-- `compare` and `diff` find the bar that is missing or extra, and compare the bars after it with the right ones. They listed every bar after it as different. New fields:
-  `bars_missing`, `bars_extra`, `bars_unpaired` and `reference_bar` in `compare`, `bars_added`, `bars_removed` and `old_bar` in `diff`. The note F1 of such scores
-  rises, since only the notes of that bar count as missing ([#238](https://github.com/gborrach/clefcore/issues/238)).
 - Over MCP, `run_read` and `run_write` replace `run`. The first calls the tools that only read, such as `diff`, `log` and `compare`, and is marked so: a client can allow
   it without asking. Each refuses the tools of the other and names the right one. Every tool has a title for people, and the instructions send an agent to `diff` and
   `compare` ([#225](https://github.com/gborrach/clefcore/issues/225)).
@@ -31,11 +37,6 @@
 - `edit`, `write` and `append` take the bars and the parts that may change, with `--only-bars b5-b8` and `--only-parts violin`. If anything outside them would change, nothing is
   applied, and the message names the command and the first place. A slur that ends outside counts, and so does a meter, key or clef that holds after the bars
   ([#228](https://github.com/gborrach/clefcore/issues/228)).
-- Import keeps tuplets in tuplets when every note is in an inner one, such as nine 16ths under a bracket with a bracket over each three: it reads 3:2 in 3:2. One group
-  of brackets that cannot be read no longer takes the others of its voice with it ([#209](https://github.com/gborrach/clefcore/issues/209)).
-- The import report names details that were left out in silence: a rest that counts several bars in one sign, the name of a verse, lyrics in italics, the frame of a
-  rehearsal mark, repeats with wings, and other drawings of the segno and the coda. `--strict` refuses a file with one of them, as with any other loss
-  ([#219](https://github.com/gborrach/clefcore/issues/219)).
 - Metric modulations: `tempo b9 1/4.=1/4` prints *dotted quarter = quarter*, and the new tempo is worked out from the mark before and follows it when it changes. MusicXML import and
   export have the sign, and playback and MIDI the tempo. Where a file plays another tempo than the sign gives, that one is kept and the report says so
   ([#210](https://github.com/gborrach/clefcore/issues/210)).
@@ -48,10 +49,6 @@
 - A score can be drawn at concert pitch, for a conductor: `concert-pitch on`. The drawing, the graphics view and the exported score are then as the instruments sound. The sound, the commands
   and the bar text do not change, and `export --parts clarinet` still gives the part that the player reads. MusicXML import and export keep the choice, with the transposition and the clef
   of each part; it was reported as `concert-score` ([#213](https://github.com/gborrach/clefcore/issues/213)).
-- A MIDI file with a tempo after its last note is read. It was refused, also when Clefcore had written it from a score that ends with empty bars. Such a tempo, and a
-  key or a meter there, is left out and named in the report: the file does not say how many empty bars follow.
-- `clefcore compare-files` and `clefcore open`, which exist in Python and over MCP only, say what to use on the command line: `clefcore compare SCORE REFERENCE`, and any
-  command with the file. The message was "unknown command 'compare-files'; did you mean compare-files or compare?". The guide says so too.
 - Every field of every answer is described: its type, its meaning, and whether it is always there. The package holds the description as a JSON Schema,
   `answers.schema.json`, and as types for Python: `Project.compare` gives a `clefcore.answers.CompareAnswer`, so an editor offers its fields and a type checker finds a
   misspelt one. The guide names the fields of each operation, and [Answers](docs/Answers.md) lists them all ([#230](https://github.com/gborrach/clefcore/issues/230)).
@@ -77,6 +74,25 @@
   ([#227](https://github.com/gborrach/clefcore/issues/227)).
 - The README says why Clefcore exists and shows a score as text, an edit and what it changed. Then it explains how to use Clefcore from an agent, Python or the
   command line, why an edit can be trusted, and what is covered or lost ([#226](https://github.com/gborrach/clefcore/issues/226)). The timings are in the Performance page.
+
+### Corrected
+
+- Import keeps the rhythm of a tuplet that does not last a power of two, such as five dotted 16ths in the time of four or a syncopated triplet over three
+  quarters. It rounded the notes to 64ths ([#206](https://github.com/gborrach/clefcore/issues/206)).
+- A plain MusicXML file has the title of each movement, as words over its first bar, and import reads them back as movements. They were left out, so a score with
+  movements differed from its own export.
+- `compare` and `diff` find the bar that is missing or extra, and compare the bars after it with the right ones. They listed every bar after it as different. New fields:
+  `bars_missing`, `bars_extra`, `bars_unpaired` and `reference_bar` in `compare`, `bars_added`, `bars_removed` and `old_bar` in `diff`. The note F1 of such scores
+  rises, since only the notes of that bar count as missing ([#238](https://github.com/gborrach/clefcore/issues/238)).
+- Import keeps tuplets in tuplets when every note is in an inner one, such as nine 16ths under a bracket with a bracket over each three: it reads 3:2 in 3:2. One group
+  of brackets that cannot be read no longer takes the others of its voice with it ([#209](https://github.com/gborrach/clefcore/issues/209)).
+- The import report names details that were left out in silence: a rest that counts several bars in one sign, the name of a verse, lyrics in italics, the frame of a
+  rehearsal mark, repeats with wings, and other drawings of the segno and the coda. `--strict` refuses a file with one of them, as with any other loss
+  ([#219](https://github.com/gborrach/clefcore/issues/219)).
+- A MIDI file with a tempo after its last note is read. It was refused, also when Clefcore had written it from a score that ends with empty bars. Such a tempo, and a
+  key or a meter there, is left out and named in the report: the file does not say how many empty bars follow.
+- `clefcore compare-files` and `clefcore open`, which exist in Python and over MCP only, say what to use on the command line: `clefcore compare SCORE REFERENCE`, and any
+  command with the file. The message was "unknown command 'compare-files'; did you mean compare-files or compare?". The guide says so too.
 - A project opened through a symbolic link is saved in the file that the link leads to. The link was replaced by a separate file, and the project itself stayed at the version
   before. An export to a link is written in the same way.
 - PNG and PDF images show the words beside a music sign with resvg-py 0.6: the number of a metronome mark, the letters of a chord symbol such as Bb7, and words with a dynamic

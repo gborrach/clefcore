@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-__version__ = "0.4.0b1"
+__version__ = "0.4.0b2"
 __all__ = ["ClefcoreError", "Project", "Tools", "__version__"]
 
 if TYPE_CHECKING:  # a type checker sees these names, and no others

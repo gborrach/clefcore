@@ -21,7 +21,7 @@ change, refuse one that breaks the score, and can take it back.
 The server did not start. It needs `uv`, which gets Clefcore and Python. Run this in a terminal and tell the person what it says:
 
 ```sh
-uvx --from "clefcore[render]==0.4.0b1" clefcore --version
+uvx --from "clefcore[render]==0.4.0b2" clefcore --version
 ```
 
 - It prints a version: the server can start. Restart the client, since the first start may have been too slow.

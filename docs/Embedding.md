@@ -126,7 +126,7 @@ Clefcore is in beta. Until version 1.0:
   `command_index` and the other fields;
 - answers may get new fields, so ignore those that you do not know. [Answers](Answers.md) lists them all.
 
-Fix the version that your program uses, with `clefcore==VERSION`, and read the changelog before you change it. The program above needs a version after 0.4.0b1.
+Fix the version that your program uses, with `clefcore==VERSION`, and read the changelog before you change it. The program above needs 0.4.0b2 or later.
 
 ## Names of the operations
 
