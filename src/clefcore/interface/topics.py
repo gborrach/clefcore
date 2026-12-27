@@ -101,8 +101,7 @@ def _table(rows: list[tuple[str, str]]) -> list[str]:
 
 def _operation_text(e: dict) -> str:
     lines = [f"{e['name']} (operation): {e['summary']}"]
-    if e["usage"]:
-        lines.append(f"usage: {e['usage']}")
+    lines.append(f"usage: {e['usage']}" if e["usage"] else f"not on the command line: {BY_NAME[e['name']].extra['on_command_line']}")
     lines.append(f"MCP tool: {e['tool']}" if e["tool"] else "MCP tool: none, command line only")
     rows = []
     for a in e["arguments"]:
@@ -193,7 +192,7 @@ def listing() -> dict:
     """Every topic in one line each."""
     groups = (("chapter", "Chapters", [(n, s) for n, (_, s) in CHAPTERS.items()]),
               ("operation", "Operations (`clefcore NAME`, or the MCP tool of that name)",
-               [(op.name, op.summary) for op in OPERATIONS]),
+               [(op.name, op.summary + ("" if op.cli else " (not on the command line)")) for op in OPERATIONS]),
               ("edit command", "Edit commands (`clefcore edit FILE 'NAME ...'`, or the MCP tool `edit`)",
                [(c.name, c.summary) for c in ENTRIES.values()]))
     lines = ["`clefcore guide NAME` (MCP: guide with topic) explains one of these.", ""]
@@ -204,7 +203,8 @@ def listing() -> dict:
 
 
 def _unknown(what: str, name: str) -> ClefcoreError:
-    close = get_close_matches(name.lower(), names(), 3, 0.7)
+    known = [n for n in names() if what == "topic" or n not in BY_NAME or BY_NAME[n].cli]
+    close = get_close_matches(name.lower(), known, 3, 0.7)
     message = f"unknown {what} {name!r}" + (f"; did you mean {' or '.join(close)}?" if close else "")
     query = f"clefcore guide {close[0]}" if close else "clefcore guide --list"
     return ClefcoreError(2, message, suggestion=f"run `{query}`" + ("" if close else " for every name"),
@@ -215,5 +215,8 @@ def unknown_command(name: str) -> ClefcoreError:
     """The error for `clefcore NAME` when there is no such operation."""
     if name in ENTRIES:
         return ClefcoreError(2, f"{name} is an edit command: clefcore edit FILE '{ENTRIES[name].examples[0]}'",
+                             suggestion=f"run `clefcore guide {name}`", closest=[name], query=f"clefcore guide {name}")
+    if name in BY_NAME:
+        return ClefcoreError(2, f"{name} is not on the command line: {BY_NAME[name].extra['on_command_line']}",
                              suggestion=f"run `clefcore guide {name}`", closest=[name], query=f"clefcore guide {name}")
     return _unknown("command", name)
